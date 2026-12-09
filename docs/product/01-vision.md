@@ -16,6 +16,4 @@ it's doing.
 | Home theater people (me included) | Apple TV 4K or Nvidia Shield, an Atmos receiver, an OLED, a NAS full of UHD remuxes | Correct DV, Atmos passthrough, frame rate matching, no transcoding |
 | Self-hosters                      | Jellyfin or Emby on a home server, family on mixed devices                          | One good client on every device, kid profiles                      |
 | Mixed households                  | iPhones and Macs, plus an Android TV or Google TV, a Windows PC                     | One app, one purchase, everywhere                                  |
-| HTPC people                       | A Windows or Linux box plugged into the TV                                          | A proper player with passthrough, without fighting Kodi skins      |
-| People tired of Plex's app        | Plex server                                                                         | A focused player without ads, upsells or streaming clutter         |
-
+| HTPC people                       | A Windows or Linux box plugged into the TV                                          | A proper player with passthrough, without fighting Kodi skins      
