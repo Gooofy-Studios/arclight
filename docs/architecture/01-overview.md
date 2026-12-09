@@ -12,6 +12,9 @@ Apple, Compose everywhere else. If it isn't UI and it isn't decoding media, we w
 | `desktopApp` | Windows, Linux                      | Compose Multiplatform (JVM)         | libmpv                                                |
 | `webApp`     | Any modern browser                  | Compose Multiplatform (Kotlin/Wasm) | Browser `<video>` + MSE / hls.js                      |
 
+v1 ships `appleApp` on iPhone and iPad and `androidApp` on phones and tablets. The rest of the table
+is the long-term plan.
+
 macOS stays on SwiftUI with the Apple engine, because that's where Dolby Vision works properly on a
 Mac.
 
@@ -114,9 +117,9 @@ We use real Gradle modules from day one. With convention plugins, each module's 
 lines, and the compiler holds the boundaries for us. Package-only boundaries tend to erode as the
 codebase grows.
 
-Shared code compiles for every target from day one (Android, iOS, macOS, tvOS, JVM desktop, Wasm),
-even before those apps exist. Otherwise someone adds a JVM-only library to `commonMain` and the web
-build breaks months later.
+For v1, shared code compiles for Android and iOS only. Every library we add to `commonMain` must
+already support all KMP targets (tvOS, macOS, JVM and Wasm too), so adding a platform later is a few
+lines in the convention plugins, not a library swap.
 
 ### Module graph
 

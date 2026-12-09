@@ -1,0 +1,7 @@
+vendor/
+build/
+media/
+xcuserdata/
+DerivedData/
+*.log
+.DS_Store

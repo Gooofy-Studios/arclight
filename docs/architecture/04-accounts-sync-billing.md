@@ -141,7 +141,7 @@ supabase/
 
 From Kotlin we use [supabase-kt](https://github.com/supabase-community/supabase-kt) (Auth,
 PostgREST, Realtime, Functions). It's built on Ktor, which we already use. If a module doesn't build
-for a target we need (tvOS and wasmJs get checked at project setup), we call the same REST endpoints
+for a target we need (we check each time we add a platform), we call the same REST endpoints
 with Ktor
 directly. Supabase is plain HTTP, so there's always that fallback.
 

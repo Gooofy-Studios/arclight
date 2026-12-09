@@ -8,6 +8,9 @@ Everything we plan to build, with a priority on each:
 | **P1**   | v1.0. Needed for public launch                          |
 | **P2**   | After launch                                            |
 
+v1 is iPhone, iPad, and Android phones and tablets. Features that only matter on TVs, desktop or the
+web are P2 until those platforms come in.
+
 This doc is about what each feature does and why someone would care. How we build it is in
 the [architecture docs](../architecture/01-overview.md).
 
@@ -24,8 +27,8 @@ The core of the product. See [playback pipeline](../architecture/02-playback-pip
 | Dolby Vision P7                   | P1 | Apple: convert RPU to P8.1 and drop the enhancement layer on the fly. Android TV: native where the SoC supports it, otherwise the same conversion                                                      | Most UHD Blu-ray remuxes are P7                                                  |
 | HDR10 / HDR10+ / HLG              | P0 | Pass static and dynamic metadata through                                                                                                                                                               | Correct tone mapping on the TV                                                   |
 | Atmos via DD+ (E-AC-3 JOC)        | P0 | Pass the compressed bitstream to the system audio renderer                                                                                                                                             | Atmos on every platform, including Apple TV                                      |
-| Lossless audio passthrough        | P1 | TrueHD, DTS-HD MA, DTS:X bitstreamed on Android TV (AudioTrack encodings). On Apple, decode to multichannel PCM                                                                                        | Receivers decode the original track                                              |
-| Display mode matching             | P0 | Switch the TV to the content's frame rate and dynamic range before playback, and restore it afterwards. tvOS: `AVDisplayCriteria`. Android TV: `Display.Mode` / `Surface.setFrameRate`                 | Avoids 3:2 judder on 24p film and makes sure HDR mode is on                      |
+| Lossless audio passthrough        | P2 | TrueHD, DTS-HD MA, DTS:X bitstreamed on Android TV (AudioTrack encodings). On Apple, decode to multichannel PCM                                                                                        | Receivers decode the original track                                              |
+| Display mode matching             | P2 | Switch the TV to the content's frame rate and dynamic range before playback, and restore it afterwards. tvOS: `AVDisplayCriteria`. Android TV: `Display.Mode` / `Surface.setFrameRate`                 | Avoids 3:2 judder on 24p film and makes sure HDR mode is on                      |
 | Diagnostics HUD                   | P0 | Overlay showing container, codecs, DV profile and conversion, decoder in use, display mode, audio path (passthrough / decoded), bitrate, dropped frames, and plain-language reasons for every fallback | You can see what's happening and why. If one feature defines Arclight, it's this |
 | Playback plan explanation         | P1 | Before playing, the planner records why it chose direct play, server remux or transcode. Shown in the HUD and in "Media info"                                                                          | No more guessing why something is transcoding                                    |
 | Server remux / transcode fallback | P0 | When the device can't play a stream, ask the server to remux or transcode only the incompatible part                                                                                                   | Everything plays, even if not in full quality                                    |
@@ -81,7 +84,7 @@ See [sources & library](../architecture/03-sources-and-library.md).
 | Extras                              | P1 | Trailers, featurettes and deleted scenes from the server                                                                | Long-standing Infuse request                               |
 | Cast and crew pages                 | P2 | Filmography within your own library                                                                                     | Discovery                                                  |
 | Metadata for serverless sources     | P1 | Filename parsing plus TMDB lookup, with manual match fixing                                                             | SMB/WebDAV libraries need artwork and info                 |
-| Top Shelf / home screen integration | P1 | tvOS Top Shelf, Android TV "Watch Next" channel                                                                         | Resume from the TV home screen                             |
+| Top Shelf / home screen integration | P2 | tvOS Top Shelf, Android TV "Watch Next" channel                                                                         | Resume from the TV home screen                             |
 
 ## 4. Profiles and household
 
@@ -111,9 +114,9 @@ See [accounts, sync & billing](../architecture/04-accounts-sync-billing.md).
 
 | Feature                      | P  | What & how                                                                                                                                         | Why                                                 |
 |------------------------------|----|----------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------|
-| TV remote navigation         | P0 | Full focus-based UI on tvOS and Android TV                                                                                                         | TV-first principle                                  |
-| Siri Remote / D-pad gestures | P1 | Click-to-skip, swipe scrubbing, long-press menus                                                                                                   | Native-feeling control                              |
-| Keyboard and mouse           | P1 | Shortcuts on macOS, Windows, Linux and the web; pointer and trackpad on iPad                                                                       | Desktop users                                       |
+| TV remote navigation         | P2 | Full focus-based UI on tvOS and Android TV                                                                                                         | TV-first principle                                  |
+| Siri Remote / D-pad gestures | P2 | Click-to-skip, swipe scrubbing, long-press menus                                                                                                   | Native-feeling control                              |
+| Keyboard and mouse           | P1 | Pointer, trackpad and shortcuts on iPad; shortcuts on macOS, Windows, Linux and the web later                                                    | iPad with a keyboard, desktop users                 |
 | Now Playing / media session  | P0 | Lock screen and Control Center controls, Android media session                                                                                     | Expected system behavior                            |
 | Deep links                   | P1 | `arclight://` and universal links for items, used by device linking and sharing                                                                    | Sign-in flow and sharing                            |
 | Widgets                      | P2 | Continue watching on iOS and Android home screens                                                                                                  | Quick resume                                        |

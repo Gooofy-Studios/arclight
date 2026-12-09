@@ -226,8 +226,8 @@ Reason codes map to plain-language messages, for example:
 |----------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------|
 | Building `CMVideoFormatDescription` with DV that AVFoundation accepts      | First thing we build, tested on an iPad with known test files (same AVFoundation path as tvOS); confirmed on an Apple TV 4K later |
 | A/V sync and seeking accuracy with a custom demuxer                        | Use `AVSampleBufferRenderSynchronizer`; test with long files and frequent seeks                                                   |
-| Android SoC fragmentation for DV and passthrough                           | Device test matrix: Shield, Chromecast with Google TV, Fire TV 4K Max, Google TV Streamer                                         |
+| Android SoC fragmentation for DV and passthrough                           | v1: phones and tablets with and without DV decoders. TVs later: Shield, Chromecast with Google TV, Fire TV 4K Max, Google TV Streamer |
 | Memory and CPU on low-end TV boxes                                         | Profile before launch; cap read-ahead buffers by device class                                                                     |
 | Embedding libmpv video in a Compose Desktop window                         | Spike at the start of the desktop milestone; fallback is a native child window owned by mpv                                       |
 | Web reaching home servers (mixed content, CORS, local network permissions) | Document HTTPS setups; Plex works out of the box; treat web as best effort                                                        |
-| Kotlin/Wasm and Compose for web maturity                                   | Keep web last in the platform order; shared code compiles for Wasm from day one so we find gaps early                             |
+| Kotlin/Wasm and Compose for web maturity                                   | Keep web last in the platform order; only pick `commonMain` libraries that already support Wasm                             |
