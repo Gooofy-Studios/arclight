@@ -1,0 +1,174 @@
+# Accounts, sync and billing
+
+You never need an account to watch anything. Every playback and library feature works anonymously.
+An account is what lets your setup follow you: sync between devices, and Pro that works whether you
+bought it on an iPhone, a Google TV or our website. And if a media server already stores something,
+it stays there.
+
+The account itself is just a number, the way Mullvad does it. No email, no password, no Sign in with
+Apple. We don't collect anything that identifies you.
+
+## Account numbers
+
+An account is a random 16-digit number, shown as `1234 5678 9012 3456`. That number is the whole
+account: anyone who has it can sign in, and nobody without it can.
+
+- **Creating one** is one tap: Settings → Account → Create account number. The app shows the number
+  and asks you to save it (copy, save to a password manager, or show it as a QR code to photograph).
+- **Signing in** on another device means entering the number, or scanning a QR code from a device
+  that's already signed in.
+- **Seeing it later**: Settings → Account on any signed-in device shows the number again.
+- **Losing it** on every device means the account is gone. We can't recover it, because we never see
+  it (see below). Store purchases still restore through the store; web purchases can be moved to a
+  new account by support using the Paddle receipt.
+
+### What the server sees
+
+The number never leaves your devices. The app derives two separate keys from it with Argon2id (slow
+and memory-hard, so guessing numbers is impractical even with a leaked database):
+
+![Account number keys](../diagrams/account-number-keys.svg)
+
+| Derived value | Where it goes                                                  | What it's for                                           |
+|---------------|----------------------------------------------------------------|---------------------------------------------------------|
+| **Login key** | Sent to Supabase Auth over TLS. Auth stores a hash of it       | Proving you own the account                             |
+| **Vault key** | Nowhere. Kept in Keychain / Keystore / platform secure storage | Encrypting server passwords and tokens before they sync |
+
+Supabase Auth handles sessions with a synthetic identity: the email field is
+`<hash of login key>@accounts.arclight.app` (never mailed to) and the password is the login key.
+That way we use Auth's normal sessions, refresh tokens and rate limits instead of minting our own
+JWTs. The account is created by an Edge Function so the client never needs admin rights.
+
+Rate limits on sign-in plus Argon2id on the client make online guessing impractical: 10¹⁶ possible
+numbers, each guess costing a full Argon2id run.
+
+## Identity
+
+| State     | Supabase       | RevenueCat app user ID  | What works                                                               |
+|-----------|----------------|-------------------------|--------------------------------------------------------------------------|
+| Anonymous | none           | RevenueCat anonymous ID | Everything local; Pro bought on this store works on this store's devices |
+| Signed in | Account (UUID) | Supabase user UUID      | Sync, Pro on every platform, web checkout                                |
+
+RevenueCat gets the Supabase UUID, never the account number.
+
+## Device linking (TV sign-in)
+
+TVs can take the number directly (16 digits is easy with a remote's number pad), but the nicer path
+is a QR code. The TV shows a QR code and a short code; a signed-in phone, computer or the web page
+sends the account number over, encrypted so only that TV can read it.
+
+![TV device link](../diagrams/tv-device-link.svg)
+
+Because the whole account is the number, every path gives the TV everything, credentials included.
+The old "signed in but re-enter passwords" case is gone. `arclight.app/link` works from any browser:
+you type your number there, the page encrypts it with the TV's public key in the browser, and only
+the ciphertext goes to us.
+
+## What syncs
+
+| Data                           | Synced | Table                                                                  |
+|--------------------------------|--------|------------------------------------------------------------------------|
+| Sources (servers, shares)      | ✅      | `sources`. Connection info in plain columns, credentials as ciphertext |
+| Settings                       | ✅      | `settings`, one row per key                                            |
+| Profiles                       | ✅      | `profiles`                                                             |
+| Watch state for file sources   | ✅      | `playback_state`                                                       |
+| Watch state for server sources | ❌      | Stays on the server                                                    |
+| Devices                        | ✅      | `devices`. Name, platform, last seen                                   |
+| Library cache                  | ❌      | Rebuilt per device                                                     |
+
+Every table has `account_id` and row-level security (RLS): `account_id = auth.uid()`. A signed-in
+device can only ever see its own account's rows.
+
+### Schema
+
+![Supabase schema](../diagrams/supabase-schema.svg)
+
+`link_requests` has no `account_id`: only the link Edge Functions read or write it, and rows expire
+after 10 minutes. `settings.profile_id` is set for per-profile overrides and null for account-wide
+values.
+
+### How sync works
+
+SQLDelight stays the local source of truth. Supabase is a mailbox between devices.
+
+![Sync](../diagrams/sync.svg)
+
+- Every synced row has `updated_at` (set by a Postgres trigger, so device clocks don't matter) and
+  `deleted` for tombstones.
+- Push on change, pull on launch, on resume and whenever Realtime reports a change.
+- Last writer wins per row. Settings are one row per key, so changing subtitle size on the TV
+  doesn't overwrite audio language from the phone.
+- Offline: writes queue locally and push when the network is back.
+
+This is a few hundred lines in `features/account`. The data is tiny (a handful of sources, some
+settings, file-source watch state), so a sync framework would be more machinery than problem.
+
+## Billing
+
+![Billing](../diagrams/billing.svg)
+
+| Where you buy                                      | How                                               | Why                                                                                                                               |
+|----------------------------------------------------|---------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------|
+| Apple devices                                      | App Store in-app purchase                         | Required on tvOS. Default everywhere on Apple                                                                                     |
+| Android devices                                    | Google Play billing                               | Default on Play                                                                                                                   |
+| Windows, Linux, web                                | Paddle checkout at `arclight.app/pro`             | No store to go through                                                                                                            |
+| Phone or tablet, where the store allows a link out | "Buy on the web" link to the same Paddle checkout | Lower fees. Rules differ by storefront and change often, so we turn this on per region only after checking the current guidelines |
+
+- **Paddle** is the merchant of record: it charges the card, handles VAT and US sales tax, and
+  issues receipts. We don't register for tax anywhere.
+- RevenueCat tracks Paddle purchases next to store purchases, so `pro` is one entitlement whatever
+  the source.
+- Web checkout needs an account (the purchase has to attach to something), so the checkout page asks
+  for your account number or creates one.
+- Apple Family Sharing is enabled on App Store products. Web purchases cover one account.
+- If you bought Pro in a store before creating an account, signing in (`logIn(uuid)`) links that
+  purchase.
+- Restore Purchases is available on every store platform and works anonymously within that store.
+
+Products, prices and the free vs Pro split are in [Pricing](../product/04-pricing.md).
+
+## Supabase project layout
+
+```
+supabase/
+├── migrations/          SQL schema, RLS policies, updated_at triggers
+├── functions/
+│   ├── create-account/  Creates the Auth user from a login key (never sees the number)
+│   ├── link-create/     TV link request
+│   └── link-approve/    Stores the encrypted payload for the TV
+└── tests/               RLS and function tests against a local Supabase (CI)
+```
+
+From Kotlin we use [supabase-kt](https://github.com/supabase-community/supabase-kt) (Auth,
+PostgREST, Realtime, Functions). It's built on Ktor, which we already use. If a module doesn't build
+for a target we need (tvOS and wasmJs get checked at project setup), we call the same REST endpoints
+with Ktor
+directly. Supabase is plain HTTP, so there's always that fallback.
+
+## Environments
+
+|                    | Dev                                  | Prod                     |
+|--------------------|--------------------------------------|--------------------------|
+| Supabase project   | `arclight-dev`                       | `arclight-prod`          |
+| RevenueCat project | Sandbox                              | Production               |
+| Paddle             | Sandbox                              | Live                     |
+| Sentry environment | `development`                        | `production`             |
+| Config             | Debug builds read dev URL + anon key | Release builds read prod |
+
+The Supabase anon key is public by design; RLS is what protects data.
+
+## Rejected alternatives
+
+- **Firebase.** Worked well on Apple and Android, but has no real desktop JVM or Kotlin/Wasm story,
+  and lock-in is high. Supabase is Postgres plus HTTP, which runs everywhere Ktor runs, and we could
+  self-host it.
+- **Sign in with Apple / Google.** Ties identity to a big platform account and collects an email we
+  don't need. Account numbers are simpler and more private.
+- **Random vault key with device approval** (our first design). Survives a leaked number, but
+  needs an existing device to approve every new one and leaves a "re-enter passwords" path. With
+  account numbers, the number already gives full access, so deriving the vault key from it adds no
+  new risk and removes all of that.
+- **RevenueCat Web Billing on Stripe.** Slightly cheaper, but we'd be the merchant and own tax
+  registration and filing.
+- **PowerSync / other sync services.** Less code, but another paid dependency and a second SQLite
+  layer next to SQLDelight, for very little data.
