@@ -77,11 +77,16 @@ Everywhere else the base layer, or a server transcode for P5.
 **P7 → P8.1 conversion** happens per access unit while demuxing:
 
 1. Read the RPU NAL unit (type 62) from each base-layer access unit.
-2. Rewrite the RPU to profile 8.1 (dovi_tool "mode 2" logic).
-3. Drop enhancement layer NAL units (layer ID 1).
+2. Rewrite the RPU to profile 8.1 with libdovi, dovi_tool's library (mode 2: the luma and chroma
+   mapping curves become no-ops, so the base layer is shown as is with the DV dynamic metadata).
+3. Drop enhancement layer NAL units: layer ID 1, or NAL type 63 wrappers in single-track MKV and MP4
+   files, which is how most remuxes store it.
 4. Rewrite the DV configuration record (`dvcC`/`dvvC`) to profile 8, BL compatibility ID 1.
 
 It's byte shuffling on compressed data, no re-encoding, so it costs almost nothing.
+
+For MEL nothing is lost. For FEL we lose what the enhancement layer added, which varies by title, so
+there's a setting to play the HDR10 base layer instead (see [features](../product/03-features.md)).
 
 ### Apple engines
 
@@ -108,8 +113,19 @@ correct DV signaling into its fMP4 segments.
   presentation.
 - The DV configuration goes into the format description's sample description extension atoms, the
   same way an MP4 file declares it.
+- The format description uses codec type `dvh1` with `hvcC` plus `dvcC` (profile 7 and below) or
+  `dvvC` (profile 8 and up). Without DV it's plain `hvc1` with the HDR10 colour, mastering display
+  and content light extensions.
+- Files tagged `hev1` / `dvhe` may ship an empty `hvcC` and carry VPS/SPS/PPS only in the stream. The
+  engine rebuilds `hvcC` from the first keyframe, otherwise VideoToolbox decodes nothing at all.
+- Before the first frame the engine checks `VTIsHardwareDecodeSupported(kCMVideoCodecType_DolbyVisionHEVC)`
+  and creates a throwaway `VTDecompressionSession` with the format description. If either fails, it
+  plays the HDR10 base layer and the HUD says why.
 - `AVSampleBufferRenderSynchronizer` keeps the video layer, the audio renderer and the subtitle
   overlay on one clock.
+- E-AC-3 (including Atmos JOC) and AC-3 go to `AVSampleBufferAudioRenderer` still compressed. iOS
+  renders Atmos spatially on the built-in speakers and AirPods/Beats; other Bluetooth headphones get a
+  stereo downmix.
 - tvOS display matching: set `AVDisplayManager.preferredDisplayCriteria` with the content's frame
   rate and format description before the first frame, and reset it on exit.
 
@@ -197,7 +213,7 @@ Every engine reports a `PlaybackDiagnostics` snapshot to shared code once per se
 | Section | Fields                                                                                           |
 |---------|--------------------------------------------------------------------------------------------------|
 | Plan    | Method, chosen version, reason codes                                                             |
-| Video   | Codec, resolution, bit depth, DV profile in → out, HDR format, decoder (HW / SW), dropped frames |
+| Video   | Codec, resolution, bit depth, DV profile in → out, HDR format, decoder (HW / SW), dropped frames. On Apple also whether the decoded frame carries DV metadata (`DolbyVisionRPUData`), which is the only on-device proof that DV took effect |
 | Display | Requested vs actual frame rate and dynamic range                                                 |
 | Audio   | Track codec, channels, Atmos, passthrough / decoded / transcoded, output device                  |
 | Network | Current and average bitrate, buffer level, connection type (local / remote / relay)              |
@@ -224,8 +240,10 @@ Reason codes map to plain-language messages, for example:
 
 | Risk                                                                       | Mitigation                                                                                                                        |
 |----------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------|
-| Building `CMVideoFormatDescription` with DV that AVFoundation accepts      | First thing we build, tested on an iPad with known test files (same AVFoundation path as tvOS); confirmed on an Apple TV 4K later |
-| A/V sync and seeking accuracy with a custom demuxer                        | Use `AVSampleBufferRenderSynchronizer`; test with long files and frequent seeks                                                   |
+| Building `CMVideoFormatDescription` with DV that AVFoundation accepts      | Proven in the [DV spike](../../spikes/dv-spike/README.md) on iPad and iPhone: P5, P8.1, P8.4 and P7 MEL/FEL converted to P8.1, synthetic and real files up to 4K60. Still to confirm on an Apple TV 4K |
+| A/V sync and seeking accuracy with a custom demuxer                        | Spike: one `AVSampleBufferRenderSynchronizer`, sync confirmed by eye and ear, seeks land on target. Still to fix: about 5–10 dropped frames per seek |
+| Dolby licensing of P7 → P8.1 conversion                                    | At least one player reportedly removed it over licensing concerns. Check with a lawyer or Dolby before launch; the HDR10 base layer is the fallback if we can't ship it |
+| P7 FEL picture after conversion                                            | Dropping the FEL loses detail on some titles. Offer "prefer HDR10" per title and globally; test with real UHD Blu-ray remuxes |
 | Android SoC fragmentation for DV and passthrough                           | v1: phones and tablets with and without DV decoders. TVs later: Shield, Chromecast with Google TV, Fire TV 4K Max, Google TV Streamer |
 | Memory and CPU on low-end TV boxes                                         | Profile before launch; cap read-ahead buffers by device class                                                                     |
 | Embedding libmpv video in a Compose Desktop window                         | Spike at the start of the desktop milestone; fallback is a native child window owned by mpv                                       |
