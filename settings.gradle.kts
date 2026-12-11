@@ -27,4 +27,5 @@ include(
     ":shared:sources:emby",
     ":shared:features:sources",
     ":shared:features:library",
+    ":shared:features:playback",
 )

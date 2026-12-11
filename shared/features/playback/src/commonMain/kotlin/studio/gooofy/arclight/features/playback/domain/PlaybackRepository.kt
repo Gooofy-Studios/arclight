@@ -1,0 +1,12 @@
+package studio.gooofy.arclight.features.playback.domain
+
+import studio.gooofy.arclight.core.model.ItemId
+import studio.gooofy.arclight.core.model.MediaItem
+import studio.gooofy.arclight.core.model.MediaVersion
+import studio.gooofy.arclight.core.model.SourceId
+import studio.gooofy.arclight.core.model.StreamEndpoint
+
+interface PlaybackRepository {
+    suspend fun item(sourceId: SourceId, itemId: ItemId): MediaItem
+    suspend fun streamEndpoint(sourceId: SourceId, item: MediaItem, version: MediaVersion): StreamEndpoint
+}
