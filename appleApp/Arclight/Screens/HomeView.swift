@@ -35,13 +35,13 @@ private struct ServerList: View {
 
     var body: some View {
         List {
-            ForEach(store.state.servers, id: \.sourceIdString) { server in
+            ForEach(store.state.servers, id: \.sourceIdValue) { server in
                 Section {
                     if let error = server.error {
                         Text(error.message).foregroundStyle(.red)
                     }
-                    ForEach(server.libraries, id: \.libraryId) { library in
-                        NavigationLink(library.name, value: Route.browse(sourceId: library.sourceIdString, parentId: library.libraryId, title: library.name))
+                    ForEach(server.libraries, id: \.idValue) { library in
+                        NavigationLink(library.name, value: Route.browse(sourceId: library.sourceIdValue, parentId: library.idValue, title: library.name))
                     }
                 } header: {
                     ServerHeader(name: server.name) {

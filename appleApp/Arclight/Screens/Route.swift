@@ -6,7 +6,7 @@ enum Route: Hashable {
 
     init(opening item: MediaItem) {
         self = item.isPlayable
-            ? .player(sourceId: item.sourceIdString, itemId: item.itemId)
-            : .browse(sourceId: item.sourceIdString, parentId: item.itemId, title: item.title)
+            ? .player(sourceId: item.sourceIdValue, itemId: item.idValue)
+            : .browse(sourceId: item.sourceIdValue, parentId: item.idValue, title: item.title)
     }
 }

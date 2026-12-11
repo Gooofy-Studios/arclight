@@ -22,7 +22,7 @@ private struct PosterGrid: View {
                     .foregroundStyle(.red)
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 12)], spacing: 16) {
-                ForEach(store.state.items, id: \.itemId) { item in
+                ForEach(store.state.items, id: \.idValue) { item in
                     NavigationLink(value: Route(opening: item)) { Poster(item: item) }
                         .buttonStyle(.plain)
                         .onAppear { loadMoreIfLast(item) }
@@ -33,7 +33,7 @@ private struct PosterGrid: View {
     }
 
     private func loadMoreIfLast(_ item: MediaItem) {
-        if item.itemId == store.state.items.last?.itemId {
+        if item.idValue == store.state.items.last?.idValue {
             store.viewModel.onAction(action: BrowseActionLoadMore.shared)
         }
     }
