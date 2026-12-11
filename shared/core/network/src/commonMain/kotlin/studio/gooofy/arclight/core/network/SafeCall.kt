@@ -3,6 +3,7 @@ package studio.gooofy.arclight.core.network
 import io.ktor.client.plugins.ResponseException
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
+import kotlinx.io.IOException
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.AppException
 
@@ -15,13 +16,10 @@ suspend fun <T> safeCall(block: suspend () -> T): T = try {
 } catch (e: ResponseException) {
     throw AppException(e.response.status.toAppError(), e)
 } catch (e: Exception) {
-    throw AppException(if (e.isNetworkFailure()) AppError.Unreachable else AppError.Unexpected(e.message), e)
+    throw AppException(if (e is IOException) AppError.Unreachable else AppError.Unexpected(e.message), e)
 }
 
 private fun HttpStatusCode.toAppError(): AppError = when (this) {
     HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden -> AppError.Unauthorized
     else -> AppError.Server(value)
 }
-
-private fun Exception.isNetworkFailure(): Boolean =
-    this::class.simpleName.orEmpty().let { name -> listOf("IOException", "Timeout", "Darwin", "UnknownHost", "Connect").any(name::contains) }
