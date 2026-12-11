@@ -1,0 +1,73 @@
+package studio.gooofy.arclight.core.model
+
+enum class MediaItemType { Movie, Series, Season, Episode, Folder, Video }
+
+data class MediaItem(
+    val id: ItemId,
+    val sourceId: SourceId,
+    val type: MediaItemType,
+    val title: String,
+    val year: Int?,
+    val overview: String?,
+    val posterUrl: String?,
+    val backdropUrl: String?,
+    val userData: UserData,
+    val versions: List<MediaVersion>,
+) {
+    val isPlayable: Boolean get() = type in setOf(MediaItemType.Movie, MediaItemType.Episode, MediaItemType.Video)
+}
+
+data class UserData(
+    val played: Boolean,
+    val positionSeconds: Double,
+)
+
+data class MediaVersion(
+    val id: VersionId,
+    val name: String?,
+    val container: String,
+    val sizeBytes: Long?,
+    val bitrate: Long?,
+    val streams: List<MediaStream>,
+) {
+    val video: MediaStream? get() = streams.firstOrNull { it.type == StreamType.Video }
+    val audio: List<MediaStream> get() = streams.filter { it.type == StreamType.Audio }
+}
+
+enum class StreamType { Video, Audio, Subtitle }
+
+enum class HdrFormat { HDR10, HDR10Plus, HLG, DolbyVision }
+
+data class DvProfile(val profile: Int, val level: Int?, val compatibilityId: Int?)
+
+data class MediaStream(
+    val index: Int,
+    val type: StreamType,
+    val codec: String,
+    val language: String?,
+    val title: String?,
+    val width: Int?,
+    val height: Int?,
+    val dvProfile: DvProfile?,
+    val hdrFormat: HdrFormat?,
+    val channels: Int?,
+    val isAtmos: Boolean,
+    val isDefault: Boolean,
+    val isForced: Boolean,
+)
+
+data class ItemQuery(
+    val parentId: ItemId?,
+    val startIndex: Int = 0,
+    val limit: Int = 100,
+)
+
+data class ItemPage(
+    val items: List<MediaItem>,
+    val totalCount: Int,
+)
+
+data class StreamEndpoint(
+    val url: String,
+    val headers: Map<String, String>,
+)

@@ -16,3 +16,11 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "arclight"
+
+include(
+    ":shared:core:common",
+    ":shared:core:model",
+    ":shared:core:network",
+    ":shared:core:storage",
+    ":shared:core:player",
+)

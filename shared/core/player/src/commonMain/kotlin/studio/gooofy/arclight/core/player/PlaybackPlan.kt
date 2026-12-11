@@ -1,0 +1,27 @@
+package studio.gooofy.arclight.core.player
+
+import studio.gooofy.arclight.core.model.MediaItem
+import studio.gooofy.arclight.core.model.MediaVersion
+import studio.gooofy.arclight.core.model.StreamEndpoint
+
+enum class PlaybackMethod { DirectPlay, Unsupported }
+
+enum class VideoPath { DolbyVisionPassthrough, DolbyVisionConverted, BaseLayer, Plain }
+
+sealed interface PlanReason {
+    data class ContainerUnsupported(val container: String) : PlanReason
+    data class VideoCodecUnsupported(val codec: String) : PlanReason
+    data class AudioCodecUnsupported(val codec: String) : PlanReason
+    data class DolbyVisionProfileUnsupported(val profile: Int) : PlanReason
+    data class DolbyVisionConverted(val fromProfile: Int) : PlanReason
+}
+
+data class PlaybackPlan(
+    val item: MediaItem,
+    val version: MediaVersion,
+    val method: PlaybackMethod,
+    val videoPath: VideoPath,
+    val endpoint: StreamEndpoint?,
+    val startSeconds: Double,
+    val reasons: List<PlanReason>,
+)

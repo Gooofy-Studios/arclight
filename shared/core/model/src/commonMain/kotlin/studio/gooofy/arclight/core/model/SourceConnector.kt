@@ -1,0 +1,18 @@
+package studio.gooofy.arclight.core.model
+
+interface SourceConnector {
+    val kind: SourceKind
+
+    suspend fun authenticate(request: AuthRequest): SourceSession
+    suspend fun libraries(session: SourceSession): List<Library>
+    suspend fun items(session: SourceSession, query: ItemQuery): ItemPage
+    suspend fun item(session: SourceSession, id: ItemId): MediaItem
+    suspend fun streamEndpoint(session: SourceSession, item: MediaItem, version: MediaVersion): StreamEndpoint
+}
+
+class SourceConnectors(connectors: List<SourceConnector>) {
+    private val byKind = connectors.associateBy { it.kind }
+
+    operator fun get(kind: SourceKind): SourceConnector =
+        byKind[kind] ?: error("No connector registered for $kind")
+}
