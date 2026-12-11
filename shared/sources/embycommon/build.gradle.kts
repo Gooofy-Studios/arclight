@@ -1,0 +1,18 @@
+plugins {
+    id("arclight.kmp.library")
+    alias(libs.plugins.kotlin.serialization)
+}
+
+kotlin {
+    sourceSets {
+        commonMain.dependencies {
+            api(project(":shared:core:model"))
+            implementation(project(":shared:core:common"))
+            implementation(project(":shared:core:network"))
+            implementation(libs.kotlinx.serialization.json)
+        }
+        commonTest.dependencies {
+            implementation(libs.ktor.client.mock)
+        }
+    }
+}

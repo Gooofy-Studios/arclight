@@ -1,0 +1,113 @@
+package studio.gooofy.arclight.sources.embycommon
+
+import studio.gooofy.arclight.core.model.DvProfile
+import studio.gooofy.arclight.core.model.HdrFormat
+import studio.gooofy.arclight.core.model.ItemId
+import studio.gooofy.arclight.core.model.Library
+import studio.gooofy.arclight.core.model.LibraryId
+import studio.gooofy.arclight.core.model.LibraryType
+import studio.gooofy.arclight.core.model.MediaItem
+import studio.gooofy.arclight.core.model.MediaItemType
+import studio.gooofy.arclight.core.model.MediaStream
+import studio.gooofy.arclight.core.model.MediaVersion
+import studio.gooofy.arclight.core.model.SourceSession
+import studio.gooofy.arclight.core.model.StreamType
+import studio.gooofy.arclight.core.model.UserData
+import studio.gooofy.arclight.core.model.VersionId
+
+private const val TICKS_PER_SECOND = 10_000_000.0
+private val doviSubType = Regex("""DoviProfile(\d)(\d)?""")
+
+internal fun BaseItemDto.toLibrary(session: SourceSession) = Library(
+    id = LibraryId(id),
+    sourceId = session.sourceId,
+    name = name.orEmpty(),
+    type = when (collectionType) {
+        "movies" -> LibraryType.Movies
+        "tvshows" -> LibraryType.Shows
+        else -> LibraryType.Mixed
+    },
+    imageUrl = imageUrl(session, "Primary", imageTags["Primary"]),
+)
+
+internal fun BaseItemDto.toMediaItem(session: SourceSession) = MediaItem(
+    id = ItemId(id),
+    sourceId = session.sourceId,
+    type = itemType(),
+    title = name.orEmpty(),
+    year = productionYear,
+    overview = overview,
+    posterUrl = imageUrl(session, "Primary", imageTags["Primary"]),
+    backdropUrl = imageUrl(session, "Backdrop", backdropImageTags.firstOrNull()),
+    userData = UserData(
+        played = userData?.played ?: false,
+        positionSeconds = (userData?.playbackPositionTicks ?: 0) / TICKS_PER_SECOND,
+    ),
+    versions = mediaSources.map { it.toMediaVersion() },
+)
+
+private fun BaseItemDto.itemType(): MediaItemType = when (type) {
+    "Movie" -> MediaItemType.Movie
+    "Series" -> MediaItemType.Series
+    "Season" -> MediaItemType.Season
+    "Episode" -> MediaItemType.Episode
+    "Video", "MusicVideo" -> MediaItemType.Video
+    else -> if (isFolder) MediaItemType.Folder else MediaItemType.Video
+}
+
+private fun BaseItemDto.imageUrl(session: SourceSession, kind: String, tag: String?): String? =
+    tag?.let { "${session.baseUrl}/Items/$id/Images/$kind?tag=$it&maxHeight=900&quality=90" }
+
+private fun MediaSourceDto.toMediaVersion() = MediaVersion(
+    id = VersionId(id),
+    name = name,
+    container = container?.substringBefore(',').orEmpty(),
+    sizeBytes = size,
+    bitrate = bitrate,
+    streams = mediaStreams.mapNotNull { it.toMediaStream() },
+)
+
+internal fun MediaStreamDto.toMediaStream(): MediaStream? {
+    val streamType = when (type) {
+        "Video" -> StreamType.Video
+        "Audio" -> StreamType.Audio
+        "Subtitle" -> StreamType.Subtitle
+        else -> return null
+    }
+    val dolbyVision = dolbyVisionProfile()
+    return MediaStream(
+        index = index,
+        type = streamType,
+        codec = codec.orEmpty().lowercase(),
+        language = language,
+        title = displayTitle ?: title,
+        width = width,
+        height = height,
+        dvProfile = dolbyVision,
+        hdrFormat = if (dolbyVision != null) HdrFormat.DolbyVision else hdrFormat(),
+        channels = channels,
+        isAtmos = listOfNotNull(profile, displayTitle, title).any { "atmos" in it.lowercase() },
+        isDefault = isDefault,
+        isForced = isForced,
+    )
+}
+
+private fun MediaStreamDto.dolbyVisionProfile(): DvProfile? {
+    dvProfile?.let { return DvProfile(it, dvLevel, dvBlSignalCompatibilityId) }
+    val match = extendedVideoSubType?.let(doviSubType::find) ?: return null
+    return DvProfile(
+        profile = match.groupValues[1].toInt(),
+        level = null,
+        compatibilityId = match.groupValues[2].toIntOrNull(),
+    )
+}
+
+private fun MediaStreamDto.hdrFormat(): HdrFormat? {
+    val range = listOfNotNull(videoRange, extendedVideoType).joinToString(" ").lowercase()
+    return when {
+        "hdr10+" in range || "hdr10plus" in range -> HdrFormat.HDR10Plus
+        "hlg" in range -> HdrFormat.HLG
+        "hdr" in range -> HdrFormat.HDR10
+        else -> null
+    }
+}

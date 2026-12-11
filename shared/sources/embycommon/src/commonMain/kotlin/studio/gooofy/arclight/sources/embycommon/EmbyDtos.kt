@@ -1,0 +1,86 @@
+package studio.gooofy.arclight.sources.embycommon
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+internal data class AuthenticateByNameRequest(
+    @SerialName("Username") val username: String,
+    @SerialName("Pw") val password: String,
+)
+
+@Serializable
+internal data class AuthenticationResultDto(
+    @SerialName("User") val user: UserDto,
+    @SerialName("AccessToken") val accessToken: String,
+)
+
+@Serializable
+internal data class UserDto(
+    @SerialName("Id") val id: String,
+    @SerialName("Name") val name: String,
+)
+
+@Serializable
+internal data class SystemInfoDto(
+    @SerialName("ServerName") val serverName: String? = null,
+)
+
+@Serializable
+internal data class ItemsResultDto(
+    @SerialName("Items") val items: List<BaseItemDto> = emptyList(),
+    @SerialName("TotalRecordCount") val totalRecordCount: Int = 0,
+)
+
+@Serializable
+internal data class BaseItemDto(
+    @SerialName("Id") val id: String,
+    @SerialName("Name") val name: String? = null,
+    @SerialName("Type") val type: String? = null,
+    @SerialName("IsFolder") val isFolder: Boolean = false,
+    @SerialName("CollectionType") val collectionType: String? = null,
+    @SerialName("ProductionYear") val productionYear: Int? = null,
+    @SerialName("Overview") val overview: String? = null,
+    @SerialName("ImageTags") val imageTags: Map<String, String> = emptyMap(),
+    @SerialName("BackdropImageTags") val backdropImageTags: List<String> = emptyList(),
+    @SerialName("UserData") val userData: UserDataDto? = null,
+    @SerialName("MediaSources") val mediaSources: List<MediaSourceDto> = emptyList(),
+)
+
+@Serializable
+internal data class UserDataDto(
+    @SerialName("Played") val played: Boolean = false,
+    @SerialName("PlaybackPositionTicks") val playbackPositionTicks: Long = 0,
+)
+
+@Serializable
+internal data class MediaSourceDto(
+    @SerialName("Id") val id: String,
+    @SerialName("Name") val name: String? = null,
+    @SerialName("Container") val container: String? = null,
+    @SerialName("Size") val size: Long? = null,
+    @SerialName("Bitrate") val bitrate: Long? = null,
+    @SerialName("MediaStreams") val mediaStreams: List<MediaStreamDto> = emptyList(),
+)
+
+@Serializable
+internal data class MediaStreamDto(
+    @SerialName("Index") val index: Int,
+    @SerialName("Type") val type: String,
+    @SerialName("Codec") val codec: String? = null,
+    @SerialName("Profile") val profile: String? = null,
+    @SerialName("Language") val language: String? = null,
+    @SerialName("Title") val title: String? = null,
+    @SerialName("DisplayTitle") val displayTitle: String? = null,
+    @SerialName("Width") val width: Int? = null,
+    @SerialName("Height") val height: Int? = null,
+    @SerialName("Channels") val channels: Int? = null,
+    @SerialName("IsDefault") val isDefault: Boolean = false,
+    @SerialName("IsForced") val isForced: Boolean = false,
+    @SerialName("VideoRange") val videoRange: String? = null,
+    @SerialName("ExtendedVideoType") val extendedVideoType: String? = null,
+    @SerialName("ExtendedVideoSubType") val extendedVideoSubType: String? = null,
+    @SerialName("DvProfile") val dvProfile: Int? = null,
+    @SerialName("DvLevel") val dvLevel: Int? = null,
+    @SerialName("DvBlSignalCompatibilityId") val dvBlSignalCompatibilityId: Int? = null,
+)

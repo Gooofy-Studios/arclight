@@ -1,0 +1,102 @@
+package studio.gooofy.arclight.sources.embycommon
+
+import io.ktor.client.HttpClient
+import io.ktor.client.call.body
+import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.parameter
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
+import studio.gooofy.arclight.core.model.AuthRequest
+import studio.gooofy.arclight.core.model.ClientInfo
+import studio.gooofy.arclight.core.model.ItemId
+import studio.gooofy.arclight.core.model.ItemPage
+import studio.gooofy.arclight.core.model.ItemQuery
+import studio.gooofy.arclight.core.model.Library
+import studio.gooofy.arclight.core.model.MediaItem
+import studio.gooofy.arclight.core.model.MediaVersion
+import studio.gooofy.arclight.core.model.SourceConnector
+import studio.gooofy.arclight.core.model.SourceId
+import studio.gooofy.arclight.core.model.SourceSession
+import studio.gooofy.arclight.core.model.StreamEndpoint
+import studio.gooofy.arclight.core.network.safeCall
+
+abstract class EmbyCompatibleConnector(
+    private val http: HttpClient,
+    private val client: ClientInfo,
+) : SourceConnector {
+    protected abstract val authorizationHeader: String
+    protected abstract val tokenHeader: String
+
+    override suspend fun authenticate(request: AuthRequest): SourceSession = safeCall {
+        val baseUrl = normalizeBaseUrl(request.baseUrl)
+        val result: AuthenticationResultDto = http.post("$baseUrl/Users/AuthenticateByName") {
+            authorize(request.deviceId, token = null)
+            contentType(ContentType.Application.Json)
+            setBody(AuthenticateByNameRequest(request.username, request.password))
+        }.body()
+        val serverName = http.get("$baseUrl/System/Info/Public").body<SystemInfoDto>().serverName
+        SourceSession(
+            sourceId = SourceId("${kind.name.lowercase()}:$baseUrl:${result.user.id}"),
+            kind = kind,
+            name = serverName ?: baseUrl,
+            baseUrl = baseUrl,
+            userId = result.user.id,
+            accessToken = result.accessToken,
+            deviceId = request.deviceId,
+        )
+    }
+
+    override suspend fun libraries(session: SourceSession): List<Library> = safeCall {
+        get<ItemsResultDto>(session, "Users/${session.userId}/Views").items.map { it.toLibrary(session) }
+    }
+
+    override suspend fun items(session: SourceSession, query: ItemQuery): ItemPage = safeCall {
+        val result = get<ItemsResultDto>(session, "Users/${session.userId}/Items") {
+            parameter("ParentId", query.parentId?.value)
+            parameter("StartIndex", query.startIndex)
+            parameter("Limit", query.limit)
+            parameter("SortBy", "SortName")
+            parameter("Fields", "Overview,ProductionYear,UserData")
+        }
+        ItemPage(result.items.map { it.toMediaItem(session) }, result.totalRecordCount)
+    }
+
+    override suspend fun item(session: SourceSession, id: ItemId): MediaItem = safeCall {
+        get<BaseItemDto>(session, "Users/${session.userId}/Items/${id.value}").toMediaItem(session)
+    }
+
+    override suspend fun streamEndpoint(session: SourceSession, item: MediaItem, version: MediaVersion) = StreamEndpoint(
+        url = "${session.baseUrl}/Videos/${item.id.value}/stream.${version.container}?Static=true&MediaSourceId=${version.id.value}",
+        headers = mapOf(tokenHeader to session.accessToken),
+    )
+
+    private suspend inline fun <reified T> get(
+        session: SourceSession,
+        path: String,
+        crossinline configure: HttpRequestBuilder.() -> Unit = {},
+    ): T = http.get("${session.baseUrl}/$path") {
+        authorize(session.deviceId, session.accessToken)
+        configure()
+    }.body()
+
+    private fun HttpRequestBuilder.authorize(deviceId: String, token: String?) {
+        header(authorizationHeader, authorizationValue(deviceId, token))
+    }
+
+    private fun authorizationValue(deviceId: String, token: String?): String = buildList {
+        add("Client=\"${client.appName}\"")
+        add("Device=\"${client.deviceName}\"")
+        add("DeviceId=\"$deviceId\"")
+        add("Version=\"${client.appVersion}\"")
+        token?.let { add("Token=\"$it\"") }
+    }.joinToString(", ", prefix = "MediaBrowser ")
+}
+
+internal fun normalizeBaseUrl(input: String): String {
+    val trimmed = input.trim().trimEnd('/')
+    return if ("://" in trimmed) trimmed else "http://$trimmed"
+}
