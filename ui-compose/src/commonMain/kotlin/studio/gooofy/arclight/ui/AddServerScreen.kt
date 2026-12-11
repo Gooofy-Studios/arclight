@@ -55,7 +55,7 @@ fun AddServerScreen(viewModel: AddServerViewModel, onServerAdded: () -> Unit) {
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        state.error?.let { Text(it.message(), color = MaterialTheme.colorScheme.error) }
+        state.error?.let { Text(it.userMessage, color = MaterialTheme.colorScheme.error) }
         Button(onClick = { viewModel.onAction(AddServerAction.Submit) }, enabled = state.canSubmit) {
             if (state.isSubmitting) CircularProgressIndicator(Modifier.padding(end = 8.dp)) else Text("Connect")
         }

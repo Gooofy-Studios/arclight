@@ -18,7 +18,7 @@ private struct PosterGrid: View {
     var body: some View {
         ScrollView {
             if let error = store.state.error {
-                Button(error.message) { store.viewModel.onAction(action: BrowseActionRetry.shared) }
+                Button(error.userMessage) { store.viewModel.onAction(action: BrowseActionRetry.shared) }
                     .foregroundStyle(.red)
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 12)], spacing: 16) {

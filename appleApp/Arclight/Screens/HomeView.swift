@@ -38,7 +38,7 @@ private struct ServerList: View {
             ForEach(store.state.servers, id: \.sourceIdValue) { server in
                 Section {
                     if let error = server.error {
-                        Text(error.message).foregroundStyle(.red)
+                        Text(error.userMessage).foregroundStyle(.red)
                     }
                     ForEach(server.libraries, id: \.idValue) { library in
                         NavigationLink(library.name, value: Route.browse(sourceId: library.sourceIdValue, parentId: library.idValue, title: library.name))

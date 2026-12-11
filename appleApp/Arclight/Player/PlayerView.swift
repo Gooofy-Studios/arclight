@@ -12,7 +12,7 @@ struct PlayerView: View {
         }) { store in
             switch onEnum(of: store.state) {
             case .preparing: ProgressView()
-            case .failed(let failed): Text(failed.error.message)
+            case .failed(let failed): Text(failed.error.userMessage)
             case .ready(let ready): PlanView(plan: ready.plan)
             }
         }

@@ -14,7 +14,6 @@ import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.player.PlaybackMethod
 import studio.gooofy.arclight.features.playback.presentation.PlayerState
 import studio.gooofy.arclight.features.playback.presentation.PlayerViewModel
-import studio.gooofy.arclight.ui.message
 
 @Composable
 fun PlayerScreen(sourceId: SourceId, itemId: ItemId) {
@@ -23,7 +22,7 @@ fun PlayerScreen(sourceId: SourceId, itemId: ItemId) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     when (val current = state) {
         PlayerState.Preparing -> CircularProgressIndicator()
-        is PlayerState.Failed -> Text(current.error.message())
+        is PlayerState.Failed -> Text(current.error.userMessage)
         is PlayerState.Ready -> when (current.plan.method) {
             PlaybackMethod.DirectPlay -> Media3Player(current.plan, Modifier.fillMaxSize())
             PlaybackMethod.Unsupported -> Text("Can't play this file yet: ${current.plan.reasons.joinToString()}")

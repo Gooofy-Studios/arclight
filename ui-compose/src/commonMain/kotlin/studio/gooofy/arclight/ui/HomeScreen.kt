@@ -47,6 +47,6 @@ private fun ServerHeader(server: ServerSection, onRemove: () -> Unit) {
             Text(server.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             IconButton(onClick = onRemove) { Icon(Icons.Default.Delete, contentDescription = "Remove server") }
         }
-        server.error?.let { Text(it.message(), color = MaterialTheme.colorScheme.error) }
+        server.error?.let { Text(it.userMessage, color = MaterialTheme.colorScheme.error) }
     }
 }

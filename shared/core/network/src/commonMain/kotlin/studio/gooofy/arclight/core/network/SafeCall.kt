@@ -2,6 +2,7 @@ package studio.gooofy.arclight.core.network
 
 import io.ktor.client.plugins.ResponseException
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.URLParserException
 import kotlinx.coroutines.CancellationException
 import kotlinx.io.IOException
 import studio.gooofy.arclight.core.common.AppError
@@ -13,6 +14,8 @@ suspend fun <T> safeCall(block: suspend () -> T): T = try {
     throw e
 } catch (e: AppException) {
     throw e
+} catch (e: URLParserException) {
+    throw AppException(AppError.InvalidAddress, e)
 } catch (e: ResponseException) {
     throw AppException(e.response.status.toAppError(), e)
 } catch (e: Exception) {

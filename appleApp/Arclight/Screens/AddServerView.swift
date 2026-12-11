@@ -28,7 +28,7 @@ private struct AddServerForm: View {
                 SecureField("Password", text: binding(\.password) { AddServerActionPasswordChanged(value: $0) })
             }
             if let error = store.state.error {
-                Text(error.message).foregroundStyle(.red)
+                Text(error.userMessage).foregroundStyle(.red)
             }
             Button {
                 store.viewModel.onAction(action: AddServerActionSubmit.shared)

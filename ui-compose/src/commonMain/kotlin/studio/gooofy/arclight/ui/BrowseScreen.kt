@@ -26,7 +26,7 @@ import studio.gooofy.arclight.features.library.presentation.BrowseViewModel
 fun BrowseScreen(viewModel: BrowseViewModel, onOpenItem: (MediaItem) -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     state.error?.let {
-        Text(it.message(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp).clickable { viewModel.onAction(BrowseAction.Retry) })
+        Text(it.userMessage, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp).clickable { viewModel.onAction(BrowseAction.Retry) })
     }
     LazyVerticalGrid(columns = GridCells.Adaptive(120.dp), modifier = Modifier.padding(8.dp)) {
         itemsIndexed(state.items, key = { _, item -> item.id.value }) { index, item ->
