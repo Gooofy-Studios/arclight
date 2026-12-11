@@ -1,0 +1,16 @@
+package studio.gooofy.arclight.android
+
+import android.app.Application
+import org.koin.android.ext.koin.androidContext
+import org.koin.core.context.startKoin
+import studio.gooofy.arclight.umbrella.arclightAndroidModules
+
+class ArclightApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        startKoin {
+            androidContext(this@ArclightApplication)
+            modules(arclightAndroidModules(this@ArclightApplication, BuildConfig.VERSION_NAME))
+        }
+    }
+}
