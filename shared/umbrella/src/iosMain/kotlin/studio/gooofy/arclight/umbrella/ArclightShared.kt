@@ -1,0 +1,34 @@
+package studio.gooofy.arclight.umbrella
+
+import org.koin.core.Koin
+import org.koin.core.context.startKoin
+import org.koin.core.parameter.parametersOf
+import platform.UIKit.UIDevice
+import studio.gooofy.arclight.core.model.ClientInfo
+import studio.gooofy.arclight.core.model.ItemId
+import studio.gooofy.arclight.core.model.SourceId
+import studio.gooofy.arclight.core.player.DeviceCapabilities
+import studio.gooofy.arclight.core.storage.secureSettings
+import studio.gooofy.arclight.features.library.presentation.BrowseViewModel
+import studio.gooofy.arclight.features.library.presentation.HomeViewModel
+import studio.gooofy.arclight.features.playback.presentation.PlayerViewModel
+import studio.gooofy.arclight.features.sources.presentation.AddServerViewModel
+
+object ArclightShared {
+    private lateinit var koin: Koin
+
+    fun start(appVersion: String) {
+        val client = ClientInfo("Arclight", appVersion, UIDevice.currentDevice.name)
+        koin = startKoin { modules(arclightModules(client, ::secureSettings)) }.koin
+    }
+
+    fun addServerViewModel(): AddServerViewModel = koin.get()
+
+    fun homeViewModel(): HomeViewModel = koin.get()
+
+    fun browseViewModel(sourceId: String, parentId: String): BrowseViewModel =
+        koin.get { parametersOf(SourceId(sourceId), ItemId(parentId)) }
+
+    fun playerViewModel(sourceId: String, itemId: String, capabilities: DeviceCapabilities): PlayerViewModel =
+        koin.get { parametersOf(SourceId(sourceId), ItemId(itemId), capabilities) }
+}

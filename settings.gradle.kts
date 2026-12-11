@@ -28,4 +28,5 @@ include(
     ":shared:features:sources",
     ":shared:features:library",
     ":shared:features:playback",
+    ":shared:umbrella",
 )

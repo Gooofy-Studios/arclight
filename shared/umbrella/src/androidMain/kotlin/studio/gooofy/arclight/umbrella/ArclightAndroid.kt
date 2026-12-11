@@ -1,0 +1,10 @@
+package studio.gooofy.arclight.umbrella
+
+import android.content.Context
+import android.os.Build
+import org.koin.core.module.Module
+import studio.gooofy.arclight.core.model.ClientInfo
+import studio.gooofy.arclight.core.storage.secureSettings
+
+fun arclightAndroidModules(context: Context, appVersion: String): List<Module> =
+    arclightModules(ClientInfo("Arclight", appVersion, Build.MODEL)) { secureSettings(context) }
