@@ -13,6 +13,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":shared:umbrella"))
     implementation(project(":ui-compose"))
     implementation(libs.activity.compose)
     implementation(libs.navigation.compose)

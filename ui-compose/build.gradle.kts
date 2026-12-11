@@ -4,7 +4,10 @@ plugins {
 
 kotlin {
     sourceSets.commonMain.dependencies {
-        api(project(":shared:umbrella"))
+        api(project(":shared:core:common"))
+        api(project(":shared:core:model"))
+        api(project(":shared:features:sources"))
+        api(project(":shared:features:library"))
         implementation(compose.runtime)
         implementation(compose.foundation)
         api(compose.material3)
