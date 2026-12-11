@@ -1,1 +1,14 @@
 .idea/
+.gradle/
+.kotlin/
+build/
+local.properties
+*.iml
+.DS_Store
+xcuserdata/
+DerivedData/
+appleApp/ArclightPlayer/Frameworks/
+appleApp/ArclightPlayer/build/
+appleApp/ArclightPlayer/.build/
+appleApp/ArclightPlayer/.swiftpm/
+appleApp/ArclightPlayer/dist/
