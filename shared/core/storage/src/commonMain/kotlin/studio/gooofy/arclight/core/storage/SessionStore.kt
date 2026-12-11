@@ -1,6 +1,5 @@
 package studio.gooofy.arclight.core.storage
 
-import com.russhwolf.settings.Settings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -12,7 +11,7 @@ import studio.gooofy.arclight.core.model.SourceSession
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
-class SessionStore(private val secureSettings: Settings) {
+class SessionStore(private val secureStore: SecureStore) {
     private val serializer = ListSerializer(SourceSession.serializer())
     private val _sessions = MutableStateFlow(load())
 
@@ -20,8 +19,8 @@ class SessionStore(private val secureSettings: Settings) {
 
     @OptIn(ExperimentalUuidApi::class)
     val deviceId: String
-        get() = secureSettings.getStringOrNull(DEVICE_ID_KEY)
-            ?: Uuid.random().toString().also { secureSettings.putString(DEVICE_ID_KEY, it) }
+        get() = secureStore.getString(DEVICE_ID_KEY)
+            ?: Uuid.random().toString().also { secureStore.putString(DEVICE_ID_KEY, it) }
 
     fun session(id: SourceId): SourceSession =
         _sessions.value.first { it.sourceId == id }
@@ -32,11 +31,11 @@ class SessionStore(private val secureSettings: Settings) {
 
     private fun persist(change: (List<SourceSession>) -> List<SourceSession>) {
         _sessions.update(change)
-        secureSettings.putString(SESSIONS_KEY, Json.encodeToString(serializer, _sessions.value))
+        secureStore.putString(SESSIONS_KEY, Json.encodeToString(serializer, _sessions.value))
     }
 
     private fun load(): List<SourceSession> =
-        secureSettings.getStringOrNull(SESSIONS_KEY)?.let { Json.decodeFromString(serializer, it) }.orEmpty()
+        secureStore.getString(SESSIONS_KEY)?.let { Json.decodeFromString(serializer, it) }.orEmpty()
 
     private companion object {
         const val SESSIONS_KEY = "source_sessions"

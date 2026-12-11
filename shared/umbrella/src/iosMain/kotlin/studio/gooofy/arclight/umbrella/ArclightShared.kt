@@ -8,7 +8,7 @@ import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.player.DeviceCapabilities
-import studio.gooofy.arclight.core.storage.secureSettings
+import studio.gooofy.arclight.core.storage.KeychainSecureStore
 import studio.gooofy.arclight.features.library.presentation.BrowseViewModel
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
 import studio.gooofy.arclight.features.playback.presentation.PlayerViewModel
@@ -19,7 +19,7 @@ object ArclightShared {
 
     fun start(appVersion: String) {
         val client = ClientInfo("Arclight", appVersion, UIDevice.currentDevice.name)
-        koin = startKoin { modules(arclightModules(client, ::secureSettings)) }.koin
+        koin = startKoin { modules(arclightModules(client, ::KeychainSecureStore)) }.koin
     }
 
     fun addServerViewModel(): AddServerViewModel = koin.get()
