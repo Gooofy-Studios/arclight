@@ -88,6 +88,10 @@ enum HEVCNalUnits {
         }
         return nalUnits
     }
+
+    static func containsRPU(_ accessUnit: Data, lengthSize: Int) -> Bool {
+        split([UInt8](accessUnit), lengthSize: lengthSize).contains { HEVCNalHeader($0).isRPU }
+    }
 }
 
 struct HEVCNalHeader {

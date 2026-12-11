@@ -25,32 +25,46 @@ enum FormatDescriptions {
         return format
     }
 
-    static func audio(_ stream: AudioStreamInfo) -> CMAudioFormatDescription? {
-        guard let formatID = audioFormatID(stream.codecID) else { return nil }
+    static func passthroughAudio(_ stream: AudioStreamInfo) -> CMAudioFormatDescription? {
+        guard let formatID = passthroughFormatID(stream.codecID) else { return nil }
         var description = AudioStreamBasicDescription(
             mSampleRate: Float64(stream.sampleRate), mFormatID: formatID, mFormatFlags: 0,
-            mBytesPerPacket: 0, mFramesPerPacket: UInt32(stream.frameSize > 0 ? stream.frameSize : 1536),
+            mBytesPerPacket: 0, mFramesPerPacket: 1536,
             mBytesPerFrame: 0, mChannelsPerFrame: UInt32(stream.channels), mBitsPerChannel: 0, mReserved: 0
         )
-        var format: CMAudioFormatDescription?
-        let cookie = formatID == kAudioFormatMPEG4AAC ? stream.extradata : Data()
-        let status = cookie.withUnsafeBytes { bytes in
-            CMAudioFormatDescriptionCreate(
-                allocator: nil, asbd: &description, layoutSize: 0, layout: nil,
-                magicCookieSize: bytes.count, magicCookie: bytes.baseAddress,
-                extensions: nil, formatDescriptionOut: &format
-            )
-        }
-        return status == noErr ? format : nil
+        return audioFormat(&description, layout: nil)
     }
 
-    static func audioFormatID(_ codecID: AVCodecID) -> AudioFormatID? {
+    static func pcm(sampleRate: Int32, channels: Int32, channelMask: UInt64) -> CMAudioFormatDescription? {
+        let bytesPerFrame = UInt32(MemoryLayout<Float>.size) * UInt32(channels)
+        var description = AudioStreamBasicDescription(
+            mSampleRate: Float64(sampleRate), mFormatID: kAudioFormatLinearPCM,
+            mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked,
+            mBytesPerPacket: bytesPerFrame, mFramesPerPacket: 1,
+            mBytesPerFrame: bytesPerFrame, mChannelsPerFrame: UInt32(channels), mBitsPerChannel: 32, mReserved: 0
+        )
+        var layout = AudioChannelLayout()
+        layout.mChannelLayoutTag = kAudioChannelLayoutTag_UseChannelBitmap
+        layout.mChannelBitmap = AudioChannelBitmap(rawValue: UInt32(truncatingIfNeeded: channelMask))
+        return audioFormat(&description, layout: &layout)
+    }
+
+    private static func passthroughFormatID(_ codecID: AVCodecID) -> AudioFormatID? {
         switch codecID {
         case AV_CODEC_ID_EAC3: kAudioFormatEnhancedAC3
         case AV_CODEC_ID_AC3: kAudioFormatAC3
-        case AV_CODEC_ID_AAC: kAudioFormatMPEG4AAC
         default: nil
         }
+    }
+
+    private static func audioFormat(_ description: inout AudioStreamBasicDescription, layout: UnsafePointer<AudioChannelLayout>?) -> CMAudioFormatDescription? {
+        var format: CMAudioFormatDescription?
+        let status = CMAudioFormatDescriptionCreate(
+            allocator: nil, asbd: &description,
+            layoutSize: layout == nil ? 0 : MemoryLayout<AudioChannelLayout>.size, layout: layout,
+            magicCookieSize: 0, magicCookie: nil, extensions: nil, formatDescriptionOut: &format
+        )
+        return status == noErr ? format : nil
     }
 
     private static func colorExtensions(_ stream: VideoStreamInfo) -> [CFString: Any] {

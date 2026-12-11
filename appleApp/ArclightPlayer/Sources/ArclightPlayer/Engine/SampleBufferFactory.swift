@@ -19,6 +19,16 @@ enum SampleBufferFactory {
         return buffer
     }
 
+    static func pcm(_ samples: Data, frames: Int, pts: CMTime, format: CMAudioFormatDescription) -> CMSampleBuffer? {
+        guard let block = blockBuffer(samples) else { return nil }
+        var buffer: CMSampleBuffer?
+        CMAudioSampleBufferCreateReadyWithPacketDescriptions(
+            allocator: nil, dataBuffer: block, formatDescription: format, sampleCount: frames,
+            presentationTimeStamp: pts, packetDescriptions: nil, sampleBufferOut: &buffer
+        )
+        return buffer
+    }
+
     static func audio(_ packet: MediaPacket, format: CMAudioFormatDescription) -> CMSampleBuffer? {
         guard let block = blockBuffer(packet.data) else { return nil }
         var description = AudioStreamPacketDescription(mStartOffset: 0, mVariableFramesInPacket: 0, mDataByteSize: UInt32(packet.data.count))

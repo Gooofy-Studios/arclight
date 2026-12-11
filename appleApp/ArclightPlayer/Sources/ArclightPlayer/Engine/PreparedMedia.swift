@@ -1,0 +1,14 @@
+import CoreMedia
+
+struct PreparedMedia {
+    let demuxer: Demuxer
+    let videoPlan: VideoPlan
+    let audioPlan: AudioPlan?
+
+    init(input: MediaInput, forcedBaseLayerReason: String?, startingAt time: CMTime) throws {
+        demuxer = try Demuxer(input: input)
+        videoPlan = try VideoPlanner.plan(for: demuxer.video, forcedBaseLayerReason: forcedBaseLayerReason)
+        audioPlan = AudioPlan.make(for: demuxer)
+        if time > .zero { demuxer.seek(to: time.seconds) }
+    }
+}

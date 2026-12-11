@@ -15,6 +15,7 @@ struct MediaPacket {
 
 struct VideoStreamInfo {
     let codecID: AVCodecID
+    let profile: String
     let width: Int32
     let height: Int32
     let frameRate: Double
@@ -26,6 +27,7 @@ struct VideoStreamInfo {
     let doviConfig: DolbyVisionConfig?
     let masteringDisplay: AVMasteringDisplayMetadata?
     let contentLight: AVContentLightMetadata?
+    var hasDolbyVisionData = false
 }
 
 struct AudioStreamInfo {
@@ -89,9 +91,19 @@ final class Demuxer {
         duration = Double(context.pointee.duration) / Double(AV_TIME_BASE)
         video = Demuxer.videoInfo(context.pointee.streams[Int(videoIndex)]!)
         audio = audioIndex >= 0 ? Demuxer.audioInfo(context.pointee.streams[Int(audioIndex)]!) : nil
-        if HEVCConfigurationRecord.isValid(video.extradata), !HEVCConfigurationRecord.hasParameterSets(video.extradata) {
-            video.extradata = inBandParameterSets(video.extradata)
+        if video.codecID == AV_CODEC_ID_HEVC, HEVCConfigurationRecord.isValid(video.extradata) {
+            inspectFirstKeyframe()
         }
+    }
+
+    var audioParameters: UnsafePointer<AVCodecParameters>? {
+        guard let context, audioIndex >= 0 else { return nil }
+        return UnsafePointer(context.pointee.streams[Int(audioIndex)]!.pointee.codecpar)
+    }
+
+    var network: NetworkStats? {
+        guard let source = customIO?.source as? HTTPByteSource, let downloadRate = source.averageBitsPerSecond, duration > 0 else { return nil }
+        return NetworkStats(downloadBitsPerSecond: downloadRate, fileBitsPerSecond: Double(source.size) * 8 / duration)
     }
 
     deinit {
@@ -146,14 +158,21 @@ final class Demuxer {
         av_seek_frame(context, videoIndex, timestamp, AVSEEK_FLAG_BACKWARD)
     }
 
-    private func inBandParameterSets(_ hvcC: Data) -> Data {
+    private func inspectFirstKeyframe() {
+        let needsParameterSets = !HEVCConfigurationRecord.hasParameterSets(video.extradata)
+        guard needsParameterSets || video.doviConfig != nil, let keyframe = firstVideoKeyframe() else { return }
+        if needsParameterSets {
+            video.extradata = HEVCConfigurationRecord.withParameterSets(video.extradata, from: keyframe)
+        }
+        video.hasDolbyVisionData = HEVCNalUnits.containsRPU(keyframe, lengthSize: HEVCConfigurationRecord.nalLengthSize(video.extradata))
+    }
+
+    private func firstVideoKeyframe() -> Data? {
         defer { seek(to: 0) }
         while let packet = readPacket() {
-            if packet.kind == .video, packet.isKeyframe {
-                return HEVCConfigurationRecord.withParameterSets(hvcC, from: packet.data)
-            }
+            if packet.kind == .video, packet.isKeyframe { return packet.data }
         }
-        return hvcC
+        return nil
     }
 
     private static func discardUnusedStreams(_ context: UnsafeMutablePointer<AVFormatContext>, keeping indices: [Int32]) {
@@ -167,6 +186,7 @@ final class Demuxer {
         let frameRate = stream.pointee.avg_frame_rate
         return VideoStreamInfo(
             codecID: params.codec_id,
+            profile: profileName(params),
             width: params.width,
             height: params.height,
             frameRate: frameRate.den == 0 ? 0 : Double(frameRate.num) / Double(frameRate.den),
@@ -179,6 +199,16 @@ final class Demuxer {
             masteringDisplay: sideData(params, AV_PKT_DATA_MASTERING_DISPLAY_METADATA, as: AVMasteringDisplayMetadata.self),
             contentLight: sideData(params, AV_PKT_DATA_CONTENT_LIGHT_LEVEL, as: AVContentLightMetadata.self)
         )
+    }
+
+    private static func profileName(_ params: AVCodecParameters) -> String {
+        let idc = params.profile != AV_PROFILE_UNKNOWN ? params.profile : avcProfileIDC(params)
+        return avcodec_profile_name(params.codec_id, idc).map { String(cString: $0) } ?? "profile \(idc)"
+    }
+
+    private static func avcProfileIDC(_ params: AVCodecParameters) -> Int32 {
+        guard params.codec_id == AV_CODEC_ID_H264, params.extradata_size > 1, params.extradata[0] == 1 else { return AV_PROFILE_UNKNOWN }
+        return Int32(params.extradata[1])
     }
 
     private static func audioInfo(_ stream: UnsafeMutablePointer<AVStream>) -> AudioStreamInfo {

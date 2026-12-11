@@ -2,33 +2,37 @@ import CFFmpeg
 import AVFoundation
 
 final class FeedLoop {
+    private static let packetsPerTurn = 24
+
     private let queue = DispatchQueue(label: "dvspike.feed")
     private let demuxer: Demuxer
     private let videoPlan: VideoPlan
-    private let audioFormat: CMAudioFormatDescription?
+    private let audioPlan: AudioPlan?
     private let videoRenderer: AVSampleBufferVideoRenderer
     private let audioRenderer: AVSampleBufferAudioRenderer
 
     private var pendingVideo: [MediaPacket] = []
     private var pendingAudio: [MediaPacket] = []
     private var hideBefore = CMTime.zero
+    private let statsLock = NSLock()
+    private var latestConverterStats: ProfileSevenConverter.Stats?
 
-    init(demuxer: Demuxer, videoPlan: VideoPlan, audioFormat: CMAudioFormatDescription?,
+    init(demuxer: Demuxer, videoPlan: VideoPlan, audioPlan: AudioPlan?,
          videoRenderer: AVSampleBufferVideoRenderer, audioRenderer: AVSampleBufferAudioRenderer) {
         self.demuxer = demuxer
         self.videoPlan = videoPlan
-        self.audioFormat = audioFormat
+        self.audioPlan = audioPlan
         self.videoRenderer = videoRenderer
         self.audioRenderer = audioRenderer
     }
 
     var converterStats: ProfileSevenConverter.Stats? {
-        queue.sync { videoPlan.converter?.stats }
+        statsLock.withLock { latestConverterStats }
     }
 
     func start() {
         videoRenderer.requestMediaDataWhenReady(on: queue) { [weak self] in self?.feedVideo() }
-        guard audioFormat != nil else { return }
+        guard audioPlan != nil else { return }
         audioRenderer.requestMediaDataWhenReady(on: queue) { [weak self] in self?.feedAudio() }
     }
 
@@ -44,6 +48,7 @@ final class FeedLoop {
             audioRenderer.flush()
             pendingVideo.removeAll()
             pendingAudio.removeAll()
+            if case .decode(let decoder) = audioPlan { decoder.flush() }
             demuxer.seek(to: time.seconds)
             hideBefore = time
             start()
@@ -52,12 +57,13 @@ final class FeedLoop {
     }
 
     private func feedVideo() {
-        while videoRenderer.isReadyForMoreMediaData {
+        for _ in 0..<Self.packetsPerTurn where videoRenderer.isReadyForMoreMediaData {
             guard let packet = nextPacket(.video) else {
                 videoRenderer.stopRequestingMediaData()
                 return
             }
             let data = videoPlan.converter?.convert(packet.data) ?? packet.data
+            publishConverterStats()
             let hidden = packet.pts.isValid && packet.pts < hideBefore
             if let buffer = SampleBufferFactory.video(data, packet: packet, format: videoPlan.formatDescription, hidden: hidden) {
                 videoRenderer.enqueue(buffer)
@@ -65,18 +71,28 @@ final class FeedLoop {
         }
     }
 
+    private func publishConverterStats() {
+        guard let stats = videoPlan.converter?.stats else { return }
+        statsLock.withLock { latestConverterStats = stats }
+    }
+
     private func feedAudio() {
-        guard let audioFormat else { return }
-        while audioRenderer.isReadyForMoreMediaData {
+        guard let audioPlan else { return }
+        for _ in 0..<Self.packetsPerTurn where audioRenderer.isReadyForMoreMediaData {
             guard let packet = nextPacket(.audio) else {
                 audioRenderer.stopRequestingMediaData()
                 return
             }
             let end = packet.duration.isValid ? packet.pts + packet.duration : packet.pts
             guard end >= hideBefore else { continue }
-            if let buffer = SampleBufferFactory.audio(packet, format: audioFormat) {
-                audioRenderer.enqueue(buffer)
-            }
+            audioBuffers(packet, plan: audioPlan).forEach(audioRenderer.enqueue)
+        }
+    }
+
+    private func audioBuffers(_ packet: MediaPacket, plan: AudioPlan) -> [CMSampleBuffer] {
+        switch plan {
+        case .passthrough(let format): SampleBufferFactory.audio(packet, format: format).map { [$0] } ?? []
+        case .decode(let decoder): decoder.decode(packet)
         }
     }
 
@@ -99,7 +115,9 @@ final class FeedLoop {
     private func appendPending(_ packet: MediaPacket) {
         switch packet.kind {
         case .video: pendingVideo.append(packet)
-        case .audio: if audioFormat != nil { pendingAudio.append(packet) }
+        case .audio: if audioPlan != nil { pendingAudio.append(packet) }
         }
     }
 }
+
+

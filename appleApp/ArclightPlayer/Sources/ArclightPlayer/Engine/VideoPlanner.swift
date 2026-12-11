@@ -8,6 +8,7 @@ struct VideoPlan {
         case profileSevenToEightOne
         case baseLayer(reason: String)
         case plainHEVC
+        case plainH264
     }
 
     let path: Path
@@ -19,12 +20,14 @@ struct VideoPlan {
 enum VideoPlanError: LocalizedError {
     case unsupportedCodec(String)
     case missingHvcC
+    case missingAvcC
     case formatDescription(OSStatus)
 
     var errorDescription: String? {
         switch self {
-        case .unsupportedCodec(let name): "Spike only handles HEVC, got \(name)"
+        case .unsupportedCodec(let name): "Only HEVC and H.264 are supported, got \(name)"
         case .missingHvcC: "No hvcC in extradata (Annex B input is out of scope)"
+        case .missingAvcC: "No avcC in extradata (Annex B input is out of scope)"
         case .formatDescription(let status): "CMVideoFormatDescriptionCreate failed (\(status))"
         }
     }
@@ -36,6 +39,7 @@ enum VideoPlanner {
     }
 
     static func plan(for stream: VideoStreamInfo, forcedBaseLayerReason: String?) throws -> VideoPlan {
+        if stream.codecID == AV_CODEC_ID_H264 { return try h264Plan(stream) }
         guard stream.codecID == AV_CODEC_ID_HEVC else {
             throw VideoPlanError.unsupportedCodec(String(cString: avcodec_get_name(stream.codecID)))
         }
@@ -45,7 +49,7 @@ enum VideoPlanner {
         }
 
         let isProfileSeven = source.profile == 7
-        if let reason = forcedBaseLayerReason ?? missingDecoderReason {
+        if let reason = forcedBaseLayerReason ?? missingDecoderReason ?? missingDataReason(stream) {
             return try basePlan(stream, path: .baseLayer(reason: reason), dropsEnhancementLayer: isProfileSeven)
         }
 
@@ -56,8 +60,22 @@ enum VideoPlanner {
         return plan
     }
 
+    private static func h264Plan(_ stream: VideoStreamInfo) throws -> VideoPlan {
+        guard stream.extradata.first == 1 else { throw VideoPlanError.missingAvcC }
+        return VideoPlan(
+            path: .plainH264,
+            formatDescription: try FormatDescriptions.video(stream, codecType: kCMVideoCodecType_H264, atoms: ["avcC": stream.extradata]),
+            converter: nil,
+            dolbyVisionOut: nil
+        )
+    }
+
     private static var missingDecoderReason: String? {
         deviceDecodesDolbyVision ? nil : "no DV hardware decoder"
+    }
+
+    private static func missingDataReason(_ stream: VideoStreamInfo) -> String? {
+        stream.hasDolbyVisionData ? nil : "file is labeled DV but has no DV data"
     }
 
     private static func dolbyVisionPlan(_ stream: VideoStreamInfo, source: DolbyVisionConfig, convertsProfileSeven: Bool) throws -> VideoPlan {

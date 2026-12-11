@@ -4,6 +4,8 @@ import UIKit
 
 @MainActor
 public final class PlayerEngine: ObservableObject {
+    private static let undecodableFrameThreshold = 48
+
     public let displayLayer = AVSampleBufferDisplayLayer()
 
     @Published public private(set) var diagnostics = PlaybackDiagnostics()
@@ -15,9 +17,12 @@ public final class PlayerEngine: ObservableObject {
     private let audioRenderer = AVSampleBufferAudioRenderer()
     private let synchronizer = AVSampleBufferRenderSynchronizer()
     private var feedLoop: FeedLoop?
+    private var media: PreparedMedia?
+    private var loadGeneration = 0
     private var timer: Timer?
     private var input: MediaInput?
     private var isBaseLayer = false
+    private var frameCountBaseline: (total: Int, corrupted: Int)?
 
     public init() {
         displayLayer.videoGravity = .resizeAspect
@@ -49,35 +54,48 @@ public final class PlayerEngine: ObservableObject {
 
     public func close() {
         timer?.invalidate()
-        feedLoop?.stop()
-        feedLoop = nil
+        loadGeneration += 1
+        stopFeeding()
         synchronizer.rate = 0
-        displayLayer.sampleBufferRenderer.flush(removingDisplayedImage: true, completionHandler: nil)
-        audioRenderer.flush()
     }
 
     private func load(_ input: MediaInput, forcedBaseLayerReason: String?, at time: CMTime) {
-        feedLoop?.stop()
-        displayLayer.sampleBufferRenderer.flush(removingDisplayedImage: true, completionHandler: nil)
-        audioRenderer.flush()
-        do {
-            let demuxer = try Demuxer(input: input)
-            let plan = try VideoPlanner.plan(for: demuxer.video, forcedBaseLayerReason: forcedBaseLayerReason)
-            let audioFormat = demuxer.audio.flatMap(FormatDescriptions.audio)
-            if case .baseLayer = plan.path { isBaseLayer = true } else { isBaseLayer = false }
-            diagnostics = PlaybackDiagnostics(fileName: input.displayName, demuxer: demuxer, plan: plan, audioFormat: audioFormat)
-            duration = demuxer.duration
+        stopFeeding()
+        captureFrameCountBaseline()
+        loadGeneration += 1
+        let generation = loadGeneration
+        Task.detached(priority: .userInitiated) {
+            let result = Result { try PreparedMedia(input: input, forcedBaseLayerReason: forcedBaseLayerReason, startingAt: time) }
+            await self.start(result, fileName: input.displayName, generation: generation, at: time)
+        }
+    }
 
-            let loop = FeedLoop(demuxer: demuxer, videoPlan: plan, audioFormat: audioFormat,
+    private func start(_ result: Result<PreparedMedia, Error>, fileName: String, generation: Int, at time: CMTime) {
+        guard generation == loadGeneration else { return }
+        do {
+            let media = try result.get()
+            self.media = media
+            if case .baseLayer = media.videoPlan.path { isBaseLayer = true } else { isBaseLayer = false }
+            diagnostics = PlaybackDiagnostics(fileName: fileName, media: media)
+            duration = media.demuxer.duration
+
+            let loop = FeedLoop(demuxer: media.demuxer, videoPlan: media.videoPlan, audioPlan: media.audioPlan,
                                 videoRenderer: displayLayer.sampleBufferRenderer, audioRenderer: audioRenderer)
             feedLoop = loop
-            if time > .zero { demuxer.seek(to: time.seconds) }
             loop.start()
             isPlaying = true
             synchronizer.setRate(1, time: time)
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    private func stopFeeding() {
+        feedLoop?.stop()
+        feedLoop = nil
+        media = nil
+        displayLayer.sampleBufferRenderer.flush(removingDisplayedImage: true, completionHandler: nil)
+        audioRenderer.flush()
     }
 
     private func startTimer() {
@@ -91,7 +109,7 @@ public final class PlayerEngine: ObservableObject {
         currentTime = synchronizer.currentTime().seconds
         diagnostics.updateLive(
             converterStats: feedLoop?.converterStats, videoRenderer: displayLayer.sampleBufferRenderer,
-            audioRenderer: audioRenderer, screen: UIScreen.main
+            audioRenderer: audioRenderer, network: media?.demuxer.network, screen: UIScreen.main
         )
         fallBackToBaseLayerIfVideoFailed()
         loadFrameCounters()
@@ -108,12 +126,53 @@ public final class PlayerEngine: ObservableObject {
     @available(iOS 18.0, *)
     private func showFrameCounters(_ metrics: AVVideoPerformanceMetrics) {
         diagnostics.frameCounters = "total \(metrics.totalNumberOfFrames), dropped \(metrics.numberOfDroppedFrames), corrupted \(metrics.numberOfCorruptedFrames), delay \(String(format: "%.3f", metrics.totalAccumulatedFrameDelay)) s"
+        if isUndecodable(metrics) { handleUndecodableVideo() }
+    }
+
+    private func captureFrameCountBaseline() {
+        frameCountBaseline = nil
+        guard #available(iOS 18.0, *) else { return }
+        displayLayer.sampleBufferRenderer.loadVideoPerformanceMetrics { [weak self] metrics in
+            let baseline = (total: metrics?.totalNumberOfFrames ?? 0, corrupted: metrics?.numberOfCorruptedFrames ?? 0)
+            DispatchQueue.main.async { self?.frameCountBaseline = baseline }
+        }
+    }
+
+    @available(iOS 18.0, *)
+    private func isUndecodable(_ metrics: AVVideoPerformanceMetrics) -> Bool {
+        guard feedLoop != nil, let baseline = frameCountBaseline else { return false }
+        let total = metrics.totalNumberOfFrames - baseline.total
+        let corrupted = metrics.numberOfCorruptedFrames - baseline.corrupted
+        return corrupted >= Self.undecodableFrameThreshold && corrupted * 10 >= total * 9
+    }
+
+    private func handleUndecodableVideo() {
+        if canFallBackToBaseLayer {
+            fallBackToBaseLayer(reason: "Dolby Vision frames failed to decode")
+        } else {
+            stop(with: "This file's video can't be decoded")
+        }
     }
 
     private func fallBackToBaseLayerIfVideoFailed() {
-        guard displayLayer.sampleBufferRenderer.status == .failed, !isBaseLayer, let input else { return }
-        let reason = displayLayer.sampleBufferRenderer.error?.localizedDescription ?? "unknown"
-        load(input, forcedBaseLayerReason: "DV renderer failed: \(reason)", at: synchronizer.currentTime())
+        guard displayLayer.sampleBufferRenderer.status == .failed, canFallBackToBaseLayer else { return }
+        fallBackToBaseLayer(reason: "DV renderer failed: \(displayLayer.sampleBufferRenderer.error?.localizedDescription ?? "unknown")")
+    }
+
+    private var canFallBackToBaseLayer: Bool {
+        !isBaseLayer && media?.videoPlan.dolbyVisionOut != nil
+    }
+
+    private func fallBackToBaseLayer(reason: String) {
+        guard let input else { return }
+        load(input, forcedBaseLayerReason: reason, at: synchronizer.currentTime())
+    }
+
+    private func stop(with message: String) {
+        stopFeeding()
+        synchronizer.rate = 0
+        isPlaying = false
+        errorMessage = message
     }
 
     private func configureAudioSession() {

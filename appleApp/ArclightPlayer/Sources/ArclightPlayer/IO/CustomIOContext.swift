@@ -4,7 +4,7 @@ import Foundation
 final class CustomIOContext {
     let context: UnsafeMutablePointer<AVIOContext>
 
-    private let source: ByteSource
+    let source: ByteSource
     private var position: Int64 = 0
     private static let bufferSize: Int32 = 1 << 18
 

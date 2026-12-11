@@ -12,6 +12,8 @@ final class HTTPByteSource: ByteSource {
     private var blocks: [Int64: Data] = [:]
     private var inFlight: Set<Int64> = []
     private var failure: Error?
+    private var bytesReceived: Int64 = 0
+    private var firstRequestAt: Date?
 
     init(url: URL, headers: [String: String]) throws {
         self.url = url
@@ -25,6 +27,13 @@ final class HTTPByteSource: ByteSource {
 
     deinit {
         session.invalidateAndCancel()
+    }
+
+    var averageBitsPerSecond: Double? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let firstRequestAt, bytesReceived > 0 else { return nil }
+        return Double(bytesReceived) * 8 / max(Date().timeIntervalSince(firstRequestAt), 0.001)
     }
 
     func read(into buffer: UnsafeMutablePointer<UInt8>, at offset: Int64, count: Int) throws -> Int {
@@ -60,6 +69,7 @@ final class HTTPByteSource: ByteSource {
 
     private func startFetch(_ index: Int64) {
         inFlight.insert(index)
+        if firstRequestAt == nil { firstRequestAt = Date() }
         let start = index * blockSize
         let end = min(start + blockSize, size) - 1
         session.dataTask(with: request(range: start...end)) { [weak self] data, response, error in
@@ -78,6 +88,7 @@ final class HTTPByteSource: ByteSource {
             failure = ByteSourceError.http(status: status)
         } else if let data {
             blocks[index] = data
+            bytesReceived += Int64(data.count)
         }
     }
 

@@ -41,7 +41,7 @@ private struct EngineView: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             PlayerVideoView(engine: engine).ignoresSafeArea()
-            if showsDiagnostics {
+            if showsDiagnostics || engine.errorMessage != nil {
                 DiagnosticsOverlay(diagnostics: engine.diagnostics, error: engine.errorMessage).padding()
             }
         }
