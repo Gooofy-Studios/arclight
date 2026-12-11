@@ -25,4 +25,6 @@ include(
     ":shared:core:player",
     ":shared:sources:embycommon",
     ":shared:sources:emby",
+    ":shared:features:sources",
+    ":shared:features:library",
 )
