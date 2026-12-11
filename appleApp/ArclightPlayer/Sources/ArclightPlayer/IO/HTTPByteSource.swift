@@ -1,0 +1,119 @@
+import Foundation
+
+final class HTTPByteSource: ByteSource {
+    let size: Int64
+
+    private let url: URL
+    private let headers: [String: String]
+    private let session: URLSession
+    private let blockSize: Int64 = 8 << 20
+    private let readAheadBlocks = 3
+    private let lock = NSCondition()
+    private var blocks: [Int64: Data] = [:]
+    private var inFlight: Set<Int64> = []
+    private var failure: Error?
+
+    init(url: URL, headers: [String: String]) throws {
+        self.url = url
+        self.headers = headers
+        let configuration = URLSessionConfiguration.default
+        configuration.timeoutIntervalForRequest = 30
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        session = URLSession(configuration: configuration)
+        size = try Self.contentLength(of: url, headers: headers, session: session)
+    }
+
+    deinit {
+        session.invalidateAndCancel()
+    }
+
+    func read(into buffer: UnsafeMutablePointer<UInt8>, at offset: Int64, count: Int) throws -> Int {
+        guard offset < size else { return 0 }
+        let index = offset / blockSize
+        let block = try waitForBlock(index)
+        prefetch(after: index)
+        let start = Int(offset - index * blockSize)
+        let length = min(count, block.count - start)
+        block.copyBytes(to: buffer, from: start..<start + length)
+        return length
+    }
+
+    private func waitForBlock(_ index: Int64) throws -> Data {
+        lock.lock()
+        defer { lock.unlock() }
+        if blocks[index] == nil, !inFlight.contains(index) { startFetch(index) }
+        while blocks[index] == nil {
+            if let failure { self.failure = nil; throw failure }
+            lock.wait()
+        }
+        evictBlocks(keepingFrom: index)
+        return blocks[index]!
+    }
+
+    private func prefetch(after index: Int64) {
+        lock.lock()
+        defer { lock.unlock() }
+        for next in index + 1...index + Int64(readAheadBlocks) where next * blockSize < size {
+            if blocks[next] == nil, !inFlight.contains(next) { startFetch(next) }
+        }
+    }
+
+    private func startFetch(_ index: Int64) {
+        inFlight.insert(index)
+        let start = index * blockSize
+        let end = min(start + blockSize, size) - 1
+        session.dataTask(with: request(range: start...end)) { [weak self] data, response, error in
+            self?.finishFetch(index, data: data, response: response, error: error)
+        }.resume()
+    }
+
+    private func finishFetch(_ index: Int64, data: Data?, response: URLResponse?, error: Error?) {
+        lock.lock()
+        defer { lock.unlock(); lock.broadcast() }
+        inFlight.remove(index)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if let error {
+            failure = ByteSourceError.transport(error)
+        } else if status != 206 && status != 200 {
+            failure = ByteSourceError.http(status: status)
+        } else if let data {
+            blocks[index] = data
+        }
+    }
+
+    private func evictBlocks(keepingFrom index: Int64) {
+        blocks = blocks.filter { $0.key >= index - 1 && $0.key <= index + Int64(readAheadBlocks) }
+    }
+
+    private func request(range: ClosedRange<Int64>) -> URLRequest {
+        Self.request(url, headers: headers, range: range)
+    }
+
+    private static func contentLength(of url: URL, headers: [String: String], session: URLSession) throws -> Int64 {
+        var result: Result<Int64, Error> = .failure(ByteSourceError.missingLength)
+        let done = DispatchSemaphore(value: 0)
+        session.dataTask(with: request(url, headers: headers, range: 0...0)) { _, response, error in
+            defer { done.signal() }
+            if let error { result = .failure(ByteSourceError.transport(error)); return }
+            guard let http = response as? HTTPURLResponse else { return }
+            guard http.statusCode == 206 || http.statusCode == 200 else { result = .failure(ByteSourceError.http(status: http.statusCode)); return }
+            if let length = totalLength(http) { result = .success(length) }
+        }.resume()
+        done.wait()
+        return try result.get()
+    }
+
+    private static func totalLength(_ response: HTTPURLResponse) -> Int64? {
+        if let range = response.value(forHTTPHeaderField: "Content-Range"), let total = range.split(separator: "/").last {
+            return Int64(total)
+        }
+        return response.expectedContentLength > 0 ? response.expectedContentLength : nil
+    }
+
+    private static func request(_ url: URL, headers: [String: String], range: ClosedRange<Int64>) -> URLRequest {
+        var request = URLRequest(url: url)
+        headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
+        request.setValue("bytes=\(range.lowerBound)-\(range.upperBound)", forHTTPHeaderField: "Range")
+        return request
+    }
+}
