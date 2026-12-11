@@ -7,6 +7,7 @@ import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.model.SourceConnectors
 import studio.gooofy.arclight.core.network.createHttpClient
 import studio.gooofy.arclight.core.storage.SessionStore
+import studio.gooofy.arclight.core.storage.SourceAccess
 import studio.gooofy.arclight.features.library.libraryFeatureModule
 import studio.gooofy.arclight.features.playback.playbackFeatureModule
 import studio.gooofy.arclight.features.sources.sourcesFeatureModule
@@ -24,4 +25,5 @@ private fun coreModule(client: ClientInfo, secureSettings: () -> Settings) = mod
     single { createHttpClient() }
     single { SessionStore(secureSettings()) }
     single { SourceConnectors(listOf(EmbyConnector(get(), get()))) }
+    single { SourceAccess(get(), get()) }
 }
