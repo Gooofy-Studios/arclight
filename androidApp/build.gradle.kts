@@ -6,7 +6,7 @@ plugins {
 android {
     namespace = "studio.gooofy.arclight.android"
     defaultConfig {
-        applicationId = "studio.gooofy.arclight"
+        applicationId = "com.gooofystudios.arclight"
         versionCode = 1
         versionName = "0.1.0"
     }

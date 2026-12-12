@@ -5,7 +5,7 @@ import com.russhwolf.settings.KeychainSettings
 
 @OptIn(ExperimentalSettingsImplementation::class)
 class KeychainSecureStore : SecureStore {
-    private val keychain = KeychainSettings(service = "studio.gooofy.arclight")
+    private val keychain = KeychainSettings(service = "com.gooofystudios.arclight")
 
     override fun getString(key: String): String? = keychain.getStringOrNull(key)
 
