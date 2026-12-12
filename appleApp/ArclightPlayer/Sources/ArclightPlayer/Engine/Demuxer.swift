@@ -60,15 +60,15 @@ final class Demuxer {
     let containerName: String
     let duration: Double
     private(set) var video: VideoStreamInfo
-    let audio: AudioStreamInfo?
+    private(set) var audio: AudioStreamInfo?
 
     private var context: UnsafeMutablePointer<AVFormatContext>?
     private let videoIndex: Int32
-    private let audioIndex: Int32
+    private var audioIndex: Int32
     private let packet = av_packet_alloc()
     private let customIO: CustomIOContext?
 
-    init(input: MediaInput) throws {
+    init(input: MediaInput, audioStreamIndex: Int?) throws {
         customIO = try Self.customIO(for: input)
         var context = avformat_alloc_context()
         if let customIO {
@@ -84,7 +84,8 @@ final class Demuxer {
 
         videoIndex = av_find_best_stream(context, AVMEDIA_TYPE_VIDEO, -1, -1, nil, 0)
         guard videoIndex >= 0 else { throw DemuxerError.noVideo }
-        audioIndex = av_find_best_stream(context, AVMEDIA_TYPE_AUDIO, -1, videoIndex, nil, 0)
+        audioIndex = Demuxer.audioStream(audioStreamIndex, in: context)
+            ?? av_find_best_stream(context, AVMEDIA_TYPE_AUDIO, -1, videoIndex, nil, 0)
 
         Demuxer.discardUnusedStreams(context, keeping: [videoIndex, audioIndex])
         containerName = String(cString: context.pointee.iformat.pointee.name)
@@ -156,6 +157,24 @@ final class Demuxer {
         let timeBase = context.pointee.streams[Int(videoIndex)]!.pointee.time_base
         let timestamp = Int64(seconds * Double(timeBase.den) / Double(timeBase.num))
         av_seek_frame(context, videoIndex, timestamp, AVSEEK_FLAG_BACKWARD)
+    }
+
+    var audioStreamIndex: Int? {
+        audioIndex >= 0 ? Int(audioIndex) : nil
+    }
+
+    func selectAudio(streamIndex: Int) {
+        guard let context, let index = Demuxer.audioStream(streamIndex, in: context), index != audioIndex else { return }
+        if audioIndex >= 0 { context.pointee.streams[Int(audioIndex)]!.pointee.discard = AVDISCARD_ALL }
+        context.pointee.streams[Int(index)]!.pointee.discard = AVDISCARD_DEFAULT
+        audioIndex = index
+        audio = Demuxer.audioInfo(context.pointee.streams[Int(index)]!)
+    }
+
+    private static func audioStream(_ index: Int?, in context: UnsafeMutablePointer<AVFormatContext>) -> Int32? {
+        guard let index, index >= 0, index < Int(context.pointee.nb_streams),
+              context.pointee.streams[index]!.pointee.codecpar.pointee.codec_type == AVMEDIA_TYPE_AUDIO else { return nil }
+        return Int32(index)
     }
 
     private func inspectFirstKeyframe() {

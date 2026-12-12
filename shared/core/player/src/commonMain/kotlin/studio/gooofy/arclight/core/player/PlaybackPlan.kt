@@ -16,6 +16,12 @@ sealed interface PlanReason {
     data class DolbyVisionConverted(val fromProfile: Int) : PlanReason
 }
 
+data class AudioTrack(
+    val streamIndex: Int,
+    val label: String,
+    val isPlayable: Boolean,
+)
+
 data class PlaybackPlan(
     val item: MediaItem,
     val version: MediaVersion,
@@ -23,5 +29,7 @@ data class PlaybackPlan(
     val videoPath: VideoPath,
     val endpoint: StreamEndpoint?,
     val startSeconds: Double,
+    val audioTracks: List<AudioTrack>,
+    val audioStreamIndex: Int?,
     val reasons: List<PlanReason>,
 )

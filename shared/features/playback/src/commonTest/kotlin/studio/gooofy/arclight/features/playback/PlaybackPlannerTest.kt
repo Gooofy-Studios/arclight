@@ -68,6 +68,23 @@ class PlaybackPlannerTest {
         assertEquals(listOf<PlanReason>(PlanReason.AudioCodecUnsupported("truehd")), plan.reasons)
     }
 
+    @Test
+    fun defaultAudioSkipsUnplayableDefaultTrack() {
+        val version = MediaVersion(
+            id = VersionId("v"), name = null, container = "mkv", sizeBytes = null, bitrate = null,
+            streams = listOf(
+                stream(0, StreamType.Video, "hevc", null),
+                stream(1, StreamType.Audio, "truehd", null, isDefault = true),
+                stream(2, StreamType.Audio, "eac3", null, isDefault = false),
+            ),
+        )
+
+        val plan = planner.plan(item, version, StreamEndpoint("http://server/stream.mkv", emptyMap()), apple)
+
+        assertEquals(2, plan.audioStreamIndex)
+        assertEquals(listOf(false, true), plan.audioTracks.map { it.isPlayable })
+    }
+
     private fun plan(dv: DvProfile? = null, audioCodec: String = "eac3", capabilities: DeviceCapabilities = apple) =
         planner.plan(item, version(dv, audioCodec), StreamEndpoint("http://server/stream.mkv", emptyMap()), capabilities)
 
@@ -81,8 +98,8 @@ class PlaybackPlannerTest {
         streams = listOf(stream(0, StreamType.Video, "hevc", dv), stream(1, StreamType.Audio, audioCodec, null)),
     )
 
-    private fun stream(index: Int, type: StreamType, codec: String, dv: DvProfile?) = MediaStream(
+    private fun stream(index: Int, type: StreamType, codec: String, dv: DvProfile?, isDefault: Boolean = true) = MediaStream(
         index = index, type = type, codec = codec, language = null, title = null, width = null, height = null,
-        dvProfile = dv, hdrFormat = null, channels = null, isAtmos = false, isDefault = true, isForced = false,
+        dvProfile = dv, hdrFormat = null, channels = null, isAtmos = false, isDefault = isDefault, isForced = false,
     )
 }

@@ -29,7 +29,13 @@ private struct PlanView: View {
 
     var body: some View {
         if plan.method == .directPlay, let endpoint = plan.endpoint, let url = URL(string: endpoint.url) {
-            EngineView(input: .http(url, headers: endpoint.headers), startAt: plan.startSeconds, onProgress: onProgress)
+            EngineView(
+                input: .http(url, headers: endpoint.headers),
+                startAt: plan.startSeconds,
+                audioTracks: plan.audioTracks,
+                audioStreamIndex: plan.audioStreamIndex?.intValue,
+                onProgress: onProgress
+            )
         } else {
             Text("Can't play this file yet: \(plan.reasons.map { "\($0)" }.joined(separator: ", "))")
         }
@@ -39,6 +45,8 @@ private struct PlanView: View {
 private struct EngineView: View {
     let input: MediaInput
     let startAt: Double
+    let audioTracks: [AudioTrack]
+    let audioStreamIndex: Int?
     let onProgress: (Double, Bool) -> Void
     private static let controlsTimeout = Duration.seconds(3)
 
@@ -64,12 +72,15 @@ private struct EngineView: View {
         .toolbar(showsControls ? .visible : .hidden, for: .navigationBar)
         .statusBarHidden(!showsControls)
         .toolbar {
+            if audioTracks.count > 1 {
+                AudioTrackMenu(tracks: audioTracks, selectedIndex: engine.audioStreamIndex, onSelect: engine.selectAudioTrack)
+            }
             Button { showsDiagnostics.toggle() } label: { Image(systemName: "info.circle") }
         }
         .task(id: lastInteraction) { await hideControlsWhenIdle() }
         .onChange(of: engine.currentTime) { reportProgress() }
         .onChange(of: engine.isPlaying) { reportProgress() }
-        .onAppear { engine.open(input, startAt: startAt) }
+        .onAppear { engine.open(input, startAt: startAt, audioStreamIndex: audioStreamIndex) }
         .onDisappear { engine.close() }
     }
 

@@ -15,6 +15,7 @@ public final class PlayerEngine: ObservableObject {
     @Published public private(set) var duration: Double = 0
     @Published public private(set) var isPlaying = false
     @Published public private(set) var isLoading = false
+    @Published public private(set) var audioStreamIndex: Int?
     @Published public private(set) var errorMessage: String?
 
     private let audioRenderer = AVSampleBufferAudioRenderer()
@@ -37,8 +38,9 @@ public final class PlayerEngine: ObservableObject {
         observeTime()
     }
 
-    public func open(_ input: MediaInput, startAt seconds: Double = 0, forceBaseLayer: Bool = false) {
+    public func open(_ input: MediaInput, startAt seconds: Double = 0, audioStreamIndex: Int? = nil, forceBaseLayer: Bool = false) {
         self.input = input
+        self.audioStreamIndex = audioStreamIndex
         load(input, forcedBaseLayerReason: forceBaseLayer ? "forced in settings" : nil, at: CMTime(seconds: seconds, preferredTimescale: 90_000))
         startTimer()
     }
@@ -57,6 +59,13 @@ public final class PlayerEngine: ObservableObject {
         feedLoop.seek(to: target) { [weak self] in self?.startClock(at: target) }
     }
 
+    public func selectAudioTrack(_ streamIndex: Int) {
+        guard let feedLoop, streamIndex != audioStreamIndex else { return }
+        let time = synchronizer.currentTime()
+        synchronizer.setRate(0, time: time)
+        feedLoop.switchAudio(to: streamIndex, at: time) { [weak self] in self?.audioSwitched(at: time) }
+    }
+
     public func close() {
         timer?.invalidate()
         clockStart?.cancel()
@@ -71,8 +80,11 @@ public final class PlayerEngine: ObservableObject {
         loadGeneration += 1
         isLoading = true
         let generation = loadGeneration
+        let audioStreamIndex = audioStreamIndex
         Task.detached(priority: .userInitiated) {
-            let result = Result { try PreparedMedia(input: input, forcedBaseLayerReason: forcedBaseLayerReason, startingAt: time) }
+            let result = Result {
+                try PreparedMedia(input: input, audioStreamIndex: audioStreamIndex, forcedBaseLayerReason: forcedBaseLayerReason, startingAt: time)
+            }
             await self.start(result, fileName: input.displayName, generation: generation, at: time)
         }
     }
@@ -85,6 +97,7 @@ public final class PlayerEngine: ObservableObject {
             if case .baseLayer = media.videoPlan.path { isBaseLayer = true } else { isBaseLayer = false }
             diagnostics = PlaybackDiagnostics(fileName: fileName, media: media)
             duration = media.demuxer.duration
+            audioStreamIndex = media.demuxer.audioStreamIndex
 
             let loop = FeedLoop(demuxer: media.demuxer, videoPlan: media.videoPlan, audioPlan: media.audioPlan, startTime: time,
                                 videoRenderer: displayLayer.sampleBufferRenderer, audioRenderer: audioRenderer)
@@ -96,6 +109,15 @@ public final class PlayerEngine: ObservableObject {
             isLoading = false
             errorMessage = error.localizedDescription
         }
+    }
+
+    private func audioSwitched(at time: CMTime) {
+        guard let feedLoop, var media else { return }
+        media.audioPlan = feedLoop.audioPlan
+        self.media = media
+        audioStreamIndex = media.demuxer.audioStreamIndex
+        diagnostics = PlaybackDiagnostics(fileName: input?.displayName ?? "", media: media)
+        startClock(at: time)
     }
 
     private func startClock(at time: CMTime) {

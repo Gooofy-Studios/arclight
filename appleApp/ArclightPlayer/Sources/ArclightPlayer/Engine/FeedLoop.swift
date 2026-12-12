@@ -7,7 +7,7 @@ final class FeedLoop {
     private let queue = DispatchQueue(label: "dvspike.feed")
     private let demuxer: Demuxer
     private let videoPlan: VideoPlan
-    private let audioPlan: AudioPlan?
+    private(set) var audioPlan: AudioPlan?
     private let videoRenderer: AVSampleBufferVideoRenderer
     private let audioRenderer: AVSampleBufferAudioRenderer
 
@@ -43,6 +43,17 @@ final class FeedLoop {
     }
 
     func seek(to time: CMTime, completion: @escaping () -> Void) {
+        reposition(to: time, completion: completion)
+    }
+
+    func switchAudio(to streamIndex: Int, at time: CMTime, completion: @escaping () -> Void) {
+        reposition(to: time, completion: completion) { [self] in
+            demuxer.selectAudio(streamIndex: streamIndex)
+            audioPlan = AudioPlan.make(for: demuxer)
+        }
+    }
+
+    private func reposition(to time: CMTime, completion: @escaping () -> Void, reconfigure: @escaping () -> Void = {}) {
         stop()
         queue.async { [self] in
             videoRenderer.flush()
@@ -50,6 +61,7 @@ final class FeedLoop {
             pendingVideo.removeAll()
             pendingAudio.removeAll()
             if case .decode(let decoder) = audioPlan { decoder.flush() }
+            reconfigure()
             demuxer.seek(to: time.seconds)
             hideBefore = time
             start()

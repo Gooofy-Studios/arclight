@@ -4,6 +4,7 @@ import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaStream
 import studio.gooofy.arclight.core.model.MediaVersion
 import studio.gooofy.arclight.core.model.StreamEndpoint
+import studio.gooofy.arclight.core.player.AudioTrack
 import studio.gooofy.arclight.core.player.DeviceCapabilities
 import studio.gooofy.arclight.core.player.PlanReason
 import studio.gooofy.arclight.core.player.PlaybackMethod
@@ -17,6 +18,7 @@ class PlaybackPlanner {
         checkContainer(version, capabilities, reasons)
         checkAudio(version, capabilities, reasons)
         val playable = reasons.none { it.blocksDirectPlay }
+        val audioTracks = audioTracks(version, capabilities)
         return PlaybackPlan(
             item = item,
             version = version,
@@ -24,6 +26,8 @@ class PlaybackPlanner {
             videoPath = videoPath,
             endpoint = endpoint.takeIf { playable },
             startSeconds = item.userData.positionSeconds,
+            audioTracks = audioTracks,
+            audioStreamIndex = defaultAudioIndex(version, audioTracks),
             reasons = reasons,
         )
     }
@@ -53,6 +57,18 @@ class PlaybackPlanner {
             reasons += PlanReason.AudioCodecUnsupported(audio.first().codec)
         }
     }
+
+    private fun audioTracks(version: MediaVersion, capabilities: DeviceCapabilities): List<AudioTrack> =
+        version.audio.map { AudioTrack(it.index, it.label, isPlayable = it.codec in capabilities.audioCodecs) }
+
+    private fun defaultAudioIndex(version: MediaVersion, tracks: List<AudioTrack>): Int? {
+        val playable = tracks.filter { it.isPlayable }.map { it.streamIndex }.toSet()
+        val candidates = version.audio.filter { it.index in playable }
+        return (candidates.firstOrNull { it.isDefault } ?: candidates.firstOrNull())?.index
+    }
+
+    private val MediaStream.label: String
+        get() = title ?: listOfNotNull(language, codec.uppercase()).joinToString(" ")
 
     private val PlanReason.blocksDirectPlay: Boolean
         get() = when (this) {
