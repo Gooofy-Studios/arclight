@@ -12,3 +12,4 @@ appleApp/ArclightPlayer/build/
 appleApp/ArclightPlayer/.build/
 appleApp/ArclightPlayer/.swiftpm/
 appleApp/ArclightPlayer/dist/
+appleApp/ArclightPlayer/vendor/

@@ -39,7 +39,7 @@ build_slice() {
     --extra-ldflags="-Wl,-headerpad_max_install_names" \
     --install-name-dir='@rpath' \
     --enable-shared --disable-static --enable-pic \
-    --disable-programs --disable-doc --disable-debug \
+    --disable-programs --disable-doc --disable-stripping \
     --disable-everything \
     --disable-avdevice --disable-avfilter --disable-swscale --disable-swresample \
     --disable-network --disable-iconv --disable-bzlib --disable-lzma \
@@ -56,7 +56,8 @@ make_xcframework() {
   local lib=$1
   local args=()
   for sdk in iphoneos iphonesimulator; do
-    args+=(-framework $(wrap_framework $lib $sdk))
+    local fw=$(wrap_framework $lib $sdk)
+    args+=(-framework $fw -debug-symbols $(extract_dsym $fw))
   done
   rm -rf $OUT/$lib.xcframework
   mkdir -p $OUT
@@ -79,6 +80,16 @@ wrap_framework() {
   cp -R $prefix/include/$lib/. $fw/Headers/
   write_info_plist $lib $sdk > $fw/Info.plist
   echo $fw
+}
+
+extract_dsym() {
+  local fw=$1
+  local lib=${fw:t:r}
+  local dsym=${fw:h}/$lib.framework.dSYM
+  rm -rf $dsym
+  dsymutil $fw/$lib -o $dsym >&2
+  strip -S -x $fw/$lib
+  echo $dsym
 }
 
 write_info_plist() {
