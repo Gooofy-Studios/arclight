@@ -8,6 +8,7 @@ interface SourceConnector {
     suspend fun items(session: SourceSession, query: ItemQuery): ItemPage
     suspend fun item(session: SourceSession, id: ItemId): MediaItem
     suspend fun streamEndpoint(session: SourceSession, item: MediaItem, version: MediaVersion): StreamEndpoint
+    suspend fun reportPlayback(session: SourceSession, report: PlaybackReport)
 }
 
 class SourceConnectors(connectors: List<SourceConnector>) {

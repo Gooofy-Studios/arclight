@@ -18,6 +18,8 @@ import studio.gooofy.arclight.core.model.ItemQuery
 import studio.gooofy.arclight.core.model.Library
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaVersion
+import studio.gooofy.arclight.core.model.PlaybackEvent
+import studio.gooofy.arclight.core.model.PlaybackReport
 import studio.gooofy.arclight.core.model.SourceConnector
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceSession
@@ -73,6 +75,23 @@ abstract class EmbyCompatibleConnector(
         url = "${session.baseUrl}/Videos/${item.id.value}/stream.${version.container}?Static=true&MediaSourceId=${version.id.value}",
         headers = mapOf(tokenHeader to session.accessToken),
     )
+
+    override suspend fun reportPlayback(session: SourceSession, report: PlaybackReport) {
+        safeCall {
+            http.post("${session.baseUrl}/${report.event.path}") {
+                authorize(session.deviceId, session.accessToken)
+                contentType(ContentType.Application.Json)
+                setBody(report.toDto())
+            }
+        }
+    }
+
+    private val PlaybackEvent.path: String
+        get() = when (this) {
+            PlaybackEvent.Started -> "Sessions/Playing"
+            PlaybackEvent.Progress -> "Sessions/Playing/Progress"
+            PlaybackEvent.Stopped -> "Sessions/Playing/Stopped"
+        }
 
     private suspend inline fun <reified T> get(
         session: SourceSession,

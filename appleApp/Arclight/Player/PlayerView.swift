@@ -13,7 +13,10 @@ struct PlayerView: View {
             switch onEnum(of: store.state) {
             case .preparing: ProgressView()
             case .failed(let failed): Text(failed.error.userMessage)
-            case .ready(let ready): PlanView(plan: ready.plan)
+            case .ready(let ready):
+                PlanView(plan: ready.plan) { position, isPlaying in
+                    store.viewModel.onAction(action: PlayerActionProgressed(positionSeconds: position, isPlaying: isPlaying))
+                }
             }
         }
         .toolbar(.hidden, for: .tabBar)
@@ -22,10 +25,11 @@ struct PlayerView: View {
 
 private struct PlanView: View {
     let plan: PlaybackPlan
+    let onProgress: (Double, Bool) -> Void
 
     var body: some View {
         if plan.method == .directPlay, let endpoint = plan.endpoint, let url = URL(string: endpoint.url) {
-            EngineView(input: .http(url, headers: endpoint.headers), startAt: plan.startSeconds)
+            EngineView(input: .http(url, headers: endpoint.headers), startAt: plan.startSeconds, onProgress: onProgress)
         } else {
             Text("Can't play this file yet: \(plan.reasons.map { "\($0)" }.joined(separator: ", "))")
         }
@@ -35,6 +39,7 @@ private struct PlanView: View {
 private struct EngineView: View {
     let input: MediaInput
     let startAt: Double
+    let onProgress: (Double, Bool) -> Void
     private static let controlsTimeout = Duration.seconds(3)
 
     @StateObject private var engine = PlayerEngine()
@@ -47,7 +52,6 @@ private struct EngineView: View {
             PlayerVideoView(engine: engine).ignoresSafeArea()
             if showsControls {
                 PlayerControls(engine: engine, onInteract: { lastInteraction = .now })
-                    .ignoresSafeArea(edges: .top)
                     .transition(.opacity)
             }
             if showsDiagnostics || engine.errorMessage != nil {
@@ -63,6 +67,8 @@ private struct EngineView: View {
             Button { showsDiagnostics.toggle() } label: { Image(systemName: "info.circle") }
         }
         .task(id: lastInteraction) { await hideControlsWhenIdle() }
+        .onChange(of: engine.currentTime) { reportProgress() }
+        .onChange(of: engine.isPlaying) { reportProgress() }
         .onAppear { engine.open(input, startAt: startAt) }
         .onDisappear { engine.close() }
     }
@@ -76,5 +82,9 @@ private struct EngineView: View {
         try? await Task.sleep(for: Self.controlsTimeout)
         guard !Task.isCancelled, engine.isPlaying else { return }
         withAnimation { showsControls = false }
+    }
+
+    private func reportProgress() {
+        onProgress(engine.currentTime, engine.isPlaying)
     }
 }

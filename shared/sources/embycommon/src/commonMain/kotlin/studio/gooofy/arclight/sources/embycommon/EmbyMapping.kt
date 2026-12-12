@@ -10,6 +10,7 @@ import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.MediaStream
 import studio.gooofy.arclight.core.model.MediaVersion
+import studio.gooofy.arclight.core.model.PlaybackReport
 import studio.gooofy.arclight.core.model.SourceSession
 import studio.gooofy.arclight.core.model.StreamType
 import studio.gooofy.arclight.core.model.UserData
@@ -111,3 +112,11 @@ private fun MediaStreamDto.hdrFormat(): HdrFormat? {
         else -> null
     }
 }
+
+internal fun PlaybackReport.toDto() = PlaybackProgressDto(
+    playSessionId = sessionId,
+    itemId = itemId.value,
+    mediaSourceId = versionId.value,
+    positionTicks = (positionSeconds * TICKS_PER_SECOND).toLong(),
+    isPaused = isPaused,
+)

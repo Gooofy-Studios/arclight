@@ -9,14 +9,15 @@ struct PlayerControls: View {
     @State private var scrubTime: Double?
 
     var body: some View {
-        VStack {
-            Spacer()
+        ZStack {
+            Color.black.opacity(0.4).ignoresSafeArea()
             transport
-            Spacer()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .ignoresSafeArea()
             timeline
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .padding()
         }
-        .padding()
-        .background(.black.opacity(0.4))
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
     }

@@ -84,3 +84,14 @@ internal data class MediaStreamDto(
     @SerialName("DvLevel") val dvLevel: Int? = null,
     @SerialName("DvBlSignalCompatibilityId") val dvBlSignalCompatibilityId: Int? = null,
 )
+
+@Serializable
+internal data class PlaybackProgressDto(
+    @SerialName("PlaySessionId") val playSessionId: String,
+    @SerialName("ItemId") val itemId: String,
+    @SerialName("MediaSourceId") val mediaSourceId: String,
+    @SerialName("PositionTicks") val positionTicks: Long,
+    @SerialName("IsPaused") val isPaused: Boolean,
+    @SerialName("CanSeek") val canSeek: Boolean = true,
+    @SerialName("PlayMethod") val playMethod: String = "DirectPlay",
+)
