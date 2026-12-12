@@ -14,9 +14,16 @@ struct PlayerView: View {
             case .preparing: ProgressView()
             case .failed(let failed): Text(failed.error.userMessage)
             case .ready(let ready):
-                PlanView(plan: ready.plan) { position, isPlaying in
-                    store.viewModel.onAction(action: PlayerActionProgressed(positionSeconds: position, isPlaying: isPlaying))
-                }
+                PlanView(
+                    plan: ready.plan,
+                    subtitles: ready.subtitles,
+                    onSelectSubtitle: { index in
+                        store.viewModel.onAction(action: PlayerActionSelectSubtitle(streamIndex: index.map { KotlinInt(value: Int32($0)) }))
+                    },
+                    onProgress: { position, isPlaying in
+                        store.viewModel.onAction(action: PlayerActionProgressed(positionSeconds: position, isPlaying: isPlaying))
+                    }
+                )
             }
         }
         .toolbar(.hidden, for: .tabBar)
@@ -25,6 +32,8 @@ struct PlayerView: View {
 
 private struct PlanView: View {
     let plan: PlaybackPlan
+    let subtitles: SubtitleState
+    let onSelectSubtitle: (Int?) -> Void
     let onProgress: (Double, Bool) -> Void
 
     var body: some View {
@@ -34,6 +43,9 @@ private struct PlanView: View {
                 startAt: plan.startSeconds,
                 audioTracks: plan.audioTracks,
                 audioStreamIndex: plan.audioStreamIndex?.intValue,
+                subtitleTracks: plan.subtitleTracks,
+                subtitles: subtitles,
+                onSelectSubtitle: onSelectSubtitle,
                 onProgress: onProgress
             )
         } else {
@@ -47,13 +59,19 @@ private struct EngineView: View {
     let startAt: Double
     let audioTracks: [AudioTrack]
     let audioStreamIndex: Int?
+    let subtitleTracks: [SubtitleTrack]
+    let subtitles: SubtitleState
+    let onSelectSubtitle: (Int?) -> Void
     let onProgress: (Double, Bool) -> Void
     private static let controlsTimeout = Duration.seconds(3)
+    private static let subtitleInsetWithControls: CGFloat = 96
+    private static let subtitleInset: CGFloat = 24
 
     @StateObject private var engine = PlayerEngine()
     @State private var showsDiagnostics = false
     @State private var showsControls = true
     @State private var lastInteraction = Date.now
+    @State private var isMenuOpen = false
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -62,6 +80,11 @@ private struct EngineView: View {
                 PlayerControls(engine: engine, onInteract: { lastInteraction = .now })
                     .transition(.opacity)
             }
+            SubtitleOverlay(
+                subtitles: subtitles,
+                engine: engine,
+                bottomInset: showsControls ? Self.subtitleInsetWithControls : Self.subtitleInset
+            )
             if showsDiagnostics || engine.errorMessage != nil {
                 DiagnosticsOverlay(diagnostics: engine.diagnostics, error: engine.errorMessage).padding()
             }
@@ -72,8 +95,23 @@ private struct EngineView: View {
         .toolbar(showsControls ? .visible : .hidden, for: .navigationBar)
         .statusBarHidden(!showsControls)
         .toolbar {
+            if !subtitleTracks.isEmpty {
+                SubtitleMenu(
+                    tracks: subtitleTracks,
+                    selectedIndex: subtitles.streamIndex?.intValue,
+                    onSelect: onSelectSubtitle,
+                    onOpenChange: menuOpenChanged
+                )
+                .equatable()
+            }
             if audioTracks.count > 1 {
-                AudioTrackMenu(tracks: audioTracks, selectedIndex: engine.audioStreamIndex, onSelect: engine.selectAudioTrack)
+                AudioTrackMenu(
+                    tracks: audioTracks,
+                    selectedIndex: engine.audioStreamIndex,
+                    onSelect: engine.selectAudioTrack,
+                    onOpenChange: menuOpenChanged
+                )
+                .equatable()
             }
             Button { showsDiagnostics.toggle() } label: { Image(systemName: "info.circle") }
         }
@@ -89,9 +127,14 @@ private struct EngineView: View {
         lastInteraction = .now
     }
 
+    private func menuOpenChanged(_ isOpen: Bool) {
+        isMenuOpen = isOpen
+        lastInteraction = .now
+    }
+
     private func hideControlsWhenIdle() async {
         try? await Task.sleep(for: Self.controlsTimeout)
-        guard !Task.isCancelled, engine.isPlaying else { return }
+        guard !Task.isCancelled, engine.isPlaying, !isMenuOpen else { return }
         withAnimation { showsControls = false }
     }
 

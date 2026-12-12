@@ -32,6 +32,7 @@ data class MediaVersion(
 ) {
     val video: MediaStream? get() = streams.firstOrNull { it.type == StreamType.Video }
     val audio: List<MediaStream> get() = streams.filter { it.type == StreamType.Audio }
+    val textSubtitles: List<MediaStream> get() = streams.filter { it.type == StreamType.Subtitle && it.isTextSubtitle }
 }
 
 enum class StreamType { Video, Audio, Subtitle }
@@ -54,6 +55,8 @@ data class MediaStream(
     val isAtmos: Boolean,
     val isDefault: Boolean,
     val isForced: Boolean,
+    val isExternal: Boolean,
+    val isTextSubtitle: Boolean,
 )
 
 data class ItemQuery(

@@ -7,13 +7,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import android.net.Uri
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.delay
 import studio.gooofy.arclight.core.player.PlaybackPlan
+import studio.gooofy.arclight.core.player.SubtitleTrack
 import kotlin.time.Duration.Companion.seconds
 
 private val PROGRESS_POLL_INTERVAL = 1.seconds
@@ -41,8 +45,19 @@ private fun createPlayer(context: android.content.Context, plan: PlaybackPlan): 
         .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource))
         .build()
         .apply {
-            setMediaItem(MediaItem.fromUri(endpoint.url), (plan.startSeconds * 1000).toLong())
+            setMediaItem(mediaItem(plan, endpoint.url), (plan.startSeconds * 1000).toLong())
             prepare()
             playWhenReady = true
         }
 }
+
+private fun mediaItem(plan: PlaybackPlan, url: String): MediaItem = MediaItem.Builder()
+    .setUri(url)
+    .setSubtitleConfigurations(plan.subtitleTracks.filter { it.isExternal }.map(::subtitleConfiguration))
+    .build()
+
+private fun subtitleConfiguration(track: SubtitleTrack) = MediaItem.SubtitleConfiguration.Builder(Uri.parse(track.endpoint.url))
+    .setMimeType(MimeTypes.APPLICATION_SUBRIP)
+    .setLabel(track.label)
+    .setSelectionFlags(if (track.isForced) C.SELECTION_FLAG_FORCED else 0)
+    .build()

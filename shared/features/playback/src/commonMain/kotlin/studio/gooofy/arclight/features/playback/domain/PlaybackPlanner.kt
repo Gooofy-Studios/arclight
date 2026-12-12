@@ -9,16 +9,24 @@ import studio.gooofy.arclight.core.player.DeviceCapabilities
 import studio.gooofy.arclight.core.player.PlanReason
 import studio.gooofy.arclight.core.player.PlaybackMethod
 import studio.gooofy.arclight.core.player.PlaybackPlan
+import studio.gooofy.arclight.core.player.SubtitleTrack
 import studio.gooofy.arclight.core.player.VideoPath
 
 class PlaybackPlanner {
-    fun plan(item: MediaItem, version: MediaVersion, endpoint: StreamEndpoint, capabilities: DeviceCapabilities): PlaybackPlan {
+    fun plan(
+        item: MediaItem,
+        version: MediaVersion,
+        endpoint: StreamEndpoint,
+        subtitleEndpoints: Map<Int, StreamEndpoint>,
+        capabilities: DeviceCapabilities,
+    ): PlaybackPlan {
         val reasons = mutableListOf<PlanReason>()
         val videoPath = version.video?.let { videoPath(it, capabilities, reasons) } ?: VideoPath.Plain
         checkContainer(version, capabilities, reasons)
         checkAudio(version, capabilities, reasons)
         val playable = reasons.none { it.blocksDirectPlay }
         val audioTracks = audioTracks(version, capabilities)
+        val subtitleTracks = subtitleTracks(version, subtitleEndpoints)
         return PlaybackPlan(
             item = item,
             version = version,
@@ -28,6 +36,8 @@ class PlaybackPlanner {
             startSeconds = item.userData.positionSeconds,
             audioTracks = audioTracks,
             audioStreamIndex = defaultAudioIndex(version, audioTracks),
+            subtitleTracks = subtitleTracks,
+            subtitleStreamIndex = subtitleTracks.firstOrNull { it.isForced }?.streamIndex,
             reasons = reasons,
         )
     }
@@ -66,6 +76,11 @@ class PlaybackPlanner {
         val candidates = version.audio.filter { it.index in playable }
         return (candidates.firstOrNull { it.isDefault } ?: candidates.firstOrNull())?.index
     }
+
+    private fun subtitleTracks(version: MediaVersion, endpoints: Map<Int, StreamEndpoint>): List<SubtitleTrack> =
+        version.textSubtitles.mapNotNull { stream ->
+            endpoints[stream.index]?.let { SubtitleTrack(stream.index, stream.label, stream.isForced, stream.isExternal, it) }
+        }
 
     private val MediaStream.label: String
         get() = title ?: listOfNotNull(language, codec.uppercase()).joinToString(" ")

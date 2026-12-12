@@ -22,6 +22,14 @@ data class AudioTrack(
     val isPlayable: Boolean,
 )
 
+data class SubtitleTrack(
+    val streamIndex: Int,
+    val label: String,
+    val isForced: Boolean,
+    val isExternal: Boolean,
+    val endpoint: StreamEndpoint,
+)
+
 data class PlaybackPlan(
     val item: MediaItem,
     val version: MediaVersion,
@@ -31,5 +39,7 @@ data class PlaybackPlan(
     val startSeconds: Double,
     val audioTracks: List<AudioTrack>,
     val audioStreamIndex: Int?,
+    val subtitleTracks: List<SubtitleTrack>,
+    val subtitleStreamIndex: Int?,
     val reasons: List<PlanReason>,
 )

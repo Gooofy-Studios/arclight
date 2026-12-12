@@ -8,6 +8,8 @@ interface SourceConnector {
     suspend fun items(session: SourceSession, query: ItemQuery): ItemPage
     suspend fun item(session: SourceSession, id: ItemId): MediaItem
     suspend fun streamEndpoint(session: SourceSession, item: MediaItem, version: MediaVersion): StreamEndpoint
+    suspend fun subtitleEndpoint(session: SourceSession, item: MediaItem, version: MediaVersion, stream: MediaStream): StreamEndpoint
+    suspend fun subtitles(session: SourceSession, endpoint: StreamEndpoint): String
     suspend fun reportPlayback(session: SourceSession, report: PlaybackReport)
 }
 

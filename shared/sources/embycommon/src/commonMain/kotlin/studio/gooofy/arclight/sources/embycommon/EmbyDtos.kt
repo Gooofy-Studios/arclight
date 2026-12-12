@@ -77,6 +77,8 @@ internal data class MediaStreamDto(
     @SerialName("Channels") val channels: Int? = null,
     @SerialName("IsDefault") val isDefault: Boolean = false,
     @SerialName("IsForced") val isForced: Boolean = false,
+    @SerialName("IsExternal") val isExternal: Boolean = false,
+    @SerialName("IsTextSubtitleStream") val isTextSubtitleStream: Boolean = false,
     @SerialName("VideoRange") val videoRange: String? = null,
     @SerialName("ExtendedVideoType") val extendedVideoType: String? = null,
     @SerialName("ExtendedVideoSubType") val extendedVideoSubType: String? = null,

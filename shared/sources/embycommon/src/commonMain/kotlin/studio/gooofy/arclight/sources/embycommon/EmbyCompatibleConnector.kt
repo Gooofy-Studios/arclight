@@ -8,6 +8,7 @@ import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import studio.gooofy.arclight.core.model.AuthRequest
@@ -17,6 +18,7 @@ import studio.gooofy.arclight.core.model.ItemPage
 import studio.gooofy.arclight.core.model.ItemQuery
 import studio.gooofy.arclight.core.model.Library
 import studio.gooofy.arclight.core.model.MediaItem
+import studio.gooofy.arclight.core.model.MediaStream
 import studio.gooofy.arclight.core.model.MediaVersion
 import studio.gooofy.arclight.core.model.PlaybackEvent
 import studio.gooofy.arclight.core.model.PlaybackReport
@@ -75,6 +77,16 @@ abstract class EmbyCompatibleConnector(
         url = "${session.baseUrl}/Videos/${item.id.value}/stream.${version.container}?Static=true&MediaSourceId=${version.id.value}",
         headers = mapOf(tokenHeader to session.accessToken),
     )
+
+    override suspend fun subtitleEndpoint(session: SourceSession, item: MediaItem, version: MediaVersion, stream: MediaStream) =
+        StreamEndpoint(
+            url = "${session.baseUrl}/Videos/${item.id.value}/${version.id.value}/Subtitles/${stream.index}/Stream.srt",
+            headers = mapOf(tokenHeader to session.accessToken),
+        )
+
+    override suspend fun subtitles(session: SourceSession, endpoint: StreamEndpoint): String = safeCall {
+        http.get(endpoint.url) { endpoint.headers.forEach { (name, value) -> header(name, value) } }.bodyAsText()
+    }
 
     override suspend fun reportPlayback(session: SourceSession, report: PlaybackReport) {
         safeCall {

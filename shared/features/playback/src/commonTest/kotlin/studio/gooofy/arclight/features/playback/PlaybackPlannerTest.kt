@@ -79,14 +79,14 @@ class PlaybackPlannerTest {
             ),
         )
 
-        val plan = planner.plan(item, version, StreamEndpoint("http://server/stream.mkv", emptyMap()), apple)
+        val plan = planner.plan(item, version, StreamEndpoint("http://server/stream.mkv", emptyMap()), emptyMap(), apple)
 
         assertEquals(2, plan.audioStreamIndex)
         assertEquals(listOf(false, true), plan.audioTracks.map { it.isPlayable })
     }
 
     private fun plan(dv: DvProfile? = null, audioCodec: String = "eac3", capabilities: DeviceCapabilities = apple) =
-        planner.plan(item, version(dv, audioCodec), StreamEndpoint("http://server/stream.mkv", emptyMap()), capabilities)
+        planner.plan(item, version(dv, audioCodec), StreamEndpoint("http://server/stream.mkv", emptyMap()), emptyMap(), capabilities)
 
     private val item = MediaItem(
         id = ItemId("1"), sourceId = SourceId("s"), type = MediaItemType.Movie, title = "Film", year = 2024,
@@ -101,5 +101,6 @@ class PlaybackPlannerTest {
     private fun stream(index: Int, type: StreamType, codec: String, dv: DvProfile?, isDefault: Boolean = true) = MediaStream(
         index = index, type = type, codec = codec, language = null, title = null, width = null, height = null,
         dvProfile = dv, hdrFormat = null, channels = null, isAtmos = false, isDefault = isDefault, isForced = false,
+        isExternal = false, isTextSubtitle = false,
     )
 }

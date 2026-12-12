@@ -90,6 +90,8 @@ internal fun MediaStreamDto.toMediaStream(): MediaStream? {
         isAtmos = listOfNotNull(profile, displayTitle, title).any { "atmos" in it.lowercase() },
         isDefault = isDefault,
         isForced = isForced,
+        isExternal = isExternal,
+        isTextSubtitle = isTextSubtitleStream,
     )
 }
 

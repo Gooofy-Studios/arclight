@@ -38,6 +38,10 @@ public final class PlayerEngine: ObservableObject {
         observeTime()
     }
 
+    public var playbackTime: Double {
+        synchronizer.currentTime().seconds
+    }
+
     public func open(_ input: MediaInput, startAt seconds: Double = 0, audioStreamIndex: Int? = nil, forceBaseLayer: Bool = false) {
         self.input = input
         self.audioStreamIndex = audioStreamIndex
