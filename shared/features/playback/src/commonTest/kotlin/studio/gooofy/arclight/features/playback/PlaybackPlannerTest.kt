@@ -7,17 +7,18 @@ import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.MediaStream
 import studio.gooofy.arclight.core.model.MediaVersion
 import studio.gooofy.arclight.core.model.SourceId
-import studio.gooofy.arclight.core.model.StreamEndpoint
 import studio.gooofy.arclight.core.model.StreamType
 import studio.gooofy.arclight.core.model.UserData
 import studio.gooofy.arclight.core.model.VersionId
 import studio.gooofy.arclight.core.player.DeviceCapabilities
 import studio.gooofy.arclight.core.player.PlanReason
 import studio.gooofy.arclight.core.player.PlaybackMethod
+import studio.gooofy.arclight.core.player.QualityOption
 import studio.gooofy.arclight.core.player.VideoPath
 import studio.gooofy.arclight.features.playback.domain.PlaybackPlanner
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class PlaybackPlannerTest {
     private val planner = PlaybackPlanner()
@@ -54,18 +55,40 @@ class PlaybackPlannerTest {
     }
 
     @Test
-    fun profileFiveWithoutDolbyVisionCannotDirectPlay() {
+    fun profileFiveWithoutDolbyVisionIsTranscoded() {
         val plan = plan(dv = DvProfile(5, 6, 0), capabilities = apple.copy(dolbyVisionProfiles = emptySet()))
 
-        assertEquals(PlaybackMethod.Unsupported, plan.method)
+        assertEquals(PlaybackMethod.Transcode, plan.method)
     }
 
     @Test
-    fun trueHdOnlyAudioCannotDirectPlayYet() {
+    fun unsupportedAudioIsTranscoded() {
         val plan = plan(audioCodec = "truehd")
 
-        assertEquals(PlaybackMethod.Unsupported, plan.method)
+        assertEquals(PlaybackMethod.Transcode, plan.method)
         assertEquals(listOf<PlanReason>(PlanReason.AudioCodecUnsupported("truehd")), plan.reasons)
+    }
+
+    @Test
+    fun originalQualityComesFirstWhenDirectPlayable() {
+        val plan = plan(bitrate = 12_000_000)
+
+        assertEquals(listOf("Original", "1080p · 10 Mbps", "720p · 4 Mbps", "480p · 1.5 Mbps"), plan.qualities.map { it.label })
+    }
+
+    @Test
+    fun transcodedPlanOffersOnlyConvertedQualities() {
+        val plan = plan(audioCodec = "truehd")
+
+        assertEquals(QualityOption("1080p · 20 Mbps", 20_000_000, 1080), plan.qualities.first())
+        assertTrue(plan.qualities.none { it.isOriginal })
+    }
+
+    @Test
+    fun lowBitrateSourceStillGetsTheLowestQuality() {
+        val plan = plan(audioCodec = "truehd", bitrate = 1_000_000)
+
+        assertEquals(listOf("480p · 1.5 Mbps"), plan.qualities.map { it.label })
     }
 
     @Test
@@ -79,22 +102,26 @@ class PlaybackPlannerTest {
             ),
         )
 
-        val plan = planner.plan(item, version, StreamEndpoint("http://server/stream.mkv", emptyMap()), emptyMap(), apple)
+        val plan = planner.plan(item, version, emptyMap(), apple)
 
         assertEquals(2, plan.audioStreamIndex)
         assertEquals(listOf(false, true), plan.audioTracks.map { it.isPlayable })
     }
 
-    private fun plan(dv: DvProfile? = null, audioCodec: String = "eac3", capabilities: DeviceCapabilities = apple) =
-        planner.plan(item, version(dv, audioCodec), StreamEndpoint("http://server/stream.mkv", emptyMap()), emptyMap(), capabilities)
+    private fun plan(
+        dv: DvProfile? = null,
+        audioCodec: String = "eac3",
+        bitrate: Long? = null,
+        capabilities: DeviceCapabilities = apple,
+    ) = planner.plan(item, version(dv, audioCodec, bitrate), emptyMap(), capabilities)
 
     private val item = MediaItem(
         id = ItemId("1"), sourceId = SourceId("s"), type = MediaItemType.Movie, title = "Film", year = 2024,
         overview = null, posterUrl = null, backdropUrl = null, userData = UserData(false, 0.0), versions = emptyList(),
     )
 
-    private fun version(dv: DvProfile?, audioCodec: String) = MediaVersion(
-        id = VersionId("v"), name = null, container = "mkv", sizeBytes = null, bitrate = null,
+    private fun version(dv: DvProfile?, audioCodec: String, bitrate: Long?) = MediaVersion(
+        id = VersionId("v"), name = null, container = "mkv", sizeBytes = null, bitrate = bitrate,
         streams = listOf(stream(0, StreamType.Video, "hevc", dv), stream(1, StreamType.Audio, audioCodec, null)),
     )
 

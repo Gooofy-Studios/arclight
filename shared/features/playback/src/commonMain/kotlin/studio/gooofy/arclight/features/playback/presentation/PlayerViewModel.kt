@@ -14,18 +14,26 @@ import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.PlaybackReport
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SubtitleCue
+import studio.gooofy.arclight.core.model.TranscodeRequest
 import studio.gooofy.arclight.core.player.DeviceCapabilities
 import studio.gooofy.arclight.core.player.PlaybackPlan
+import studio.gooofy.arclight.core.player.PlaybackStream
+import studio.gooofy.arclight.core.player.QualityOption
 import studio.gooofy.arclight.core.player.SubtitleTrack
 import studio.gooofy.arclight.features.playback.domain.PlaybackPlanner
 import studio.gooofy.arclight.features.playback.domain.PlaybackReporter
 import studio.gooofy.arclight.features.playback.domain.PlaybackRepository
 import studio.gooofy.arclight.features.playback.domain.ProgressTracker
 import studio.gooofy.arclight.features.playback.domain.SrtParser
+import kotlin.uuid.Uuid
 
 sealed interface PlayerState {
     data object Preparing : PlayerState
-    data class Ready(val plan: PlaybackPlan, val subtitles: SubtitleState = SubtitleState()) : PlayerState
+    data class Ready(
+        val plan: PlaybackPlan,
+        val stream: PlaybackStream,
+        val subtitles: SubtitleState = SubtitleState(),
+    ) : PlayerState
     data class Failed(val error: AppError) : PlayerState
 }
 
@@ -39,6 +47,8 @@ data class SubtitleState(val streamIndex: Int? = null, val cues: List<SubtitleCu
 sealed interface PlayerAction {
     data class Progressed(val positionSeconds: Double, val isPlaying: Boolean) : PlayerAction
     data class SelectSubtitle(val streamIndex: Int?) : PlayerAction
+    data class SelectQuality(val quality: QualityOption) : PlayerAction
+    data class SelectAudio(val streamIndex: Int) : PlayerAction
 }
 
 class PlayerViewModel(
@@ -50,8 +60,11 @@ class PlayerViewModel(
     private val reporter: PlaybackReporter,
 ) : ViewModel() {
     private val _state = MutableStateFlow<PlayerState>(PlayerState.Preparing)
+    private val playSessionId = Uuid.random().toString()
     private var tracker: ProgressTracker? = null
+    private var positionSeconds = 0.0
     private var subtitleLoad: Job? = null
+    private var streamSwitch: Job? = null
 
     val state: StateFlow<PlayerState> = _state.asStateFlow()
 
@@ -64,8 +77,10 @@ class PlayerViewModel(
 
     fun onAction(action: PlayerAction) {
         when (action) {
-            is PlayerAction.Progressed -> tracker?.update(action.positionSeconds, action.isPlaying)?.let(::report)
+            is PlayerAction.Progressed -> progressed(action.positionSeconds, action.isPlaying)
             is PlayerAction.SelectSubtitle -> selectSubtitle(action.streamIndex)
+            is PlayerAction.SelectQuality -> selectQuality(action.quality)
+            is PlayerAction.SelectAudio -> selectAudio(action.streamIndex)
         }
     }
 
@@ -76,12 +91,56 @@ class PlayerViewModel(
     private suspend fun prepare(): PlayerState = try {
         val item = repository.item(sourceId, itemId)
         val version = item.versions.firstOrNull() ?: throw AppException(AppError.Unexpected("No playable version"))
-        val endpoint = repository.streamEndpoint(sourceId, item, version)
-        tracker = ProgressTracker(item.id, version.id)
+        tracker = ProgressTracker(item.id, version.id, playSessionId)
         val subtitleEndpoints = repository.subtitleEndpoints(sourceId, item, version)
-        PlayerState.Ready(planner.plan(item, version, endpoint, subtitleEndpoints, capabilities))
+        val plan = planner.plan(item, version, subtitleEndpoints, capabilities)
+        positionSeconds = plan.startSeconds
+        PlayerState.Ready(plan, stream(plan, plan.qualities.first(), plan.startSeconds, plan.audioStreamIndex))
     } catch (e: AppException) {
         PlayerState.Failed(e.error)
+    }
+
+    private fun progressed(positionSeconds: Double, isPlaying: Boolean) {
+        this.positionSeconds = positionSeconds
+        tracker?.update(positionSeconds, isPlaying)?.let(::report)
+    }
+
+    private fun selectQuality(quality: QualityOption) {
+        val ready = _state.value as? PlayerState.Ready ?: return
+        if (quality != ready.stream.quality) switchStream(ready, quality, ready.stream.audioStreamIndex)
+    }
+
+    private fun selectAudio(streamIndex: Int) {
+        val ready = _state.value as? PlayerState.Ready ?: return
+        when {
+            streamIndex == ready.stream.audioStreamIndex -> Unit
+            ready.stream.isTranscoded -> switchStream(ready, ready.stream.quality, streamIndex)
+            else -> _state.value = ready.copy(stream = ready.stream.copy(audioStreamIndex = streamIndex))
+        }
+    }
+
+    private fun switchStream(ready: PlayerState.Ready, quality: QualityOption, audioStreamIndex: Int?) {
+        streamSwitch?.cancel()
+        streamSwitch = viewModelScope.launch {
+            try {
+                if (ready.stream.isTranscoded) repository.stopTranscode(sourceId, playSessionId)
+                val stream = stream(ready.plan, quality, positionSeconds, audioStreamIndex)
+                _state.update { (it as? PlayerState.Ready)?.copy(stream = stream) ?: it }
+            } catch (e: AppException) {
+                return@launch
+            }
+        }
+    }
+
+    private suspend fun stream(plan: PlaybackPlan, quality: QualityOption, startSeconds: Double, audioStreamIndex: Int?): PlaybackStream {
+        val endpoint = if (quality.isOriginal) {
+            repository.streamEndpoint(sourceId, plan.item, plan.version)
+        } else {
+            val request = TranscodeRequest(playSessionId, quality.maxBitrate!!, quality.maxHeight, audioStreamIndex)
+            repository.transcodeEndpoint(sourceId, plan.item, plan.version, request)
+        }
+        tracker?.isTranscoded = !quality.isOriginal
+        return PlaybackStream(endpoint, quality, startSeconds, audioStreamIndex)
     }
 
     private fun selectSubtitle(streamIndex: Int?) {

@@ -4,7 +4,7 @@ import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaVersion
 import studio.gooofy.arclight.core.model.StreamEndpoint
 
-enum class PlaybackMethod { DirectPlay, Unsupported }
+enum class PlaybackMethod { DirectPlay, Transcode }
 
 enum class VideoPath { DolbyVisionPassthrough, DolbyVisionConverted, BaseLayer, Plain }
 
@@ -30,13 +30,34 @@ data class SubtitleTrack(
     val endpoint: StreamEndpoint,
 )
 
+data class QualityOption(
+    val label: String,
+    val maxBitrate: Long?,
+    val maxHeight: Int?,
+) {
+    val isOriginal: Boolean get() = maxBitrate == null
+
+    companion object {
+        val Original = QualityOption("Original", maxBitrate = null, maxHeight = null)
+    }
+}
+
+data class PlaybackStream(
+    val endpoint: StreamEndpoint,
+    val quality: QualityOption,
+    val startSeconds: Double,
+    val audioStreamIndex: Int?,
+) {
+    val isTranscoded: Boolean get() = !quality.isOriginal
+}
+
 data class PlaybackPlan(
     val item: MediaItem,
     val version: MediaVersion,
     val method: PlaybackMethod,
     val videoPath: VideoPath,
-    val endpoint: StreamEndpoint?,
     val startSeconds: Double,
+    val qualities: List<QualityOption>,
     val audioTracks: List<AudioTrack>,
     val audioStreamIndex: Int?,
     val subtitleTracks: List<SubtitleTrack>,

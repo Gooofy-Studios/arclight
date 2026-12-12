@@ -3,6 +3,7 @@ package studio.gooofy.arclight.sources.embycommon
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
@@ -10,6 +11,7 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.URLBuilder
 import io.ktor.http.contentType
 import studio.gooofy.arclight.core.model.AuthRequest
 import studio.gooofy.arclight.core.model.ClientInfo
@@ -26,6 +28,7 @@ import studio.gooofy.arclight.core.model.SourceConnector
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceSession
 import studio.gooofy.arclight.core.model.StreamEndpoint
+import studio.gooofy.arclight.core.model.TranscodeRequest
 import studio.gooofy.arclight.core.network.safeCall
 
 abstract class EmbyCompatibleConnector(
@@ -78,6 +81,24 @@ abstract class EmbyCompatibleConnector(
         headers = mapOf(tokenHeader to session.accessToken),
     )
 
+    override suspend fun transcodeEndpoint(session: SourceSession, item: MediaItem, version: MediaVersion, request: TranscodeRequest) =
+        StreamEndpoint(
+            url = URLBuilder("${session.baseUrl}/Videos/${item.id.value}/master.m3u8").apply {
+                transcodeParameters(session, version, request).forEach { (name, value) -> parameters.append(name, value) }
+            }.buildString(),
+            headers = emptyMap(),
+        )
+
+    override suspend fun stopTranscode(session: SourceSession, playSessionId: String) {
+        safeCall {
+            http.delete("${session.baseUrl}/Videos/ActiveEncodings") {
+                authorize(session.deviceId, session.accessToken)
+                parameter("DeviceId", session.deviceId)
+                parameter("PlaySessionId", playSessionId)
+            }
+        }
+    }
+
     override suspend fun subtitleEndpoint(session: SourceSession, item: MediaItem, version: MediaVersion, stream: MediaStream) =
         StreamEndpoint(
             url = "${session.baseUrl}/Videos/${item.id.value}/${version.id.value}/Subtitles/${stream.index}/Stream.srt",
@@ -96,6 +117,23 @@ abstract class EmbyCompatibleConnector(
                 setBody(report.toDto())
             }
         }
+    }
+
+    private fun transcodeParameters(session: SourceSession, version: MediaVersion, request: TranscodeRequest) = buildMap {
+        put("MediaSourceId", version.id.value)
+        put("PlaySessionId", request.playSessionId)
+        put("DeviceId", session.deviceId)
+        put("api_key", session.accessToken)
+        put("VideoCodec", "h264")
+        put("AudioCodec", "aac")
+        put("VideoBitrate", (request.maxBitrate - TRANSCODE_AUDIO_BITRATE).toString())
+        put("AudioBitrate", TRANSCODE_AUDIO_BITRATE.toString())
+        put("TranscodingMaxAudioChannels", "2")
+        put("SegmentContainer", "ts")
+        put("MinSegments", "1")
+        put("BreakOnNonKeyFrames", "True")
+        request.maxHeight?.let { put("MaxHeight", it.toString()) }
+        request.audioStreamIndex?.let { put("AudioStreamIndex", it.toString()) }
     }
 
     private val PlaybackEvent.path: String
@@ -126,6 +164,8 @@ abstract class EmbyCompatibleConnector(
         token?.let { add("Token=\"$it\"") }
     }.joinToString(", ", prefix = "MediaBrowser ")
 }
+
+private const val TRANSCODE_AUDIO_BITRATE = 192_000L
 
 internal fun normalizeBaseUrl(input: String): String {
     val trimmed = input.trim().trimEnd('/')

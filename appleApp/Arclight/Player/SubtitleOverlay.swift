@@ -2,11 +2,11 @@ import ArclightPlayer
 import Shared
 import SwiftUI
 
-struct SubtitleOverlay: View {
-    private static let refreshInterval: TimeInterval = 0.1
+struct SubtitleOverlay<Engine: PlaybackEngine>: View {
+    private static var refreshInterval: TimeInterval { 0.1 }
 
     let subtitles: SubtitleState
-    let engine: PlayerEngine
+    let engine: Engine
     let bottomInset: CGFloat
 
     var body: some View {

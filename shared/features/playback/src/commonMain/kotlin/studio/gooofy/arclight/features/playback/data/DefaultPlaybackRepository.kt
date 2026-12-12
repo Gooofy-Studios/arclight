@@ -6,6 +6,7 @@ import studio.gooofy.arclight.core.model.MediaVersion
 import studio.gooofy.arclight.core.model.PlaybackReport
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.StreamEndpoint
+import studio.gooofy.arclight.core.model.TranscodeRequest
 import studio.gooofy.arclight.core.storage.SourceAccess
 import studio.gooofy.arclight.features.playback.domain.PlaybackRepository
 
@@ -15,6 +16,12 @@ internal class DefaultPlaybackRepository(private val sources: SourceAccess) : Pl
 
     override suspend fun streamEndpoint(sourceId: SourceId, item: MediaItem, version: MediaVersion) =
         sources.withSource(sourceId) { streamEndpoint(it, item, version) }
+
+    override suspend fun transcodeEndpoint(sourceId: SourceId, item: MediaItem, version: MediaVersion, request: TranscodeRequest) =
+        sources.withSource(sourceId) { transcodeEndpoint(it, item, version, request) }
+
+    override suspend fun stopTranscode(sourceId: SourceId, playSessionId: String) =
+        sources.withSource(sourceId) { stopTranscode(it, playSessionId) }
 
     override suspend fun subtitleEndpoints(sourceId: SourceId, item: MediaItem, version: MediaVersion) =
         sources.withSource(sourceId) { session ->

@@ -1,11 +1,11 @@
 import SwiftUI
 
 public struct DiagnosticsOverlay: View {
-    private let diagnostics: PlaybackDiagnostics
+    private let rows: [PlaybackDiagnostics.Row]
     private let error: String?
 
-    public init(diagnostics: PlaybackDiagnostics, error: String?) {
-        self.diagnostics = diagnostics
+    public init(rows: [PlaybackDiagnostics.Row], error: String?) {
+        self.rows = rows
         self.error = error
     }
 
@@ -14,7 +14,7 @@ public struct DiagnosticsOverlay: View {
             if let error {
                 Text(error).foregroundStyle(.red)
             }
-            ForEach(diagnostics.rows) { row in
+            ForEach(rows) { row in
                 Text("\(row.label): ").bold() + Text(row.value)
             }
         }

@@ -12,7 +12,7 @@ import kotlin.time.TestTimeSource
 
 class ProgressTrackerTest {
     private val time = TestTimeSource()
-    private val tracker = ProgressTracker(ItemId("item"), VersionId("version"), timeSource = time)
+    private val tracker = ProgressTracker(ItemId("item"), VersionId("version"), "session", timeSource = time)
 
     @Test
     fun waitsForPlaybackBeforeStarting() {

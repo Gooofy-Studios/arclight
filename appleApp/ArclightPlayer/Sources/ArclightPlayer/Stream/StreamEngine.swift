@@ -1,0 +1,107 @@
+import AVFoundation
+import Combine
+
+@MainActor
+public final class StreamEngine: PlaybackEngine {
+    private static let timeUpdateInterval = CMTime(seconds: 0.5, preferredTimescale: 600)
+
+    public let player = AVPlayer()
+
+    @Published public private(set) var currentTime: Double = 0
+    @Published public private(set) var duration: Double = 0
+    @Published public private(set) var isPlaying = false
+    @Published public private(set) var isLoading = false
+    @Published public private(set) var errorMessage: String?
+
+    private var timeObserver: Any?
+    private var subscriptions: Set<AnyCancellable> = []
+
+    public init() {
+        PlaybackAudioSession.activate()
+    }
+
+    public var playbackTime: Double {
+        player.currentTime().seconds
+    }
+
+    public var diagnosticRows: [PlaybackDiagnostics.Row] {
+        let event = player.currentItem?.accessLog()?.events.last
+        let size = player.currentItem?.presentationSize ?? .zero
+        return [
+            PlaybackDiagnostics.Row(label: "Path", value: "Converted by server (HLS)"),
+            PlaybackDiagnostics.Row(label: "Video", value: "\(Int(size.width))x\(Int(size.height))"),
+            PlaybackDiagnostics.Row(label: "Bitrate", value: event.map { Self.megabits($0.indicatedBitrate) } ?? "unknown"),
+            PlaybackDiagnostics.Row(label: "Network", value: event.map { Self.megabits($0.observedBitrate) } ?? "unknown"),
+        ]
+    }
+
+    public func open(_ url: URL, startAt seconds: Double) {
+        isLoading = true
+        let item = AVPlayerItem(url: url)
+        observe(item, startAt: seconds)
+        player.replaceCurrentItem(with: item)
+        observePlayer()
+    }
+
+    public func togglePlayback() {
+        if isPlaying { player.pause() } else { player.play() }
+    }
+
+    public func seek(to seconds: Double) {
+        let target = max(0, min(seconds, duration))
+        currentTime = target
+        player.seek(to: CMTime(seconds: target, preferredTimescale: 600))
+    }
+
+    public func close() {
+        player.pause()
+        timeObserver.map(player.removeTimeObserver)
+        timeObserver = nil
+        subscriptions.removeAll()
+        player.replaceCurrentItem(with: nil)
+    }
+
+    private func observe(_ item: AVPlayerItem, startAt seconds: Double) {
+        item.publisher(for: \.status)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self, weak item] status in
+                guard let self, let item else { return }
+                switch status {
+                case .readyToPlay: itemReady(item, startAt: seconds)
+                case .failed: failed(item.error)
+                default: break
+                }
+            }
+            .store(in: &subscriptions)
+    }
+
+    private func observePlayer() {
+        player.publisher(for: \.timeControlStatus)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] status in
+                self?.isPlaying = status != .paused
+                if status == .playing { self?.isLoading = false }
+            }
+            .store(in: &subscriptions)
+        timeObserver = player.addPeriodicTimeObserver(forInterval: Self.timeUpdateInterval, queue: .main) { [weak self] time in
+            MainActor.assumeIsolated { self?.currentTime = time.seconds }
+        }
+    }
+
+    private func itemReady(_ item: AVPlayerItem, startAt seconds: Double) {
+        guard duration == 0 else { return }
+        duration = item.duration.seconds.isFinite ? item.duration.seconds : 0
+        player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600)) { [weak self] _ in
+            Task { @MainActor in self?.player.play() }
+        }
+    }
+
+    private func failed(_ error: Error?) {
+        isLoading = false
+        errorMessage = error?.localizedDescription ?? "The server stream failed"
+    }
+
+    private static func megabits(_ bitsPerSecond: Double) -> String {
+        bitsPerSecond > 0 ? String(format: "%.1f Mbps", bitsPerSecond / 1_000_000) : "unknown"
+    }
+}

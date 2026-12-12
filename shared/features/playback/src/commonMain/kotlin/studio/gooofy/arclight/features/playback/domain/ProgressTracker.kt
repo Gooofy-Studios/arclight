@@ -8,17 +8,17 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
-import kotlin.uuid.Uuid
 
 class ProgressTracker(
     private val itemId: ItemId,
     private val versionId: VersionId,
+    private val sessionId: String,
     private val interval: Duration = 10.seconds,
     private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
-    private val sessionId = Uuid.random().toString()
     private var lastReport: TimeMark? = null
     private var positionSeconds = 0.0
+    var isTranscoded = false
     private var isPlaying = false
 
     fun update(positionSeconds: Double, isPlaying: Boolean): PlaybackReport? {
@@ -37,6 +37,6 @@ class ProgressTracker(
 
     private fun report(event: PlaybackEvent): PlaybackReport {
         lastReport = timeSource.markNow()
-        return PlaybackReport(event, sessionId, itemId, versionId, positionSeconds, isPaused = !isPlaying)
+        return PlaybackReport(event, sessionId, itemId, versionId, positionSeconds, isPaused = !isPlaying, isTranscoded)
     }
 }

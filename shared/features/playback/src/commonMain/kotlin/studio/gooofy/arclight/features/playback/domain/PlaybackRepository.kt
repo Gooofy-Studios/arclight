@@ -6,10 +6,13 @@ import studio.gooofy.arclight.core.model.MediaVersion
 import studio.gooofy.arclight.core.model.PlaybackReport
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.StreamEndpoint
+import studio.gooofy.arclight.core.model.TranscodeRequest
 
 interface PlaybackRepository {
     suspend fun item(sourceId: SourceId, itemId: ItemId): MediaItem
     suspend fun streamEndpoint(sourceId: SourceId, item: MediaItem, version: MediaVersion): StreamEndpoint
+    suspend fun transcodeEndpoint(sourceId: SourceId, item: MediaItem, version: MediaVersion, request: TranscodeRequest): StreamEndpoint
+    suspend fun stopTranscode(sourceId: SourceId, playSessionId: String)
     suspend fun subtitleEndpoints(sourceId: SourceId, item: MediaItem, version: MediaVersion): Map<Int, StreamEndpoint>
     suspend fun subtitles(sourceId: SourceId, endpoint: StreamEndpoint): String
     suspend fun reportPlayback(sourceId: SourceId, report: PlaybackReport)

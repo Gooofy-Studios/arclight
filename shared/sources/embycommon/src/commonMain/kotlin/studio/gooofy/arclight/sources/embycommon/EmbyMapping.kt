@@ -121,4 +121,5 @@ internal fun PlaybackReport.toDto() = PlaybackProgressDto(
     mediaSourceId = versionId.value,
     positionTicks = (positionSeconds * TICKS_PER_SECOND).toLong(),
     isPaused = isPaused,
+    playMethod = if (isTranscoded) "Transcode" else "DirectPlay",
 )

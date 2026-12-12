@@ -1,10 +1,10 @@
 import ArclightPlayer
 import SwiftUI
 
-struct PlayerControls: View {
-    private static let skipSeconds: Double = 10
+struct PlayerControls<Engine: PlaybackEngine>: View {
+    private static var skipSeconds: Double { 10 }
 
-    @ObservedObject var engine: PlayerEngine
+    @ObservedObject var engine: Engine
     let onInteract: () -> Void
     @State private var scrubTime: Double?
 

@@ -9,4 +9,5 @@ data class PlaybackReport(
     val versionId: VersionId,
     val positionSeconds: Double,
     val isPaused: Boolean,
+    val isTranscoded: Boolean,
 )

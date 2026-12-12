@@ -9,6 +9,7 @@ import studio.gooofy.arclight.core.player.DeviceCapabilities
 import studio.gooofy.arclight.core.player.PlanReason
 import studio.gooofy.arclight.core.player.PlaybackMethod
 import studio.gooofy.arclight.core.player.PlaybackPlan
+import studio.gooofy.arclight.core.player.QualityOption
 import studio.gooofy.arclight.core.player.SubtitleTrack
 import studio.gooofy.arclight.core.player.VideoPath
 
@@ -16,7 +17,6 @@ class PlaybackPlanner {
     fun plan(
         item: MediaItem,
         version: MediaVersion,
-        endpoint: StreamEndpoint,
         subtitleEndpoints: Map<Int, StreamEndpoint>,
         capabilities: DeviceCapabilities,
     ): PlaybackPlan {
@@ -24,16 +24,16 @@ class PlaybackPlanner {
         val videoPath = version.video?.let { videoPath(it, capabilities, reasons) } ?: VideoPath.Plain
         checkContainer(version, capabilities, reasons)
         checkAudio(version, capabilities, reasons)
-        val playable = reasons.none { it.blocksDirectPlay }
+        val isDirectPlayable = reasons.none { it.blocksDirectPlay }
         val audioTracks = audioTracks(version, capabilities)
         val subtitleTracks = subtitleTracks(version, subtitleEndpoints)
         return PlaybackPlan(
             item = item,
             version = version,
-            method = if (playable) PlaybackMethod.DirectPlay else PlaybackMethod.Unsupported,
+            method = if (isDirectPlayable) PlaybackMethod.DirectPlay else PlaybackMethod.Transcode,
             videoPath = videoPath,
-            endpoint = endpoint.takeIf { playable },
             startSeconds = item.userData.positionSeconds,
+            qualities = qualities(version, isDirectPlayable),
             audioTracks = audioTracks,
             audioStreamIndex = defaultAudioIndex(version, audioTracks),
             subtitleTracks = subtitleTracks,
@@ -68,6 +68,12 @@ class PlaybackPlanner {
         }
     }
 
+    private fun qualities(version: MediaVersion, isDirectPlayable: Boolean): List<QualityOption> {
+        val sourceBitrate = version.bitrate ?: Long.MAX_VALUE
+        val converted = TRANSCODE_QUALITIES.filter { it.maxBitrate!! < sourceBitrate }.ifEmpty { listOf(TRANSCODE_QUALITIES.last()) }
+        return if (isDirectPlayable) listOf(QualityOption.Original) + converted else converted
+    }
+
     private fun audioTracks(version: MediaVersion, capabilities: DeviceCapabilities): List<AudioTrack> =
         version.audio.map { AudioTrack(it.index, it.label, isPlayable = it.codec in capabilities.audioCodecs) }
 
@@ -97,5 +103,11 @@ class PlaybackPlanner {
 
     private companion object {
         val HDR_BASE_LAYERS = setOf(1, 2, 4, 6)
+        val TRANSCODE_QUALITIES = listOf(
+            QualityOption("1080p · 20 Mbps", maxBitrate = 20_000_000, maxHeight = 1080),
+            QualityOption("1080p · 10 Mbps", maxBitrate = 10_000_000, maxHeight = 1080),
+            QualityOption("720p · 4 Mbps", maxBitrate = 4_000_000, maxHeight = 720),
+            QualityOption("480p · 1.5 Mbps", maxBitrate = 1_500_000, maxHeight = 480),
+        )
     }
 }

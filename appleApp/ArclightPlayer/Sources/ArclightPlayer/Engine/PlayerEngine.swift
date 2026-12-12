@@ -3,7 +3,7 @@ import AVFoundation
 import UIKit
 
 @MainActor
-public final class PlayerEngine: ObservableObject {
+public final class PlayerEngine: PlaybackEngine {
     private static let undecodableFrameThreshold = 48
     private static let readinessPollInterval = Duration.milliseconds(50)
     private static let readinessTimeout = Duration.seconds(3)
@@ -34,12 +34,16 @@ public final class PlayerEngine: ObservableObject {
         displayLayer.videoGravity = .resizeAspect
         synchronizer.addRenderer(displayLayer)
         synchronizer.addRenderer(audioRenderer)
-        configureAudioSession()
+        PlaybackAudioSession.activate()
         observeTime()
     }
 
     public var playbackTime: Double {
         synchronizer.currentTime().seconds
+    }
+
+    public var diagnosticRows: [PlaybackDiagnostics.Row] {
+        diagnostics.rows
     }
 
     public func open(_ input: MediaInput, startAt seconds: Double = 0, audioStreamIndex: Int? = nil, forceBaseLayer: Bool = false) {
@@ -234,12 +238,5 @@ public final class PlayerEngine: ObservableObject {
         synchronizer.rate = 0
         isPlaying = false
         errorMessage = message
-    }
-
-    private func configureAudioSession() {
-        let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playback, mode: .moviePlayback)
-        try? session.setSupportsMultichannelContent(true)
-        try? session.setActive(true)
     }
 }
