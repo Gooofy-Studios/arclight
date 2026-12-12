@@ -35,22 +35,46 @@ private struct PlanView: View {
 private struct EngineView: View {
     let input: MediaInput
     let startAt: Double
+    private static let controlsTimeout = Duration.seconds(3)
+
     @StateObject private var engine = PlayerEngine()
     @State private var showsDiagnostics = false
+    @State private var showsControls = true
+    @State private var lastInteraction = Date.now
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             PlayerVideoView(engine: engine).ignoresSafeArea()
+            if showsControls {
+                PlayerControls(engine: engine, onInteract: { lastInteraction = .now })
+                    .ignoresSafeArea(edges: .top)
+                    .transition(.opacity)
+            }
             if showsDiagnostics || engine.errorMessage != nil {
                 DiagnosticsOverlay(diagnostics: engine.diagnostics, error: engine.errorMessage).padding()
             }
         }
         .background(.black)
-        .onTapGesture { engine.togglePlayback() }
+        .contentShape(.rect)
+        .onTapGesture { toggleControls() }
+        .toolbar(showsControls ? .visible : .hidden, for: .navigationBar)
+        .statusBarHidden(!showsControls)
         .toolbar {
             Button { showsDiagnostics.toggle() } label: { Image(systemName: "info.circle") }
         }
+        .task(id: lastInteraction) { await hideControlsWhenIdle() }
         .onAppear { engine.open(input, startAt: startAt) }
         .onDisappear { engine.close() }
+    }
+
+    private func toggleControls() {
+        withAnimation { showsControls.toggle() }
+        lastInteraction = .now
+    }
+
+    private func hideControlsWhenIdle() async {
+        try? await Task.sleep(for: Self.controlsTimeout)
+        guard !Task.isCancelled, engine.isPlaying else { return }
+        withAnimation { showsControls = false }
     }
 }

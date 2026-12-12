@@ -23,12 +23,14 @@ public final class PlayerEngine: ObservableObject {
     private var input: MediaInput?
     private var isBaseLayer = false
     private var frameCountBaseline: (total: Int, corrupted: Int)?
+    private var timeObserver: Any?
 
     public init() {
         displayLayer.videoGravity = .resizeAspect
         synchronizer.addRenderer(displayLayer)
         synchronizer.addRenderer(audioRenderer)
         configureAudioSession()
+        observeTime()
     }
 
     public func open(_ input: MediaInput, startAt seconds: Double = 0, forceBaseLayer: Bool = false) {
@@ -45,6 +47,7 @@ public final class PlayerEngine: ObservableObject {
     public func seek(to seconds: Double) {
         guard let feedLoop else { return }
         let target = CMTime(seconds: max(0, min(seconds, duration)), preferredTimescale: 90_000)
+        currentTime = target.seconds
         synchronizer.setRate(0, time: target)
         feedLoop.seek(to: target) { [weak self] in
             guard let self else { return }
@@ -105,8 +108,13 @@ public final class PlayerEngine: ObservableObject {
         }
     }
 
+    private func observeTime() {
+        timeObserver = synchronizer.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 4), queue: .main) { [weak self] time in
+            MainActor.assumeIsolated { self?.currentTime = time.seconds }
+        }
+    }
+
     private func tick() {
-        currentTime = synchronizer.currentTime().seconds
         diagnostics.updateLive(
             converterStats: feedLoop?.converterStats, videoRenderer: displayLayer.sampleBufferRenderer,
             audioRenderer: audioRenderer, network: media?.demuxer.network, screen: UIScreen.main

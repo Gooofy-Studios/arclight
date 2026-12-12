@@ -1,0 +1,73 @@
+import ArclightPlayer
+import SwiftUI
+
+struct PlayerControls: View {
+    private static let skipSeconds: Double = 10
+
+    @ObservedObject var engine: PlayerEngine
+    let onInteract: () -> Void
+    @State private var scrubTime: Double?
+
+    var body: some View {
+        VStack {
+            Spacer()
+            transport
+            Spacer()
+            timeline
+        }
+        .padding()
+        .background(.black.opacity(0.4))
+        .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
+    }
+
+    private var transport: some View {
+        HStack(spacing: 56) {
+            controlButton("gobackward.10", size: 32) { engine.seek(to: engine.currentTime - Self.skipSeconds) }
+            controlButton(engine.isPlaying ? "pause.fill" : "play.fill", size: 48) { engine.togglePlayback() }
+            controlButton("goforward.10", size: 32) { engine.seek(to: engine.currentTime + Self.skipSeconds) }
+        }
+    }
+
+    private var timeline: some View {
+        VStack(spacing: 4) {
+            Slider(value: scrubBinding, in: 0...max(engine.duration, 1), onEditingChanged: finishScrub)
+                .tint(.white)
+            HStack {
+                Text(Self.timestamp(displayedTime))
+                Spacer()
+                Text("-" + Self.timestamp(max(engine.duration - displayedTime, 0)))
+            }
+            .font(.caption.monospacedDigit())
+        }
+    }
+
+    private var displayedTime: Double {
+        scrubTime ?? engine.currentTime
+    }
+
+    private var scrubBinding: Binding<Double> {
+        Binding(get: { displayedTime }, set: { scrubTime = $0; onInteract() })
+    }
+
+    private func finishScrub(_ isEditing: Bool) {
+        onInteract()
+        guard !isEditing, let scrubTime else { return }
+        engine.seek(to: scrubTime)
+        self.scrubTime = nil
+    }
+
+    private func controlButton(_ symbol: String, size: CGFloat, action: @escaping () -> Void) -> some View {
+        Button {
+            action()
+            onInteract()
+        } label: {
+            Image(systemName: symbol).font(.system(size: size))
+        }
+    }
+
+    private static func timestamp(_ seconds: Double) -> String {
+        let pattern: Duration.TimeFormatStyle.Pattern = seconds >= 3600 ? .hourMinuteSecond : .minuteSecond
+        return Duration.seconds(seconds).formatted(.time(pattern: pattern))
+    }
+}
