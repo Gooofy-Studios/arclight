@@ -9,12 +9,13 @@ let package = Package(
     ],
     targets: [
         .binaryTarget(name: "libavutil", path: "Frameworks/libavutil.xcframework"),
+        .binaryTarget(name: "libswresample", path: "Frameworks/libswresample.xcframework"),
         .binaryTarget(name: "libavcodec", path: "Frameworks/libavcodec.xcframework"),
         .binaryTarget(name: "libavformat", path: "Frameworks/libavformat.xcframework"),
         .binaryTarget(name: "libdovi", path: "Frameworks/libdovi.xcframework"),
         .target(
             name: "CFFmpeg",
-            dependencies: ["libavutil", "libavcodec", "libavformat", "libdovi"]
+            dependencies: ["libavutil", "libswresample", "libavcodec", "libavformat", "libdovi"]
         ),
         .target(
             name: "ArclightPlayer",

@@ -13,12 +13,13 @@ final class FeedLoop {
 
     private var pendingVideo: [MediaPacket] = []
     private var pendingAudio: [MediaPacket] = []
-    private var hideBefore = CMTime.zero
+    private var hideBefore: CMTime
     private let statsLock = NSLock()
     private var latestConverterStats: ProfileSevenConverter.Stats?
 
-    init(demuxer: Demuxer, videoPlan: VideoPlan, audioPlan: AudioPlan?,
+    init(demuxer: Demuxer, videoPlan: VideoPlan, audioPlan: AudioPlan?, startTime: CMTime,
          videoRenderer: AVSampleBufferVideoRenderer, audioRenderer: AVSampleBufferAudioRenderer) {
+        hideBefore = startTime
         self.demuxer = demuxer
         self.videoPlan = videoPlan
         self.audioPlan = audioPlan

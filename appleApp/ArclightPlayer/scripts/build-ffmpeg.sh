@@ -1,11 +1,12 @@
 #!/bin/zsh
-# Builds LGPL, demux-only FFmpeg as dynamic xcframeworks (libavutil, libavcodec, libavformat)
+# Builds LGPL FFmpeg (demuxers and audio decoders) as dynamic xcframeworks
+# (libavutil, libswresample, libavcodec, libavformat)
 # for iOS device and simulator. Output: Frameworks/<lib>.xcframework
 set -euo pipefail
 
 FFMPEG_TAG=n7.1
 MIN_IOS=17.0
-LIBS=(libavutil libavcodec libavformat)
+LIBS=(libavutil libswresample libavcodec libavformat)
 
 ROOT=${0:A:h:h}
 SRC=$ROOT/vendor/ffmpeg-src
@@ -41,13 +42,14 @@ build_slice() {
     --enable-shared --disable-static --enable-pic \
     --disable-programs --disable-doc --disable-stripping \
     --disable-everything \
-    --disable-avdevice --disable-avfilter --disable-swscale --disable-swresample \
+    --disable-avdevice --disable-avfilter --disable-swscale \
     --disable-network --disable-iconv --disable-bzlib --disable-lzma \
     --disable-videotoolbox --disable-audiotoolbox \
     --enable-protocol=file \
     --enable-demuxer=matroska,mov \
-    --enable-parser=hevc,ac3,aac \
-    --enable-decoder=ac3,eac3,aac
+    --enable-parser=hevc,ac3,aac,opus,dca,mlp,flac,mpegaudio,vorbis \
+    --enable-decoder=ac3,eac3,aac,opus,dca,truehd,mlp,flac,mp3float,vorbis \
+    --enable-decoder=pcm_s16le,pcm_s16be,pcm_s24le,pcm_s32le,pcm_f32le
   make -j$(sysctl -n hw.ncpu)
   make install
 }

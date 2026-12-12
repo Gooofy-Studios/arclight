@@ -11,7 +11,7 @@ struct PlayerControls: View {
     var body: some View {
         ZStack {
             Color.black.opacity(0.4).ignoresSafeArea()
-            transport
+            center
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .ignoresSafeArea()
             timeline
@@ -20,6 +20,14 @@ struct PlayerControls: View {
         }
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
+    }
+
+    @ViewBuilder private var center: some View {
+        if engine.isLoading {
+            ProgressView().controlSize(.large)
+        } else {
+            transport
+        }
     }
 
     private var transport: some View {
@@ -34,6 +42,7 @@ struct PlayerControls: View {
         VStack(spacing: 4) {
             Slider(value: scrubBinding, in: 0...max(engine.duration, 1), onEditingChanged: finishScrub)
                 .tint(.white)
+                .disabled(engine.isLoading)
             HStack {
                 Text(Self.timestamp(displayedTime))
                 Spacer()

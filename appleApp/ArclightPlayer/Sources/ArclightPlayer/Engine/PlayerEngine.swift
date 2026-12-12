@@ -5,6 +5,8 @@ import UIKit
 @MainActor
 public final class PlayerEngine: ObservableObject {
     private static let undecodableFrameThreshold = 48
+    private static let readinessPollInterval = Duration.milliseconds(50)
+    private static let readinessTimeout = Duration.seconds(3)
 
     public let displayLayer = AVSampleBufferDisplayLayer()
 
@@ -12,6 +14,7 @@ public final class PlayerEngine: ObservableObject {
     @Published public private(set) var currentTime: Double = 0
     @Published public private(set) var duration: Double = 0
     @Published public private(set) var isPlaying = false
+    @Published public private(set) var isLoading = false
     @Published public private(set) var errorMessage: String?
 
     private let audioRenderer = AVSampleBufferAudioRenderer()
@@ -24,6 +27,7 @@ public final class PlayerEngine: ObservableObject {
     private var isBaseLayer = false
     private var frameCountBaseline: (total: Int, corrupted: Int)?
     private var timeObserver: Any?
+    private var clockStart: Task<Void, Never>?
 
     public init() {
         displayLayer.videoGravity = .resizeAspect
@@ -40,6 +44,7 @@ public final class PlayerEngine: ObservableObject {
     }
 
     public func togglePlayback() {
+        guard feedLoop != nil else { return }
         isPlaying.toggle()
         synchronizer.rate = isPlaying ? 1 : 0
     }
@@ -49,14 +54,12 @@ public final class PlayerEngine: ObservableObject {
         let target = CMTime(seconds: max(0, min(seconds, duration)), preferredTimescale: 90_000)
         currentTime = target.seconds
         synchronizer.setRate(0, time: target)
-        feedLoop.seek(to: target) { [weak self] in
-            guard let self else { return }
-            synchronizer.setRate(isPlaying ? 1 : 0, time: target)
-        }
+        feedLoop.seek(to: target) { [weak self] in self?.startClock(at: target) }
     }
 
     public func close() {
         timer?.invalidate()
+        clockStart?.cancel()
         loadGeneration += 1
         stopFeeding()
         synchronizer.rate = 0
@@ -66,6 +69,7 @@ public final class PlayerEngine: ObservableObject {
         stopFeeding()
         captureFrameCountBaseline()
         loadGeneration += 1
+        isLoading = true
         let generation = loadGeneration
         Task.detached(priority: .userInitiated) {
             let result = Result { try PreparedMedia(input: input, forcedBaseLayerReason: forcedBaseLayerReason, startingAt: time) }
@@ -82,15 +86,38 @@ public final class PlayerEngine: ObservableObject {
             diagnostics = PlaybackDiagnostics(fileName: fileName, media: media)
             duration = media.demuxer.duration
 
-            let loop = FeedLoop(demuxer: media.demuxer, videoPlan: media.videoPlan, audioPlan: media.audioPlan,
+            let loop = FeedLoop(demuxer: media.demuxer, videoPlan: media.videoPlan, audioPlan: media.audioPlan, startTime: time,
                                 videoRenderer: displayLayer.sampleBufferRenderer, audioRenderer: audioRenderer)
             feedLoop = loop
             loop.start()
             isPlaying = true
-            synchronizer.setRate(1, time: time)
+            startClock(at: time)
         } catch {
+            isLoading = false
             errorMessage = error.localizedDescription
         }
+    }
+
+    private func startClock(at time: CMTime) {
+        clockStart?.cancel()
+        clockStart = Task { [weak self] in
+            await self?.waitForRenderers()
+            guard let self, !Task.isCancelled else { return }
+            synchronizer.setRate(isPlaying ? 1 : 0, time: time)
+            isLoading = false
+        }
+    }
+
+    private func waitForRenderers() async {
+        let deadline = ContinuousClock.now + Self.readinessTimeout
+        while !renderersHaveEnoughData, ContinuousClock.now < deadline, !Task.isCancelled {
+            try? await Task.sleep(for: Self.readinessPollInterval)
+        }
+    }
+
+    private var renderersHaveEnoughData: Bool {
+        let audioReady = media?.audioPlan == nil || audioRenderer.hasSufficientMediaDataForReliablePlaybackStart
+        return audioReady && displayLayer.sampleBufferRenderer.hasSufficientMediaDataForReliablePlaybackStart
     }
 
     private func stopFeeding() {
