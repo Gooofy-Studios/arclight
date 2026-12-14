@@ -34,6 +34,12 @@
 			path = Arclight;
 			sourceTree = "<group>";
 		};
+		B10000000000000000000404 /* Fonts */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			name = Fonts;
+			path = ../design/fonts;
+			sourceTree = SOURCE_ROOT;
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -53,6 +59,7 @@
 			children = (
 				B10000000000000000000206 /* Version.xcconfig */,
 				B10000000000000000000401 /* Arclight */,
+				B10000000000000000000404 /* Fonts */,
 				B10000000000000000000603 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -83,6 +90,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				B10000000000000000000401 /* Arclight */,
+				B10000000000000000000404 /* Fonts */,
 			);
 			name = Arclight;
 			packageProductDependencies = (
