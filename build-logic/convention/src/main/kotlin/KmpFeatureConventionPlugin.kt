@@ -18,6 +18,9 @@ class KmpFeatureConventionPlugin : Plugin<Project> {
                 implementation(library("koin-core-viewmodel"))
                 api(library("lifecycle-viewmodel"))
             }
+            sourceSets["commonTest"].dependencies {
+                implementation(project(":shared:core:testing"))
+            }
         }
     }
 }

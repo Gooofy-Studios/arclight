@@ -1,0 +1,177 @@
+package studio.gooofy.arclight.features.playback
+
+import kotlinx.coroutines.test.TestScope
+import studio.gooofy.arclight.core.common.AppError
+import studio.gooofy.arclight.core.model.ItemId
+import studio.gooofy.arclight.core.model.PlaybackEvent
+import studio.gooofy.arclight.core.model.StreamType
+import studio.gooofy.arclight.core.testing.TestSources
+import studio.gooofy.arclight.core.testing.appleCapabilities
+import studio.gooofy.arclight.core.testing.clear
+import studio.gooofy.arclight.core.testing.runViewModelTest
+import studio.gooofy.arclight.core.testing.testItem
+import studio.gooofy.arclight.core.testing.testSession
+import studio.gooofy.arclight.core.testing.testStream
+import studio.gooofy.arclight.core.testing.testVersion
+import studio.gooofy.arclight.features.playback.data.DefaultPlaybackRepository
+import studio.gooofy.arclight.features.playback.domain.PlaybackPlanner
+import studio.gooofy.arclight.features.playback.domain.PlaybackReporter
+import studio.gooofy.arclight.features.playback.presentation.PlayerAction
+import studio.gooofy.arclight.features.playback.presentation.PlayerState
+import studio.gooofy.arclight.features.playback.presentation.PlayerViewModel
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+class PlayerViewModelTest {
+    private val session = testSession()
+    private val sources = TestSources(session).apply {
+        connector.item = testItem(
+            positionSeconds = 42.0,
+            versions = listOf(
+                testVersion(
+                    streams = listOf(
+                        testStream(0, StreamType.Video, "hevc"),
+                        testStream(1, StreamType.Audio, "eac3"),
+                        testStream(2, StreamType.Audio, "ac3", isDefault = false),
+                        testStream(3, StreamType.Subtitle, "srt", isForced = true, isTextSubtitle = true),
+                    ),
+                ),
+            ),
+        )
+        connector.subtitleText = "1\n00:00:01,000 --> 00:00:02,000\nHello\n"
+    }
+
+    @Test
+    fun directPlaysFromTheResumePosition() = runViewModelTest {
+        val stream = playerViewModel().ready().stream
+
+        assertEquals("direct/version", stream.endpoint.url)
+        assertTrue(stream.quality.isOriginal)
+        assertEquals(42.0, stream.startSeconds)
+        assertEquals(1, stream.audioStreamIndex)
+    }
+
+    @Test
+    fun itemWithoutVersionsFails() = runViewModelTest {
+        sources.connector.item = testItem(versions = emptyList())
+
+        assertEquals(PlayerState.Failed(AppError.Unexpected("No playable version")), playerViewModel().state.value)
+    }
+
+    @Test
+    fun serverErrorFails() = runViewModelTest {
+        sources.connector.failure = AppError.Unreachable
+
+        assertEquals(PlayerState.Failed(AppError.Unreachable), playerViewModel().state.value)
+    }
+
+    @Test
+    fun loadsForcedSubtitlesOnStart() = runViewModelTest {
+        val subtitles = playerViewModel().ready().subtitles
+
+        assertEquals(3, subtitles.streamIndex)
+        assertEquals("Hello", subtitles.textAt(1.5))
+    }
+
+    @Test
+    fun turningSubtitlesOffClearsCues() = runViewModelTest {
+        val viewModel = playerViewModel()
+
+        viewModel.onAction(PlayerAction.SelectSubtitle(null))
+
+        assertEquals(null, viewModel.ready().subtitles.textAt(1.5))
+    }
+
+    @Test
+    fun lowerQualityConvertsFromTheCurrentPosition() = runViewModelTest {
+        val viewModel = playerViewModel()
+        val converted = viewModel.ready().plan.qualities[1]
+
+        viewModel.onAction(PlayerAction.Progressed(30.0, isPlaying = true))
+        viewModel.onAction(PlayerAction.SelectQuality(converted))
+        testScheduler.advanceUntilIdle()
+
+        val stream = viewModel.ready().stream
+        assertEquals(converted, stream.quality)
+        assertEquals(30.0, stream.startSeconds)
+        assertEquals(converted.maxBitrate, sources.connector.transcodeRequests.single().maxBitrate)
+        assertTrue(sources.connector.stoppedTranscodes.isEmpty())
+    }
+
+    @Test
+    fun switchingConvertedQualityStopsThePreviousConversion() = runViewModelTest {
+        val viewModel = playerViewModel()
+        val (_, first, second) = viewModel.ready().plan.qualities
+
+        viewModel.onAction(PlayerAction.SelectQuality(first))
+        testScheduler.advanceUntilIdle()
+        viewModel.onAction(PlayerAction.SelectQuality(second))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(second, viewModel.ready().stream.quality)
+        assertEquals(listOf(sources.connector.transcodeRequests.first().playSessionId), sources.connector.stoppedTranscodes)
+    }
+
+    @Test
+    fun audioSwitchOnDirectPlayStaysLocal() = runViewModelTest {
+        val viewModel = playerViewModel()
+
+        viewModel.onAction(PlayerAction.SelectAudio(2))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(2, viewModel.ready().stream.audioStreamIndex)
+        assertEquals("direct/version", viewModel.ready().stream.endpoint.url)
+        assertTrue(sources.connector.transcodeRequests.isEmpty())
+    }
+
+    @Test
+    fun audioSwitchOnConvertedStreamRequestsNewConversion() = runViewModelTest {
+        val viewModel = playerViewModel()
+        viewModel.onAction(PlayerAction.SelectQuality(viewModel.ready().plan.qualities[1]))
+        testScheduler.advanceUntilIdle()
+
+        viewModel.onAction(PlayerAction.SelectAudio(2))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf(1, 2), sources.connector.transcodeRequests.map { it.audioStreamIndex })
+        assertEquals(2, viewModel.ready().stream.audioStreamIndex)
+    }
+
+    @Test
+    fun reportsStartPauseAndStopToTheServer() = runViewModelTest {
+        val viewModel = playerViewModel()
+
+        viewModel.onAction(PlayerAction.Progressed(42.0, isPlaying = true))
+        viewModel.onAction(PlayerAction.Progressed(50.0, isPlaying = false))
+        viewModel.clear()
+        testScheduler.runCurrent()
+
+        val reports = sources.connector.reports.map { it.second }
+        assertEquals(listOf(PlaybackEvent.Started, PlaybackEvent.Progress, PlaybackEvent.Stopped), reports.map { it.event })
+        assertEquals(listOf(42.0, 50.0, 50.0), reports.map { it.positionSeconds })
+        assertEquals(listOf(false, true, true), reports.map { it.isPaused })
+    }
+
+    @Test
+    fun reportsConvertedPlayback() = runViewModelTest {
+        val viewModel = playerViewModel()
+        viewModel.onAction(PlayerAction.SelectQuality(viewModel.ready().plan.qualities[1]))
+        testScheduler.advanceUntilIdle()
+
+        viewModel.onAction(PlayerAction.Progressed(42.0, isPlaying = true))
+        testScheduler.runCurrent()
+
+        assertTrue(sources.connector.reports.single().second.isTranscoded)
+    }
+
+    private fun TestScope.playerViewModel(): PlayerViewModel {
+        val repository = DefaultPlaybackRepository(sources.access)
+        val reporter = PlaybackReporter(repository, backgroundScope)
+        return PlayerViewModel(session.sourceId, ItemId("item"), appleCapabilities, repository, PlaybackPlanner(), reporter)
+            .also { testScheduler.advanceUntilIdle() }
+    }
+
+    private fun PlayerViewModel.ready() = assertIs<PlayerState.Ready>(state.value)
+}

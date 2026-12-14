@@ -13,6 +13,6 @@ import studio.gooofy.arclight.features.playback.presentation.PlayerViewModel
 val playbackFeatureModule = module {
     singleOf(::DefaultPlaybackRepository) bind PlaybackRepository::class
     singleOf(::PlaybackPlanner)
-    singleOf(::PlaybackReporter)
+    single { PlaybackReporter(get()) }
     viewModel { params -> PlayerViewModel(params.get(), params.get(), params.get(), get(), get(), get()) }
 }

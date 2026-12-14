@@ -9,11 +9,14 @@ import studio.gooofy.arclight.core.common.AppException
 import studio.gooofy.arclight.core.model.PlaybackReport
 import studio.gooofy.arclight.core.model.SourceId
 
-class PlaybackReporter(private val repository: PlaybackRepository) {
+class PlaybackReporter(
+    private val repository: PlaybackRepository,
+    scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+) {
     private val pending = Channel<Pair<SourceId, PlaybackReport>>(Channel.UNLIMITED)
 
     init {
-        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+        scope.launch {
             for ((sourceId, report) in pending) send(sourceId, report)
         }
     }

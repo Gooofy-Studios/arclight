@@ -1,0 +1,88 @@
+package studio.gooofy.arclight.core.testing
+
+import studio.gooofy.arclight.core.common.AppError
+import studio.gooofy.arclight.core.common.AppException
+import studio.gooofy.arclight.core.model.AuthRequest
+import studio.gooofy.arclight.core.model.ItemId
+import studio.gooofy.arclight.core.model.ItemPage
+import studio.gooofy.arclight.core.model.ItemQuery
+import studio.gooofy.arclight.core.model.Library
+import studio.gooofy.arclight.core.model.MediaItem
+import studio.gooofy.arclight.core.model.MediaStream
+import studio.gooofy.arclight.core.model.MediaVersion
+import studio.gooofy.arclight.core.model.PlaybackReport
+import studio.gooofy.arclight.core.model.SourceConnector
+import studio.gooofy.arclight.core.model.SourceId
+import studio.gooofy.arclight.core.model.SourceKind
+import studio.gooofy.arclight.core.model.SourceSession
+import studio.gooofy.arclight.core.model.StreamEndpoint
+import studio.gooofy.arclight.core.model.TranscodeRequest
+
+class FakeSourceConnector : SourceConnector {
+    override val kind = SourceKind.Emby
+
+    var failure: AppError? = null
+    val failingSources = mutableMapOf<SourceId, AppError>()
+
+    val libraries = mutableMapOf<SourceId, List<Library>>()
+    var children: List<MediaItem> = emptyList()
+    var item: MediaItem = testItem()
+    var subtitleText = ""
+
+    val authRequests = mutableListOf<AuthRequest>()
+    val itemQueries = mutableListOf<ItemQuery>()
+    val transcodeRequests = mutableListOf<TranscodeRequest>()
+    val stoppedTranscodes = mutableListOf<String>()
+    val reports = mutableListOf<Pair<SourceId, PlaybackReport>>()
+
+    override suspend fun authenticate(request: AuthRequest): SourceSession {
+        failure?.let { throw AppException(it) }
+        authRequests += request
+        return testSession(baseUrl = request.baseUrl, deviceId = request.deviceId)
+    }
+
+    override suspend fun libraries(session: SourceSession) = answer(session) {
+        libraries[session.sourceId].orEmpty()
+    }
+
+    override suspend fun items(session: SourceSession, query: ItemQuery) = answer(session) {
+        itemQueries += query
+        ItemPage(children.drop(query.startIndex).take(query.limit), children.size)
+    }
+
+    override suspend fun item(session: SourceSession, id: ItemId) = answer(session) { item }
+
+    override suspend fun streamEndpoint(session: SourceSession, item: MediaItem, version: MediaVersion) = answer(session) {
+        StreamEndpoint("direct/${version.id.value}", AUTH_HEADERS)
+    }
+
+    override suspend fun transcodeEndpoint(session: SourceSession, item: MediaItem, version: MediaVersion, request: TranscodeRequest) =
+        answer(session) {
+            transcodeRequests += request
+            StreamEndpoint("transcode/${request.maxBitrate}/${request.audioStreamIndex}", AUTH_HEADERS)
+        }
+
+    override suspend fun stopTranscode(session: SourceSession, playSessionId: String) = answer(session) {
+        stoppedTranscodes += playSessionId
+        Unit
+    }
+
+    override suspend fun subtitleEndpoint(session: SourceSession, item: MediaItem, version: MediaVersion, stream: MediaStream) =
+        answer(session) { StreamEndpoint("subtitles/${stream.index}", AUTH_HEADERS) }
+
+    override suspend fun subtitles(session: SourceSession, endpoint: StreamEndpoint) = answer(session) { subtitleText }
+
+    override suspend fun reportPlayback(session: SourceSession, report: PlaybackReport) = answer(session) {
+        reports += session.sourceId to report
+        Unit
+    }
+
+    private fun <T> answer(session: SourceSession, result: () -> T): T {
+        (failingSources[session.sourceId] ?: failure)?.let { throw AppException(it) }
+        return result()
+    }
+
+    private companion object {
+        val AUTH_HEADERS = mapOf("X-Emby-Token" to "token")
+    }
+}

@@ -23,6 +23,7 @@ include(
     ":shared:core:network",
     ":shared:core:storage",
     ":shared:core:player",
+    ":shared:core:testing",
     ":shared:sources:embycommon",
     ":shared:sources:emby",
     ":shared:features:sources",

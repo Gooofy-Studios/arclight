@@ -1,0 +1,65 @@
+package studio.gooofy.arclight.core.testing
+
+import studio.gooofy.arclight.core.model.DvProfile
+import studio.gooofy.arclight.core.model.ItemId
+import studio.gooofy.arclight.core.model.Library
+import studio.gooofy.arclight.core.model.LibraryId
+import studio.gooofy.arclight.core.model.LibraryType
+import studio.gooofy.arclight.core.model.MediaItem
+import studio.gooofy.arclight.core.model.MediaItemType
+import studio.gooofy.arclight.core.model.MediaStream
+import studio.gooofy.arclight.core.model.MediaVersion
+import studio.gooofy.arclight.core.model.SourceId
+import studio.gooofy.arclight.core.model.SourceKind
+import studio.gooofy.arclight.core.model.SourceSession
+import studio.gooofy.arclight.core.model.StreamType
+import studio.gooofy.arclight.core.model.UserData
+import studio.gooofy.arclight.core.model.VersionId
+import studio.gooofy.arclight.core.player.DeviceCapabilities
+
+val appleCapabilities = DeviceCapabilities(
+    containers = setOf("mkv", "mp4"),
+    videoCodecs = setOf("hevc", "h264"),
+    audioCodecs = setOf("eac3", "ac3", "aac"),
+    dolbyVisionProfiles = setOf(5, 8),
+    convertsProfileSeven = true,
+)
+
+fun testSession(
+    id: String = "server",
+    name: String = "Server",
+    baseUrl: String = "http://$id.local:8096",
+    deviceId: String = "device",
+) = SourceSession(SourceId(id), SourceKind.Emby, name, baseUrl, userId = "user", accessToken = "token", deviceId = deviceId)
+
+fun testLibrary(sourceId: SourceId, name: String = "Movies") =
+    Library(LibraryId(name), sourceId, name, LibraryType.Movies, imageUrl = null)
+
+fun testItem(
+    id: String = "item",
+    versions: List<MediaVersion> = listOf(testVersion()),
+    positionSeconds: Double = 0.0,
+) = MediaItem(
+    id = ItemId(id), sourceId = SourceId("server"), type = MediaItemType.Movie, title = "Film $id", year = 2024,
+    overview = null, posterUrl = null, backdropUrl = null, userData = UserData(false, positionSeconds), versions = versions,
+)
+
+fun testVersion(
+    container: String = "mkv",
+    bitrate: Long? = null,
+    streams: List<MediaStream> = listOf(testStream(0, StreamType.Video, "hevc"), testStream(1, StreamType.Audio, "eac3")),
+) = MediaVersion(id = VersionId("version"), name = null, container = container, sizeBytes = null, bitrate = bitrate, streams = streams)
+
+fun testStream(
+    index: Int,
+    type: StreamType,
+    codec: String,
+    dvProfile: DvProfile? = null,
+    isDefault: Boolean = true,
+    isForced: Boolean = false,
+    isTextSubtitle: Boolean = false,
+) = MediaStream(
+    index = index, type = type, codec = codec, language = null, title = null, width = null, height = null,
+    dvProfile = dvProfile, hdrFormat = null, channels = null, isAtmos = false, isDefault = isDefault, isForced = isForced,
+    isExternal = false, isTextSubtitle = isTextSubtitle,
+)
