@@ -5,7 +5,9 @@
 
     <application
         android:name=".ArclightApplication"
+        android:icon="@mipmap/ic_launcher"
         android:label="Arclight"
+        android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.Arclight"
         android:usesCleartextTraffic="true">
         <activity
