@@ -1,17 +1,22 @@
 package studio.gooofy.arclight.android
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import androidx.navigation.NavDestination
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import kotlinx.serialization.Serializable
@@ -21,62 +26,138 @@ import studio.gooofy.arclight.android.player.PlayerScreen
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.SourceId
+import studio.gooofy.arclight.features.library.presentation.HomeGreeting
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
+import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
 import studio.gooofy.arclight.ui.AddServerScreen
+import studio.gooofy.arclight.ui.AppearanceScreen
 import studio.gooofy.arclight.ui.BrowseScreen
 import studio.gooofy.arclight.ui.HomeScreen
+import studio.gooofy.arclight.ui.SettingsScreen
+import studio.gooofy.arclight.ui.components.DenBackground
+import studio.gooofy.arclight.ui.theme.ArclightDarkTheme
+import java.time.LocalTime
 
 @Serializable private data object HomeRoute
-@Serializable private data object AddServerRoute
-@Serializable private data class BrowseRoute(val sourceId: String, val parentId: String)
+@Serializable private data object SettingsRoute
+@Serializable private data object AppearanceRoute
+@Serializable private data class AddServerRoute(val isOnboarding: Boolean)
+@Serializable private data class BrowseRoute(val sourceId: String, val parentId: String, val title: String)
 @Serializable private data class PlayerRoute(val sourceId: String, val itemId: String)
 
+private val WideLayoutMinWidth = 600.dp
+
 @Composable
-fun ArclightNavHost() {
+fun ArclightNavHost(appearance: AppearanceViewModel) {
     val navController = rememberNavController()
-    Surface {
-        NavHost(navController, startDestination = HomeRoute) {
-            composable<HomeRoute> { SafeArea { HomeDestination(navController) } }
-            composable<AddServerRoute> {
-                SafeArea { AddServerScreen(koinViewModel(), onServerAdded = { navController.popBackStack() }) }
-            }
-            composable<BrowseRoute> { entry ->
-                val route = entry.toRoute<BrowseRoute>()
-                SafeArea {
-                    BrowseScreen(
-                        koinViewModel(key = route.parentId) { parametersOf(SourceId(route.sourceId), ItemId(route.parentId)) },
-                        onOpenItem = { navController.open(it) },
+    val entry by navController.currentBackStackEntryAsState()
+    val currentTab = entry?.destination?.tab()
+    BoxWithConstraints {
+        val layout = ShellLayout(isWide = maxWidth >= WideLayoutMinWidth, hasTabBar = currentTab != null)
+        DenBackground {
+            NavHost(navController, startDestination = HomeRoute) {
+                composable<HomeRoute> { HomeDestination(navController, layout) }
+                composable<SettingsRoute> { SettingsDestination(navController, appearance, layout) }
+                composable<AppearanceRoute> { AppearanceScreen(appearance, onBack = { navController.popBackStack() }, layout.contentPadding()) }
+                composable<AddServerRoute> { entry ->
+                    val route = entry.toRoute<AddServerRoute>()
+                    AddServerScreen(
+                        koinViewModel(),
+                        onServerAdded = { navController.popBackStack() },
+                        onBack = if (route.isOnboarding) null else ({ navController.popBackStack() }),
+                        contentPadding = layout.contentPadding(),
                     )
                 }
+                composable<BrowseRoute> { entry -> BrowseDestination(entry.toRoute(), navController, appearance, layout) }
+                composable<PlayerRoute> { entry ->
+                    val route = entry.toRoute<PlayerRoute>()
+                    ArclightDarkTheme {
+                        PlayerScreen(SourceId(route.sourceId), ItemId(route.itemId), onBack = { navController.popBackStack() })
+                    }
+                }
             }
-            composable<PlayerRoute> { entry ->
-                val route = entry.toRoute<PlayerRoute>()
-                PlayerScreen(SourceId(route.sourceId), ItemId(route.itemId), onBack = { navController.popBackStack() })
-            }
+            currentTab?.let { tab -> ShellTabBar(tab, layout.isWide) { navController.selectTab(it) } }
         }
     }
 }
 
-@Composable
-private fun SafeArea(content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().safeDrawingPadding()) { content() }
+data class ShellLayout(val isWide: Boolean, val hasTabBar: Boolean) {
+    @Composable
+    fun contentPadding(): PaddingValues {
+        val safe = WindowInsets.safeDrawing.asPaddingValues()
+        val tabBarSpace = if (hasTabBar) TabBarClearance else 0.dp
+        return PaddingValues(
+            top = safe.calculateTopPadding() + if (isWide) tabBarSpace else ContentInset,
+            bottom = safe.calculateBottomPadding() + if (isWide) ContentInset else tabBarSpace + ContentInset,
+        )
+    }
+
+    private companion object {
+        val TabBarClearance = 84.dp
+        val ContentInset = 16.dp
+    }
 }
 
 @Composable
-private fun HomeDestination(navController: NavController) {
+private fun HomeDestination(navController: NavController, layout: ShellLayout) {
     val viewModel: HomeViewModel = koinViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.hasServers) {
-        if (!state.hasServers) navController.navigate(AddServerRoute)
+        if (!state.hasServers) navController.navigate(AddServerRoute(isOnboarding = true))
     }
     HomeScreen(
         viewModel,
-        onOpenLibrary = { navController.navigate(BrowseRoute(it.sourceId.value, it.id.value)) },
-        onAddServer = { navController.navigate(AddServerRoute) },
+        greeting = HomeGreeting.forHour(LocalTime.now().hour),
+        onOpenLibrary = { navController.navigate(BrowseRoute(it.sourceId.value, it.id.value, it.name)) },
+        contentPadding = layout.contentPadding(),
+        showsWordmark = !layout.isWide,
     )
+}
+
+@Composable
+private fun SettingsDestination(navController: NavController, appearance: AppearanceViewModel, layout: ShellLayout) {
+    val settings by appearance.state.collectAsStateWithLifecycle()
+    SettingsScreen(
+        homeViewModel = koinViewModel(),
+        appearance = settings,
+        onOpenAppearance = { navController.navigate(AppearanceRoute) },
+        onAddServer = { navController.navigate(AddServerRoute(isOnboarding = false)) },
+        contentPadding = layout.contentPadding(),
+    )
+}
+
+@Composable
+private fun BrowseDestination(route: BrowseRoute, navController: NavController, appearance: AppearanceViewModel, layout: ShellLayout) {
+    val settings by appearance.state.collectAsStateWithLifecycle()
+    BrowseScreen(
+        koinViewModel(key = route.parentId) { parametersOf(SourceId(route.sourceId), ItemId(route.parentId)) },
+        title = route.title,
+        showsMediaBadges = settings.showsMediaBadges,
+        onOpenItem = { navController.open(it) },
+        onBack = { navController.popBackStack() },
+        contentPadding = layout.contentPadding(),
+    )
+}
+
+private fun NavDestination.tab(): ShellTab? = when {
+    hasRoute<HomeRoute>() -> ShellTab.Home
+    hasRoute<SettingsRoute>() -> ShellTab.Settings
+    else -> null
+}
+
+private fun NavController.selectTab(tab: ShellTab) {
+    val route: Any = when (tab) {
+        ShellTab.Home -> HomeRoute
+        ShellTab.Settings -> SettingsRoute
+    }
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
 }
 
 private fun NavController.open(item: MediaItem) {
     if (item.isPlayable) navigate(PlayerRoute(item.sourceId.value, item.id.value))
-    else navigate(BrowseRoute(item.sourceId.value, item.id.value))
+    else navigate(BrowseRoute(item.sourceId.value, item.id.value, item.title))
 }

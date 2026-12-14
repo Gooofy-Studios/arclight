@@ -1,63 +1,106 @@
 package studio.gooofy.arclight.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import studio.gooofy.arclight.features.sources.presentation.AddServerAction
 import studio.gooofy.arclight.features.sources.presentation.AddServerEffect
 import studio.gooofy.arclight.features.sources.presentation.AddServerViewModel
+import studio.gooofy.arclight.ui.components.ArclightButton
+import studio.gooofy.arclight.ui.components.ArclightMark
+import studio.gooofy.arclight.ui.components.ArclightTextField
+import studio.gooofy.arclight.ui.components.CircleButton
+import studio.gooofy.arclight.ui.theme.ArclightIcons
+import studio.gooofy.arclight.ui.theme.ArclightSpace
+import studio.gooofy.arclight.ui.theme.ArclightTheme
+
+private val FormMaxWidth = 520.dp
+private val AppTileSize = 92.dp
 
 @Composable
-fun AddServerScreen(viewModel: AddServerViewModel, onServerAdded: () -> Unit) {
+fun AddServerScreen(viewModel: AddServerViewModel, onServerAdded: () -> Unit, onBack: (() -> Unit)?, contentPadding: PaddingValues) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { if (it == AddServerEffect.ServerAdded) onServerAdded() }
     }
-    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Add an Emby server", style = MaterialTheme.typography.headlineSmall)
-        OutlinedTextField(
-            value = state.serverUrl,
-            onValueChange = { viewModel.onAction(AddServerAction.ServerUrlChanged(it)) },
-            label = { Text("Server address") },
-            placeholder = { Text("192.168.1.10:8096") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = state.username,
-            onValueChange = { viewModel.onAction(AddServerAction.UsernameChanged(it)) },
-            label = { Text("Username") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = state.password,
-            onValueChange = { viewModel.onAction(AddServerAction.PasswordChanged(it)) },
-            label = { Text("Password") },
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        state.error?.let { Text(it.userMessage, color = MaterialTheme.colorScheme.error) }
-        Button(onClick = { viewModel.onAction(AddServerAction.Submit) }, enabled = state.canSubmit) {
-            if (state.isSubmitting) CircularProgressIndicator(Modifier.padding(end = 8.dp)) else Text("Connect")
+    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.widthIn(max = FormMaxWidth).fillMaxWidth().padding(horizontal = ArclightSpace.xl + 2.dp, vertical = ArclightSpace.xl),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            onBack?.let { CircleButton(ArclightIcons.ArrowBack, "Back", it) }
+            AppTile()
+            Text("Connect your media server", style = ArclightTheme.typography.largeTitle, modifier = Modifier.padding(top = ArclightSpace.s))
+            Text(
+                "Arclight plays from the Emby server you already have. Enter its address and your account.",
+                style = ArclightTheme.typography.body,
+                color = ArclightTheme.colors.muted,
+                modifier = Modifier.padding(bottom = ArclightSpace.s),
+            )
+            ArclightTextField(
+                value = state.serverUrl,
+                onValueChange = { viewModel.onAction(AddServerAction.ServerUrlChanged(it)) },
+                label = "Server address",
+                placeholder = "192.168.1.20:8096",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            )
+            ArclightTextField(
+                value = state.username,
+                onValueChange = { viewModel.onAction(AddServerAction.UsernameChanged(it)) },
+                label = "Username",
+            )
+            ArclightTextField(
+                value = state.password,
+                onValueChange = { viewModel.onAction(AddServerAction.PasswordChanged(it)) },
+                label = "Password",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                isSecret = true,
+            )
+            state.error?.let { Text(it.userMessage, style = ArclightTheme.typography.secondary, color = ArclightTheme.colors.accent) }
+            ArclightButton(
+                "Connect",
+                onClick = { viewModel.onAction(AddServerAction.Submit) },
+                modifier = Modifier.fillMaxWidth().padding(top = ArclightSpace.xs),
+                enabled = state.canSubmit,
+                isLoading = state.isSubmitting,
+            )
         }
+    }
+}
+
+@Composable
+private fun AppTile() {
+    val colors = ArclightTheme.colors
+    val shape = RoundedCornerShape(ArclightSpace.xl)
+    Box(
+        Modifier
+            .size(AppTileSize)
+            .shadow(14.dp, shape, spotColor = colors.shadow)
+            .background(Brush.verticalGradient(listOf(colors.tileTop, colors.tileBottom)), shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        ArclightMark(height = 48.dp)
     }
 }

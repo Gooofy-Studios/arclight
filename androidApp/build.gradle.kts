@@ -8,6 +8,7 @@ android {
     defaultConfig {
         applicationId = "com.gooofystudios.arclight"
     }
+    sourceSets.getByName("main").assets.srcDir(rootProject.file("design/fonts"))
 }
 
 dependencies {
@@ -22,5 +23,4 @@ dependencies {
     implementation(libs.media3.ui.compose)
     implementation(libs.media3.exoplayer.hls)
     implementation(files("ffmpeg/libs/media3-decoder-ffmpeg.aar"))
-    implementation(libs.compose.material.icons.extended)
 }

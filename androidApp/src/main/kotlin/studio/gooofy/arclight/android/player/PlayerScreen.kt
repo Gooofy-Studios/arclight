@@ -7,21 +7,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -53,26 +44,25 @@ import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.features.playback.presentation.PlayerAction
 import studio.gooofy.arclight.features.playback.presentation.PlayerState
 import studio.gooofy.arclight.features.playback.presentation.PlayerViewModel
+import studio.gooofy.arclight.ui.theme.ArclightTheme
 import kotlin.time.Duration.Companion.seconds
 
 private val CONTROLS_TIMEOUT = 3.seconds
-private val SUBTITLE_INSET_WITH_CONTROLS = 96.dp
+private val SUBTITLE_INSET_WITH_CONTROLS = 120.dp
 private val SUBTITLE_INSET = 24.dp
-private val TOP_BAR_HEIGHT = 56.dp
+private val TOP_BAR_HEIGHT = 72.dp
 
 @Composable
 fun PlayerScreen(sourceId: SourceId, itemId: ItemId, onBack: () -> Unit) {
     val capabilities = rememberDeviceCapabilities()
     val viewModel: PlayerViewModel = koinViewModel { parametersOf(sourceId, itemId, capabilities) }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    MaterialTheme(colorScheme = darkColorScheme()) {
-        CompositionLocalProvider(LocalContentColor provides Color.White) {
-            Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-                when (val current = state) {
-                    PlayerState.Preparing -> CircularProgressIndicator()
-                    is PlayerState.Failed -> Text(current.error.userMessage)
-                    is PlayerState.Ready -> PlayerContent(current, viewModel::onAction, onBack)
-                }
+    CompositionLocalProvider(LocalContentColor provides Color.White) {
+        Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+            when (val current = state) {
+                PlayerState.Preparing -> CircularProgressIndicator(color = ArclightTheme.colors.accent)
+                is PlayerState.Failed -> Text(current.error.userMessage, style = ArclightTheme.typography.body)
+                is PlayerState.Ready -> PlayerContent(current, viewModel::onAction, onBack)
             }
         }
     }
@@ -110,19 +100,22 @@ private fun PlayerContent(ready: PlayerState.Ready, onAction: (PlayerAction) -> 
     ) {
         ContentFrame(engine.player, Modifier.align(Alignment.Center))
         AnimatedVisibility(showsControls, enter = fadeIn(), exit = fadeOut()) {
-            Box {
-                PlayerControls(engine, onInteract = { interactions++ })
-                PlayerTopBar(
-                    ready = ready,
-                    onAction = onAction,
-                    onBack = onBack,
-                    onToggleDiagnostics = { showsDiagnostics = !showsDiagnostics },
-                    onMenuOpenChange = {
-                        isMenuOpen = it
-                        interactions++
-                    },
-                )
-            }
+            PlayerChrome(
+                engine = engine,
+                ready = ready,
+                onAction = onAction,
+                onBack = onBack,
+                showsDiagnostics = showsDiagnostics,
+                onToggleDiagnostics = {
+                    showsDiagnostics = !showsDiagnostics
+                    interactions++
+                },
+                onMenuOpenChange = {
+                    isMenuOpen = it
+                    interactions++
+                },
+                onInteract = { interactions++ },
+            )
         }
         SubtitleOverlay(
             subtitles = ready.subtitles,
@@ -136,48 +129,6 @@ private fun PlayerContent(ready: PlayerState.Ready, onAction: (PlayerAction) -> 
                 modifier = Modifier.safeDrawingPadding().padding(start = 16.dp, top = TOP_BAR_HEIGHT),
             )
         }
-    }
-}
-
-@Composable
-private fun PlayerTopBar(
-    ready: PlayerState.Ready,
-    onAction: (PlayerAction) -> Unit,
-    onBack: () -> Unit,
-    onToggleDiagnostics: () -> Unit,
-    onMenuOpenChange: (Boolean) -> Unit,
-) {
-    val plan = ready.plan
-    val stream = ready.stream
-    Row(Modifier.fillMaxWidth().safeDrawingPadding(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-        Box(Modifier.weight(1f))
-        if (plan.subtitleTracks.isNotEmpty()) {
-            SubtitleMenu(
-                tracks = plan.subtitleTracks,
-                selected = ready.subtitles.streamIndex,
-                onSelect = { onAction(PlayerAction.SelectSubtitle(it)) },
-                onOpenChange = onMenuOpenChange,
-            )
-        }
-        if (plan.audioTracks.size > 1) {
-            AudioMenu(
-                tracks = plan.audioTracks,
-                selected = stream.audioStreamIndex,
-                convertsAudio = stream.isTranscoded,
-                onSelect = { onAction(PlayerAction.SelectAudio(it)) },
-                onOpenChange = onMenuOpenChange,
-            )
-        }
-        if (plan.qualities.size > 1) {
-            QualityMenu(
-                options = plan.qualities,
-                selected = stream.quality,
-                onSelect = { onAction(PlayerAction.SelectQuality(it)) },
-                onOpenChange = onMenuOpenChange,
-            )
-        }
-        IconButton(onClick = onToggleDiagnostics) { Icon(Icons.Outlined.Info, contentDescription = "Diagnostics") }
     }
 }
 

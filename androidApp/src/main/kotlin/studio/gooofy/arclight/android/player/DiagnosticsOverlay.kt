@@ -1,48 +1,50 @@
 package studio.gooofy.arclight.android.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import studio.gooofy.arclight.ui.theme.ArclightRadius
+import studio.gooofy.arclight.ui.theme.ArclightSpace
+import studio.gooofy.arclight.ui.theme.ArclightTheme
 
-private const val BACKGROUND_ALPHA = 0.6f
-private val rowStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = Color.White)
+private val LabelWidth = 84.dp
 
 @Composable
 fun DiagnosticsOverlay(rows: List<DiagnosticRow>, error: String?, modifier: Modifier = Modifier) {
+    val colors = ArclightTheme.colors
+    val typography = ArclightTheme.typography
+    val shape = RoundedCornerShape(ArclightRadius.l)
     SelectionContainer(modifier) {
         Column(
             Modifier
-                .widthIn(max = 560.dp)
-                .background(Color.Black.copy(alpha = BACKGROUND_ALPHA), RoundedCornerShape(8.dp))
-                .padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+                .widthIn(max = 420.dp)
+                .background(colors.glass, shape)
+                .border(1.dp, colors.line, shape)
+                .padding(ArclightSpace.s),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            error?.let { Text(it, style = rowStyle.copy(color = Color.Red)) }
-            rows.forEach { row ->
-                Text(
-                    buildAnnotatedString {
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("${row.label}: ") }
-                        append(row.value)
-                    },
-                    style = rowStyle,
-                )
-            }
+            Text("Playback info", style = typography.bodyStrong, color = colors.text)
+            error?.let { Text(it, style = typography.secondary, color = colors.accent) }
+            rows.forEach { DiagnosticLine(it) }
         }
+    }
+}
+
+@Composable
+private fun DiagnosticLine(row: DiagnosticRow) {
+    Row(horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
+        Text(row.label, Modifier.width(LabelWidth), style = ArclightTheme.typography.caption, color = ArclightTheme.colors.muted)
+        Text(row.value, style = ArclightTheme.typography.caption.copy(fontFeatureSettings = "tnum"), color = ArclightTheme.colors.text)
     }
 }

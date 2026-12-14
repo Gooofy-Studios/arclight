@@ -1,14 +1,10 @@
 package studio.gooofy.arclight.android.player
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ClosedCaption
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.outlined.ClosedCaptionOff
 import androidx.compose.runtime.Composable
 import studio.gooofy.arclight.core.player.AudioTrack
 import studio.gooofy.arclight.core.player.QualityOption
 import studio.gooofy.arclight.core.player.SubtitleTrack
+import studio.gooofy.arclight.ui.theme.ArclightIcons
 
 @Composable
 fun SubtitleMenu(
@@ -20,11 +16,12 @@ fun SubtitleMenu(
     val off = MenuOption<Int?>(value = null, label = "Off")
     PickerMenu(
         title = "Subtitles",
-        icon = if (selected == null) Icons.Outlined.ClosedCaptionOff else Icons.Filled.ClosedCaption,
+        icon = ArclightIcons.Cc,
         options = listOf(off) + tracks.map { MenuOption(it.streamIndex, it.label) },
         selection = selected,
         onSelect = onSelect,
         onOpenChange = onOpenChange,
+        isActive = selected != null,
     )
 }
 
@@ -38,7 +35,7 @@ fun AudioMenu(
 ) {
     PickerMenu(
         title = "Audio",
-        icon = Icons.Filled.GraphicEq,
+        icon = ArclightIcons.Audio,
         options = tracks.map { track ->
             val isEnabled = track.isPlayable || convertsAudio
             MenuOption<Int?>(track.streamIndex, if (isEnabled) track.label else "${track.label} (not supported)", isEnabled)
@@ -58,7 +55,7 @@ fun QualityMenu(
 ) {
     PickerMenu(
         title = "Quality",
-        icon = Icons.Filled.Settings,
+        icon = ArclightIcons.Hq,
         options = options.map { MenuOption(it, it.label) },
         selection = selected,
         onSelect = onSelect,
