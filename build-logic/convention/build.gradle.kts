@@ -23,6 +23,10 @@ gradlePlugin {
             id = "arclight.kmp.compose"
             implementationClass = "KmpComposeConventionPlugin"
         }
+        register("designSystem") {
+            id = "arclight.design.system"
+            implementationClass = "DesignSystemConventionPlugin"
+        }
         register("androidApplication") {
             id = "arclight.android.application"
             implementationClass = "AndroidApplicationConventionPlugin"

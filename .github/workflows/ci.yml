@@ -23,7 +23,7 @@ jobs:
         run: androidApp/ffmpeg/scripts/fetch-binaries.sh
         env:
           GH_TOKEN: ${{ github.token }}
-      - run: ./gradlew testAndroidHostTest :androidApp:assembleDebug
+      - run: ./gradlew checkTheme testAndroidHostTest :androidApp:assembleDebug
 
   ios:
     runs-on: macos-latest
