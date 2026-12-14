@@ -1,0 +1,62 @@
+import SwiftUI
+
+struct SearchField: View {
+    @Binding var text: String
+    let placeholder: String
+    let onSubmit: () -> Void
+    let onCancel: () -> Void
+    @FocusState private var isFocused: Bool
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            IconImage(.search, size: 20).foregroundStyle(theme.colors.muted)
+            TextField("Search", text: $text, prompt: Text(placeholder).foregroundStyle(theme.colors.muted))
+                .textStyle(.body)
+                .focused($isFocused)
+                .submitLabel(.search)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .onSubmit(onSubmit)
+            if !text.isEmpty {
+                Button("Cancel") {
+                    isFocused = false
+                    onCancel()
+                }
+                .textStyle(.bodyStrong)
+                .foregroundStyle(theme.colors.accent)
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.leading, 20)
+        .padding(.trailing, Space.l)
+        .frame(height: Control.field)
+        .background(theme.colors.surface, in: Capsule())
+        .overlay(Capsule().stroke(theme.colors.line))
+    }
+}
+
+struct FilterChips<Value: Hashable>: View {
+    let options: [(value: Value, label: String)]
+    @Binding var selection: Value
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(spacing: Space.xs) {
+            ForEach(options, id: \.value) { option in
+                let isSelected = option.value == selection
+                Button { selection = option.value } label: {
+                    Text(option.label)
+                        .textStyle(.bodyStrong)
+                        .foregroundStyle(isSelected ? theme.colors.onAccent : theme.colors.muted)
+                        .padding(.horizontal, Space.l)
+                        .padding(.vertical, 10)
+                        .background(isSelected ? theme.colors.accent : theme.colors.surface, in: Capsule())
+                        .overlay(Capsule().stroke(isSelected ? theme.colors.accent : theme.colors.line))
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+    }
+}

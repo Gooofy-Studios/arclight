@@ -37,6 +37,7 @@ import studio.gooofy.arclight.ui.components.ButtonStyle
 import studio.gooofy.arclight.ui.components.ArclightButton
 import studio.gooofy.arclight.ui.components.LargeTitle
 import studio.gooofy.arclight.ui.components.PosterCard
+import studio.gooofy.arclight.ui.components.WIDE_RATIO
 import studio.gooofy.arclight.ui.components.WatchedTick
 import studio.gooofy.arclight.ui.components.withHorizontal
 import studio.gooofy.arclight.ui.theme.ArclightRadius
@@ -46,7 +47,6 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 private val PosterMinWidth = 150.dp
 private val EpisodeMinWidth = 340.dp
 private val EpisodeThumbWidth = 136.dp
-private const val EPISODE_RATIO = 16f / 9f
 private val TitleInset = ArclightSpace.xl - ArclightSpace.l
 
 @Composable
@@ -111,7 +111,7 @@ private fun EpisodeRow(item: MediaItem, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(item.posterUrl, item.title, Modifier.size(EpisodeThumbWidth, EpisodeThumbWidth / EPISODE_RATIO), radius = 15.dp) {
+        Artwork(item.posterUrl, item.title, Modifier.size(EpisodeThumbWidth, EpisodeThumbWidth / WIDE_RATIO), radius = 15.dp) {
             if (item.userData.played) WatchedTick(Modifier.align(Alignment.TopEnd).padding(7.dp))
         }
         Column(Modifier.weight(1f)) {

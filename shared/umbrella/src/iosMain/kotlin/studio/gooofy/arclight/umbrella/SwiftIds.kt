@@ -9,3 +9,4 @@ val MediaItem.sourceIdValue: String get() = sourceId.value
 val Library.idValue: String get() = id.value
 val Library.sourceIdValue: String get() = sourceId.value
 val ServerSection.sourceIdValue: String get() = sourceId.value
+val MediaItem.listId: String get() = "${sourceId.value}/${id.value}"

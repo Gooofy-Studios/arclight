@@ -1,11 +1,17 @@
 package studio.gooofy.arclight.features.library
 
 import studio.gooofy.arclight.core.model.DvProfile
+import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.StreamType
 import studio.gooofy.arclight.core.testing.testItem
 import studio.gooofy.arclight.core.testing.testStream
 import studio.gooofy.arclight.core.testing.testVersion
 import studio.gooofy.arclight.features.library.presentation.HomeGreeting
+import studio.gooofy.arclight.features.library.presentation.durationLabel
+import studio.gooofy.arclight.features.library.presentation.headline
+import studio.gooofy.arclight.features.library.presentation.progressFraction
+import studio.gooofy.arclight.features.library.presentation.resumeLabel
+import studio.gooofy.arclight.features.library.presentation.searchLabel
 import studio.gooofy.arclight.features.library.presentation.qualityBadge
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -33,5 +39,27 @@ class HomePresentationTest {
 
         assertNull(testItem(versions = listOf(testVersion(streams = listOf(video)))).qualityBadge)
         assertNull(testItem(versions = emptyList()).qualityBadge)
+    }
+
+    @Test
+    fun resumeLabelNamesEpisodeAndTimeLeft() {
+        val episode = testItem(type = MediaItemType.Episode, title = "Woe's Hollow", positionSeconds = 1_200.0)
+            .copy(seriesName = "Severance", seasonNumber = 2, episodeNumber = 4, runtimeSeconds = 2_580.0)
+
+        assertEquals("Severance", episode.headline)
+        assertEquals("S2 E4, Woe's Hollow. 23 min left", episode.resumeLabel)
+        assertEquals(1_200f / 2_580f, episode.progressFraction)
+    }
+
+    @Test
+    fun durationsUseHoursAndMinutes() {
+        assertEquals("2 h 57 min", durationLabel(10_620.0))
+        assertEquals("2 h", durationLabel(7_200.0))
+        assertEquals("1 min", durationLabel(20.0))
+    }
+
+    @Test
+    fun movieSearchLabelHasYearAndRuntime() {
+        assertEquals("Movie, 2024, 2 h 57 min", testItem().copy(runtimeSeconds = 10_620.0).searchLabel)
     }
 }

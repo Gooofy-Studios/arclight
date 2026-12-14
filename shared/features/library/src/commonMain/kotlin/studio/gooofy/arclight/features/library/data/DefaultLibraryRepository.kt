@@ -19,9 +19,23 @@ internal class DefaultLibraryRepository(
     override suspend fun items(sourceId: SourceId, parentId: ItemId, startIndex: Int) =
         sources.withSource(sourceId) { items(it, ItemQuery(parentId, startIndex, PAGE_SIZE)) }
 
+    override suspend fun continueWatching(sourceId: SourceId) =
+        sources.withSource(sourceId) { continueWatching(it, ROW_SIZE) }
+
+    override suspend fun nextUp(sourceId: SourceId) =
+        sources.withSource(sourceId) { nextUp(it, ROW_SIZE) }
+
+    override suspend fun recentlyAdded(sourceId: SourceId) =
+        sources.withSource(sourceId) { recentlyAdded(it, ROW_SIZE) }
+
+    override suspend fun search(sourceId: SourceId, term: String) =
+        sources.withSource(sourceId) { search(it, term, SEARCH_SIZE) }
+
     override fun removeServer(sourceId: SourceId) = sessionStore.remove(sourceId)
 
     private companion object {
         const val PAGE_SIZE = 100
+        const val ROW_SIZE = 20
+        const val SEARCH_SIZE = 60
     }
 }

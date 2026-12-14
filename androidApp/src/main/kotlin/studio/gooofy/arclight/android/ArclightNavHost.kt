@@ -8,7 +8,11 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination
@@ -26,6 +30,7 @@ import studio.gooofy.arclight.android.player.PlayerScreen
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.SourceId
+import studio.gooofy.arclight.features.library.presentation.HomeAction
 import studio.gooofy.arclight.features.library.presentation.HomeGreeting
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
 import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
@@ -33,12 +38,14 @@ import studio.gooofy.arclight.ui.AddServerScreen
 import studio.gooofy.arclight.ui.AppearanceScreen
 import studio.gooofy.arclight.ui.BrowseScreen
 import studio.gooofy.arclight.ui.HomeScreen
+import studio.gooofy.arclight.ui.SearchScreen
 import studio.gooofy.arclight.ui.SettingsScreen
 import studio.gooofy.arclight.ui.components.DenBackground
 import studio.gooofy.arclight.ui.theme.ArclightDarkTheme
 import java.time.LocalTime
 
 @Serializable private data object HomeRoute
+@Serializable private data object SearchRoute
 @Serializable private data object SettingsRoute
 @Serializable private data object AppearanceRoute
 @Serializable private data class AddServerRoute(val isOnboarding: Boolean)
@@ -56,7 +63,10 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
         val layout = ShellLayout(isWide = maxWidth >= WideLayoutMinWidth, hasTabBar = currentTab != null)
         DenBackground {
             NavHost(navController, startDestination = HomeRoute) {
-                composable<HomeRoute> { HomeDestination(navController, layout) }
+                composable<HomeRoute> { HomeDestination(navController, appearance, layout) }
+                composable<SearchRoute> {
+                    SearchScreen(koinViewModel(), onOpenItem = { navController.open(it) }, contentPadding = layout.contentPadding())
+                }
                 composable<SettingsRoute> { SettingsDestination(navController, appearance, layout) }
                 composable<AppearanceRoute> { AppearanceScreen(appearance, onBack = { navController.popBackStack() }, layout.contentPadding()) }
                 composable<AddServerRoute> { entry ->
@@ -99,16 +109,25 @@ data class ShellLayout(val isWide: Boolean, val hasTabBar: Boolean) {
 }
 
 @Composable
-private fun HomeDestination(navController: NavController, layout: ShellLayout) {
+private fun HomeDestination(navController: NavController, appearance: AppearanceViewModel, layout: ShellLayout) {
     val viewModel: HomeViewModel = koinViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val settings by appearance.state.collectAsStateWithLifecycle()
+    var hasResumed by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(state.hasServers) {
         if (!state.hasServers) navController.navigate(AddServerRoute(isOnboarding = true))
+    }
+    LifecycleResumeEffect(Unit) {
+        if (hasResumed) viewModel.onAction(HomeAction.Refresh)
+        hasResumed = true
+        onPauseOrDispose {}
     }
     HomeScreen(
         viewModel,
         greeting = HomeGreeting.forHour(LocalTime.now().hour),
+        showsMediaBadges = settings.showsMediaBadges,
         onOpenLibrary = { navController.navigate(BrowseRoute(it.sourceId.value, it.id.value, it.name)) },
+        onOpenItem = { navController.open(it) },
         contentPadding = layout.contentPadding(),
         showsWordmark = !layout.isWide,
     )
@@ -141,6 +160,7 @@ private fun BrowseDestination(route: BrowseRoute, navController: NavController, 
 
 private fun NavDestination.tab(): ShellTab? = when {
     hasRoute<HomeRoute>() -> ShellTab.Home
+    hasRoute<SearchRoute>() -> ShellTab.Search
     hasRoute<SettingsRoute>() -> ShellTab.Settings
     else -> null
 }
@@ -148,6 +168,7 @@ private fun NavDestination.tab(): ShellTab? = when {
 private fun NavController.selectTab(tab: ShellTab) {
     val route: Any = when (tab) {
         ShellTab.Home -> HomeRoute
+        ShellTab.Search -> SearchRoute
         ShellTab.Settings -> SettingsRoute
     }
     navigate(route) {

@@ -1,5 +1,7 @@
 package studio.gooofy.arclight.core.model
 
+import kotlin.time.Instant
+
 enum class MediaItemType { Movie, Series, Season, Episode, Folder, Video }
 
 data class MediaItem(
@@ -13,6 +15,12 @@ data class MediaItem(
     val backdropUrl: String?,
     val userData: UserData,
     val versions: List<MediaVersion>,
+    val thumbUrl: String? = null,
+    val seriesName: String? = null,
+    val seasonNumber: Int? = null,
+    val episodeNumber: Int? = null,
+    val runtimeSeconds: Double? = null,
+    val addedAt: Instant? = null,
 ) {
     val isPlayable: Boolean get() = type in setOf(MediaItemType.Movie, MediaItemType.Episode, MediaItemType.Video)
 }
@@ -20,6 +28,7 @@ data class MediaItem(
 data class UserData(
     val played: Boolean,
     val positionSeconds: Double,
+    val lastPlayedAt: Instant? = null,
 )
 
 data class MediaVersion(

@@ -16,6 +16,7 @@ import studio.gooofy.arclight.core.model.StreamType
 import studio.gooofy.arclight.core.model.UserData
 import studio.gooofy.arclight.core.model.VersionId
 import studio.gooofy.arclight.core.player.DeviceCapabilities
+import kotlin.time.Instant
 
 val appleCapabilities = DeviceCapabilities(
     containers = setOf("mkv", "mp4"),
@@ -40,9 +41,15 @@ fun testItem(
     id: String = "item",
     versions: List<MediaVersion> = listOf(testVersion()),
     positionSeconds: Double = 0.0,
+    type: MediaItemType = MediaItemType.Movie,
+    sourceId: SourceId = SourceId("server"),
+    title: String = "Film $id",
+    lastPlayedAt: Instant? = null,
+    addedAt: Instant? = null,
 ) = MediaItem(
-    id = ItemId(id), sourceId = SourceId("server"), type = MediaItemType.Movie, title = "Film $id", year = 2024,
-    overview = null, posterUrl = null, backdropUrl = null, userData = UserData(false, positionSeconds), versions = versions,
+    id = ItemId(id), sourceId = sourceId, type = type, title = title, year = 2024,
+    overview = null, posterUrl = null, backdropUrl = null, userData = UserData(false, positionSeconds, lastPlayedAt), versions = versions,
+    addedAt = addedAt,
 )
 
 fun testVersion(

@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.AppException
 import studio.gooofy.arclight.core.model.Library
+import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceSession
 import studio.gooofy.arclight.features.library.domain.LibraryRepository
@@ -26,6 +27,9 @@ data class ServerSection(
 
 data class HomeState(
     val servers: List<ServerSection> = emptyList(),
+    val continueWatching: List<MediaItem> = emptyList(),
+    val nextUp: List<MediaItem> = emptyList(),
+    val recentlyAdded: List<MediaItem> = emptyList(),
     val isLoading: Boolean = false,
     val hasServers: Boolean = true,
 )
@@ -55,13 +59,51 @@ class HomeViewModel(private val repository: LibraryRepository) : ViewModel() {
 
     private suspend fun load(sessions: List<SourceSession>) {
         _state.update { it.copy(isLoading = true, hasServers = sessions.isNotEmpty()) }
-        val sections = coroutineScope { sessions.map { async { section(it) } }.awaitAll() }
-        _state.update { it.copy(servers = sections, isLoading = false) }
+        val servers = coroutineScope { sessions.map { async { serverHome(it) } }.awaitAll() }
+        val continueWatching = servers.flatMap { it.continueWatching }
+            .sortedByDescending { it.userData.lastPlayedAt }
+            .take(CONTINUE_WATCHING_SIZE)
+        val resuming = continueWatching.mapTo(mutableSetOf()) { it.id }
+        _state.update {
+            it.copy(
+                servers = servers.map(ServerHome::section),
+                continueWatching = continueWatching,
+                nextUp = servers.flatMap { server -> server.nextUp }.filterNot { item -> item.id in resuming }.take(NEXT_UP_SIZE),
+                recentlyAdded = servers.flatMap { server -> server.recentlyAdded }.sortedByDescending { item -> item.addedAt }.take(RECENTLY_ADDED_SIZE),
+                isLoading = false,
+            )
+        }
+    }
+
+    private suspend fun serverHome(session: SourceSession): ServerHome = coroutineScope {
+        val continueWatching = async { rowOrEmpty { repository.continueWatching(session.sourceId) } }
+        val nextUp = async { rowOrEmpty { repository.nextUp(session.sourceId) } }
+        val recentlyAdded = async { rowOrEmpty { repository.recentlyAdded(session.sourceId) } }
+        ServerHome(section(session), continueWatching.await(), nextUp.await(), recentlyAdded.await())
     }
 
     private suspend fun section(session: SourceSession): ServerSection = try {
         ServerSection(session.sourceId, session.name, repository.libraries(session.sourceId))
     } catch (e: AppException) {
         ServerSection(session.sourceId, session.name, error = e.error)
+    }
+
+    private inline fun rowOrEmpty(load: () -> List<MediaItem>): List<MediaItem> = try {
+        load()
+    } catch (_: AppException) {
+        emptyList()
+    }
+
+    private data class ServerHome(
+        val section: ServerSection,
+        val continueWatching: List<MediaItem>,
+        val nextUp: List<MediaItem>,
+        val recentlyAdded: List<MediaItem>,
+    )
+
+    private companion object {
+        const val CONTINUE_WATCHING_SIZE = 5
+        const val NEXT_UP_SIZE = 4
+        const val RECENTLY_ADDED_SIZE = 20
     }
 }

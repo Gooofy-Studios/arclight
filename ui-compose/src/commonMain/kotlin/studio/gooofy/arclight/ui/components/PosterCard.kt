@@ -34,6 +34,7 @@ import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 const val POSTER_RATIO = 2f / 3f
+const val WIDE_RATIO = 16f / 9f
 private val BadgeScrim = Color.Black.copy(alpha = 0.6f)
 private val BadgeText = Color(0xFFF6DCAE)
 

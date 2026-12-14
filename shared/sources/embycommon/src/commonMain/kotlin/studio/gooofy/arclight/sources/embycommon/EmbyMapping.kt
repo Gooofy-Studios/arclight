@@ -15,6 +15,7 @@ import studio.gooofy.arclight.core.model.SourceSession
 import studio.gooofy.arclight.core.model.StreamType
 import studio.gooofy.arclight.core.model.UserData
 import studio.gooofy.arclight.core.model.VersionId
+import kotlin.time.Instant
 
 private const val TICKS_PER_SECOND = 10_000_000.0
 private val doviSubType = Regex("""DoviProfile(\d)(\d)?""")
@@ -28,7 +29,7 @@ internal fun BaseItemDto.toLibrary(session: SourceSession) = Library(
         "tvshows" -> LibraryType.Shows
         else -> LibraryType.Mixed
     },
-    imageUrl = imageUrl(session, "Primary", imageTags["Primary"]),
+    imageUrl = posterUrl(session, id, imageTags["Primary"]),
 )
 
 internal fun BaseItemDto.toMediaItem(session: SourceSession) = MediaItem(
@@ -38,13 +39,20 @@ internal fun BaseItemDto.toMediaItem(session: SourceSession) = MediaItem(
     title = name.orEmpty(),
     year = productionYear,
     overview = overview,
-    posterUrl = imageUrl(session, "Primary", imageTags["Primary"]),
-    backdropUrl = imageUrl(session, "Backdrop", backdropImageTags.firstOrNull()),
+    posterUrl = posterUrl(session, id, imageTags["Primary"]),
+    backdropUrl = wideImageUrl(session, id, "Backdrop", backdropImageTags.firstOrNull()),
     userData = UserData(
         played = userData?.played ?: false,
         positionSeconds = (userData?.playbackPositionTicks ?: 0) / TICKS_PER_SECOND,
+        lastPlayedAt = userData?.lastPlayedDate?.let(Instant::parseOrNull),
     ),
     versions = mediaSources.map { it.toMediaVersion() },
+    thumbUrl = thumbUrl(session),
+    seriesName = seriesName,
+    seasonNumber = parentIndexNumber,
+    episodeNumber = indexNumber,
+    runtimeSeconds = runTimeTicks?.let { it / TICKS_PER_SECOND },
+    addedAt = dateCreated?.let(Instant::parseOrNull),
 )
 
 private fun BaseItemDto.itemType(): MediaItemType = when (type) {
@@ -56,8 +64,21 @@ private fun BaseItemDto.itemType(): MediaItemType = when (type) {
     else -> if (isFolder) MediaItemType.Folder else MediaItemType.Video
 }
 
-private fun BaseItemDto.imageUrl(session: SourceSession, kind: String, tag: String?): String? =
-    tag?.let { "${session.baseUrl}/Items/$id/Images/$kind?tag=$it&maxHeight=900&quality=90" }
+private fun BaseItemDto.thumbUrl(session: SourceSession): String? =
+    wideImageUrl(session, id, "Thumb", imageTags["Thumb"])
+        ?: wideImageUrl(session, id, "Primary", imageTags["Primary"]?.takeIf { type == "Episode" })
+        ?: wideImageUrl(session, id, "Backdrop", backdropImageTags.firstOrNull())
+        ?: parentThumbItemId?.let { wideImageUrl(session, it, "Thumb", parentThumbImageTag) }
+        ?: parentBackdropItemId?.let { wideImageUrl(session, it, "Backdrop", parentBackdropImageTags.firstOrNull()) }
+
+private fun posterUrl(session: SourceSession, itemId: String, tag: String?): String? =
+    imageUrl(session, itemId, "Primary", tag, "maxHeight=900")
+
+private fun wideImageUrl(session: SourceSession, itemId: String, kind: String, tag: String?): String? =
+    imageUrl(session, itemId, kind, tag, "maxWidth=1280")
+
+private fun imageUrl(session: SourceSession, itemId: String, kind: String, tag: String?, size: String): String? =
+    tag?.let { "${session.baseUrl}/Items/$itemId/Images/$kind?tag=$it&$size&quality=90" }
 
 private fun MediaSourceDto.toMediaVersion() = MediaVersion(
     id = VersionId(id),

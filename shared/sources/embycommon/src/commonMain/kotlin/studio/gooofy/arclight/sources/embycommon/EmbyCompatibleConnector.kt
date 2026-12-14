@@ -76,6 +76,32 @@ abstract class EmbyCompatibleConnector(
         get<BaseItemDto>(session, "Users/${session.userId}/Items/${id.value}").toMediaItem(session)
     }
 
+    override suspend fun continueWatching(session: SourceSession, limit: Int): List<MediaItem> = safeCall {
+        list(session, "Users/${session.userId}/Items/Resume", limit) {
+            parameter("Recursive", true)
+            parameter("MediaTypes", "Video")
+        }
+    }
+
+    override suspend fun nextUp(session: SourceSession, limit: Int): List<MediaItem> = safeCall {
+        list(session, "Shows/NextUp", limit) { parameter("UserId", session.userId) }
+    }
+
+    override suspend fun recentlyAdded(session: SourceSession, limit: Int): List<MediaItem> = safeCall {
+        get<List<BaseItemDto>>(session, "Users/${session.userId}/Items/Latest") {
+            parameter("Limit", limit)
+            parameter("Fields", LIST_FIELDS)
+        }.map { it.toMediaItem(session) }
+    }
+
+    override suspend fun search(session: SourceSession, term: String, limit: Int): List<MediaItem> = safeCall {
+        list(session, "Users/${session.userId}/Items", limit) {
+            parameter("SearchTerm", term)
+            parameter("Recursive", true)
+            parameter("IncludeItemTypes", "Movie,Series,Episode")
+        }
+    }
+
     override suspend fun streamEndpoint(session: SourceSession, item: MediaItem, version: MediaVersion) = StreamEndpoint(
         url = "${session.baseUrl}/Videos/${item.id.value}/stream.${version.container}?Static=true&MediaSourceId=${version.id.value}",
         headers = mapOf(tokenHeader to session.accessToken),
@@ -143,6 +169,17 @@ abstract class EmbyCompatibleConnector(
             PlaybackEvent.Stopped -> "Sessions/Playing/Stopped"
         }
 
+    private suspend inline fun list(
+        session: SourceSession,
+        path: String,
+        limit: Int,
+        crossinline configure: HttpRequestBuilder.() -> Unit,
+    ): List<MediaItem> = get<ItemsResultDto>(session, path) {
+        parameter("Limit", limit)
+        parameter("Fields", LIST_FIELDS)
+        configure()
+    }.items.map { it.toMediaItem(session) }
+
     private suspend inline fun <reified T> get(
         session: SourceSession,
         path: String,
@@ -166,6 +203,7 @@ abstract class EmbyCompatibleConnector(
 }
 
 private const val TRANSCODE_AUDIO_BITRATE = 192_000L
+private const val LIST_FIELDS = "Overview,ProductionYear,UserData,DateCreated,MediaSources"
 
 internal fun normalizeBaseUrl(input: String): String {
     val trimmed = input.trim().trimEnd('/')

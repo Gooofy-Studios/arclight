@@ -12,6 +12,7 @@ import studio.gooofy.arclight.core.storage.KeychainSecureStore
 import studio.gooofy.arclight.core.storage.UserDefaultsStore
 import studio.gooofy.arclight.features.library.presentation.BrowseViewModel
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
+import studio.gooofy.arclight.features.library.presentation.SearchViewModel
 import studio.gooofy.arclight.features.playback.presentation.PlayerViewModel
 import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
 import studio.gooofy.arclight.features.sources.presentation.AddServerViewModel
@@ -27,6 +28,8 @@ object ArclightShared {
     fun addServerViewModel(): AddServerViewModel = koin.get()
 
     fun homeViewModel(): HomeViewModel = koin.get()
+
+    fun searchViewModel(): SearchViewModel = koin.get()
 
     fun appearanceViewModel(): AppearanceViewModel = koin.get()
 

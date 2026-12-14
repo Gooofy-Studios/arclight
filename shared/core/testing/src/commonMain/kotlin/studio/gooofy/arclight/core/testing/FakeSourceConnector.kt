@@ -28,9 +28,14 @@ class FakeSourceConnector : SourceConnector {
     var children: List<MediaItem> = emptyList()
     var item: MediaItem = testItem()
     var subtitleText = ""
+    val continueWatching = mutableMapOf<SourceId, List<MediaItem>>()
+    val nextUp = mutableMapOf<SourceId, List<MediaItem>>()
+    val recentlyAdded = mutableMapOf<SourceId, List<MediaItem>>()
+    val searchResults = mutableMapOf<SourceId, List<MediaItem>>()
 
     val authRequests = mutableListOf<AuthRequest>()
     val itemQueries = mutableListOf<ItemQuery>()
+    val searchTerms = mutableListOf<String>()
     val transcodeRequests = mutableListOf<TranscodeRequest>()
     val stoppedTranscodes = mutableListOf<String>()
     val reports = mutableListOf<Pair<SourceId, PlaybackReport>>()
@@ -51,6 +56,23 @@ class FakeSourceConnector : SourceConnector {
     }
 
     override suspend fun item(session: SourceSession, id: ItemId) = answer(session) { item }
+
+    override suspend fun continueWatching(session: SourceSession, limit: Int) = answer(session) {
+        continueWatching[session.sourceId].orEmpty().take(limit)
+    }
+
+    override suspend fun nextUp(session: SourceSession, limit: Int) = answer(session) {
+        nextUp[session.sourceId].orEmpty().take(limit)
+    }
+
+    override suspend fun recentlyAdded(session: SourceSession, limit: Int) = answer(session) {
+        recentlyAdded[session.sourceId].orEmpty().take(limit)
+    }
+
+    override suspend fun search(session: SourceSession, term: String, limit: Int) = answer(session) {
+        searchTerms += term
+        searchResults[session.sourceId].orEmpty().take(limit)
+    }
 
     override suspend fun streamEndpoint(session: SourceSession, item: MediaItem, version: MediaVersion) = answer(session) {
         StreamEndpoint("direct/${version.id.value}", AUTH_HEADERS)

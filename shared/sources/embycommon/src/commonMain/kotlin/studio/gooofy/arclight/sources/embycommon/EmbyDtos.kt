@@ -45,12 +45,22 @@ internal data class BaseItemDto(
     @SerialName("BackdropImageTags") val backdropImageTags: List<String> = emptyList(),
     @SerialName("UserData") val userData: UserDataDto? = null,
     @SerialName("MediaSources") val mediaSources: List<MediaSourceDto> = emptyList(),
+    @SerialName("SeriesName") val seriesName: String? = null,
+    @SerialName("ParentIndexNumber") val parentIndexNumber: Int? = null,
+    @SerialName("IndexNumber") val indexNumber: Int? = null,
+    @SerialName("RunTimeTicks") val runTimeTicks: Long? = null,
+    @SerialName("DateCreated") val dateCreated: String? = null,
+    @SerialName("ParentThumbItemId") val parentThumbItemId: String? = null,
+    @SerialName("ParentThumbImageTag") val parentThumbImageTag: String? = null,
+    @SerialName("ParentBackdropItemId") val parentBackdropItemId: String? = null,
+    @SerialName("ParentBackdropImageTags") val parentBackdropImageTags: List<String> = emptyList(),
 )
 
 @Serializable
 internal data class UserDataDto(
     @SerialName("Played") val played: Boolean = false,
     @SerialName("PlaybackPositionTicks") val playbackPositionTicks: Long = 0,
+    @SerialName("LastPlayedDate") val lastPlayedDate: String? = null,
 )
 
 @Serializable

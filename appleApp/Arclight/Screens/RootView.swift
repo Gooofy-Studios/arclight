@@ -3,10 +3,11 @@ import SwiftUI
 
 typealias AppearanceStore = ViewModelStore<AppearanceViewModel, AppearanceSettings>
 
-enum AppTab: Hashable { case home, settings }
+enum AppTab: Hashable { case home, search, settings }
 
 private let tabs = [
     TabItem(value: AppTab.home, label: "Home", icon: .home),
+    TabItem(value: AppTab.search, label: "Search", icon: .search),
     TabItem(value: AppTab.settings, label: "Settings", icon: .gear),
 ]
 private let tabBarClearance: CGFloat = 84
@@ -15,17 +16,27 @@ struct RootView: View {
     let appearance: AppearanceStore
     @State private var tab = AppTab.home
     @State private var homePath: [Route] = []
+    @State private var searchPath: [Route] = []
     @State private var settingsPath: [Route] = []
     @State private var addServer: AddServerSheet?
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var isWide: Bool { sizeClass == .regular }
-    private var showsTabBar: Bool { tab == .home ? homePath.isEmpty : settingsPath.isEmpty }
+    private var showsTabBar: Bool {
+        switch tab {
+        case .home: homePath.isEmpty
+        case .search: searchPath.isEmpty
+        case .settings: settingsPath.isEmpty
+        }
+    }
 
     var body: some View {
         ZStack {
             stack(.home, path: $homePath) {
-                HomeView(isWide: isWide, onNeedsServer: { addServer = .onboarding })
+                HomeView(isWide: isWide, showsMediaBadges: appearance.state.showsMediaBadges, onNeedsServer: { addServer = .onboarding })
+            }
+            stack(.search, path: $searchPath) {
+                SearchView()
             }
             stack(.settings, path: $settingsPath) {
                 SettingsView(appearance: appearance, onAddServer: { addServer = .adding })
