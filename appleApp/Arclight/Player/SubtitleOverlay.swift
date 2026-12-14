@@ -7,29 +7,85 @@ struct SubtitleOverlay<Engine: PlaybackEngine>: View {
 
     let subtitles: SubtitleState
     let engine: Engine
+    let topInset: CGFloat
     let bottomInset: CGFloat
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: Self.refreshInterval)) { _ in
-            caption(subtitles.textAt(seconds: engine.playbackTime))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                .padding(.horizontal)
-                .padding(.bottom, bottomInset)
+            let cues = subtitles.cuesAt(seconds: engine.playbackTime)
+            ZStack {
+                CaptionStack(cues: cues, row: .top, alignment: .top)
+                CaptionStack(cues: cues, row: .middle, alignment: .center)
+                CaptionStack(cues: cues, row: .bottom, alignment: .bottom)
+            }
+            .padding(.horizontal)
+            .padding(.top, topInset)
+            .padding(.bottom, bottomInset)
         }
         .allowsHitTesting(false)
     }
+}
 
-    @ViewBuilder
-    private func caption(_ text: String?) -> some View {
-        if let text {
-            Text(text)
-                .font(.title3.weight(.semibold))
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.white)
-                .shadow(color: .black, radius: 2)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(.black.opacity(0.5), in: .rect(cornerRadius: 6))
+private struct CaptionStack: View {
+    let cues: [SubtitleCue]
+    let row: SubtitleRow
+    let alignment: Alignment
+
+    var body: some View {
+        VStack(spacing: Space.xxs) {
+            ForEach(Array(cues.filter { $0.placement.row == row }.enumerated()), id: \.offset) { _, cue in
+                Caption(cue: cue).frame(maxWidth: .infinity, alignment: cue.placement.column.alignment)
+            }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
+    }
+}
+
+private struct Caption: View {
+    let cue: SubtitleCue
+    @ScaledMetric(relativeTo: .title3) private var baseSize: CGFloat = 20
+
+    var body: some View {
+        cue.spans.reduce(Text(verbatim: "")) { $0 + styled($1) }
+            .font(.system(size: baseSize * CGFloat(cue.sizeScale), weight: .semibold))
+            .multilineTextAlignment(cue.placement.column.textAlignment)
+            .foregroundStyle(.white)
+            .shadow(color: .black, radius: 2)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(.black.opacity(0.5), in: .rect(cornerRadius: 6))
+    }
+
+    private func styled(_ span: SubtitleSpan) -> Text {
+        var text = Text(verbatim: span.text)
+        if span.isItalic { text = text.italic() }
+        if span.isBold { text = text.bold() }
+        if span.isUnderline { text = text.underline() }
+        if let rgb = span.rgb?.intValue { text = text.foregroundStyle(Color(rgb: rgb)) }
+        return text
+    }
+}
+
+private extension SubtitleColumn {
+    var alignment: Alignment {
+        switch self {
+        case .left: .leading
+        case .center: .center
+        case .right: .trailing
+        }
+    }
+
+    var textAlignment: TextAlignment {
+        switch self {
+        case .left: .leading
+        case .center: .center
+        case .right: .trailing
+        }
+    }
+}
+
+private extension Color {
+    init(rgb: Int) {
+        self.init(red: Double(rgb >> 16 & 0xFF) / 255, green: Double(rgb >> 8 & 0xFF) / 255, blue: Double(rgb & 0xFF) / 255)
     }
 }

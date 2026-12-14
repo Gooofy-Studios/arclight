@@ -3,6 +3,7 @@ package studio.gooofy.arclight.core.player
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaVersion
 import studio.gooofy.arclight.core.model.StreamEndpoint
+import studio.gooofy.arclight.core.model.SubtitleFormat
 import studio.gooofy.arclight.core.model.VersionId
 
 enum class PlaybackMethod { DirectPlay, Transcode }
@@ -29,6 +30,7 @@ data class SubtitleTrack(
     val label: String,
     val isForced: Boolean,
     val isExternal: Boolean,
+    val format: SubtitleFormat,
     val endpoint: StreamEndpoint,
 )
 

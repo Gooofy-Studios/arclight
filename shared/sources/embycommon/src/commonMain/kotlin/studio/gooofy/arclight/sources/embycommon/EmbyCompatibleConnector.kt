@@ -28,6 +28,7 @@ import studio.gooofy.arclight.core.model.SourceConnector
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceSession
 import studio.gooofy.arclight.core.model.StreamEndpoint
+import studio.gooofy.arclight.core.model.SubtitleFormat
 import studio.gooofy.arclight.core.model.TranscodeRequest
 import studio.gooofy.arclight.core.network.safeCall
 
@@ -127,7 +128,7 @@ abstract class EmbyCompatibleConnector(
 
     override suspend fun subtitleEndpoint(session: SourceSession, item: MediaItem, version: MediaVersion, stream: MediaStream) =
         StreamEndpoint(
-            url = "${session.baseUrl}/Videos/${item.id.value}/${version.id.value}/Subtitles/${stream.index}/Stream.srt",
+            url = "${session.baseUrl}/Videos/${item.id.value}/${version.id.value}/Subtitles/${stream.index}/Stream.${SubtitleFormat.forCodec(stream.codec).extension}",
             headers = mapOf(tokenHeader to session.accessToken),
         )
 

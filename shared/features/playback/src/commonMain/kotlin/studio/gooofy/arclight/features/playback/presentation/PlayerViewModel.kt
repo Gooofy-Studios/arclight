@@ -28,7 +28,7 @@ import studio.gooofy.arclight.features.playback.domain.PlaybackPreferences
 import studio.gooofy.arclight.features.playback.domain.PlaybackReporter
 import studio.gooofy.arclight.features.playback.domain.PlaybackRepository
 import studio.gooofy.arclight.features.playback.domain.ProgressTracker
-import studio.gooofy.arclight.features.playback.domain.SrtParser
+import studio.gooofy.arclight.features.playback.domain.subtitles.SubtitleParser
 import kotlin.uuid.Uuid
 
 sealed interface PlayerState {
@@ -42,10 +42,9 @@ sealed interface PlayerState {
 }
 
 data class SubtitleState(val streamIndex: Int? = null, val cues: List<SubtitleCue> = emptyList()) {
-    fun textAt(seconds: Double): String? = cues
-        .filter { seconds >= it.startSeconds && seconds < it.endSeconds }
-        .joinToString("\n") { it.text }
-        .ifEmpty { null }
+    fun cuesAt(seconds: Double): List<SubtitleCue> = cues.filter { seconds >= it.startSeconds && seconds < it.endSeconds }
+
+    fun textAt(seconds: Double): String? = cuesAt(seconds).joinToString("\n") { it.text }.ifEmpty { null }
 }
 
 sealed interface PlayerAction {
@@ -188,7 +187,7 @@ class PlayerViewModel(
     }
 
     private suspend fun loadCues(track: SubtitleTrack): List<SubtitleCue> = try {
-        SrtParser.parse(repository.subtitles(sourceId, track.endpoint))
+        SubtitleParser.parse(repository.subtitles(sourceId, track.endpoint), track.format)
     } catch (e: AppException) {
         emptyList()
     }

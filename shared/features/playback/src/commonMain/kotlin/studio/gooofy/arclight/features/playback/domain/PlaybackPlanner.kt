@@ -5,6 +5,7 @@ import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaStream
 import studio.gooofy.arclight.core.model.MediaVersion
 import studio.gooofy.arclight.core.model.StreamEndpoint
+import studio.gooofy.arclight.core.model.SubtitleFormat
 import studio.gooofy.arclight.core.player.AudioTrack
 import studio.gooofy.arclight.core.player.DeviceCapabilities
 import studio.gooofy.arclight.core.player.PlanReason
@@ -112,7 +113,7 @@ class PlaybackPlanner {
 
     private fun subtitleTracks(version: MediaVersion, endpoints: Map<Int, StreamEndpoint>): List<SubtitleTrack> =
         version.textSubtitles.mapNotNull { stream ->
-            endpoints[stream.index]?.let { SubtitleTrack(stream.index, stream.label, stream.isForced, stream.isExternal, it) }
+            endpoints[stream.index]?.let { SubtitleTrack(stream.index, stream.label, stream.isForced, stream.isExternal, SubtitleFormat.forCodec(stream.codec), it) }
         }
 
     private val MediaStream.label: String

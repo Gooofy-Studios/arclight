@@ -7,6 +7,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     private static var subtitleInsetWithControls: CGFloat { 120 }
     private static var diagnosticsTopInset: CGFloat { 56 }
     private static var subtitleInset: CGFloat { 24 }
+    private static var subtitleTopInsetWithControls: CGFloat { 72 }
     private static var seekJumpSeconds: Double { 2 }
     private static var pictureInPictureStartGrace: Duration { .milliseconds(500) }
 
@@ -44,6 +45,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
             SubtitleOverlay(
                 subtitles: context.subtitles,
                 engine: engine,
+                topInset: showsControls ? Self.subtitleTopInsetWithControls : Self.subtitleInset,
                 bottomInset: showsControls ? Self.subtitleInsetWithControls : Self.subtitleInset
             )
             if showsDiagnostics || engine.errorMessage != nil {

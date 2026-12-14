@@ -122,6 +122,7 @@ private fun PlayerContent(ready: PlayerState.Ready, onAction: (PlayerAction) -> 
         SubtitleOverlay(
             subtitles = ready.subtitles,
             engine = engine,
+            topInset = if (showsChrome) TOP_BAR_HEIGHT else SUBTITLE_INSET,
             bottomInset = if (showsChrome) SUBTITLE_INSET_WITH_CONTROLS else SUBTITLE_INSET,
         )
         if (!isInPictureInPicture && (showsDiagnostics || engine.errorMessage != null)) {
