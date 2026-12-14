@@ -2,13 +2,12 @@ import Shared
 import SwiftUI
 
 struct BrowseView: View {
-    let sourceId: String
-    let parentId: String
+    let target: BrowseTarget
     let title: String
     let showsMediaBadges: Bool
 
     var body: some View {
-        WithViewModel(make: { ViewModelStore(ArclightShared.shared.browseViewModel(sourceId: sourceId, parentId: parentId), state: \.state) }) { store in
+        WithViewModel(make: { ViewModelStore(ArclightShared.shared.browseViewModel(target: target), state: \.state) }) { store in
             BrowseGrid(store: store, title: title, showsMediaBadges: showsMediaBadges)
         }
         .denScreen()

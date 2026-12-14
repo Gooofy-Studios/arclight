@@ -76,8 +76,8 @@ struct RootView: View {
 
     @ViewBuilder private func destination(_ route: Route) -> some View {
         switch route {
-        case .browse(let sourceId, let parentId, let title):
-            BrowseView(sourceId: sourceId, parentId: parentId, title: title, showsMediaBadges: appearance.state.showsMediaBadges)
+        case .browse(let target, let title):
+            BrowseView(target: target, title: title, showsMediaBadges: appearance.state.showsMediaBadges)
         case .detail(let sourceId, let itemId):
             DetailView(sourceId: sourceId, itemId: itemId)
         case .player(let sourceId, let itemId, let start):

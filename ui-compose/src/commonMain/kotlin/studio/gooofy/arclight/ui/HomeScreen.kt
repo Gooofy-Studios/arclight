@@ -11,9 +11,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
@@ -26,9 +29,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import studio.gooofy.arclight.core.model.Library
 import studio.gooofy.arclight.core.model.MediaItem
+import studio.gooofy.arclight.features.library.domain.LibraryGroup
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
+import studio.gooofy.arclight.features.library.presentation.RecentlyAddedRow
 import studio.gooofy.arclight.features.library.presentation.ServerSection
 import studio.gooofy.arclight.features.library.presentation.episodeLabel
 import studio.gooofy.arclight.features.library.presentation.headline
@@ -38,6 +42,7 @@ import studio.gooofy.arclight.features.library.presentation.resumeLabel
 import studio.gooofy.arclight.features.library.presentation.timeLeftLabel
 import studio.gooofy.arclight.ui.components.Artwork
 import studio.gooofy.arclight.ui.components.MediaRow
+import studio.gooofy.arclight.ui.components.PageDots
 import studio.gooofy.arclight.ui.components.PlayButton
 import studio.gooofy.arclight.ui.components.PosterCard
 import studio.gooofy.arclight.ui.components.ProgressBar
@@ -49,10 +54,12 @@ import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 private const val HERO_WIDE_RATIO = 21f / 9f
-private val LibraryCardWidth = 260.dp
+private val LibraryCardWidth = 168.dp
 private val PosterWidth = 132.dp
 private val NextUpThumbWidth = 136.dp
-private val ResumeCardMinWidth = 170.dp
+private val ResumeSpacing = 14.dp
+private const val RESUME_COLUMNS = 2
+private const val WIDE_RESUME_COLUMNS = 4
 private val WideHeroMinWidth = 600.dp
 private val ArtShade = Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.8f)))
 
@@ -61,7 +68,7 @@ fun HomeScreen(
     viewModel: HomeViewModel,
     greeting: String,
     showsMediaBadges: Boolean,
-    onOpenLibrary: (Library) -> Unit,
+    onOpenLibrary: (LibraryGroup) -> Unit,
     onOpenItem: (MediaItem) -> Unit,
     onPlayItem: (MediaItem) -> Unit,
     contentPadding: PaddingValues,
@@ -73,8 +80,10 @@ fun HomeScreen(
         item { Greeting(greeting, state.servers.size) }
         if (state.continueWatching.isNotEmpty()) item { ContinueWatching(state.continueWatching, onPlayItem) }
         if (state.nextUp.isNotEmpty()) item { NextUp(state.nextUp, onPlayItem) }
-        if (state.recentlyAdded.isNotEmpty()) item { RecentlyAdded(state.recentlyAdded, showsMediaBadges, onOpenItem) }
-        items(state.servers, key = { it.sourceId.value }) { server -> ServerShelf(server, onOpenLibrary) }
+        val failedServers = state.servers.filter { it.error != null }
+        if (state.libraries.isNotEmpty() || failedServers.isNotEmpty()) item { MyLibrary(state.libraries, failedServers, onOpenLibrary) }
+        items(state.recentlyAdded, key = { it.library.name }) { row -> RecentlyAdded(row, showsMediaBadges, onOpenItem) }
+        item { Spacer(Modifier.height(ArclightSpace.xl)) }
     }
 }
 
@@ -95,16 +104,36 @@ private fun Greeting(greeting: String, serverCount: Int) {
 
 @Composable
 private fun ContinueWatching(items: List<MediaItem>, onPlayItem: (MediaItem) -> Unit) {
-    BoxWithConstraints(Modifier.padding(start = ArclightSpace.l, end = ArclightSpace.l, top = ArclightSpace.xxl)) {
+    BoxWithConstraints(Modifier.padding(top = ArclightSpace.xxl)) {
         val isWide = maxWidth >= WideHeroMinWidth
-        val columns = maxOf(2, (maxWidth / ResumeCardMinWidth).toInt().coerceAtMost(items.size - 1))
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            ResumeHero(items.first(), if (isWide) HERO_WIDE_RATIO else WIDE_RATIO) { onPlayItem(items.first()) }
-            items.drop(1).chunked(columns).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    row.forEach { item -> ResumeCard(item, Modifier.weight(1f)) { onPlayItem(item) } }
-                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-                }
+        val visibleColumns = if (isWide) WIDE_RESUME_COLUMNS else RESUME_COLUMNS
+        val cards = items.drop(1)
+        val rows = if (cards.size > visibleColumns) 2 else 1
+        val pages = cards.chunked(rows).chunked(visibleColumns)
+        val pagerState = rememberPagerState { pages.size }
+        Column(verticalArrangement = Arrangement.spacedBy(ResumeSpacing), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.padding(horizontal = ArclightSpace.l)) {
+                ResumeHero(items.first(), if (isWide) HERO_WIDE_RATIO else WIDE_RATIO) { onPlayItem(items.first()) }
+            }
+            HorizontalPager(
+                pagerState,
+                contentPadding = PaddingValues(horizontal = ArclightSpace.l),
+                pageSpacing = ResumeSpacing,
+                verticalAlignment = Alignment.Top,
+            ) { page ->
+                ResumePage(pages[page], visibleColumns, onPlayItem)
+            }
+            if (pages.size > 1) PageDots(pages.size, pagerState.currentPage)
+        }
+    }
+}
+
+@Composable
+private fun ResumePage(columns: List<List<MediaItem>>, visibleColumns: Int, onPlayItem: (MediaItem) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(ResumeSpacing)) {
+        repeat(visibleColumns) { index ->
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ResumeSpacing)) {
+                columns.getOrNull(index)?.forEach { item -> ResumeCard(item, Modifier.fillMaxWidth()) { onPlayItem(item) } }
             }
         }
     }
@@ -161,14 +190,14 @@ private fun NextUp(items: List<MediaItem>, onPlayItem: (MediaItem) -> Unit) {
 }
 
 @Composable
-private fun RecentlyAdded(items: List<MediaItem>, showsMediaBadges: Boolean, onOpenItem: (MediaItem) -> Unit) {
+private fun RecentlyAdded(row: RecentlyAddedRow, showsMediaBadges: Boolean, onOpenItem: (MediaItem) -> Unit) {
     Column(Modifier.padding(top = ArclightSpace.xxl)) {
-        SectionHeader("Recently added")
+        SectionHeader("Recently added in ${row.library.name}")
         LazyRow(
             contentPadding = PaddingValues(start = ArclightSpace.l, end = ArclightSpace.l, top = ArclightSpace.s),
             horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s),
         ) {
-            items(items, key = { "${it.sourceId.value}/${it.id.value}" }) { item ->
+            items(row.items, key = { "${it.sourceId.value}/${it.id.value}" }) { item ->
                 PosterCard(
                     title = item.headline,
                     imageUrl = item.posterUrl,
@@ -184,23 +213,28 @@ private fun RecentlyAdded(items: List<MediaItem>, showsMediaBadges: Boolean, onO
 }
 
 @Composable
-private fun ServerShelf(server: ServerSection, onOpenLibrary: (Library) -> Unit) {
+private fun MyLibrary(libraries: List<LibraryGroup>, failedServers: List<ServerSection>, onOpenLibrary: (LibraryGroup) -> Unit) {
     Column(Modifier.padding(top = ArclightSpace.xxl)) {
-        SectionHeader(server.name)
-        server.error?.let {
-            Text(it.userMessage, style = ArclightTheme.typography.secondary, color = ArclightTheme.colors.accent, modifier = Modifier.padding(horizontal = ArclightSpace.xl, vertical = ArclightSpace.xs))
+        SectionHeader("My Library")
+        failedServers.forEach { server ->
+            Text(
+                "${server.name}: ${server.error?.userMessage.orEmpty()}",
+                style = ArclightTheme.typography.secondary,
+                color = ArclightTheme.colors.accent,
+                modifier = Modifier.padding(horizontal = ArclightSpace.xl, vertical = ArclightSpace.xs),
+            )
         }
         LazyRow(
-            contentPadding = PaddingValues(start = ArclightSpace.l, end = ArclightSpace.l, top = ArclightSpace.s, bottom = ArclightSpace.xl),
+            contentPadding = PaddingValues(start = ArclightSpace.l, end = ArclightSpace.l, top = ArclightSpace.s),
             horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s),
         ) {
-            items(server.libraries, key = { it.id.value }) { library -> LibraryCard(library) { onOpenLibrary(library) } }
+            items(libraries, key = { it.name }) { library -> LibraryCard(library) { onOpenLibrary(library) } }
         }
     }
 }
 
 @Composable
-private fun LibraryCard(library: Library, onClick: () -> Unit) {
+private fun LibraryCard(library: LibraryGroup, onClick: () -> Unit) {
     Artwork(
         library.imageUrl,
         library.name,

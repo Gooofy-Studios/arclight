@@ -67,8 +67,14 @@ abstract class EmbyCompatibleConnector(
             parameter("ParentId", query.parentId?.value)
             parameter("StartIndex", query.startIndex)
             parameter("Limit", query.limit)
-            parameter("SortBy", "ParentIndexNumber,IndexNumber,SortName")
-            parameter("Fields", "Overview,ProductionYear,UserData,PremiereDate")
+            parameter("Fields", "Overview,ProductionYear,UserData,PremiereDate,SortName")
+            if (query.itemTypes.isEmpty()) {
+                parameter("SortBy", "ParentIndexNumber,IndexNumber,SortName")
+            } else {
+                parameter("Recursive", true)
+                parameter("IncludeItemTypes", query.itemTypes.joinToString(",") { it.embyType })
+                parameter("SortBy", "SortName")
+            }
         }
         ItemPage(result.items.map { it.toMediaItem(session) }, result.totalRecordCount)
     }
@@ -99,8 +105,9 @@ abstract class EmbyCompatibleConnector(
         }
     }
 
-    override suspend fun recentlyAdded(session: SourceSession, limit: Int): List<MediaItem> = safeCall {
+    override suspend fun recentlyAdded(session: SourceSession, limit: Int, parentId: ItemId?): List<MediaItem> = safeCall {
         get<List<BaseItemDto>>(session, "Users/${session.userId}/Items/Latest") {
+            parameter("ParentId", parentId?.value)
             parameter("Limit", limit)
             parameter("Fields", LIST_FIELDS)
         }.map { it.toMediaItem(session) }

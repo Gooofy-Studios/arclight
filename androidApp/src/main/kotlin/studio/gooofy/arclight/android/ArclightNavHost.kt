@@ -35,6 +35,8 @@ import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.VersionId
 import studio.gooofy.arclight.core.player.PlaybackStart
 import studio.gooofy.arclight.core.player.TrackSelection
+import studio.gooofy.arclight.features.library.domain.BrowseSource
+import studio.gooofy.arclight.features.library.domain.BrowseTarget
 import studio.gooofy.arclight.features.library.presentation.DetailAction
 import studio.gooofy.arclight.features.library.presentation.DetailViewModel
 import studio.gooofy.arclight.features.library.presentation.HomeAction
@@ -59,7 +61,21 @@ import java.time.LocalTime
 @Serializable private data object AppearanceRoute
 @Serializable private data object AudioLanguageRoute
 @Serializable private data class AddServerRoute(val isOnboarding: Boolean)
-@Serializable private data class BrowseRoute(val sourceId: String, val parentId: String, val title: String)
+@Serializable
+private data class BrowseRoute(val sourceIds: List<String>, val parentIds: List<String>, val itemTypes: List<String>, val title: String) {
+    constructor(target: BrowseTarget, title: String) : this(
+        target.sources.map { it.sourceId.value },
+        target.sources.map { it.parentId.value },
+        target.itemTypes.map { it.name },
+        title,
+    )
+
+    val target: BrowseTarget
+        get() = BrowseTarget(
+            sourceIds.zip(parentIds) { sourceId, parentId -> BrowseSource(SourceId(sourceId), ItemId(parentId)) },
+            itemTypes.mapTo(mutableSetOf(), MediaItemType::valueOf),
+        )
+}
 @Serializable private data class DetailRoute(val sourceId: String, val itemId: String)
 
 @Serializable
@@ -154,7 +170,7 @@ private fun HomeDestination(navController: NavController, appearance: Appearance
         viewModel,
         greeting = HomeGreeting.forHour(LocalTime.now().hour),
         showsMediaBadges = settings.showsMediaBadges,
-        onOpenLibrary = { navController.navigate(BrowseRoute(it.sourceId.value, it.id.value, it.name)) },
+        onOpenLibrary = { navController.navigate(BrowseRoute(it.browseTarget, it.name)) },
         onOpenItem = { navController.open(it) },
         onPlayItem = { navController.play(it) },
         contentPadding = layout.contentPadding(),
@@ -180,7 +196,7 @@ private fun SettingsDestination(navController: NavController, appearance: Appear
 private fun BrowseDestination(route: BrowseRoute, navController: NavController, appearance: AppearanceViewModel, layout: ShellLayout) {
     val settings by appearance.state.collectAsStateWithLifecycle()
     BrowseScreen(
-        koinViewModel(key = route.parentId) { parametersOf(SourceId(route.sourceId), ItemId(route.parentId)) },
+        koinViewModel(key = route.parentIds.joinToString()) { parametersOf(route.target) },
         title = route.title,
         showsMediaBadges = settings.showsMediaBadges,
         onOpenItem = { navController.open(it) },
@@ -232,7 +248,7 @@ private fun NavController.open(item: MediaItem) {
     when (item.type) {
         MediaItemType.Movie, MediaItemType.Episode, MediaItemType.Series, MediaItemType.Video ->
             navigate(DetailRoute(item.sourceId.value, item.id.value))
-        else -> navigate(BrowseRoute(item.sourceId.value, item.id.value, item.title))
+        else -> navigate(BrowseRoute(BrowseTarget.folder(item), item.title))
     }
 }
 

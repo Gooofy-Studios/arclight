@@ -5,6 +5,7 @@ import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.ItemPage
 import studio.gooofy.arclight.core.model.Library
 import studio.gooofy.arclight.core.model.MediaItem
+import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceSession
 
@@ -12,14 +13,14 @@ interface LibraryRepository {
     val sessions: StateFlow<List<SourceSession>>
 
     suspend fun libraries(sourceId: SourceId): List<Library>
-    suspend fun items(sourceId: SourceId, parentId: ItemId, startIndex: Int): ItemPage
+    suspend fun items(sourceId: SourceId, parentId: ItemId, startIndex: Int, itemTypes: Set<MediaItemType> = emptySet()): ItemPage
     suspend fun item(sourceId: SourceId, itemId: ItemId): MediaItem
     suspend fun episodes(sourceId: SourceId, seriesId: ItemId, seasonId: ItemId): List<MediaItem>
     suspend fun nextEpisode(sourceId: SourceId, seriesId: ItemId): MediaItem?
     suspend fun setPlayed(sourceId: SourceId, itemId: ItemId, played: Boolean)
     suspend fun continueWatching(sourceId: SourceId): List<MediaItem>
     suspend fun nextUp(sourceId: SourceId): List<MediaItem>
-    suspend fun recentlyAdded(sourceId: SourceId): List<MediaItem>
+    suspend fun recentlyAdded(sourceId: SourceId, parentId: ItemId): List<MediaItem>
     suspend fun search(sourceId: SourceId, term: String): List<MediaItem>
     fun removeServer(sourceId: SourceId)
 }

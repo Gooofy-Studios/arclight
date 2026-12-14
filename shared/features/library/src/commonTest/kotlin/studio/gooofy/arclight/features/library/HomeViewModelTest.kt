@@ -2,6 +2,8 @@ package studio.gooofy.arclight.features.library
 
 import kotlinx.coroutines.test.TestScope
 import studio.gooofy.arclight.core.common.AppError
+import studio.gooofy.arclight.core.model.ItemId
+import studio.gooofy.arclight.core.model.LibraryType
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.testing.TestSources
 import studio.gooofy.arclight.core.testing.clear
@@ -113,13 +115,45 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun recentlyAddedIsNewestFirstAcrossServers() = runViewModelTest {
-        sources.connector.recentlyAdded[living.sourceId] = listOf(testItem("a", addedAt = Instant.parse("2026-12-02T00:00:00Z")))
-        sources.connector.recentlyAdded[office.sourceId] = listOf(testItem("b", addedAt = Instant.parse("2026-12-05T00:00:00Z")))
+    fun librariesWithTheSameNameMergeAcrossServers() = runViewModelTest {
+        sources.connector.libraries[office.sourceId] = listOf(testLibrary(office.sourceId, "Movies"), testLibrary(office.sourceId, "Shows"))
 
         val viewModel = homeViewModel()
 
-        assertEquals(listOf("b", "a"), viewModel.state.value.recentlyAdded.map { it.id.value })
+        val libraries = viewModel.state.value.libraries
+        assertEquals(listOf("Movies", "Shows"), libraries.map { it.name })
+        assertEquals(listOf(living.sourceId, office.sourceId), libraries.first().libraries.map { it.sourceId })
+        viewModel.clear()
+    }
+
+    @Test
+    fun mainMoviesAndShowsLibrariesComeFirst() = runViewModelTest {
+        sources.connector.libraries[living.sourceId] = listOf(
+            testLibrary(living.sourceId, "Movies"),
+            testLibrary(living.sourceId, "Short Movies"),
+            testLibrary(living.sourceId, "Music videos").copy(type = LibraryType.Mixed),
+        )
+        sources.connector.libraries[office.sourceId] = listOf(testLibrary(office.sourceId, "Shows").copy(type = LibraryType.Shows))
+
+        val viewModel = homeViewModel()
+
+        assertEquals(listOf("Movies", "Shows", "Short Movies", "Music videos"), viewModel.state.value.libraries.map { it.name })
+        viewModel.clear()
+    }
+
+    @Test
+    fun recentlyAddedHasARowPerLibraryNewestFirst() = runViewModelTest {
+        sources.connector.libraries[office.sourceId] = listOf(testLibrary(office.sourceId, "Movies"), testLibrary(office.sourceId, "Shows"))
+        sources.connector.libraryRecentlyAdded[ItemId("Movies")] = listOf(
+            testItem("a", addedAt = Instant.parse("2026-12-02T00:00:00Z")),
+            testItem("b", addedAt = Instant.parse("2026-12-05T00:00:00Z")),
+        )
+
+        val viewModel = homeViewModel()
+
+        val rows = viewModel.state.value.recentlyAdded
+        assertEquals(listOf("Movies"), rows.map { it.library.name })
+        assertEquals(listOf("b", "b", "a", "a"), rows.single().items.map { it.id.value })
         viewModel.clear()
     }
 

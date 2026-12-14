@@ -60,6 +60,7 @@ internal fun BaseItemDto.toMediaItem(session: SourceSession) = MediaItem(
     runtimeSeconds = runTimeTicks?.let { it / TICKS_PER_SECOND },
     addedAt = dateCreated?.let(Instant::parseOrNull),
     details = details(session),
+    sortName = sortName ?: name.orEmpty(),
 )
 
 private fun BaseItemDto.details(session: SourceSession) = MediaDetails(
@@ -81,6 +82,16 @@ private fun PersonDto.toPerson(session: SourceSession) = Person(
     role = role?.takeIf { it.isNotBlank() },
     imageUrl = imageUrl(session, id, "Primary", primaryImageTag, "maxHeight=300"),
 )
+
+internal val MediaItemType.embyType: String
+    get() = when (this) {
+        MediaItemType.Movie -> "Movie"
+        MediaItemType.Series -> "Series"
+        MediaItemType.Season -> "Season"
+        MediaItemType.Episode -> "Episode"
+        MediaItemType.Folder -> "Folder"
+        MediaItemType.Video -> "Video"
+    }
 
 private fun BaseItemDto.itemType(): MediaItemType = when (type) {
     "Movie" -> MediaItemType.Movie

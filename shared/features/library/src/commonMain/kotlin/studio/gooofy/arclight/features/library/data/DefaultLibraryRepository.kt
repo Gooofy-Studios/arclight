@@ -2,6 +2,7 @@ package studio.gooofy.arclight.features.library.data
 
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.ItemQuery
+import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.storage.SessionStore
 import studio.gooofy.arclight.core.storage.SourceAccess
@@ -16,8 +17,8 @@ internal class DefaultLibraryRepository(
     override suspend fun libraries(sourceId: SourceId) =
         sources.withSource(sourceId) { libraries(it) }
 
-    override suspend fun items(sourceId: SourceId, parentId: ItemId, startIndex: Int) =
-        sources.withSource(sourceId) { items(it, ItemQuery(parentId, startIndex, PAGE_SIZE)) }
+    override suspend fun items(sourceId: SourceId, parentId: ItemId, startIndex: Int, itemTypes: Set<MediaItemType>) =
+        sources.withSource(sourceId) { items(it, ItemQuery(parentId, startIndex, PAGE_SIZE, itemTypes)) }
 
     override suspend fun item(sourceId: SourceId, itemId: ItemId) =
         sources.withSource(sourceId) { item(it, itemId) }
@@ -32,13 +33,13 @@ internal class DefaultLibraryRepository(
         sources.withSource(sourceId) { setPlayed(it, itemId, played) }
 
     override suspend fun continueWatching(sourceId: SourceId) =
-        sources.withSource(sourceId) { continueWatching(it, ROW_SIZE) }
+        sources.withSource(sourceId) { continueWatching(it, CONTINUE_WATCHING_SIZE) }
 
     override suspend fun nextUp(sourceId: SourceId) =
         sources.withSource(sourceId) { nextUp(it, ROW_SIZE) }
 
-    override suspend fun recentlyAdded(sourceId: SourceId) =
-        sources.withSource(sourceId) { recentlyAdded(it, ROW_SIZE) }
+    override suspend fun recentlyAdded(sourceId: SourceId, parentId: ItemId) =
+        sources.withSource(sourceId) { recentlyAdded(it, ROW_SIZE, parentId) }
 
     override suspend fun search(sourceId: SourceId, term: String) =
         sources.withSource(sourceId) { search(it, term, SEARCH_SIZE) }
@@ -48,6 +49,7 @@ internal class DefaultLibraryRepository(
     private companion object {
         const val PAGE_SIZE = 100
         const val ROW_SIZE = 20
+        const val CONTINUE_WATCHING_SIZE = 50
         const val SEARCH_SIZE = 60
     }
 }

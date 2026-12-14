@@ -22,6 +22,7 @@ data class MediaItem(
     val runtimeSeconds: Double? = null,
     val addedAt: Instant? = null,
     val details: MediaDetails = MediaDetails(),
+    val sortName: String = title,
 ) {
     val isPlayable: Boolean get() = type in setOf(MediaItemType.Movie, MediaItemType.Episode, MediaItemType.Video)
 }
@@ -96,6 +97,7 @@ data class ItemQuery(
     val parentId: ItemId?,
     val startIndex: Int = 0,
     val limit: Int = 100,
+    val itemTypes: Set<MediaItemType> = emptySet(),
 )
 
 data class ItemPage(

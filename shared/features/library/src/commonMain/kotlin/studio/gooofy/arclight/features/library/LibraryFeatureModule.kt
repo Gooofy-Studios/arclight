@@ -19,6 +19,6 @@ val libraryFeatureModule = module {
     singleOf(::DefaultSearchHistory) bind SearchHistory::class
     viewModelOf(::HomeViewModel)
     viewModelOf(::SearchViewModel)
-    viewModel { params -> BrowseViewModel(params.get(), params.get(), get()) }
+    viewModel { params -> BrowseViewModel(params.get(), get()) }
     viewModel { params -> DetailViewModel(params.get(), params.get(), params.get(), get(), get()) }
 }

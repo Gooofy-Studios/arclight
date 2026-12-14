@@ -9,10 +9,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.AppException
-import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.MediaItem
-import studio.gooofy.arclight.core.model.SourceId
+import studio.gooofy.arclight.features.library.domain.BrowseTarget
 import studio.gooofy.arclight.features.library.domain.LibraryRepository
+import studio.gooofy.arclight.features.library.domain.MergedPager
 
 data class BrowseState(
     val items: List<MediaItem> = emptyList(),
@@ -28,12 +28,11 @@ sealed interface BrowseAction {
     data object Retry : BrowseAction
 }
 
-class BrowseViewModel(
-    val sourceId: SourceId,
-    private val parentId: ItemId,
-    private val repository: LibraryRepository,
-) : ViewModel() {
+class BrowseViewModel(target: BrowseTarget, repository: LibraryRepository) : ViewModel() {
     private val _state = MutableStateFlow(BrowseState())
+    private val pager = MergedPager(target.sources) { source, startIndex ->
+        repository.items(source.sourceId, source.parentId, startIndex, target.itemTypes)
+    }
 
     val state: StateFlow<BrowseState> = _state.asStateFlow()
 
@@ -55,8 +54,8 @@ class BrowseViewModel(
         _state.update { it.copy(isLoading = true) }
         viewModelScope.launch {
             try {
-                val page = repository.items(sourceId, parentId, _state.value.items.size)
-                _state.update { it.copy(items = it.items + page.items, totalCount = page.totalCount, isLoading = false) }
+                val items = pager.next()
+                _state.update { it.copy(items = it.items + items, totalCount = pager.totalCount, isLoading = false) }
             } catch (e: AppException) {
                 _state.update { it.copy(isLoading = false, error = e.error) }
             }

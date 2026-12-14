@@ -39,15 +39,16 @@ private struct HomeContent: View {
                 if !state.nextUp.isEmpty {
                     NextUp(items: state.nextUp, inset: inset)
                 }
-                if !state.recentlyAdded.isEmpty {
-                    RecentlyAdded(items: state.recentlyAdded, inset: inset, showsMediaBadges: showsMediaBadges)
+                if !state.libraries.isEmpty || !failedServers.isEmpty {
+                    MyLibrary(libraries: state.libraries, failedServers: failedServers, inset: inset)
                 }
-                ForEach(state.servers, id: \.sourceIdValue) { server in
-                    ServerShelf(server: server, inset: inset)
+                ForEach(state.recentlyAdded, id: \.library.name) { row in
+                    RecentlyAdded(row: row, inset: inset, showsMediaBadges: showsMediaBadges)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, Space.xs)
+            .padding(.bottom, Space.xl)
         }
         .refreshable { refresh() }
         .onAppear {
@@ -57,6 +58,8 @@ private struct HomeContent: View {
         }
         .onChange(of: state.hasServers) { _, hasServers in if !hasServers { onNeedsServer() } }
     }
+
+    private var failedServers: [ServerSection] { state.servers.filter { $0.error != nil } }
 
     private func refresh() {
         store.viewModel.onAction(action: HomeActionRefresh.shared)
@@ -84,28 +87,65 @@ private struct HomeContent: View {
 private struct ContinueWatching: View {
     let items: [MediaItem]
     let isWide: Bool
+    @State private var page: Int? = 0
 
-    private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: 170), spacing: 14, alignment: .top)]
+    private var visibleColumns: Int { isWide ? 4 : 2 }
+    private var cards: [MediaItem] { Array(items.dropFirst()) }
+    private var rows: Int { cards.count > visibleColumns ? 2 : 1 }
+
+    private var pages: [[[MediaItem]]] {
+        let columns = stride(from: 0, to: cards.count, by: rows).map { Array(cards[$0..<min($0 + rows, cards.count)]) }
+        return stride(from: 0, to: columns.count, by: visibleColumns).map { Array(columns[$0..<min($0 + visibleColumns, columns.count)]) }
     }
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: resumeSpacing) {
             if let hero = items.first {
                 NavigationLink(value: Route(playing: hero)) {
                     ResumeHero(item: hero, ratio: isWide ? 21 / 9 : wideRatio)
                 }
                 .buttonStyle(.plain)
             }
-            LazyVGrid(columns: columns, spacing: 14) {
-                ForEach(items.dropFirst(), id: \.listId) { item in
-                    NavigationLink(value: Route(playing: item)) { ResumeCard(item: item) }
-                        .buttonStyle(.plain)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: resumeSpacing) {
+                    ForEach(Array(pages.enumerated()), id: \.offset) { index, columns in
+                        ResumePage(columns: columns, visibleColumns: visibleColumns)
+                            .containerRelativeFrame(.horizontal)
+                            .id(index)
+                    }
                 }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.viewAligned)
+            .scrollPosition(id: $page)
+            .scrollClipDisabled()
+            if pages.count > 1 {
+                PageDots(count: pages.count, current: page ?? 0)
             }
         }
     }
 }
+
+private struct ResumePage: View {
+    let columns: [[MediaItem]]
+    let visibleColumns: Int
+
+    var body: some View {
+        HStack(alignment: .top, spacing: resumeSpacing) {
+            ForEach(0..<visibleColumns, id: \.self) { index in
+                VStack(spacing: resumeSpacing) {
+                    ForEach(index < columns.count ? columns[index] : [], id: \.listId) { item in
+                        NavigationLink(value: Route(playing: item)) { ResumeCard(item: item) }
+                            .buttonStyle(.plain)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .top)
+            }
+        }
+    }
+}
+
+private let resumeSpacing: CGFloat = 14
 
 private struct ResumeHero: View {
     let item: MediaItem
@@ -179,16 +219,16 @@ private struct NextUp: View {
 }
 
 private struct RecentlyAdded: View {
-    let items: [MediaItem]
+    let row: RecentlyAddedRow
     let inset: CGFloat
     let showsMediaBadges: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            SectionHeader(text: "Recently added").padding(.horizontal, inset)
+            SectionHeader(text: "Recently added in \(row.library.name)").padding(.horizontal, inset)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: Space.s) {
-                    ForEach(items, id: \.listId) { item in
+                    ForEach(row.items, id: \.listId) { item in
                         NavigationLink(value: Route(opening: item)) {
                             PosterCard(
                                 title: item.headline,
@@ -209,40 +249,41 @@ private struct RecentlyAdded: View {
     }
 }
 
-private struct ServerShelf: View {
-    let server: ServerSection
+private struct MyLibrary: View {
+    let libraries: [LibraryGroup]
+    let failedServers: [ServerSection]
     let inset: CGFloat
     @Environment(\.theme) private var theme
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            SectionHeader(text: server.name).padding(.horizontal, inset)
-            if let error = server.error {
-                Text(error.userMessage).textStyle(.secondary).foregroundStyle(theme.colors.accent).padding(.horizontal, inset)
+            SectionHeader(text: "My Library").padding(.horizontal, inset)
+            ForEach(failedServers, id: \.sourceIdValue) { server in
+                Text("\(server.name): \(server.error?.userMessage ?? "")")
+                    .textStyle(.secondary)
+                    .foregroundStyle(theme.colors.accent)
+                    .padding(.horizontal, inset)
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: Space.s) {
-                    ForEach(server.libraries, id: \.idValue) { library in
-                        NavigationLink(value: Route.browse(sourceId: library.sourceIdValue, parentId: library.idValue, title: library.name)) {
-                            LibraryCard(library: library)
-                        }
-                        .buttonStyle(.plain)
+                    ForEach(libraries, id: \.name) { library in
+                        NavigationLink(value: Route(library: library)) { LibraryCard(library: library) }
+                            .buttonStyle(.plain)
                     }
                 }
                 .padding(.horizontal, inset - Space.xxs)
-                .padding(.top, Space.s)
-                .padding(.bottom, Space.xl)
+                .padding(.vertical, Space.xs)
             }
         }
     }
 }
 
 private struct LibraryCard: View {
-    let library: Library
+    let library: LibraryGroup
 
     var body: some View {
         Artwork(imageUrl: library.imageUrl, aspectRatio: wideRatio, radius: Radius.l)
-            .frame(width: 260)
+            .frame(width: 168)
             .overlay(alignment: .bottomLeading) {
                 ZStack(alignment: .bottomLeading) {
                     artShade
