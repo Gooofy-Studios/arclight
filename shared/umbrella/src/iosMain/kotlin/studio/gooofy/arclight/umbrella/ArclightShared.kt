@@ -3,6 +3,9 @@ package studio.gooofy.arclight.umbrella
 import org.koin.core.Koin
 import org.koin.core.context.startKoin
 import org.koin.core.parameter.parametersOf
+import platform.Foundation.NSLocale
+import platform.Foundation.currentLocale
+import platform.Foundation.languageCode
 import platform.UIKit.UIDevice
 import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.model.ItemId
@@ -13,6 +16,7 @@ import studio.gooofy.arclight.core.storage.UserDefaultsStore
 import studio.gooofy.arclight.features.library.presentation.BrowseViewModel
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
 import studio.gooofy.arclight.features.library.presentation.SearchViewModel
+import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsViewModel
 import studio.gooofy.arclight.features.playback.presentation.PlayerViewModel
 import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
 import studio.gooofy.arclight.features.sources.presentation.AddServerViewModel
@@ -21,7 +25,7 @@ object ArclightShared {
     private lateinit var koin: Koin
 
     fun start(appVersion: String) {
-        val client = ClientInfo("Arclight", appVersion, UIDevice.currentDevice.name)
+        val client = ClientInfo("Arclight", appVersion, UIDevice.currentDevice.name, NSLocale.currentLocale.languageCode)
         koin = startKoin { modules(arclightModules(client, ::KeychainSecureStore, ::UserDefaultsStore)) }.koin
     }
 
@@ -32,6 +36,8 @@ object ArclightShared {
     fun searchViewModel(): SearchViewModel = koin.get()
 
     fun appearanceViewModel(): AppearanceViewModel = koin.get()
+
+    fun playbackSettingsViewModel(): PlaybackSettingsViewModel = koin.get()
 
     fun browseViewModel(sourceId: String, parentId: String): BrowseViewModel =
         koin.get { parametersOf(SourceId(sourceId), ItemId(parentId)) }

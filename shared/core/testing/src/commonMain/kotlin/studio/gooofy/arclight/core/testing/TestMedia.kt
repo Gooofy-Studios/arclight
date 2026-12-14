@@ -1,6 +1,7 @@
 package studio.gooofy.arclight.core.testing
 
 import studio.gooofy.arclight.core.model.DvProfile
+import studio.gooofy.arclight.core.model.HdrFormat
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.Library
 import studio.gooofy.arclight.core.model.LibraryId
@@ -53,10 +54,12 @@ fun testItem(
 )
 
 fun testVersion(
+    id: String = "version",
+    name: String? = null,
     container: String = "mkv",
     bitrate: Long? = null,
     streams: List<MediaStream> = listOf(testStream(0, StreamType.Video, "hevc"), testStream(1, StreamType.Audio, "eac3")),
-) = MediaVersion(id = VersionId("version"), name = null, container = container, sizeBytes = null, bitrate = bitrate, streams = streams)
+) = MediaVersion(id = VersionId(id), name = name, container = container, sizeBytes = null, bitrate = bitrate, streams = streams)
 
 fun testStream(
     index: Int,
@@ -66,11 +69,15 @@ fun testStream(
     width: Int? = null,
     height: Int? = null,
     bitDepth: Int? = null,
+    hdrFormat: HdrFormat? = null,
+    language: String? = null,
+    channels: Int? = null,
+    isAtmos: Boolean = false,
     isDefault: Boolean = true,
     isForced: Boolean = false,
     isTextSubtitle: Boolean = false,
 ) = MediaStream(
-    index = index, type = type, codec = codec, language = null, title = null, width = width, height = height,
-    bitDepth = bitDepth, dvProfile = dvProfile, hdrFormat = null, channels = null, isAtmos = false, isDefault = isDefault, isForced = isForced,
+    index = index, type = type, codec = codec, language = language, title = null, width = width, height = height,
+    bitDepth = bitDepth, dvProfile = dvProfile, hdrFormat = hdrFormat, channels = channels, isAtmos = isAtmos, isDefault = isDefault, isForced = isForced,
     isExternal = false, isTextSubtitle = isTextSubtitle,
 )

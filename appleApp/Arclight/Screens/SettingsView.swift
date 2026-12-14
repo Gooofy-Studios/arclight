@@ -42,6 +42,7 @@ private struct SettingsList: View {
                     }
                     .buttonStyle(.plain)
                 }
+                PlaybackSettingsCard()
             }
             .frame(maxWidth: settingsMaxWidth, alignment: .leading)
             .padding(.horizontal, Space.l)

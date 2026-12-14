@@ -47,6 +47,24 @@ extension PickerMenu where Value == Int? {
     }
 }
 
+extension PickerMenu where Value == VersionOption {
+    static func version(
+        options: [VersionOption],
+        selected: VersionOption,
+        onSelect: @escaping (VersionOption) -> Void,
+        onOpenChange: @escaping (Bool) -> Void
+    ) -> Self {
+        PickerMenu(
+            title: "Version",
+            icon: .film,
+            options: options.map { MenuOption(value: $0, label: $0.label) },
+            selection: selected,
+            onSelect: onSelect,
+            onOpenChange: onOpenChange
+        )
+    }
+}
+
 extension PickerMenu where Value == QualityOption {
     static func quality(
         options: [QualityOption],

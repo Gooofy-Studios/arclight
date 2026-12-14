@@ -14,13 +14,17 @@ import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.PlaybackReport
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SubtitleCue
+import studio.gooofy.arclight.core.model.MediaItem
+import studio.gooofy.arclight.core.model.MediaVersion
 import studio.gooofy.arclight.core.model.TranscodeRequest
+import studio.gooofy.arclight.core.model.VersionId
 import studio.gooofy.arclight.core.player.DeviceCapabilities
 import studio.gooofy.arclight.core.player.PlaybackPlan
 import studio.gooofy.arclight.core.player.PlaybackStream
 import studio.gooofy.arclight.core.player.QualityOption
 import studio.gooofy.arclight.core.player.SubtitleTrack
 import studio.gooofy.arclight.features.playback.domain.PlaybackPlanner
+import studio.gooofy.arclight.features.playback.domain.PlaybackPreferences
 import studio.gooofy.arclight.features.playback.domain.PlaybackReporter
 import studio.gooofy.arclight.features.playback.domain.PlaybackRepository
 import studio.gooofy.arclight.features.playback.domain.ProgressTracker
@@ -49,6 +53,7 @@ sealed interface PlayerAction {
     data class SelectSubtitle(val streamIndex: Int?) : PlayerAction
     data class SelectQuality(val quality: QualityOption) : PlayerAction
     data class SelectAudio(val streamIndex: Int) : PlayerAction
+    data class SelectVersion(val versionId: VersionId) : PlayerAction
 }
 
 class PlayerViewModel(
@@ -58,6 +63,7 @@ class PlayerViewModel(
     private val repository: PlaybackRepository,
     private val planner: PlaybackPlanner,
     private val reporter: PlaybackReporter,
+    private val preferences: PlaybackPreferences,
 ) : ViewModel() {
     private val _state = MutableStateFlow<PlayerState>(PlayerState.Preparing)
     private var playSessionId = newPlaySessionId()
@@ -81,6 +87,7 @@ class PlayerViewModel(
             is PlayerAction.SelectSubtitle -> selectSubtitle(action.streamIndex)
             is PlayerAction.SelectQuality -> selectQuality(action.quality)
             is PlayerAction.SelectAudio -> selectAudio(action.streamIndex)
+            is PlayerAction.SelectVersion -> selectVersion(action.versionId)
         }
     }
 
@@ -90,14 +97,18 @@ class PlayerViewModel(
 
     private suspend fun prepare(): PlayerState = try {
         val item = repository.item(sourceId, itemId)
-        val version = item.versions.firstOrNull() ?: throw AppException(AppError.Unexpected("No playable version"))
-        tracker = ProgressTracker(item.id, version.id, playSessionId)
-        val subtitleEndpoints = repository.subtitleEndpoints(sourceId, item, version)
-        val plan = planner.plan(item, version, subtitleEndpoints, capabilities)
-        positionSeconds = plan.startSeconds
-        PlayerState.Ready(plan, stream(plan, plan.qualities.first(), plan.startSeconds, plan.audioStreamIndex))
+        val version = planner.bestVersion(item, capabilities) ?: throw AppException(AppError.Unexpected("No playable version"))
+        positionSeconds = item.userData.positionSeconds
+        ready(item, version)
     } catch (e: AppException) {
         PlayerState.Failed(e.error)
+    }
+
+    private suspend fun ready(item: MediaItem, version: MediaVersion): PlayerState.Ready {
+        tracker = ProgressTracker(item.id, version.id, playSessionId)
+        val subtitleEndpoints = repository.subtitleEndpoints(sourceId, item, version)
+        val plan = planner.plan(item, version, subtitleEndpoints, capabilities, preferences.audioLanguage.value.effective)
+        return PlayerState.Ready(plan, stream(plan, plan.qualities.first(), positionSeconds, plan.audioStreamIndex))
     }
 
     private fun progressed(positionSeconds: Double, isPlaying: Boolean) {
@@ -116,6 +127,25 @@ class PlayerViewModel(
             streamIndex == ready.stream.audioStreamIndex -> Unit
             ready.stream.isTranscoded -> switchStream(ready, ready.stream.quality, streamIndex)
             else -> _state.value = ready.copy(stream = ready.stream.copy(audioStreamIndex = streamIndex))
+        }
+    }
+
+    private fun selectVersion(versionId: VersionId) {
+        val ready = _state.value as? PlayerState.Ready ?: return
+        val version = ready.plan.item.versions.firstOrNull { it.id == versionId } ?: return
+        if (version == ready.plan.version) return
+        streamSwitch?.cancel()
+        streamSwitch = viewModelScope.launch {
+            try {
+                if (ready.stream.isTranscoded) repository.stopTranscode(sourceId, playSessionId)
+                tracker?.stop()?.let(::report)
+                playSessionId = newPlaySessionId()
+                val switched = ready(ready.plan.item, version)
+                _state.value = switched
+                selectSubtitle(switched.plan.subtitleStreamIndex)
+            } catch (e: AppException) {
+                return@launch
+            }
         }
     }
 

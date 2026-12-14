@@ -3,6 +3,7 @@ package studio.gooofy.arclight.core.player
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaVersion
 import studio.gooofy.arclight.core.model.StreamEndpoint
+import studio.gooofy.arclight.core.model.VersionId
 
 enum class PlaybackMethod { DirectPlay, Transcode }
 
@@ -31,6 +32,11 @@ data class SubtitleTrack(
     val endpoint: StreamEndpoint,
 )
 
+data class VersionOption(
+    val id: VersionId,
+    val label: String,
+)
+
 data class QualityOption(
     val label: String,
     val maxBitrate: Long?,
@@ -55,6 +61,7 @@ data class PlaybackStream(
 data class PlaybackPlan(
     val item: MediaItem,
     val version: MediaVersion,
+    val versions: List<VersionOption>,
     val method: PlaybackMethod,
     val videoPath: VideoPath,
     val startSeconds: Double,
@@ -64,4 +71,6 @@ data class PlaybackPlan(
     val subtitleTracks: List<SubtitleTrack>,
     val subtitleStreamIndex: Int?,
     val reasons: List<PlanReason>,
-)
+) {
+    val selectedVersion: VersionOption get() = versions.first { it.id == version.id }
+}

@@ -9,6 +9,7 @@ kotlin {
         api(project(":shared:features:sources"))
         api(project(":shared:features:library"))
         api(project(":shared:features:settings"))
+        api(project(":shared:features:playback"))
         implementation(compose.runtime)
         implementation(compose.foundation)
         api(compose.material3)

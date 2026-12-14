@@ -1,5 +1,6 @@
 package studio.gooofy.arclight.features.playback.domain
 
+import studio.gooofy.arclight.core.model.HdrFormat
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaStream
 import studio.gooofy.arclight.core.model.MediaVersion
@@ -12,6 +13,7 @@ import studio.gooofy.arclight.core.player.PlaybackPlan
 import studio.gooofy.arclight.core.player.QualityOption
 import studio.gooofy.arclight.core.player.SubtitleTrack
 import studio.gooofy.arclight.core.player.VideoDecoderLimit
+import studio.gooofy.arclight.core.player.VersionOption
 import studio.gooofy.arclight.core.player.VideoPath
 
 class PlaybackPlanner {
@@ -20,28 +22,41 @@ class PlaybackPlanner {
         version: MediaVersion,
         subtitleEndpoints: Map<Int, StreamEndpoint>,
         capabilities: DeviceCapabilities,
+        audioLanguage: AudioLanguage? = null,
     ): PlaybackPlan {
-        val reasons = mutableListOf<PlanReason>()
-        val videoPath = version.video?.let { videoPath(it, capabilities, reasons) } ?: VideoPath.Plain
-        version.video?.let { checkVideoDecoder(it, capabilities, reasons) }
-        checkContainer(version, capabilities, reasons)
-        checkAudio(version, capabilities, reasons)
-        val isDirectPlayable = reasons.none { it.blocksDirectPlay }
+        val assessment = assess(version, capabilities)
         val audioTracks = audioTracks(version, capabilities)
         val subtitleTracks = subtitleTracks(version, subtitleEndpoints)
         return PlaybackPlan(
             item = item,
             version = version,
-            method = if (isDirectPlayable) PlaybackMethod.DirectPlay else PlaybackMethod.Transcode,
-            videoPath = videoPath,
+            versions = item.versions.map { VersionOption(it.id, it.label) },
+            method = if (assessment.isDirectPlayable) PlaybackMethod.DirectPlay else PlaybackMethod.Transcode,
+            videoPath = assessment.videoPath,
             startSeconds = item.userData.positionSeconds,
-            qualities = qualities(version, isDirectPlayable),
+            qualities = qualities(version, assessment.isDirectPlayable),
             audioTracks = audioTracks,
-            audioStreamIndex = defaultAudioIndex(version, audioTracks),
+            audioStreamIndex = preferredAudioIndex(version, audioTracks, audioLanguage),
             subtitleTracks = subtitleTracks,
             subtitleStreamIndex = subtitleTracks.firstOrNull { it.isForced }?.streamIndex,
-            reasons = reasons,
+            reasons = assessment.reasons,
         )
+    }
+
+    fun bestVersion(item: MediaItem, capabilities: DeviceCapabilities): MediaVersion? = item.versions
+        .map { it to assess(it, capabilities) }
+        .filter { (_, assessment) -> assessment.isDirectPlayable }
+        .maxWithOrNull(compareBy({ (version, _) -> version.video?.width ?: 0 }, { it.second.rangeRank }, { (version, _) -> version.bitrate ?: 0 }))
+        ?.first
+        ?: item.versions.firstOrNull()
+
+    private fun assess(version: MediaVersion, capabilities: DeviceCapabilities): Assessment {
+        val reasons = mutableListOf<PlanReason>()
+        val videoPath = version.video?.let { videoPath(it, capabilities, reasons) } ?: VideoPath.Plain
+        version.video?.let { checkVideoDecoder(it, capabilities, reasons) }
+        checkContainer(version, capabilities, reasons)
+        checkAudio(version, capabilities, reasons)
+        return Assessment(videoPath, reasons, isHdr = version.video?.hdrFormat != null)
     }
 
     private fun videoPath(video: MediaStream, capabilities: DeviceCapabilities, reasons: MutableList<PlanReason>): VideoPath {
@@ -87,10 +102,12 @@ class PlaybackPlanner {
     private fun audioTracks(version: MediaVersion, capabilities: DeviceCapabilities): List<AudioTrack> =
         version.audio.map { AudioTrack(it.index, it.label, isPlayable = it.codec in capabilities.audioCodecs) }
 
-    private fun defaultAudioIndex(version: MediaVersion, tracks: List<AudioTrack>): Int? {
+    private fun preferredAudioIndex(version: MediaVersion, tracks: List<AudioTrack>, language: AudioLanguage?): Int? {
         val playable = tracks.filter { it.isPlayable }.map { it.streamIndex }.toSet()
         val candidates = version.audio.filter { it.index in playable }
-        return (candidates.firstOrNull { it.isDefault } ?: candidates.firstOrNull())?.index
+        val inLanguage = candidates.filter { language?.matches(it.language) == true }
+        val best = inLanguage.maxWithOrNull(compareBy({ it.isAtmos }, { it.channels ?: 0 }, { it.isDefault }))
+        return (best ?: candidates.firstOrNull { it.isDefault } ?: candidates.firstOrNull())?.index
     }
 
     private fun subtitleTracks(version: MediaVersion, endpoints: Map<Int, StreamEndpoint>): List<SubtitleTrack> =
@@ -100,6 +117,42 @@ class PlaybackPlanner {
 
     private val MediaStream.label: String
         get() = title ?: listOfNotNull(language, codec.uppercase()).joinToString(" ")
+
+    private val MediaVersion.label: String
+        get() = name?.takeIf { it.isNotBlank() }
+            ?: video?.let { listOfNotNull(it.resolutionLabel, it.rangeLabel).joinToString(" ") }?.ifEmpty { null }
+            ?: container.uppercase()
+
+    private val MediaStream.resolutionLabel: String?
+        get() {
+            val width = width ?: return height?.let { "${it}p" }
+            return when {
+                width >= UHD_MIN_WIDTH -> "4K"
+                width >= FULL_HD_MIN_WIDTH -> "1080p"
+                width >= HD_MIN_WIDTH -> "720p"
+                else -> height?.let { "${it}p" }
+            }
+        }
+
+    private val MediaStream.rangeLabel: String?
+        get() = if (dvProfile != null) "Dolby Vision" else when (hdrFormat) {
+            HdrFormat.HDR10 -> "HDR10"
+            HdrFormat.HDR10Plus -> "HDR10+"
+            HdrFormat.HLG -> "HLG"
+            HdrFormat.DolbyVision -> "Dolby Vision"
+            null -> null
+        }
+
+    private inner class Assessment(val videoPath: VideoPath, val reasons: List<PlanReason>, private val isHdr: Boolean) {
+        val isDirectPlayable: Boolean get() = reasons.none { it.blocksDirectPlay }
+
+        val rangeRank: Int
+            get() = when (videoPath) {
+                VideoPath.DolbyVisionPassthrough, VideoPath.DolbyVisionConverted -> 2
+                VideoPath.BaseLayer -> 1
+                VideoPath.Plain -> if (isHdr) 1 else 0
+            }
+    }
 
     private val PlanReason.blocksDirectPlay: Boolean
         get() = when (this) {
@@ -113,6 +166,9 @@ class PlaybackPlanner {
 
     private companion object {
         val HDR_BASE_LAYERS = setOf(1, 2, 4, 6)
+        const val UHD_MIN_WIDTH = 3200
+        const val FULL_HD_MIN_WIDTH = 1800
+        const val HD_MIN_WIDTH = 1200
         val TRANSCODE_QUALITIES = listOf(
             QualityOption("1080p · 20 Mbps", maxBitrate = 20_000_000, maxHeight = 1080),
             QualityOption("1080p · 10 Mbps", maxBitrate = 10_000_000, maxHeight = 1080),

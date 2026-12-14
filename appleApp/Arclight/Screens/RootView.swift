@@ -82,6 +82,8 @@ struct RootView: View {
             DarkThemed { PlayerView(sourceId: sourceId, itemId: itemId) }
         case .appearance:
             AppearanceView(appearance: appearance)
+        case .audioLanguage:
+            AudioLanguageView()
         }
     }
 }

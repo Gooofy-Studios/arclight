@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import studio.gooofy.arclight.core.player.AudioTrack
 import studio.gooofy.arclight.core.player.QualityOption
 import studio.gooofy.arclight.core.player.SubtitleTrack
+import studio.gooofy.arclight.core.player.VersionOption
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 
 @Composable
@@ -42,6 +43,23 @@ fun AudioMenu(
         },
         selection = selected,
         onSelect = { it?.let(onSelect) },
+        onOpenChange = onOpenChange,
+    )
+}
+
+@Composable
+fun VersionMenu(
+    options: List<VersionOption>,
+    selected: VersionOption,
+    onSelect: (VersionOption) -> Unit,
+    onOpenChange: (Boolean) -> Unit,
+) {
+    PickerMenu(
+        title = "Version",
+        icon = ArclightIcons.Film,
+        options = options.map { MenuOption(it, it.label) },
+        selection = selected,
+        onSelect = onSelect,
         onOpenChange = onOpenChange,
     )
 }

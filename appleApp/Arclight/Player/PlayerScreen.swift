@@ -118,6 +118,15 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
             )
             .equatable()
         }
+        if plan.versions.count > 1 {
+            PickerMenu.version(
+                options: plan.versions,
+                selected: plan.selectedVersion,
+                onSelect: context.actions.selectVersion,
+                onOpenChange: menuOpenChanged
+            )
+            .equatable()
+        }
         if plan.qualities.count > 1 {
             PickerMenu.quality(
                 options: plan.qualities,

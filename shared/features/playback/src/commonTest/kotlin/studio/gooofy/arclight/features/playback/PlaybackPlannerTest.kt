@@ -1,6 +1,7 @@
 package studio.gooofy.arclight.features.playback
 
 import studio.gooofy.arclight.core.model.DvProfile
+import studio.gooofy.arclight.core.model.HdrFormat
 import studio.gooofy.arclight.core.model.MediaStream
 import studio.gooofy.arclight.core.model.StreamType
 import studio.gooofy.arclight.core.player.DeviceCapabilities
@@ -13,6 +14,7 @@ import studio.gooofy.arclight.core.testing.appleCapabilities
 import studio.gooofy.arclight.core.testing.testItem
 import studio.gooofy.arclight.core.testing.testStream
 import studio.gooofy.arclight.core.testing.testVersion
+import studio.gooofy.arclight.features.playback.domain.AudioLanguage
 import studio.gooofy.arclight.features.playback.domain.PlaybackPlanner
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -119,6 +121,77 @@ class PlaybackPlannerTest {
         assertEquals(2, plan.audioStreamIndex)
         assertEquals(listOf(false, true), plan.audioTracks.map { it.isPlayable })
     }
+
+    @Test
+    fun audioPrefersTheChosenLanguageThenAtmosThenChannels() {
+        val version = testVersion(
+            streams = listOf(
+                testStream(0, StreamType.Video, "hevc"),
+                testStream(1, StreamType.Audio, "eac3", language = "eng", channels = 6, isAtmos = true),
+                testStream(2, StreamType.Audio, "ac3", language = "ara", channels = 2, isDefault = false),
+                testStream(3, StreamType.Audio, "eac3", language = "ara", channels = 6, isDefault = false),
+                testStream(4, StreamType.Audio, "eac3", language = "ara", channels = 8, isAtmos = true, isDefault = false),
+            ),
+        )
+
+        val plan = planner.plan(testItem(), version, emptyMap(), appleCapabilities, AudioLanguage.find("ar"))
+
+        assertEquals(4, plan.audioStreamIndex)
+    }
+
+    @Test
+    fun audioFallsBackToTheServerDefaultWithoutALanguageMatch() {
+        val version = testVersion(
+            streams = listOf(
+                testStream(0, StreamType.Video, "hevc"),
+                testStream(1, StreamType.Audio, "ac3", language = "eng", isDefault = false),
+                testStream(2, StreamType.Audio, "eac3", language = "eng", isDefault = true),
+            ),
+        )
+
+        val plan = planner.plan(testItem(), version, emptyMap(), appleCapabilities, AudioLanguage.find("ja"))
+
+        assertEquals(2, plan.audioStreamIndex)
+    }
+
+    @Test
+    fun bestVersionIsTheSharpestOneThatPlaysDirectly() {
+        val uhd = testVersion("uhd", streams = listOf(uhdTenBit, eac3))
+        val hd = testVersion("hd", streams = listOf(testStream(0, StreamType.Video, "hevc", width = 1920, height = 800), eac3))
+        val item = testItem(versions = listOf(hd, uhd))
+
+        assertEquals(uhd, planner.bestVersion(item, appleCapabilities))
+        assertEquals(hd, planner.bestVersion(item, limitedTo(VideoDecoderLimit(1920, 1080, decodesTenBit = true))))
+    }
+
+    @Test
+    fun bestVersionPrefersDolbyVisionAtTheSameResolution() {
+        val hdr = testVersion("hdr", streams = listOf(testStream(0, StreamType.Video, "hevc", width = 3840, hdrFormat = HdrFormat.HDR10), eac3))
+        val dv = testVersion("dv", streams = listOf(testStream(0, StreamType.Video, "hevc", DvProfile(8, 6, 1), width = 3840), eac3))
+
+        assertEquals(dv, planner.bestVersion(testItem(versions = listOf(hdr, dv)), appleCapabilities))
+    }
+
+    @Test
+    fun bestVersionFallsBackToTheFirstWhenNoneDirectPlay() {
+        val first = testVersion("first", streams = listOf(testStream(0, StreamType.Video, "hevc"), testStream(1, StreamType.Audio, "truehd")))
+        val second = testVersion("second", streams = listOf(testStream(0, StreamType.Video, "hevc"), testStream(1, StreamType.Audio, "dts")))
+
+        assertEquals(first, planner.bestVersion(testItem(versions = listOf(first, second)), appleCapabilities))
+    }
+
+    @Test
+    fun versionsAreLabelledByNameOrPicture() {
+        val named = testVersion("cut", name = "Director's Cut")
+        val dv = testVersion("dv", streams = listOf(testStream(0, StreamType.Video, "hevc", DvProfile(8, 6, 1), width = 3840), eac3))
+        val plain = testVersion("hd", streams = listOf(testStream(0, StreamType.Video, "h264", width = 1920)))
+
+        val plan = planner.plan(testItem(versions = listOf(named, dv, plain)), named, emptyMap(), appleCapabilities)
+
+        assertEquals(listOf("Director's Cut", "4K Dolby Vision", "1080p"), plan.versions.map { it.label })
+    }
+
+    private val eac3 = testStream(1, StreamType.Audio, "eac3")
 
     private val uhdTenBit = testStream(0, StreamType.Video, "hevc", width = 3840, height = 1606, bitDepth = 10)
 

@@ -16,6 +16,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import studio.gooofy.arclight.features.library.presentation.HomeAction
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
 import studio.gooofy.arclight.features.library.presentation.ServerSection
+import studio.gooofy.arclight.features.playback.domain.AudioLanguageSetting
+import studio.gooofy.arclight.features.playback.presentation.label
 import studio.gooofy.arclight.features.settings.domain.AppearanceSettings
 import studio.gooofy.arclight.ui.components.Avatar
 import studio.gooofy.arclight.ui.components.CircleButton
@@ -34,7 +36,9 @@ internal val SettingsMaxWidth = 640.dp
 fun SettingsScreen(
     homeViewModel: HomeViewModel,
     appearance: AppearanceSettings,
+    audioLanguage: AudioLanguageSetting,
     onOpenAppearance: () -> Unit,
+    onOpenAudioLanguage: () -> Unit,
     onAddServer: () -> Unit,
     contentPadding: PaddingValues,
 ) {
@@ -56,6 +60,12 @@ fun SettingsScreen(
         }
         ListCard(Modifier.padding(horizontal = ArclightSpace.l)) {
             ListRow("Appearance", icon = ArclightIcons.Palette, value = appearance.theme.name, onClick = onOpenAppearance)
+        }
+        Column(Modifier.padding(horizontal = ArclightSpace.l)) {
+            FieldLabel("Playback")
+            ListCard {
+                ListRow("Audio language", icon = ArclightIcons.Globe, value = audioLanguage.label, onClick = onOpenAudioLanguage)
+            }
         }
     }
 }

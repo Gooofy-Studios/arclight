@@ -33,9 +33,11 @@ import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.features.library.presentation.HomeAction
 import studio.gooofy.arclight.features.library.presentation.HomeGreeting
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
+import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsViewModel
 import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
 import studio.gooofy.arclight.ui.AddServerScreen
 import studio.gooofy.arclight.ui.AppearanceScreen
+import studio.gooofy.arclight.ui.AudioLanguageScreen
 import studio.gooofy.arclight.ui.BrowseScreen
 import studio.gooofy.arclight.ui.HomeScreen
 import studio.gooofy.arclight.ui.SearchScreen
@@ -48,6 +50,7 @@ import java.time.LocalTime
 @Serializable private data object SearchRoute
 @Serializable private data object SettingsRoute
 @Serializable private data object AppearanceRoute
+@Serializable private data object AudioLanguageRoute
 @Serializable private data class AddServerRoute(val isOnboarding: Boolean)
 @Serializable private data class BrowseRoute(val sourceId: String, val parentId: String, val title: String)
 @Serializable private data class PlayerRoute(val sourceId: String, val itemId: String)
@@ -69,6 +72,7 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                 }
                 composable<SettingsRoute> { SettingsDestination(navController, appearance, layout) }
                 composable<AppearanceRoute> { AppearanceScreen(appearance, onBack = { navController.popBackStack() }, layout.contentPadding()) }
+                composable<AudioLanguageRoute> { AudioLanguageScreen(koinViewModel(), onBack = { navController.popBackStack() }, layout.contentPadding()) }
                 composable<AddServerRoute> { entry ->
                     val route = entry.toRoute<AddServerRoute>()
                     AddServerScreen(
@@ -136,10 +140,14 @@ private fun HomeDestination(navController: NavController, appearance: Appearance
 @Composable
 private fun SettingsDestination(navController: NavController, appearance: AppearanceViewModel, layout: ShellLayout) {
     val settings by appearance.state.collectAsStateWithLifecycle()
+    val playback: PlaybackSettingsViewModel = koinViewModel()
+    val audioLanguage by playback.audioLanguage.collectAsStateWithLifecycle()
     SettingsScreen(
         homeViewModel = koinViewModel(),
         appearance = settings,
+        audioLanguage = audioLanguage,
         onOpenAppearance = { navController.navigate(AppearanceRoute) },
+        onOpenAudioLanguage = { navController.navigate(AudioLanguageRoute) },
         onAddServer = { navController.navigate(AddServerRoute(isOnboarding = false)) },
         contentPadding = layout.contentPadding(),
     )

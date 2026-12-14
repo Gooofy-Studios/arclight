@@ -13,7 +13,11 @@ import studio.gooofy.arclight.core.testing.testItem
 import studio.gooofy.arclight.core.testing.testSession
 import studio.gooofy.arclight.core.testing.testStream
 import studio.gooofy.arclight.core.testing.testVersion
+import studio.gooofy.arclight.core.model.ClientInfo
+import studio.gooofy.arclight.core.testing.InMemoryPreferenceStore
+import studio.gooofy.arclight.features.playback.data.DefaultPlaybackPreferences
 import studio.gooofy.arclight.features.playback.data.DefaultPlaybackRepository
+import studio.gooofy.arclight.features.playback.domain.AudioLanguage
 import studio.gooofy.arclight.features.playback.domain.PlaybackPlanner
 import studio.gooofy.arclight.features.playback.domain.PlaybackReporter
 import studio.gooofy.arclight.features.playback.presentation.PlayerAction
@@ -186,10 +190,47 @@ class PlayerViewModelTest {
         assertTrue(sources.connector.reports.single().second.isTranscoded)
     }
 
+    @Test
+    fun startsWithTheAudioLanguageFromSettings() = runViewModelTest {
+        sources.connector.item = testItem(
+            versions = listOf(
+                testVersion(
+                    streams = listOf(
+                        testStream(0, StreamType.Video, "hevc"),
+                        testStream(1, StreamType.Audio, "eac3", language = "eng"),
+                        testStream(2, StreamType.Audio, "eac3", language = "fre", isDefault = false),
+                    ),
+                ),
+            ),
+        )
+        preferences.setAudioLanguage(AudioLanguage.find("fr"))
+
+        assertEquals(2, playerViewModel().ready().stream.audioStreamIndex)
+    }
+
+    @Test
+    fun switchingVersionKeepsThePosition() = runViewModelTest {
+        val other = testVersion("director", name = "Director's Cut")
+        sources.connector.item = sources.connector.item.copy(versions = sources.connector.item.versions + other)
+        val viewModel = playerViewModel()
+        viewModel.onAction(PlayerAction.Progressed(30.0, isPlaying = true))
+
+        viewModel.onAction(PlayerAction.SelectVersion(other.id))
+        testScheduler.advanceUntilIdle()
+        testScheduler.runCurrent()
+
+        val ready = viewModel.ready()
+        assertEquals(other, ready.plan.version)
+        assertEquals(30.0, ready.stream.startSeconds)
+        assertEquals(listOf(PlaybackEvent.Started, PlaybackEvent.Stopped), sources.connector.reports.map { it.second.event })
+    }
+
+    private val preferences = DefaultPlaybackPreferences(InMemoryPreferenceStore(), ClientInfo("Arclight", "1", "Test", "en"))
+
     private fun TestScope.playerViewModel(): PlayerViewModel {
         val repository = DefaultPlaybackRepository(sources.access)
         val reporter = PlaybackReporter(repository, backgroundScope)
-        return PlayerViewModel(session.sourceId, ItemId("item"), appleCapabilities, repository, PlaybackPlanner(), reporter)
+        return PlayerViewModel(session.sourceId, ItemId("item"), appleCapabilities, repository, PlaybackPlanner(), reporter, preferences)
             .also { testScheduler.advanceUntilIdle() }
     }
 

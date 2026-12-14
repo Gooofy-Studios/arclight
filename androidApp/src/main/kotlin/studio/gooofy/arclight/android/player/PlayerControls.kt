@@ -202,6 +202,14 @@ private fun TrackChips(
                 onOpenChange = onMenuOpenChange,
             )
         }
+        if (plan.versions.size > 1) {
+            VersionMenu(
+                options = plan.versions,
+                selected = plan.selectedVersion,
+                onSelect = { onAction(PlayerAction.SelectVersion(it.id)) },
+                onOpenChange = onMenuOpenChange,
+            )
+        }
         if (plan.qualities.size > 1) {
             QualityMenu(
                 options = plan.qualities,
