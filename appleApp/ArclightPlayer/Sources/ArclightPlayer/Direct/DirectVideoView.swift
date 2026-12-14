@@ -1,4 +1,3 @@
-import AVFoundation
 import SwiftUI
 
 public struct DirectVideoView: UIViewRepresentable {
@@ -8,26 +7,26 @@ public struct DirectVideoView: UIViewRepresentable {
         self.engine = engine
     }
 
-    public func makeUIView(context: Context) -> HostView {
-        HostView(videoLayer: engine.displayLayer)
+    public func makeUIView(context: Context) -> VideoLayerHostView {
+        VideoLayerHostView(videoLayer: engine.displayLayer)
     }
 
-    public func updateUIView(_ view: HostView, context: Context) {}
+    public func updateUIView(_ view: VideoLayerHostView, context: Context) {}
+}
 
-    public final class HostView: UIView {
-        private let videoLayer: AVSampleBufferDisplayLayer
+public final class VideoLayerHostView: UIView {
+    private let videoLayer: CALayer
 
-        init(videoLayer: AVSampleBufferDisplayLayer) {
-            self.videoLayer = videoLayer
-            super.init(frame: .zero)
-            layer.addSublayer(videoLayer)
-        }
+    init(videoLayer: CALayer) {
+        self.videoLayer = videoLayer
+        super.init(frame: .zero)
+        layer.addSublayer(videoLayer)
+    }
 
-        required init?(coder: NSCoder) { fatalError() }
+    required init?(coder: NSCoder) { fatalError() }
 
-        public override func layoutSubviews() {
-            super.layoutSubviews()
-            videoLayer.frame = bounds
-        }
+    public override func layoutSubviews() {
+        super.layoutSubviews()
+        videoLayer.frame = bounds
     }
 }

@@ -88,7 +88,9 @@ private fun PlayerContent(ready: PlayerState.Ready, onAction: (PlayerAction) -> 
         ready.stream.audioStreamIndex?.let(engine::selectAudioTrack)
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { engine.pause() }
-    ImmersiveMode(showsSystemBars = showsControls)
+    val isInPictureInPicture = rememberPictureInPicture(engine)
+    val showsChrome = showsControls && !isInPictureInPicture
+    ImmersiveMode(showsSystemBars = showsChrome)
 
     Box(
         Modifier
@@ -99,7 +101,7 @@ private fun PlayerContent(ready: PlayerState.Ready, onAction: (PlayerAction) -> 
             },
     ) {
         ContentFrame(engine.player, Modifier.align(Alignment.Center))
-        AnimatedVisibility(showsControls, enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(showsChrome, enter = fadeIn(), exit = fadeOut()) {
             PlayerChrome(
                 engine = engine,
                 ready = ready,
@@ -120,9 +122,9 @@ private fun PlayerContent(ready: PlayerState.Ready, onAction: (PlayerAction) -> 
         SubtitleOverlay(
             subtitles = ready.subtitles,
             engine = engine,
-            bottomInset = if (showsControls) SUBTITLE_INSET_WITH_CONTROLS else SUBTITLE_INSET,
+            bottomInset = if (showsChrome) SUBTITLE_INSET_WITH_CONTROLS else SUBTITLE_INSET,
         )
-        if (showsDiagnostics || engine.errorMessage != null) {
+        if (!isInPictureInPicture && (showsDiagnostics || engine.errorMessage != null)) {
             DiagnosticsOverlay(
                 rows = engine.diagnosticRows,
                 error = engine.errorMessage,

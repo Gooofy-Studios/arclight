@@ -1,4 +1,4 @@
-import AVFoundation
+import AVKit
 import Combine
 
 @MainActor
@@ -6,6 +6,7 @@ public final class ConvertedPlaybackEngine: PlaybackEngine {
     private static let timeUpdateInterval = CMTime(seconds: 0.5, preferredTimescale: 600)
 
     public let player = AVPlayer()
+    public let playerLayer = AVPlayerLayer()
 
     @Published public private(set) var currentTime: Double = 0
     @Published public private(set) var duration: Double = 0
@@ -17,7 +18,13 @@ public final class ConvertedPlaybackEngine: PlaybackEngine {
     private var subscriptions: Set<AnyCancellable> = []
 
     public init() {
+        playerLayer.player = player
+        playerLayer.videoGravity = .resizeAspect
         PlaybackAudioSession.activate()
+    }
+
+    public var pictureInPictureSource: AVPictureInPictureController.ContentSource {
+        AVPictureInPictureController.ContentSource(playerLayer: playerLayer)
     }
 
     public var playbackTime: Double {
@@ -43,8 +50,12 @@ public final class ConvertedPlaybackEngine: PlaybackEngine {
         observePlayer()
     }
 
-    public func togglePlayback() {
-        if isPlaying { player.pause() } else { player.play() }
+    public func play() {
+        player.play()
+    }
+
+    public func pause() {
+        player.pause()
     }
 
     public func seek(to seconds: Double) {

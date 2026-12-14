@@ -1,6 +1,8 @@
 package studio.gooofy.arclight.android.player
 
 import android.content.Context
+import android.net.Uri
+import android.util.Rational
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -14,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
@@ -24,10 +27,12 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.BandwidthMeter
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
+import androidx.media3.session.MediaSession
 import kotlinx.coroutines.delay
 import studio.gooofy.arclight.core.player.PlaybackPlan
 import studio.gooofy.arclight.core.player.PlaybackStream
 import studio.gooofy.arclight.core.player.VideoPath
+import studio.gooofy.arclight.features.library.presentation.playingLabel
 import kotlin.time.Duration.Companion.milliseconds
 
 private val TIME_UPDATE_INTERVAL = 500.milliseconds
@@ -48,6 +53,7 @@ class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private v
     private var audioTrackOrdinal: Int? = null
 
     val player: ExoPlayer = createExoPlayer(context, plan, stream, bandwidthMeter)
+    private val session = MediaSession.Builder(context, player).setId(stream.endpoint.url).build()
 
     var currentTime by mutableDoubleStateOf(stream.startSeconds)
         private set
@@ -60,6 +66,8 @@ class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private v
     var errorMessage by mutableStateOf<String?>(null)
         private set
     var diagnosticRows by mutableStateOf(emptyList<DiagnosticRow>())
+        private set
+    var videoAspect by mutableStateOf<Rational?>(null)
         private set
 
     val playbackTime: Double get() = player.currentPosition.toSeconds()
@@ -89,7 +97,10 @@ class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private v
         applyAudioSelection()
     }
 
-    fun close() = player.release()
+    fun close() {
+        session.release()
+        player.release()
+    }
 
     suspend fun observeTime() {
         while (true) {
@@ -104,6 +115,7 @@ class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private v
         isLoading = player.playbackState == Player.STATE_BUFFERING
         duration = player.duration.takeIf { it != C.TIME_UNSET }?.toSeconds() ?: duration
         errorMessage = player.playerError?.let { "${it.errorCodeName}: ${it.message}" }
+        videoAspect = player.videoSize.takeIf { it.width > 0 && it.height > 0 }?.let { Rational(it.width, it.height) } ?: videoAspect
         if (events.contains(Player.EVENT_TRACKS_CHANGED)) applyAudioSelection()
     }
 
@@ -131,7 +143,7 @@ private fun createExoPlayer(context: Context, plan: PlaybackPlan, stream: Playba
         .build()
         .apply {
             trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
-            setMediaItem(mediaItem(stream), (stream.startSeconds * 1000).toLong())
+            setMediaItem(mediaItem(plan, stream), (stream.startSeconds * 1000).toLong())
             prepare()
             playWhenReady = true
         }
@@ -142,9 +154,16 @@ private val movieAudioAttributes = AudioAttributes.Builder()
     .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
     .build()
 
-private fun mediaItem(stream: PlaybackStream): MediaItem = MediaItem.Builder()
+private fun mediaItem(plan: PlaybackPlan, stream: PlaybackStream): MediaItem = MediaItem.Builder()
     .setUri(stream.endpoint.url)
     .setMimeType(if (stream.isTranscoded) MimeTypes.APPLICATION_M3U8 else null)
+    .setMediaMetadata(metadata(plan.item))
+    .build()
+
+private fun metadata(item: studio.gooofy.arclight.core.model.MediaItem): MediaMetadata = MediaMetadata.Builder()
+    .setTitle(item.title)
+    .setArtist(item.playingLabel)
+    .setArtworkUri((item.thumbUrl ?: item.posterUrl)?.let(Uri::parse))
     .build()
 
 private fun Long.toSeconds(): Double = this / 1000.0

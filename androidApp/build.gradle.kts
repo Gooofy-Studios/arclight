@@ -22,5 +22,6 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui.compose)
     implementation(libs.media3.exoplayer.hls)
+    implementation(libs.media3.session)
     implementation(files("ffmpeg/libs/media3-decoder-ffmpeg.aar"))
 }

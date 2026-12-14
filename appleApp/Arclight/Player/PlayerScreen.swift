@@ -7,6 +7,8 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     private static var subtitleInsetWithControls: CGFloat { 120 }
     private static var diagnosticsTopInset: CGFloat { 56 }
     private static var subtitleInset: CGFloat { 24 }
+    private static var seekJumpSeconds: Double { 2 }
+    private static var pictureInPictureStartGrace: Duration { .milliseconds(500) }
 
     @ObservedObject var engine: Engine
     let context: PlayerContext
@@ -16,6 +18,8 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     @State private var showsControls = true
     @State private var lastInteraction = Date.now
     @State private var isMenuOpen = false
+    @State private var nowPlaying: NowPlaying<Engine>?
+    @State private var pictureInPicture: PictureInPicture?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -50,9 +54,46 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         .toolbar(.hidden, for: .navigationBar)
         .statusBarHidden(!showsControls)
         .task(id: lastInteraction) { await hideControlsWhenIdle() }
-        .onChange(of: engine.currentTime) { reportProgress() }
-        .onChange(of: engine.isPlaying) { reportProgress() }
-        .onDisappear { engine.close() }
+        .onChange(of: engine.currentTime) { old, new in
+            reportProgress()
+            if abs(new - old) > Self.seekJumpSeconds { nowPlaying?.update() }
+        }
+        .onChange(of: engine.isPlaying) {
+            reportProgress()
+            playbackStateChanged()
+        }
+        .onChange(of: engine.duration) { playbackStateChanged() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+            Task { await pauseUnlessInPictureInPicture() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
+            engine.pause()
+        }
+        .onAppear(perform: startSystemPlayback)
+        .onDisappear(perform: stopPlayback)
+    }
+
+    private func startSystemPlayback() {
+        let session = NowPlaying(engine: engine, item: context.plan.item)
+        session.start()
+        nowPlaying = session
+        pictureInPicture = PictureInPicture(source: engine.pictureInPictureSource)
+    }
+
+    private func pauseUnlessInPictureInPicture() async {
+        try? await Task.sleep(for: Self.pictureInPictureStartGrace)
+        if pictureInPicture?.isActive != true { engine.pause() }
+    }
+
+    private func playbackStateChanged() {
+        nowPlaying?.update()
+        pictureInPicture?.playbackChanged()
+    }
+
+    private func stopPlayback() {
+        nowPlaying?.stop()
+        pictureInPicture?.stop()
+        engine.close()
     }
 
     @ViewBuilder private var menus: some View {

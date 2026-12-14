@@ -37,6 +37,11 @@ val MediaItem.resumeLabel: String?
 val MediaItem.searchLabel: String?
     get() = when (type) {
         MediaItemType.Movie -> listOfNotNull("Movie", year?.toString(), runtimeSeconds?.let(::durationLabel)).joinToString(", ")
+        else -> playingLabel
+    }
+
+val MediaItem.playingLabel: String?
+    get() = when (type) {
         MediaItemType.Episode -> listOfNotNull(seriesName, episodeCode).joinToString(", ").ifEmpty { null }
         else -> year?.toString()
     }

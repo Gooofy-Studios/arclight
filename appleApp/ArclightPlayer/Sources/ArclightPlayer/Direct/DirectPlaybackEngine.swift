@@ -1,4 +1,4 @@
-import AVFoundation
+import AVKit
 
 @MainActor
 public final class DirectPlaybackEngine: PlaybackEngine {
@@ -25,6 +25,7 @@ public final class DirectPlaybackEngine: PlaybackEngine {
     private var timer: Timer?
     private var timeObserver: Any?
     private var clockStart: Task<Void, Never>?
+    private lazy var pictureInPictureDelegate = DirectPictureInPictureDelegate(engine: self)
 
     public init() {
         displayLayer.videoGravity = .resizeAspect
@@ -42,6 +43,10 @@ public final class DirectPlaybackEngine: PlaybackEngine {
         diagnostics.rows
     }
 
+    public var pictureInPictureSource: AVPictureInPictureController.ContentSource {
+        AVPictureInPictureController.ContentSource(sampleBufferDisplayLayer: displayLayer, playbackDelegate: pictureInPictureDelegate)
+    }
+
     public func open(_ input: MediaInput, startAt seconds: Double = 0, audioStreamIndex: Int? = nil) {
         self.input = input
         self.audioStreamIndex = audioStreamIndex
@@ -49,10 +54,12 @@ public final class DirectPlaybackEngine: PlaybackEngine {
         startTimer()
     }
 
-    public func togglePlayback() {
-        guard feedLoop != nil else { return }
-        isPlaying.toggle()
-        synchronizer.rate = isPlaying ? 1 : 0
+    public func play() {
+        setPlaying(true)
+    }
+
+    public func pause() {
+        setPlaying(false)
     }
 
     public func seek(to seconds: Double) {
@@ -76,6 +83,12 @@ public final class DirectPlaybackEngine: PlaybackEngine {
         loadGeneration += 1
         stopFeeding()
         synchronizer.rate = 0
+    }
+
+    private func setPlaying(_ playing: Bool) {
+        guard feedLoop != nil, playing != isPlaying else { return }
+        isPlaying = playing
+        synchronizer.rate = playing ? 1 : 0
     }
 
     private func observeTime() {
@@ -168,10 +181,16 @@ public final class DirectPlaybackEngine: PlaybackEngine {
 
     private func tick() {
         diagnostics.update(network: media?.demuxer.network)
+        resumeDecodingIfInterrupted()
         fallBackToBaseLayerIfRendererFailed()
         healthMonitor.checkFrames { [weak self] frames, isUndecodable in
             self?.framesChecked(frames, isUndecodable: isUndecodable)
         }
+    }
+
+    private func resumeDecodingIfInterrupted() {
+        guard feedLoop != nil, displayLayer.sampleBufferRenderer.requiresFlushToResumeDecoding else { return }
+        seek(to: currentTime)
     }
 
     private func fallBackToBaseLayerIfRendererFailed() {
