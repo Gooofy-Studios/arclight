@@ -5,6 +5,11 @@ import android.os.Build
 import org.koin.core.module.Module
 import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.storage.KeystoreSecureStore
+import studio.gooofy.arclight.core.storage.SharedPreferencesStore
 
 fun arclightAndroidModules(context: Context, appVersion: String): List<Module> =
-    arclightModules(ClientInfo("Arclight", appVersion, Build.MODEL)) { KeystoreSecureStore(context) }
+    arclightModules(
+        ClientInfo("Arclight", appVersion, Build.MODEL),
+        secureStore = { KeystoreSecureStore(context) },
+        preferenceStore = { SharedPreferencesStore(context) },
+    )

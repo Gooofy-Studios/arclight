@@ -1,0 +1,21 @@
+package studio.gooofy.arclight.features.settings.domain
+
+import kotlinx.coroutines.flow.StateFlow
+
+enum class ThemeName { Charcoal, Storm }
+
+enum class Appearance { System, Dark, Light }
+
+data class AppearanceSettings(
+    val theme: ThemeName = ThemeName.Charcoal,
+    val appearance: Appearance = Appearance.System,
+    val showsMediaBadges: Boolean = true,
+)
+
+interface AppearanceRepository {
+    val settings: StateFlow<AppearanceSettings>
+
+    fun setTheme(theme: ThemeName)
+    fun setAppearance(appearance: Appearance)
+    fun setShowsMediaBadges(shows: Boolean)
+}

@@ -1,0 +1,44 @@
+package studio.gooofy.arclight.features.settings
+
+import studio.gooofy.arclight.core.testing.InMemoryPreferenceStore
+import studio.gooofy.arclight.core.testing.clear
+import studio.gooofy.arclight.core.testing.runViewModelTest
+import studio.gooofy.arclight.features.settings.data.DefaultAppearanceRepository
+import studio.gooofy.arclight.features.settings.domain.Appearance
+import studio.gooofy.arclight.features.settings.domain.AppearanceSettings
+import studio.gooofy.arclight.features.settings.domain.ThemeName
+import studio.gooofy.arclight.features.settings.presentation.AppearanceAction
+import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class AppearanceViewModelTest {
+    private val store = InMemoryPreferenceStore()
+
+    @Test
+    fun defaultsToCharcoalFollowingTheSystem() = runViewModelTest {
+        val viewModel = AppearanceViewModel(DefaultAppearanceRepository(store))
+
+        assertEquals(AppearanceSettings(ThemeName.Charcoal, Appearance.System), viewModel.state.value)
+        viewModel.clear()
+    }
+
+    @Test
+    fun selectionsAreKeptForTheNextLaunch() = runViewModelTest {
+        val viewModel = AppearanceViewModel(DefaultAppearanceRepository(store))
+
+        viewModel.onAction(AppearanceAction.SelectTheme(ThemeName.Storm))
+        viewModel.onAction(AppearanceAction.SelectAppearance(Appearance.Light))
+        viewModel.onAction(AppearanceAction.ShowMediaBadges(false))
+        viewModel.clear()
+
+        assertEquals(AppearanceSettings(ThemeName.Storm, Appearance.Light, showsMediaBadges = false), DefaultAppearanceRepository(store).settings.value)
+    }
+
+    @Test
+    fun unknownStoredValuesFallBackToDefaults() = runViewModelTest {
+        store.putString("appearance_theme", "Ink")
+
+        assertEquals(AppearanceSettings(), DefaultAppearanceRepository(store).settings.value)
+    }
+}

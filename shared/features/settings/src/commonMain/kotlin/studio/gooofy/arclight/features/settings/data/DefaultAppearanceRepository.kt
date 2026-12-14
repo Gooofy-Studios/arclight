@@ -1,0 +1,50 @@
+package studio.gooofy.arclight.features.settings.data
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import studio.gooofy.arclight.core.storage.PreferenceStore
+import studio.gooofy.arclight.features.settings.domain.Appearance
+import studio.gooofy.arclight.features.settings.domain.AppearanceRepository
+import studio.gooofy.arclight.features.settings.domain.AppearanceSettings
+import studio.gooofy.arclight.features.settings.domain.ThemeName
+
+class DefaultAppearanceRepository(private val store: PreferenceStore) : AppearanceRepository {
+    private val _settings = MutableStateFlow(load())
+
+    override val settings: StateFlow<AppearanceSettings> = _settings.asStateFlow()
+
+    override fun setTheme(theme: ThemeName) {
+        store.putString(THEME_KEY, theme.name)
+        _settings.update { it.copy(theme = theme) }
+    }
+
+    override fun setAppearance(appearance: Appearance) {
+        store.putString(APPEARANCE_KEY, appearance.name)
+        _settings.update { it.copy(appearance = appearance) }
+    }
+
+    override fun setShowsMediaBadges(shows: Boolean) {
+        store.putString(MEDIA_BADGES_KEY, shows.toString())
+        _settings.update { it.copy(showsMediaBadges = shows) }
+    }
+
+    private fun load(): AppearanceSettings {
+        val defaults = AppearanceSettings()
+        return AppearanceSettings(
+            theme = store.enumValue(THEME_KEY) ?: defaults.theme,
+            appearance = store.enumValue(APPEARANCE_KEY) ?: defaults.appearance,
+            showsMediaBadges = store.getString(MEDIA_BADGES_KEY)?.toBooleanStrictOrNull() ?: defaults.showsMediaBadges,
+        )
+    }
+
+    private inline fun <reified T : Enum<T>> PreferenceStore.enumValue(key: String): T? =
+        getString(key)?.let { stored -> enumValues<T>().firstOrNull { it.name == stored } }
+
+    private companion object {
+        const val THEME_KEY = "appearance_theme"
+        const val APPEARANCE_KEY = "appearance_mode"
+        const val MEDIA_BADGES_KEY = "appearance_media_badges"
+    }
+}

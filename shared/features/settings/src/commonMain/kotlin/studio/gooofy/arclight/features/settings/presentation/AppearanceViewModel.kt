@@ -1,0 +1,26 @@
+package studio.gooofy.arclight.features.settings.presentation
+
+import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.flow.StateFlow
+import studio.gooofy.arclight.features.settings.domain.Appearance
+import studio.gooofy.arclight.features.settings.domain.AppearanceRepository
+import studio.gooofy.arclight.features.settings.domain.AppearanceSettings
+import studio.gooofy.arclight.features.settings.domain.ThemeName
+
+sealed interface AppearanceAction {
+    data class SelectTheme(val theme: ThemeName) : AppearanceAction
+    data class SelectAppearance(val appearance: Appearance) : AppearanceAction
+    data class ShowMediaBadges(val shows: Boolean) : AppearanceAction
+}
+
+class AppearanceViewModel(private val repository: AppearanceRepository) : ViewModel() {
+    val state: StateFlow<AppearanceSettings> = repository.settings
+
+    fun onAction(action: AppearanceAction) {
+        when (action) {
+            is AppearanceAction.SelectTheme -> repository.setTheme(action.theme)
+            is AppearanceAction.SelectAppearance -> repository.setAppearance(action.appearance)
+            is AppearanceAction.ShowMediaBadges -> repository.setShowsMediaBadges(action.shows)
+        }
+    }
+}

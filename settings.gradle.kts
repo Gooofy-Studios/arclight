@@ -29,6 +29,7 @@ include(
     ":shared:features:sources",
     ":shared:features:library",
     ":shared:features:playback",
+    ":shared:features:settings",
     ":shared:umbrella",
     ":ui-compose",
     ":androidApp",
