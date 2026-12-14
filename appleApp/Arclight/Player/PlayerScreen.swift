@@ -4,7 +4,8 @@ import SwiftUI
 
 struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     private static var controlsTimeout: Duration { .seconds(3) }
-    private static var subtitleInsetWithControls: CGFloat { 96 }
+    private static var subtitleInsetWithControls: CGFloat { 120 }
+    private static var diagnosticsTopInset: CGFloat { 56 }
     private static var subtitleInset: CGFloat { 24 }
 
     @ObservedObject var engine: Engine
@@ -15,29 +16,39 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     @State private var showsControls = true
     @State private var lastInteraction = Date.now
     @State private var isMenuOpen = false
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            video().ignoresSafeArea()
-            if showsControls {
-                PlayerControls(engine: engine, onInteract: { lastInteraction = .now })
-                    .transition(.opacity)
-            }
+            video().ignoresSafeArea().allowsHitTesting(false)
+            Color.clear
+                .contentShape(.rect)
+                .ignoresSafeArea()
+                .onTapGesture { toggleControls() }
+            PlayerControls(
+                engine: engine,
+                title: context.plan.item.title,
+                subtitle: context.plan.item.year.map { "\($0)" },
+                showsInfo: showsDiagnostics,
+                onClose: { dismiss() },
+                onToggleInfo: { showsDiagnostics.toggle(); lastInteraction = .now },
+                onInteract: { lastInteraction = .now },
+                menus: { menus }
+            )
+            .opacity(showsControls ? 1 : 0)
+            .allowsHitTesting(showsControls)
             SubtitleOverlay(
                 subtitles: context.subtitles,
                 engine: engine,
                 bottomInset: showsControls ? Self.subtitleInsetWithControls : Self.subtitleInset
             )
             if showsDiagnostics || engine.errorMessage != nil {
-                DiagnosticsOverlay(rows: engine.diagnosticRows, error: engine.errorMessage).padding()
+                DiagnosticsPanel(rows: engine.diagnosticRows, error: engine.errorMessage).padding().padding(.top, Self.diagnosticsTopInset)
             }
         }
         .background(.black)
-        .contentShape(.rect)
-        .onTapGesture { toggleControls() }
-        .toolbar(showsControls ? .visible : .hidden, for: .navigationBar)
+        .toolbar(.hidden, for: .navigationBar)
         .statusBarHidden(!showsControls)
-        .toolbar { menus }
         .task(id: lastInteraction) { await hideControlsWhenIdle() }
         .onChange(of: engine.currentTime) { reportProgress() }
         .onChange(of: engine.isPlaying) { reportProgress() }
@@ -75,11 +86,10 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
             )
             .equatable()
         }
-        Button { showsDiagnostics.toggle() } label: { Image(systemName: "info.circle") }
     }
 
     private func toggleControls() {
-        withAnimation { showsControls.toggle() }
+        showsControls.toggle()
         lastInteraction = .now
     }
 
@@ -91,7 +101,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     private func hideControlsWhenIdle() async {
         try? await Task.sleep(for: Self.controlsTimeout)
         guard !Task.isCancelled, engine.isPlaying, !isMenuOpen else { return }
-        withAnimation { showsControls = false }
+        showsControls = false
     }
 
     private func reportProgress() {

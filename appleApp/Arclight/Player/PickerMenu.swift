@@ -8,7 +8,8 @@ struct MenuOption<Value: Hashable>: Equatable {
 
 struct PickerMenu<Value: Hashable>: View, Equatable {
     let title: String
-    let symbol: String
+    let icon: ArclightIcon
+    var isActive = false
     let options: [MenuOption<Value>]
     let selection: Value
     let onSelect: (Value) -> Void
@@ -26,11 +27,11 @@ struct PickerMenu<Value: Hashable>: View, Equatable {
             .onAppear { onOpenChange(true) }
             .onDisappear { onOpenChange(false) }
         } label: {
-            Image(systemName: symbol)
+            ChipLabel(icon: icon, label: title, isActive: isActive)
         }
     }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.symbol == rhs.symbol && lhs.options == rhs.options && lhs.selection == rhs.selection
+        lhs.isActive == rhs.isActive && lhs.options == rhs.options && lhs.selection == rhs.selection
     }
 }

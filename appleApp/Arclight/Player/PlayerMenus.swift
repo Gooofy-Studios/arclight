@@ -12,7 +12,8 @@ extension PickerMenu where Value == Int? {
         let options = tracks.map { MenuOption<Int?>(value: Int($0.streamIndex), label: $0.label) }
         return PickerMenu(
             title: "Subtitles",
-            symbol: selected == nil ? "captions.bubble" : "captions.bubble.fill",
+            icon: .cc,
+            isActive: selected != nil,
             options: [off] + options,
             selection: selected,
             onSelect: onSelect,
@@ -37,7 +38,7 @@ extension PickerMenu where Value == Int? {
         }
         return PickerMenu(
             title: "Audio",
-            symbol: "waveform",
+            icon: .audio,
             options: options,
             selection: selected,
             onSelect: { $0.map(onSelect) },
@@ -55,7 +56,7 @@ extension PickerMenu where Value == QualityOption {
     ) -> Self {
         PickerMenu(
             title: "Quality",
-            symbol: "gearshape",
+            icon: .hq,
             options: options.map { MenuOption(value: $0, label: $0.label) },
             selection: selected,
             onSelect: onSelect,

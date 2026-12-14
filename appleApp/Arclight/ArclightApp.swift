@@ -9,7 +9,11 @@ struct ArclightApp: App {
 
     var body: some Scene {
         WindowGroup {
-            HomeView()
+            WithViewModel(make: { ViewModelStore(ArclightShared.shared.appearanceViewModel(), state: \.state) }) { appearance in
+                ThemedRoot(settings: appearance.state) {
+                    RootView(appearance: appearance)
+                }
+            }
         }
     }
 }

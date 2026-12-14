@@ -22,7 +22,9 @@ struct PlayerView: View {
                 ))
             }
         }
-        .toolbar(.hidden, for: .tabBar)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.black)
+        .toolbar(.hidden, for: .navigationBar)
     }
 }
 

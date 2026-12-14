@@ -1,0 +1,82 @@
+import Shared
+import SwiftUI
+
+typealias AppearanceStore = ViewModelStore<AppearanceViewModel, AppearanceSettings>
+
+enum AppTab: Hashable { case home, settings }
+
+private let tabs = [
+    TabItem(value: AppTab.home, label: "Home", icon: .home),
+    TabItem(value: AppTab.settings, label: "Settings", icon: .gear),
+]
+private let tabBarClearance: CGFloat = 84
+
+struct RootView: View {
+    let appearance: AppearanceStore
+    @State private var tab = AppTab.home
+    @State private var homePath: [Route] = []
+    @State private var settingsPath: [Route] = []
+    @State private var addServer: AddServerSheet?
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private var isWide: Bool { sizeClass == .regular }
+    private var showsTabBar: Bool { tab == .home ? homePath.isEmpty : settingsPath.isEmpty }
+
+    var body: some View {
+        ZStack {
+            stack(.home, path: $homePath) {
+                HomeView(isWide: isWide, onNeedsServer: { addServer = .onboarding })
+            }
+            stack(.settings, path: $settingsPath) {
+                SettingsView(appearance: appearance, onAddServer: { addServer = .adding })
+            }
+        }
+        .overlay(alignment: isWide ? .top : .bottom) {
+            if showsTabBar { tabBar }
+        }
+        .sheet(item: $addServer) { sheet in
+            AddServerView(isOnboarding: sheet == .onboarding) { addServer = nil }
+                .interactiveDismissDisabled(sheet == .onboarding)
+        }
+    }
+
+    private func stack<Content: View>(_ value: AppTab, path: Binding<[Route]>, @ViewBuilder root: () -> Content) -> some View {
+        NavigationStack(path: path) {
+            root()
+                .safeAreaPadding(isWide ? .top : .bottom, tabBarClearance)
+                .navigationDestination(for: Route.self) { destination($0) }
+        }
+        .opacity(tab == value ? 1 : 0)
+        .allowsHitTesting(tab == value)
+    }
+
+    @ViewBuilder private var tabBar: some View {
+        if isWide {
+            ZStack {
+                Wordmark().frame(maxWidth: .infinity, alignment: .leading)
+                FloatingTabBar(tabs: tabs, selection: $tab, showsAllLabels: true)
+            }
+            .padding(.horizontal, 40)
+            .padding(.top, Space.s)
+        } else {
+            FloatingTabBar(tabs: tabs, selection: $tab).padding(.bottom, Space.xs)
+        }
+    }
+
+    @ViewBuilder private func destination(_ route: Route) -> some View {
+        switch route {
+        case .browse(let sourceId, let parentId, let title):
+            BrowseView(sourceId: sourceId, parentId: parentId, title: title, showsMediaBadges: appearance.state.showsMediaBadges)
+        case .player(let sourceId, let itemId):
+            DarkThemed { PlayerView(sourceId: sourceId, itemId: itemId) }
+        case .appearance:
+            AppearanceView(appearance: appearance)
+        }
+    }
+}
+
+enum AddServerSheet: Identifiable {
+    case onboarding, adding
+
+    var id: Self { self }
+}
