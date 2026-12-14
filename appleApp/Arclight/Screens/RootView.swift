@@ -78,8 +78,10 @@ struct RootView: View {
         switch route {
         case .browse(let sourceId, let parentId, let title):
             BrowseView(sourceId: sourceId, parentId: parentId, title: title, showsMediaBadges: appearance.state.showsMediaBadges)
-        case .player(let sourceId, let itemId):
-            DarkThemed { PlayerView(sourceId: sourceId, itemId: itemId) }
+        case .detail(let sourceId, let itemId):
+            DetailView(sourceId: sourceId, itemId: itemId)
+        case .player(let sourceId, let itemId, let start):
+            DarkThemed { PlayerView(sourceId: sourceId, itemId: itemId, start: start) }
         case .appearance:
             AppearanceView(appearance: appearance)
         case .audioLanguage:

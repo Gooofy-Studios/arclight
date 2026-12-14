@@ -86,31 +86,3 @@ private struct BrowseGrid: View {
         }
     }
 }
-
-private struct EpisodeRow: View {
-    let item: MediaItem
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        HStack(spacing: 14) {
-            Artwork(imageUrl: item.posterUrl, aspectRatio: 16 / 9, radius: 15)
-                .frame(width: 136)
-                .overlay(alignment: .topTrailing) { if item.userData.played { WatchedTick().padding(7) } }
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.title).textStyle(.bodyStrong).lineLimit(2)
-                if let status {
-                    Text(status).textStyle(.secondary).foregroundStyle(theme.colors.muted)
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(9)
-        .background(theme.colors.surface, in: .rect(cornerRadius: Radius.l))
-        .overlay(RoundedRectangle(cornerRadius: Radius.l).stroke(theme.colors.line))
-    }
-
-    private var status: String? {
-        if item.userData.played { return "Watched" }
-        return item.userData.positionSeconds > 0 ? "In progress" : nil
-    }
-}

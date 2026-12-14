@@ -1,29 +1,19 @@
 package studio.gooofy.arclight.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import studio.gooofy.arclight.core.model.MediaItem
@@ -32,21 +22,17 @@ import studio.gooofy.arclight.features.library.presentation.BrowseAction
 import studio.gooofy.arclight.features.library.presentation.BrowseState
 import studio.gooofy.arclight.features.library.presentation.BrowseViewModel
 import studio.gooofy.arclight.features.library.presentation.qualityBadge
-import studio.gooofy.arclight.ui.components.Artwork
 import studio.gooofy.arclight.ui.components.ButtonStyle
 import studio.gooofy.arclight.ui.components.ArclightButton
+import studio.gooofy.arclight.ui.components.EpisodeRow
 import studio.gooofy.arclight.ui.components.LargeTitle
 import studio.gooofy.arclight.ui.components.PosterCard
-import studio.gooofy.arclight.ui.components.WIDE_RATIO
-import studio.gooofy.arclight.ui.components.WatchedTick
 import studio.gooofy.arclight.ui.components.withHorizontal
-import studio.gooofy.arclight.ui.theme.ArclightRadius
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 private val PosterMinWidth = 150.dp
 private val EpisodeMinWidth = 340.dp
-private val EpisodeThumbWidth = 136.dp
 private val TitleInset = ArclightSpace.xl - ArclightSpace.l
 
 @Composable
@@ -81,7 +67,7 @@ fun BrowseScreen(
         itemsIndexed(state.items, key = { _, item -> item.id.value }) { index, item ->
             if (index == state.items.lastIndex) LaunchedEffect(index) { viewModel.onAction(BrowseAction.LoadMore) }
             if (isEpisodeList) {
-                EpisodeRow(item) { onOpenItem(item) }
+                EpisodeRow(item, onClick = { onOpenItem(item) })
             } else {
                 PosterCard(
                     title = item.title,
@@ -94,37 +80,6 @@ fun BrowseScreen(
             }
         }
     }
-}
-
-@Composable
-private fun EpisodeRow(item: MediaItem, onClick: () -> Unit) {
-    val colors = ArclightTheme.colors
-    val shape = RoundedCornerShape(ArclightRadius.l)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(colors.surface)
-            .border(1.dp, colors.line, shape)
-            .clickable(onClick = onClick)
-            .padding(9.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Artwork(item.posterUrl, item.title, Modifier.size(EpisodeThumbWidth, EpisodeThumbWidth / WIDE_RATIO), radius = 15.dp) {
-            if (item.userData.played) WatchedTick(Modifier.align(Alignment.TopEnd).padding(7.dp))
-        }
-        Column(Modifier.weight(1f)) {
-            Text(item.title, style = ArclightTheme.typography.bodyStrong, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            item.episodeStatus()?.let { Text(it, style = ArclightTheme.typography.secondary, color = colors.muted) }
-        }
-    }
-}
-
-private fun MediaItem.episodeStatus(): String? = when {
-    userData.played -> "Watched"
-    userData.positionSeconds > 0 -> "In progress"
-    else -> null
 }
 
 private fun BrowseState.countLabel(): String? {

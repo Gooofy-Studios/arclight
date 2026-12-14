@@ -33,4 +33,7 @@ internal class DefaultPlaybackRepository(private val sources: SourceAccess) : Pl
 
     override suspend fun reportPlayback(sourceId: SourceId, report: PlaybackReport) =
         sources.withSource(sourceId) { reportPlayback(it, report) }
+
+    override suspend fun setPlayed(sourceId: SourceId, itemId: ItemId, played: Boolean) =
+        sources.withSource(sourceId) { setPlayed(it, itemId, played) }
 }

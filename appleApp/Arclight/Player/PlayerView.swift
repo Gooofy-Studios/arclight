@@ -5,10 +5,11 @@ import SwiftUI
 struct PlayerView: View {
     let sourceId: String
     let itemId: String
+    let start: PlaybackStart
 
     var body: some View {
         WithViewModel(make: {
-            ViewModelStore(ArclightShared.shared.playerViewModel(sourceId: sourceId, itemId: itemId, capabilities: .current), state: \.state)
+            ViewModelStore(ArclightShared.shared.playerViewModel(sourceId: sourceId, itemId: itemId, start: start, capabilities: .current), state: \.state)
         }) { store in
             switch onEnum(of: store.state) {
             case .preparing: ProgressView()

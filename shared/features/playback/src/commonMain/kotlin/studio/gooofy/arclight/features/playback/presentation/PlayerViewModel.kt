@@ -20,9 +20,11 @@ import studio.gooofy.arclight.core.model.TranscodeRequest
 import studio.gooofy.arclight.core.model.VersionId
 import studio.gooofy.arclight.core.player.DeviceCapabilities
 import studio.gooofy.arclight.core.player.PlaybackPlan
+import studio.gooofy.arclight.core.player.PlaybackStart
 import studio.gooofy.arclight.core.player.PlaybackStream
 import studio.gooofy.arclight.core.player.QualityOption
 import studio.gooofy.arclight.core.player.SubtitleTrack
+import studio.gooofy.arclight.core.player.TrackSelection
 import studio.gooofy.arclight.features.playback.domain.PlaybackPlanner
 import studio.gooofy.arclight.features.playback.domain.PlaybackPreferences
 import studio.gooofy.arclight.features.playback.domain.PlaybackReporter
@@ -58,6 +60,7 @@ sealed interface PlayerAction {
 class PlayerViewModel(
     private val sourceId: SourceId,
     private val itemId: ItemId,
+    private val start: PlaybackStart,
     private val capabilities: DeviceCapabilities,
     private val repository: PlaybackRepository,
     private val planner: PlaybackPlanner,
@@ -70,6 +73,7 @@ class PlayerViewModel(
     private var positionSeconds = 0.0
     private var subtitleLoad: Job? = null
     private var streamSwitch: Job? = null
+    private var isMarkedWatched = false
 
     val state: StateFlow<PlayerState> = _state.asStateFlow()
 
@@ -92,27 +96,40 @@ class PlayerViewModel(
 
     override fun onCleared() {
         tracker?.stop()?.let(::report)
+        if (isMarkedWatched) reporter.markPlayed(sourceId, itemId)
     }
 
     private suspend fun prepare(): PlayerState = try {
         val item = repository.item(sourceId, itemId)
-        val version = planner.bestVersion(item, capabilities) ?: throw AppException(AppError.Unexpected("No playable version"))
-        positionSeconds = item.userData.positionSeconds
-        ready(item, version)
+        val version = startVersion(item) ?: throw AppException(AppError.Unexpected("No playable version"))
+        positionSeconds = if (start.fromBeginning) 0.0 else item.userData.positionSeconds
+        ready(item, version, start.selection?.takeIf { it.versionId == version.id })
     } catch (e: AppException) {
         PlayerState.Failed(e.error)
     }
 
-    private suspend fun ready(item: MediaItem, version: MediaVersion): PlayerState.Ready {
+    private fun startVersion(item: MediaItem): MediaVersion? =
+        item.versions.firstOrNull { it.id == start.selection?.versionId } ?: planner.bestVersion(item, capabilities)
+
+    private suspend fun ready(item: MediaItem, version: MediaVersion, selection: TrackSelection? = null): PlayerState.Ready {
         tracker = ProgressTracker(item.id, version.id, playSessionId)
         val subtitleEndpoints = repository.subtitleEndpoints(sourceId, item, version)
-        val plan = planner.plan(item, version, subtitleEndpoints, capabilities, preferences.audioLanguage.value.effective)
+        val planned = planner.plan(item, version, subtitleEndpoints, capabilities, preferences.audioLanguage.value.effective)
+        val plan = selection?.let { planned.copy(audioStreamIndex = it.audioStreamIndex, subtitleStreamIndex = it.subtitleStreamIndex) } ?: planned
         return PlayerState.Ready(plan, stream(plan, plan.qualities.first(), positionSeconds, plan.audioStreamIndex))
     }
 
     private fun progressed(positionSeconds: Double, isPlaying: Boolean) {
         this.positionSeconds = positionSeconds
         tracker?.update(positionSeconds, isPlaying)?.let(::report)
+        markWatchedAtThreshold(positionSeconds)
+    }
+
+    private fun markWatchedAtThreshold(positionSeconds: Double) {
+        val item = (_state.value as? PlayerState.Ready)?.plan?.item ?: return
+        if (isMarkedWatched || !preferences.watchedThreshold.value.isReached(item, positionSeconds)) return
+        isMarkedWatched = true
+        reporter.markPlayed(sourceId, itemId)
     }
 
     private fun selectQuality(quality: QualityOption) {

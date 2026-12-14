@@ -5,5 +5,6 @@ plugins {
 kotlin {
     sourceSets.commonMain.dependencies {
         implementation(project(":shared:core:storage"))
+        api(project(":shared:core:player"))
     }
 }

@@ -6,13 +6,17 @@ import studio.gooofy.arclight.core.model.MediaStream
 import studio.gooofy.arclight.core.model.MediaVersion
 import studio.gooofy.arclight.core.model.StreamEndpoint
 import studio.gooofy.arclight.core.model.SubtitleFormat
+import studio.gooofy.arclight.core.model.VersionId
 import studio.gooofy.arclight.core.player.AudioTrack
 import studio.gooofy.arclight.core.player.DeviceCapabilities
 import studio.gooofy.arclight.core.player.PlanReason
 import studio.gooofy.arclight.core.player.PlaybackMethod
 import studio.gooofy.arclight.core.player.PlaybackPlan
 import studio.gooofy.arclight.core.player.QualityOption
+import studio.gooofy.arclight.core.player.SubtitleOption
 import studio.gooofy.arclight.core.player.SubtitleTrack
+import studio.gooofy.arclight.core.player.TrackChoices
+import studio.gooofy.arclight.core.player.TrackSelection
 import studio.gooofy.arclight.core.player.VideoDecoderLimit
 import studio.gooofy.arclight.core.player.VersionOption
 import studio.gooofy.arclight.core.player.VideoPath
@@ -31,7 +35,7 @@ class PlaybackPlanner {
         return PlaybackPlan(
             item = item,
             version = version,
-            versions = item.versions.map { VersionOption(it.id, it.label) },
+            versions = versionOptions(item),
             method = if (assessment.isDirectPlayable) PlaybackMethod.DirectPlay else PlaybackMethod.Transcode,
             videoPath = assessment.videoPath,
             startSeconds = item.userData.positionSeconds,
@@ -39,8 +43,19 @@ class PlaybackPlanner {
             audioTracks = audioTracks,
             audioStreamIndex = preferredAudioIndex(version, audioTracks, audioLanguage),
             subtitleTracks = subtitleTracks,
-            subtitleStreamIndex = subtitleTracks.firstOrNull { it.isForced }?.streamIndex,
+            subtitleStreamIndex = defaultSubtitleIndex(version),
             reasons = assessment.reasons,
+        )
+    }
+
+    fun choices(item: MediaItem, capabilities: DeviceCapabilities, audioLanguage: AudioLanguage?, versionId: VersionId? = null): TrackChoices? {
+        val version = item.versions.firstOrNull { it.id == versionId } ?: bestVersion(item, capabilities) ?: return null
+        val audioTracks = audioTracks(version, capabilities)
+        return TrackChoices(
+            versions = versionOptions(item),
+            audioTracks = audioTracks,
+            subtitles = version.textSubtitles.map { SubtitleOption(it.index, it.label) },
+            selection = TrackSelection(version.id, preferredAudioIndex(version, audioTracks, audioLanguage), defaultSubtitleIndex(version)),
         )
     }
 
@@ -110,6 +125,10 @@ class PlaybackPlanner {
         val best = inLanguage.maxWithOrNull(compareBy({ it.isAtmos }, { it.channels ?: 0 }, { it.isDefault }))
         return (best ?: candidates.firstOrNull { it.isDefault } ?: candidates.firstOrNull())?.index
     }
+
+    private fun versionOptions(item: MediaItem): List<VersionOption> = item.versions.map { VersionOption(it.id, it.label) }
+
+    private fun defaultSubtitleIndex(version: MediaVersion): Int? = version.textSubtitles.firstOrNull { it.isForced }?.index
 
     private fun subtitleTracks(version: MediaVersion, endpoints: Map<Int, StreamEndpoint>): List<SubtitleTrack> =
         version.textSubtitles.mapNotNull { stream ->

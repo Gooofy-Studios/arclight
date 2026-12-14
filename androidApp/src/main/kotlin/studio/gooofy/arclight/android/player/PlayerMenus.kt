@@ -5,6 +5,7 @@ import studio.gooofy.arclight.core.player.AudioTrack
 import studio.gooofy.arclight.core.player.QualityOption
 import studio.gooofy.arclight.core.player.SubtitleTrack
 import studio.gooofy.arclight.core.player.VersionOption
+import studio.gooofy.arclight.ui.components.MenuOption
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 
 @Composable

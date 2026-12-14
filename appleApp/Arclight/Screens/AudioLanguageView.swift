@@ -11,6 +11,8 @@ struct PlaybackSettingsCard: View {
                         ListRow("Audio language", icon: .globe, value: store.state.label)
                     }
                     .buttonStyle(.plain)
+                    ListDivider()
+                    WatchedThresholdRow()
                 }
             }
         }
@@ -53,6 +55,28 @@ private typealias PlaybackSettingsStore = ViewModelStore<PlaybackSettingsViewMod
 
 private func makePlaybackSettingsStore() -> PlaybackSettingsStore {
     ViewModelStore(ArclightShared.shared.playbackSettingsViewModel(), state: \.audioLanguage)
+}
+
+private struct WatchedThresholdRow: View {
+    var body: some View {
+        WithViewModel(make: { ViewModelStore(ArclightShared.shared.playbackSettingsViewModel(), state: \.watchedThreshold) }) { store in
+            Menu {
+                Picker("Mark as watched at", selection: Binding(get: { store.state.percent }, set: { select($0, in: store) })) {
+                    ForEach(store.viewModel.watchedThresholds, id: \.percent) { threshold in
+                        Text(threshold.label).tag(threshold.percent)
+                    }
+                }
+            } label: {
+                ListRow("Mark as watched at", icon: .checkCircle, value: store.state.label)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func select(_ percent: Int32, in store: ViewModelStore<PlaybackSettingsViewModel, WatchedThreshold>) {
+        guard let threshold = store.viewModel.watchedThresholds.first(where: { $0.percent == percent }) else { return }
+        store.viewModel.onAction(action: PlaybackSettingsActionSelectWatchedThreshold(threshold: threshold))
+    }
 }
 
 private struct LanguageRow: View {

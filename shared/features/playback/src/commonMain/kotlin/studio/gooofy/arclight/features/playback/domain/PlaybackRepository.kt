@@ -16,4 +16,5 @@ interface PlaybackRepository {
     suspend fun subtitleEndpoints(sourceId: SourceId, item: MediaItem, version: MediaVersion): Map<Int, StreamEndpoint>
     suspend fun subtitles(sourceId: SourceId, endpoint: StreamEndpoint): String
     suspend fun reportPlayback(sourceId: SourceId, report: PlaybackReport)
+    suspend fun setPlayed(sourceId: SourceId, itemId: ItemId, played: Boolean)
 }

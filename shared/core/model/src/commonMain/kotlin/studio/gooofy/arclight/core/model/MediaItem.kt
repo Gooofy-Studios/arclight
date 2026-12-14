@@ -21,9 +21,32 @@ data class MediaItem(
     val episodeNumber: Int? = null,
     val runtimeSeconds: Double? = null,
     val addedAt: Instant? = null,
+    val details: MediaDetails = MediaDetails(),
 ) {
     val isPlayable: Boolean get() = type in setOf(MediaItemType.Movie, MediaItemType.Episode, MediaItemType.Video)
 }
+
+data class MediaDetails(
+    val officialRating: String? = null,
+    val communityRating: Double? = null,
+    val premiered: YearMonth? = null,
+    val endYear: Int? = null,
+    val isContinuing: Boolean = false,
+    val seasonCount: Int? = null,
+    val seriesId: ItemId? = null,
+    val seasonId: ItemId? = null,
+    val creditsStartSeconds: Double? = null,
+    val cast: List<Person> = emptyList(),
+)
+
+data class YearMonth(val year: Int, val month: Int)
+
+data class Person(
+    val id: ItemId,
+    val name: String,
+    val role: String?,
+    val imageUrl: String?,
+)
 
 data class UserData(
     val played: Boolean,

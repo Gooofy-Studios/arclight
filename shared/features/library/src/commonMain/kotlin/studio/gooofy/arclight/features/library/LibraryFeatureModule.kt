@@ -10,6 +10,7 @@ import studio.gooofy.arclight.features.library.data.DefaultSearchHistory
 import studio.gooofy.arclight.features.library.domain.LibraryRepository
 import studio.gooofy.arclight.features.library.domain.SearchHistory
 import studio.gooofy.arclight.features.library.presentation.BrowseViewModel
+import studio.gooofy.arclight.features.library.presentation.DetailViewModel
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
 import studio.gooofy.arclight.features.library.presentation.SearchViewModel
 
@@ -19,4 +20,5 @@ val libraryFeatureModule = module {
     viewModelOf(::HomeViewModel)
     viewModelOf(::SearchViewModel)
     viewModel { params -> BrowseViewModel(params.get(), params.get(), get()) }
+    viewModel { params -> DetailViewModel(params.get(), params.get(), params.get(), get(), get()) }
 }

@@ -16,7 +16,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import studio.gooofy.arclight.features.library.presentation.HomeAction
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
 import studio.gooofy.arclight.features.library.presentation.ServerSection
-import studio.gooofy.arclight.features.playback.domain.AudioLanguageSetting
+import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsAction
+import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsViewModel
 import studio.gooofy.arclight.features.playback.presentation.label
 import studio.gooofy.arclight.features.settings.domain.AppearanceSettings
 import studio.gooofy.arclight.ui.components.Avatar
@@ -26,6 +27,8 @@ import studio.gooofy.arclight.ui.components.LargeTitle
 import studio.gooofy.arclight.ui.components.ListCard
 import studio.gooofy.arclight.ui.components.ListDivider
 import studio.gooofy.arclight.ui.components.ListRow
+import studio.gooofy.arclight.ui.components.MenuOption
+import studio.gooofy.arclight.ui.components.OptionMenu
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
@@ -36,13 +39,15 @@ internal val SettingsMaxWidth = 640.dp
 fun SettingsScreen(
     homeViewModel: HomeViewModel,
     appearance: AppearanceSettings,
-    audioLanguage: AudioLanguageSetting,
+    playback: PlaybackSettingsViewModel,
     onOpenAppearance: () -> Unit,
     onOpenAudioLanguage: () -> Unit,
     onAddServer: () -> Unit,
     contentPadding: PaddingValues,
 ) {
     val state by homeViewModel.state.collectAsStateWithLifecycle()
+    val audioLanguage by playback.audioLanguage.collectAsStateWithLifecycle()
+    val watchedThreshold by playback.watchedThreshold.collectAsStateWithLifecycle()
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding).widthIn(max = SettingsMaxWidth),
         verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl),
@@ -65,6 +70,14 @@ fun SettingsScreen(
             FieldLabel("Playback")
             ListCard {
                 ListRow("Audio language", icon = ArclightIcons.Globe, value = audioLanguage.label, onClick = onOpenAudioLanguage)
+                ListDivider()
+                OptionMenu(
+                    playback.watchedThresholds.map { MenuOption(it, it.label) },
+                    watchedThreshold,
+                    onSelect = { playback.onAction(PlaybackSettingsAction.SelectWatchedThreshold(it)) },
+                ) { open ->
+                    ListRow("Mark as watched at", icon = ArclightIcons.CheckCircle, value = watchedThreshold.label, onClick = open)
+                }
             }
         }
     }

@@ -92,14 +92,14 @@ private struct ContinueWatching: View {
     var body: some View {
         VStack(spacing: 14) {
             if let hero = items.first {
-                NavigationLink(value: Route(opening: hero)) {
+                NavigationLink(value: Route(playing: hero)) {
                     ResumeHero(item: hero, ratio: isWide ? 21 / 9 : wideRatio)
                 }
                 .buttonStyle(.plain)
             }
             LazyVGrid(columns: columns, spacing: 14) {
                 ForEach(items.dropFirst(), id: \.listId) { item in
-                    NavigationLink(value: Route(opening: item)) { ResumeCard(item: item) }
+                    NavigationLink(value: Route(playing: item)) { ResumeCard(item: item) }
                         .buttonStyle(.plain)
                 }
             }
@@ -166,7 +166,7 @@ private struct NextUp: View {
         VStack(alignment: .leading, spacing: Space.s) {
             SectionHeader(text: "Next up").padding(.horizontal, inset)
             ForEach(items, id: \.listId) { item in
-                NavigationLink(value: Route(opening: item)) {
+                NavigationLink(value: Route(playing: item)) {
                     MediaRow(title: item.headline, subtitle: item.episodeLabel, imageUrl: item.thumbUrl, imageWidth: 136, imageRatio: wideRatio, isCard: true) {
                         PlayButton {}.allowsHitTesting(false).padding(.trailing, Space.xs)
                     }

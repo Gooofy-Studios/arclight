@@ -19,6 +19,18 @@ internal class DefaultLibraryRepository(
     override suspend fun items(sourceId: SourceId, parentId: ItemId, startIndex: Int) =
         sources.withSource(sourceId) { items(it, ItemQuery(parentId, startIndex, PAGE_SIZE)) }
 
+    override suspend fun item(sourceId: SourceId, itemId: ItemId) =
+        sources.withSource(sourceId) { item(it, itemId) }
+
+    override suspend fun episodes(sourceId: SourceId, seriesId: ItemId, seasonId: ItemId) =
+        sources.withSource(sourceId) { episodes(it, seriesId, seasonId) }
+
+    override suspend fun nextEpisode(sourceId: SourceId, seriesId: ItemId) =
+        sources.withSource(sourceId) { nextUp(it, limit = 1, seriesId = seriesId).firstOrNull() }
+
+    override suspend fun setPlayed(sourceId: SourceId, itemId: ItemId, played: Boolean) =
+        sources.withSource(sourceId) { setPlayed(it, itemId, played) }
+
     override suspend fun continueWatching(sourceId: SourceId) =
         sources.withSource(sourceId) { continueWatching(it, ROW_SIZE) }
 

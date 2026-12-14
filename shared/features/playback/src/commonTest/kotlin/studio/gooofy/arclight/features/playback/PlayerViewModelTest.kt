@@ -3,6 +3,10 @@ package studio.gooofy.arclight.features.playback
 import kotlinx.coroutines.test.TestScope
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.model.ItemId
+import studio.gooofy.arclight.core.model.MediaDetails
+import studio.gooofy.arclight.core.model.VersionId
+import studio.gooofy.arclight.core.player.PlaybackStart
+import studio.gooofy.arclight.core.player.TrackSelection
 import studio.gooofy.arclight.core.model.PlaybackEvent
 import studio.gooofy.arclight.core.model.StreamType
 import studio.gooofy.arclight.core.testing.TestSources
@@ -227,10 +231,58 @@ class PlayerViewModelTest {
 
     private val preferences = DefaultPlaybackPreferences(InMemoryPreferenceStore(), ClientInfo("Arclight", "1", "Test", "en"))
 
-    private fun TestScope.playerViewModel(): PlayerViewModel {
+    @Test
+    fun startsWithTheChosenTracksFromTheBeginning() = runViewModelTest {
+        val selection = TrackSelection(VersionId("version"), audioStreamIndex = 2, subtitleStreamIndex = null)
+
+        val ready = playerViewModel(PlaybackStart(selection, fromBeginning = true)).ready()
+
+        assertEquals(0.0, ready.stream.startSeconds)
+        assertEquals(2, ready.stream.audioStreamIndex)
+        assertEquals(null, ready.subtitles.streamIndex)
+    }
+
+    @Test
+    fun marksWatchedOnceTheThresholdIsReached() = runViewModelTest {
+        sources.connector.item = sources.connector.item.copy(runtimeSeconds = 100.0)
+        val viewModel = playerViewModel()
+
+        viewModel.onAction(PlayerAction.Progressed(89.0, isPlaying = true))
+        viewModel.onAction(PlayerAction.Progressed(90.0, isPlaying = true))
+        viewModel.onAction(PlayerAction.Progressed(95.0, isPlaying = true))
+        testScheduler.runCurrent()
+
+        assertEquals(listOf(ItemId("item") to true), sources.connector.playedChanges)
+    }
+
+    @Test
+    fun marksWatchedWhenTheCreditsStart() = runViewModelTest {
+        sources.connector.item = sources.connector.item.copy(runtimeSeconds = 100.0, details = MediaDetails(creditsStartSeconds = 70.0))
+        val viewModel = playerViewModel()
+
+        viewModel.onAction(PlayerAction.Progressed(71.0, isPlaying = true))
+        testScheduler.runCurrent()
+
+        assertEquals(listOf(ItemId("item") to true), sources.connector.playedChanges)
+    }
+
+    @Test
+    fun marksWatchedAgainAfterTheStopReport() = runViewModelTest {
+        sources.connector.item = sources.connector.item.copy(runtimeSeconds = 100.0)
+        val viewModel = playerViewModel()
+        viewModel.onAction(PlayerAction.Progressed(92.0, isPlaying = true))
+
+        viewModel.clear()
+        testScheduler.runCurrent()
+
+        assertEquals(PlaybackEvent.Stopped, sources.connector.reports.last().second.event)
+        assertEquals(2, sources.connector.playedChanges.size)
+    }
+
+    private fun TestScope.playerViewModel(start: PlaybackStart = PlaybackStart()): PlayerViewModel {
         val repository = DefaultPlaybackRepository(sources.access)
         val reporter = PlaybackReporter(repository, backgroundScope)
-        return PlayerViewModel(session.sourceId, ItemId("item"), appleCapabilities, repository, PlaybackPlanner(), reporter, preferences)
+        return PlayerViewModel(session.sourceId, ItemId("item"), start, appleCapabilities, repository, PlaybackPlanner(), reporter, preferences)
             .also { testScheduler.advanceUntilIdle() }
     }
 

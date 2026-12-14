@@ -63,6 +63,7 @@ fun HomeScreen(
     showsMediaBadges: Boolean,
     onOpenLibrary: (Library) -> Unit,
     onOpenItem: (MediaItem) -> Unit,
+    onPlayItem: (MediaItem) -> Unit,
     contentPadding: PaddingValues,
     showsWordmark: Boolean,
 ) {
@@ -70,8 +71,8 @@ fun HomeScreen(
     LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
         if (showsWordmark) item { Wordmark(Modifier.padding(start = ArclightSpace.xl, top = ArclightSpace.xs)) }
         item { Greeting(greeting, state.servers.size) }
-        if (state.continueWatching.isNotEmpty()) item { ContinueWatching(state.continueWatching, onOpenItem) }
-        if (state.nextUp.isNotEmpty()) item { NextUp(state.nextUp, onOpenItem) }
+        if (state.continueWatching.isNotEmpty()) item { ContinueWatching(state.continueWatching, onPlayItem) }
+        if (state.nextUp.isNotEmpty()) item { NextUp(state.nextUp, onPlayItem) }
         if (state.recentlyAdded.isNotEmpty()) item { RecentlyAdded(state.recentlyAdded, showsMediaBadges, onOpenItem) }
         items(state.servers, key = { it.sourceId.value }) { server -> ServerShelf(server, onOpenLibrary) }
     }
@@ -93,15 +94,15 @@ private fun Greeting(greeting: String, serverCount: Int) {
 }
 
 @Composable
-private fun ContinueWatching(items: List<MediaItem>, onOpenItem: (MediaItem) -> Unit) {
+private fun ContinueWatching(items: List<MediaItem>, onPlayItem: (MediaItem) -> Unit) {
     BoxWithConstraints(Modifier.padding(start = ArclightSpace.l, end = ArclightSpace.l, top = ArclightSpace.xxl)) {
         val isWide = maxWidth >= WideHeroMinWidth
         val columns = maxOf(2, (maxWidth / ResumeCardMinWidth).toInt().coerceAtMost(items.size - 1))
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            ResumeHero(items.first(), if (isWide) HERO_WIDE_RATIO else WIDE_RATIO) { onOpenItem(items.first()) }
+            ResumeHero(items.first(), if (isWide) HERO_WIDE_RATIO else WIDE_RATIO) { onPlayItem(items.first()) }
             items.drop(1).chunked(columns).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    row.forEach { item -> ResumeCard(item, Modifier.weight(1f)) { onOpenItem(item) } }
+                    row.forEach { item -> ResumeCard(item, Modifier.weight(1f)) { onPlayItem(item) } }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
@@ -139,7 +140,7 @@ private fun ResumeCard(item: MediaItem, modifier: Modifier, onClick: () -> Unit)
 }
 
 @Composable
-private fun NextUp(items: List<MediaItem>, onOpenItem: (MediaItem) -> Unit) {
+private fun NextUp(items: List<MediaItem>, onPlayItem: (MediaItem) -> Unit) {
     Column(Modifier.padding(top = ArclightSpace.xxl), verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
         SectionHeader("Next up")
         items.forEach { item ->
@@ -149,11 +150,11 @@ private fun NextUp(items: List<MediaItem>, onOpenItem: (MediaItem) -> Unit) {
                 imageUrl = item.thumbUrl,
                 imageWidth = NextUpThumbWidth,
                 imageRatio = WIDE_RATIO,
-                onClick = { onOpenItem(item) },
+                onClick = { onPlayItem(item) },
                 modifier = Modifier.padding(horizontal = ArclightSpace.l),
                 isCard = true,
             ) {
-                PlayButton({ onOpenItem(item) }, Modifier.padding(end = ArclightSpace.xs))
+                PlayButton({ onPlayItem(item) }, Modifier.padding(end = ArclightSpace.xs))
             }
         }
     }

@@ -6,18 +6,24 @@ import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.Library
 import studio.gooofy.arclight.core.model.LibraryId
 import studio.gooofy.arclight.core.model.LibraryType
+import studio.gooofy.arclight.core.model.MediaDetails
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.MediaStream
 import studio.gooofy.arclight.core.model.MediaVersion
+import studio.gooofy.arclight.core.model.Person
 import studio.gooofy.arclight.core.model.PlaybackReport
 import studio.gooofy.arclight.core.model.SourceSession
 import studio.gooofy.arclight.core.model.StreamType
 import studio.gooofy.arclight.core.model.UserData
 import studio.gooofy.arclight.core.model.VersionId
+import studio.gooofy.arclight.core.model.YearMonth
 import kotlin.time.Instant
 
 private const val TICKS_PER_SECOND = 10_000_000.0
+private const val YEAR_LENGTH = 4
+private val CAST_TYPES = setOf("Actor", "GuestStar")
+private val isoYearMonth = Regex("""^(\d{4})-(\d{2})""")
 private val doviSubType = Regex("""DoviProfile(\d)(\d)?""")
 
 internal fun BaseItemDto.toLibrary(session: SourceSession) = Library(
@@ -53,6 +59,27 @@ internal fun BaseItemDto.toMediaItem(session: SourceSession) = MediaItem(
     episodeNumber = indexNumber,
     runtimeSeconds = runTimeTicks?.let { it / TICKS_PER_SECOND },
     addedAt = dateCreated?.let(Instant::parseOrNull),
+    details = details(session),
+)
+
+private fun BaseItemDto.details(session: SourceSession) = MediaDetails(
+    officialRating = officialRating,
+    communityRating = communityRating,
+    premiered = premiereDate?.let(isoYearMonth::find)?.let { YearMonth(it.groupValues[1].toInt(), it.groupValues[2].toInt()) },
+    endYear = endDate?.take(YEAR_LENGTH)?.toIntOrNull(),
+    isContinuing = status == "Continuing",
+    seasonCount = childCount.takeIf { type == "Series" },
+    seriesId = seriesId?.let(::ItemId),
+    seasonId = seasonId?.let(::ItemId),
+    creditsStartSeconds = chapters.firstOrNull { it.markerType == "CreditsStart" }?.let { it.startPositionTicks / TICKS_PER_SECOND },
+    cast = people.filter { it.type in CAST_TYPES }.map { it.toPerson(session) },
+)
+
+private fun PersonDto.toPerson(session: SourceSession) = Person(
+    id = ItemId(id),
+    name = name,
+    role = role?.takeIf { it.isNotBlank() },
+    imageUrl = imageUrl(session, id, "Primary", primaryImageTag, "maxHeight=300"),
 )
 
 private fun BaseItemDto.itemType(): MediaItemType = when (type) {

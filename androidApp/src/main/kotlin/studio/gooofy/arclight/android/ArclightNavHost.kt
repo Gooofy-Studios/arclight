@@ -27,18 +27,25 @@ import kotlinx.serialization.Serializable
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import studio.gooofy.arclight.android.player.PlayerScreen
+import studio.gooofy.arclight.android.player.rememberDeviceCapabilities
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.MediaItem
+import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.SourceId
+import studio.gooofy.arclight.core.model.VersionId
+import studio.gooofy.arclight.core.player.PlaybackStart
+import studio.gooofy.arclight.core.player.TrackSelection
+import studio.gooofy.arclight.features.library.presentation.DetailAction
+import studio.gooofy.arclight.features.library.presentation.DetailViewModel
 import studio.gooofy.arclight.features.library.presentation.HomeAction
 import studio.gooofy.arclight.features.library.presentation.HomeGreeting
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
-import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsViewModel
 import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
 import studio.gooofy.arclight.ui.AddServerScreen
 import studio.gooofy.arclight.ui.AppearanceScreen
 import studio.gooofy.arclight.ui.AudioLanguageScreen
 import studio.gooofy.arclight.ui.BrowseScreen
+import studio.gooofy.arclight.ui.DetailScreen
 import studio.gooofy.arclight.ui.HomeScreen
 import studio.gooofy.arclight.ui.SearchScreen
 import studio.gooofy.arclight.ui.SettingsScreen
@@ -53,7 +60,23 @@ import java.time.LocalTime
 @Serializable private data object AudioLanguageRoute
 @Serializable private data class AddServerRoute(val isOnboarding: Boolean)
 @Serializable private data class BrowseRoute(val sourceId: String, val parentId: String, val title: String)
-@Serializable private data class PlayerRoute(val sourceId: String, val itemId: String)
+@Serializable private data class DetailRoute(val sourceId: String, val itemId: String)
+
+@Serializable
+private data class PlayerRoute(
+    val sourceId: String,
+    val itemId: String,
+    val versionId: String? = null,
+    val audioStreamIndex: Int? = null,
+    val subtitleStreamIndex: Int? = null,
+    val fromBeginning: Boolean = false,
+) {
+    val start: PlaybackStart
+        get() = PlaybackStart(
+            selection = versionId?.let { TrackSelection(VersionId(it), audioStreamIndex, subtitleStreamIndex) },
+            fromBeginning = fromBeginning,
+        )
+}
 
 private val WideLayoutMinWidth = 600.dp
 
@@ -83,10 +106,11 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                     )
                 }
                 composable<BrowseRoute> { entry -> BrowseDestination(entry.toRoute(), navController, appearance, layout) }
+                composable<DetailRoute> { entry -> DetailDestination(entry.toRoute(), navController, layout) }
                 composable<PlayerRoute> { entry ->
                     val route = entry.toRoute<PlayerRoute>()
                     ArclightDarkTheme {
-                        PlayerScreen(SourceId(route.sourceId), ItemId(route.itemId), onBack = { navController.popBackStack() })
+                        PlayerScreen(SourceId(route.sourceId), ItemId(route.itemId), route.start, onBack = { navController.popBackStack() })
                     }
                 }
             }
@@ -132,6 +156,7 @@ private fun HomeDestination(navController: NavController, appearance: Appearance
         showsMediaBadges = settings.showsMediaBadges,
         onOpenLibrary = { navController.navigate(BrowseRoute(it.sourceId.value, it.id.value, it.name)) },
         onOpenItem = { navController.open(it) },
+        onPlayItem = { navController.play(it) },
         contentPadding = layout.contentPadding(),
         showsWordmark = !layout.isWide,
     )
@@ -140,12 +165,10 @@ private fun HomeDestination(navController: NavController, appearance: Appearance
 @Composable
 private fun SettingsDestination(navController: NavController, appearance: AppearanceViewModel, layout: ShellLayout) {
     val settings by appearance.state.collectAsStateWithLifecycle()
-    val playback: PlaybackSettingsViewModel = koinViewModel()
-    val audioLanguage by playback.audioLanguage.collectAsStateWithLifecycle()
     SettingsScreen(
         homeViewModel = koinViewModel(),
         appearance = settings,
-        audioLanguage = audioLanguage,
+        playback = koinViewModel(),
         onOpenAppearance = { navController.navigate(AppearanceRoute) },
         onOpenAudioLanguage = { navController.navigate(AudioLanguageRoute) },
         onAddServer = { navController.navigate(AddServerRoute(isOnboarding = false)) },
@@ -160,6 +183,25 @@ private fun BrowseDestination(route: BrowseRoute, navController: NavController, 
         koinViewModel(key = route.parentId) { parametersOf(SourceId(route.sourceId), ItemId(route.parentId)) },
         title = route.title,
         showsMediaBadges = settings.showsMediaBadges,
+        onOpenItem = { navController.open(it) },
+        onBack = { navController.popBackStack() },
+        contentPadding = layout.contentPadding(),
+    )
+}
+
+@Composable
+private fun DetailDestination(route: DetailRoute, navController: NavController, layout: ShellLayout) {
+    val capabilities = rememberDeviceCapabilities()
+    val viewModel: DetailViewModel = koinViewModel(key = route.itemId) { parametersOf(SourceId(route.sourceId), ItemId(route.itemId), capabilities) }
+    var hasResumed by rememberSaveable { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        if (hasResumed) viewModel.onAction(DetailAction.Refresh)
+        hasResumed = true
+        onPauseOrDispose {}
+    }
+    DetailScreen(
+        viewModel,
+        onPlay = { item, start -> navController.play(item, start) },
         onOpenItem = { navController.open(it) },
         onBack = { navController.popBackStack() },
         contentPadding = layout.contentPadding(),
@@ -187,6 +229,23 @@ private fun NavController.selectTab(tab: ShellTab) {
 }
 
 private fun NavController.open(item: MediaItem) {
-    if (item.isPlayable) navigate(PlayerRoute(item.sourceId.value, item.id.value))
-    else navigate(BrowseRoute(item.sourceId.value, item.id.value, item.title))
+    when (item.type) {
+        MediaItemType.Movie, MediaItemType.Episode, MediaItemType.Series, MediaItemType.Video ->
+            navigate(DetailRoute(item.sourceId.value, item.id.value))
+        else -> navigate(BrowseRoute(item.sourceId.value, item.id.value, item.title))
+    }
+}
+
+private fun NavController.play(item: MediaItem, start: PlaybackStart = PlaybackStart()) {
+    val selection = start.selection
+    navigate(
+        PlayerRoute(
+            item.sourceId.value,
+            item.id.value,
+            versionId = selection?.versionId?.value,
+            audioStreamIndex = selection?.audioStreamIndex,
+            subtitleStreamIndex = selection?.subtitleStreamIndex,
+            fromBeginning = start.fromBeginning,
+        ),
+    )
 }

@@ -6,6 +6,7 @@ import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.Library
 import studio.gooofy.arclight.core.model.LibraryId
 import studio.gooofy.arclight.core.model.LibraryType
+import studio.gooofy.arclight.core.model.MediaDetails
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.MediaStream
@@ -47,10 +48,13 @@ fun testItem(
     title: String = "Film $id",
     lastPlayedAt: Instant? = null,
     addedAt: Instant? = null,
+    played: Boolean = false,
+    runtimeSeconds: Double? = null,
+    details: MediaDetails = MediaDetails(),
 ) = MediaItem(
     id = ItemId(id), sourceId = sourceId, type = type, title = title, year = 2024,
-    overview = null, posterUrl = null, backdropUrl = null, userData = UserData(false, positionSeconds, lastPlayedAt), versions = versions,
-    addedAt = addedAt,
+    overview = null, posterUrl = null, backdropUrl = null, userData = UserData(played, positionSeconds, lastPlayedAt), versions = versions,
+    runtimeSeconds = runtimeSeconds, addedAt = addedAt, details = details,
 )
 
 fun testVersion(

@@ -5,6 +5,7 @@ import studio.gooofy.arclight.core.model.HdrFormat
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceKind
 import studio.gooofy.arclight.core.model.SourceSession
+import studio.gooofy.arclight.core.model.YearMonth
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -13,6 +14,28 @@ import kotlin.time.Instant
 private val testSession = SourceSession(SourceId("s"), SourceKind.Emby, "Emby", "http://emby.local", "user", "token", "device")
 
 class EmbyMappingTest {
+    @Test
+    fun detailsKeepRatingsCastAndCreditsMarker() {
+        val item = BaseItemDto(
+            id = "movie",
+            type = "Movie",
+            officialRating = "PG-13",
+            communityRating = 8.1,
+            premiereDate = "2024-02-27T00:00:00.0000000Z",
+            people = listOf(
+                PersonDto("p1", "Timothée Chalamet", role = "Paul Atreides", type = "Actor", primaryImageTag = "tag"),
+                PersonDto("p2", "Denis Villeneuve", type = "Director"),
+            ),
+            chapters = listOf(ChapterDto(0), ChapterDto(9_000_000_000, markerType = "CreditsStart")),
+        ).toMediaItem(testSession)
+
+        assertEquals("PG-13", item.details.officialRating)
+        assertEquals(YearMonth(2024, 2), item.details.premiered)
+        assertEquals(900.0, item.details.creditsStartSeconds)
+        assertEquals(listOf("Timothée Chalamet"), item.details.cast.map { it.name })
+        assertEquals("http://emby.local/Items/p1/Images/Primary?tag=tag&maxHeight=300&quality=90", item.details.cast.first().imageUrl)
+    }
+
     @Test
     fun embyDolbyVisionSubTypeMapsToProfileAndCompatibility() {
         val stream = MediaStreamDto(index = 0, type = "Video", codec = "HEVC", extendedVideoSubType = "DoviProfile81").toMediaStream()!!

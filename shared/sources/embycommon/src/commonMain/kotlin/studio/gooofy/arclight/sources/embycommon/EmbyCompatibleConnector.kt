@@ -67,14 +67,22 @@ abstract class EmbyCompatibleConnector(
             parameter("ParentId", query.parentId?.value)
             parameter("StartIndex", query.startIndex)
             parameter("Limit", query.limit)
-            parameter("SortBy", "SortName")
-            parameter("Fields", "Overview,ProductionYear,UserData")
+            parameter("SortBy", "ParentIndexNumber,IndexNumber,SortName")
+            parameter("Fields", "Overview,ProductionYear,UserData,PremiereDate")
         }
         ItemPage(result.items.map { it.toMediaItem(session) }, result.totalRecordCount)
     }
 
     override suspend fun item(session: SourceSession, id: ItemId): MediaItem = safeCall {
         get<BaseItemDto>(session, "Users/${session.userId}/Items/${id.value}").toMediaItem(session)
+    }
+
+    override suspend fun episodes(session: SourceSession, seriesId: ItemId, seasonId: ItemId): List<MediaItem> = safeCall {
+        get<ItemsResultDto>(session, "Shows/${seriesId.value}/Episodes") {
+            parameter("UserId", session.userId)
+            parameter("SeasonId", seasonId.value)
+            parameter("Fields", LIST_FIELDS)
+        }.items.map { it.toMediaItem(session) }
     }
 
     override suspend fun continueWatching(session: SourceSession, limit: Int): List<MediaItem> = safeCall {
@@ -84,8 +92,11 @@ abstract class EmbyCompatibleConnector(
         }
     }
 
-    override suspend fun nextUp(session: SourceSession, limit: Int): List<MediaItem> = safeCall {
-        list(session, "Shows/NextUp", limit) { parameter("UserId", session.userId) }
+    override suspend fun nextUp(session: SourceSession, limit: Int, seriesId: ItemId?): List<MediaItem> = safeCall {
+        list(session, "Shows/NextUp", limit) {
+            parameter("UserId", session.userId)
+            parameter("SeriesId", seriesId?.value)
+        }
     }
 
     override suspend fun recentlyAdded(session: SourceSession, limit: Int): List<MediaItem> = safeCall {
@@ -143,6 +154,14 @@ abstract class EmbyCompatibleConnector(
                 contentType(ContentType.Application.Json)
                 setBody(report.toDto())
             }
+        }
+    }
+
+    override suspend fun setPlayed(session: SourceSession, id: ItemId, played: Boolean) {
+        safeCall {
+            val url = "${session.baseUrl}/Users/${session.userId}/PlayedItems/${id.value}"
+            val authorize: HttpRequestBuilder.() -> Unit = { authorize(session.deviceId, session.accessToken) }
+            if (played) http.post(url, authorize) else http.delete(url, authorize)
         }
     }
 

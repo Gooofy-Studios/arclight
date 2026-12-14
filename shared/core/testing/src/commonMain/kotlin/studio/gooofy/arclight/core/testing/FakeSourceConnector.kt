@@ -30,6 +30,8 @@ class FakeSourceConnector : SourceConnector {
     var subtitleText = ""
     val continueWatching = mutableMapOf<SourceId, List<MediaItem>>()
     val nextUp = mutableMapOf<SourceId, List<MediaItem>>()
+    val seriesNextUp = mutableMapOf<ItemId, List<MediaItem>>()
+    val seasonEpisodes = mutableMapOf<ItemId, List<MediaItem>>()
     val recentlyAdded = mutableMapOf<SourceId, List<MediaItem>>()
     val searchResults = mutableMapOf<SourceId, List<MediaItem>>()
 
@@ -39,6 +41,7 @@ class FakeSourceConnector : SourceConnector {
     val transcodeRequests = mutableListOf<TranscodeRequest>()
     val stoppedTranscodes = mutableListOf<String>()
     val reports = mutableListOf<Pair<SourceId, PlaybackReport>>()
+    val playedChanges = mutableListOf<Pair<ItemId, Boolean>>()
 
     override suspend fun authenticate(request: AuthRequest): SourceSession {
         failure?.let { throw AppException(it) }
@@ -57,12 +60,17 @@ class FakeSourceConnector : SourceConnector {
 
     override suspend fun item(session: SourceSession, id: ItemId) = answer(session) { item }
 
+    override suspend fun episodes(session: SourceSession, seriesId: ItemId, seasonId: ItemId) = answer(session) {
+        seasonEpisodes[seasonId].orEmpty()
+    }
+
     override suspend fun continueWatching(session: SourceSession, limit: Int) = answer(session) {
         continueWatching[session.sourceId].orEmpty().take(limit)
     }
 
-    override suspend fun nextUp(session: SourceSession, limit: Int) = answer(session) {
-        nextUp[session.sourceId].orEmpty().take(limit)
+    override suspend fun nextUp(session: SourceSession, limit: Int, seriesId: ItemId?) = answer(session) {
+        val items = if (seriesId == null) nextUp[session.sourceId] else seriesNextUp[seriesId]
+        items.orEmpty().take(limit)
     }
 
     override suspend fun recentlyAdded(session: SourceSession, limit: Int) = answer(session) {
@@ -96,6 +104,11 @@ class FakeSourceConnector : SourceConnector {
 
     override suspend fun reportPlayback(session: SourceSession, report: PlaybackReport) = answer(session) {
         reports += session.sourceId to report
+        Unit
+    }
+
+    override suspend fun setPlayed(session: SourceSession, id: ItemId, played: Boolean) = answer(session) {
+        playedChanges += id to played
         Unit
     }
 

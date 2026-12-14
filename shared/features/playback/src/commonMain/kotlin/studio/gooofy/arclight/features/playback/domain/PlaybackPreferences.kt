@@ -9,5 +9,8 @@ data class AudioLanguageSetting(val chosen: AudioLanguage?, val device: AudioLan
 interface PlaybackPreferences {
     val audioLanguage: StateFlow<AudioLanguageSetting>
 
+    val watchedThreshold: StateFlow<WatchedThreshold>
+
     fun setAudioLanguage(language: AudioLanguage?)
+    fun setWatchedThreshold(threshold: WatchedThreshold)
 }

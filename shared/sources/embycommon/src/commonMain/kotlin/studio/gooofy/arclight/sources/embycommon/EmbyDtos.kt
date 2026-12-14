@@ -54,6 +54,31 @@ internal data class BaseItemDto(
     @SerialName("ParentThumbImageTag") val parentThumbImageTag: String? = null,
     @SerialName("ParentBackdropItemId") val parentBackdropItemId: String? = null,
     @SerialName("ParentBackdropImageTags") val parentBackdropImageTags: List<String> = emptyList(),
+    @SerialName("OfficialRating") val officialRating: String? = null,
+    @SerialName("CommunityRating") val communityRating: Double? = null,
+    @SerialName("PremiereDate") val premiereDate: String? = null,
+    @SerialName("EndDate") val endDate: String? = null,
+    @SerialName("Status") val status: String? = null,
+    @SerialName("ChildCount") val childCount: Int? = null,
+    @SerialName("SeriesId") val seriesId: String? = null,
+    @SerialName("SeasonId") val seasonId: String? = null,
+    @SerialName("People") val people: List<PersonDto> = emptyList(),
+    @SerialName("Chapters") val chapters: List<ChapterDto> = emptyList(),
+)
+
+@Serializable
+internal data class PersonDto(
+    @SerialName("Id") val id: String,
+    @SerialName("Name") val name: String,
+    @SerialName("Role") val role: String? = null,
+    @SerialName("Type") val type: String? = null,
+    @SerialName("PrimaryImageTag") val primaryImageTag: String? = null,
+)
+
+@Serializable
+internal data class ChapterDto(
+    @SerialName("StartPositionTicks") val startPositionTicks: Long = 0,
+    @SerialName("MarkerType") val markerType: String? = null,
 )
 
 @Serializable

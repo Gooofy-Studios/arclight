@@ -41,6 +41,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.SourceId
+import studio.gooofy.arclight.core.player.PlaybackStart
 import studio.gooofy.arclight.features.playback.presentation.PlayerAction
 import studio.gooofy.arclight.features.playback.presentation.PlayerState
 import studio.gooofy.arclight.features.playback.presentation.PlayerViewModel
@@ -53,9 +54,9 @@ private val SUBTITLE_INSET = 24.dp
 private val TOP_BAR_HEIGHT = 72.dp
 
 @Composable
-fun PlayerScreen(sourceId: SourceId, itemId: ItemId, onBack: () -> Unit) {
+fun PlayerScreen(sourceId: SourceId, itemId: ItemId, start: PlaybackStart, onBack: () -> Unit) {
     val capabilities = rememberDeviceCapabilities()
-    val viewModel: PlayerViewModel = koinViewModel { parametersOf(sourceId, itemId, capabilities) }
+    val viewModel: PlayerViewModel = koinViewModel { parametersOf(sourceId, itemId, start, capabilities) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     CompositionLocalProvider(LocalContentColor provides Color.White) {
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
