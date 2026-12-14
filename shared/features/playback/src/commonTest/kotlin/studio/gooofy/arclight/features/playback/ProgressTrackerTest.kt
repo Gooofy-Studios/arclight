@@ -48,4 +48,15 @@ class ProgressTrackerTest {
         assertEquals(PlaybackEvent.Stopped, report?.event)
         assertEquals(42.0, report?.positionSeconds)
     }
+
+    @Test
+    fun switchingSessionStopsTheOldOneAndStartsTheNew() {
+        tracker.update(10.0, isPlaying = true)
+
+        val stopped = tracker.switchSession("next")
+        val started = tracker.update(11.0, isPlaying = true)
+
+        assertEquals(PlaybackEvent.Stopped to "session", stopped?.event to stopped?.sessionId)
+        assertEquals(PlaybackEvent.Started to "next", started?.event to started?.sessionId)
+    }
 }

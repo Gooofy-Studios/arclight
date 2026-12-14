@@ -1,6 +1,7 @@
 package studio.gooofy.arclight.android
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -34,24 +35,31 @@ import studio.gooofy.arclight.ui.HomeScreen
 fun ArclightNavHost() {
     val navController = rememberNavController()
     Surface {
-        NavHost(navController, startDestination = HomeRoute, modifier = Modifier.safeDrawingPadding()) {
-            composable<HomeRoute> { HomeDestination(navController) }
+        NavHost(navController, startDestination = HomeRoute) {
+            composable<HomeRoute> { SafeArea { HomeDestination(navController) } }
             composable<AddServerRoute> {
-                AddServerScreen(koinViewModel(), onServerAdded = { navController.popBackStack() })
+                SafeArea { AddServerScreen(koinViewModel(), onServerAdded = { navController.popBackStack() }) }
             }
             composable<BrowseRoute> { entry ->
                 val route = entry.toRoute<BrowseRoute>()
-                BrowseScreen(
-                    koinViewModel(key = route.parentId) { parametersOf(SourceId(route.sourceId), ItemId(route.parentId)) },
-                    onOpenItem = { navController.open(it) },
-                )
+                SafeArea {
+                    BrowseScreen(
+                        koinViewModel(key = route.parentId) { parametersOf(SourceId(route.sourceId), ItemId(route.parentId)) },
+                        onOpenItem = { navController.open(it) },
+                    )
+                }
             }
             composable<PlayerRoute> { entry ->
                 val route = entry.toRoute<PlayerRoute>()
-                Box { PlayerScreen(SourceId(route.sourceId), ItemId(route.itemId)) }
+                PlayerScreen(SourceId(route.sourceId), ItemId(route.itemId), onBack = { navController.popBackStack() })
             }
         }
     }
+}
+
+@Composable
+private fun SafeArea(content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize().safeDrawingPadding()) { content() }
 }
 
 @Composable

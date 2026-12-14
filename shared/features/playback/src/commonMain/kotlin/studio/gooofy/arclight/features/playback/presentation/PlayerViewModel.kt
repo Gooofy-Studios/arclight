@@ -60,7 +60,7 @@ class PlayerViewModel(
     private val reporter: PlaybackReporter,
 ) : ViewModel() {
     private val _state = MutableStateFlow<PlayerState>(PlayerState.Preparing)
-    private val playSessionId = Uuid.random().toString()
+    private var playSessionId = newPlaySessionId()
     private var tracker: ProgressTracker? = null
     private var positionSeconds = 0.0
     private var subtitleLoad: Job? = null
@@ -124,12 +124,18 @@ class PlayerViewModel(
         streamSwitch = viewModelScope.launch {
             try {
                 if (ready.stream.isTranscoded) repository.stopTranscode(sourceId, playSessionId)
+                startNewPlaySession()
                 val stream = stream(ready.plan, quality, positionSeconds, audioStreamIndex)
                 _state.update { (it as? PlayerState.Ready)?.copy(stream = stream) ?: it }
             } catch (e: AppException) {
                 return@launch
             }
         }
+    }
+
+    private fun startNewPlaySession() {
+        playSessionId = newPlaySessionId()
+        tracker?.switchSession(playSessionId)?.let(::report)
     }
 
     private suspend fun stream(plan: PlaybackPlan, quality: QualityOption, startSeconds: Double, audioStreamIndex: Int?): PlaybackStream {
@@ -163,3 +169,5 @@ class PlayerViewModel(
 
     private fun report(report: PlaybackReport) = reporter.report(sourceId, report)
 }
+
+private fun newPlaySessionId(): String = Uuid.random().toString()

@@ -19,6 +19,8 @@ dependencies {
     implementation(libs.koin.android)
     implementation(libs.koin.compose.viewmodel)
     implementation(libs.media3.exoplayer)
-    implementation(libs.media3.ui)
+    implementation(libs.media3.ui.compose)
     implementation(libs.media3.exoplayer.hls)
+    implementation(files("ffmpeg/libs/media3-decoder-ffmpeg.aar"))
+    implementation(libs.compose.material.icons.extended)
 }

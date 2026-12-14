@@ -11,6 +11,7 @@ import studio.gooofy.arclight.core.player.PlaybackMethod
 import studio.gooofy.arclight.core.player.PlaybackPlan
 import studio.gooofy.arclight.core.player.QualityOption
 import studio.gooofy.arclight.core.player.SubtitleTrack
+import studio.gooofy.arclight.core.player.VideoDecoderLimit
 import studio.gooofy.arclight.core.player.VideoPath
 
 class PlaybackPlanner {
@@ -22,6 +23,7 @@ class PlaybackPlanner {
     ): PlaybackPlan {
         val reasons = mutableListOf<PlanReason>()
         val videoPath = version.video?.let { videoPath(it, capabilities, reasons) } ?: VideoPath.Plain
+        version.video?.let { checkVideoDecoder(it, capabilities, reasons) }
         checkContainer(version, capabilities, reasons)
         checkAudio(version, capabilities, reasons)
         val isDirectPlayable = reasons.none { it.blocksDirectPlay }
@@ -56,6 +58,14 @@ class PlaybackPlanner {
             else -> VideoPath.Plain.also { reasons += PlanReason.DolbyVisionProfileUnsupported(profile) }
         }
     }
+
+    private fun checkVideoDecoder(video: MediaStream, capabilities: DeviceCapabilities, reasons: MutableList<PlanReason>) {
+        val limit = capabilities.videoLimits[video.codec] ?: return
+        if (!limit.allows(video)) reasons += PlanReason.VideoExceedsDecoder(video.codec, video.width, video.height, video.bitDepth)
+    }
+
+    private fun VideoDecoderLimit.allows(video: MediaStream): Boolean =
+        (video.width ?: 0) <= maxWidth && (video.height ?: 0) <= maxHeight && (decodesTenBit || (video.bitDepth ?: 8) <= 8)
 
     private fun checkContainer(version: MediaVersion, capabilities: DeviceCapabilities, reasons: MutableList<PlanReason>) {
         if (version.container !in capabilities.containers) reasons += PlanReason.ContainerUnsupported(version.container)

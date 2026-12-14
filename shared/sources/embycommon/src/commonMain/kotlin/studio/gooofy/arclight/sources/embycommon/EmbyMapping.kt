@@ -84,6 +84,7 @@ internal fun MediaStreamDto.toMediaStream(): MediaStream? {
         title = displayTitle ?: title,
         width = width,
         height = height,
+        bitDepth = bitDepth,
         dvProfile = dolbyVision,
         hdrFormat = if (dolbyVision != null) HdrFormat.DolbyVision else hdrFormat(),
         channels = channels,

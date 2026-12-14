@@ -22,6 +22,7 @@ import studio.gooofy.arclight.features.playback.presentation.PlayerViewModel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class PlayerViewModelTest {
@@ -110,8 +111,27 @@ class PlayerViewModelTest {
         viewModel.onAction(PlayerAction.SelectQuality(second))
         testScheduler.advanceUntilIdle()
 
+        val (firstRequest, secondRequest) = sources.connector.transcodeRequests
         assertEquals(second, viewModel.ready().stream.quality)
-        assertEquals(listOf(sources.connector.transcodeRequests.first().playSessionId), sources.connector.stoppedTranscodes)
+        assertEquals(listOf(firstRequest.playSessionId), sources.connector.stoppedTranscodes)
+        assertNotEquals(firstRequest.playSessionId, secondRequest.playSessionId)
+    }
+
+    @Test
+    fun switchingStreamsMovesReportsToTheNewSession() = runViewModelTest {
+        val viewModel = playerViewModel()
+        viewModel.onAction(PlayerAction.Progressed(42.0, isPlaying = true))
+
+        viewModel.onAction(PlayerAction.SelectQuality(viewModel.ready().plan.qualities[1]))
+        testScheduler.advanceUntilIdle()
+        viewModel.onAction(PlayerAction.Progressed(43.0, isPlaying = true))
+        testScheduler.runCurrent()
+
+        val reports = sources.connector.reports.map { it.second }
+        val newSession = sources.connector.transcodeRequests.single().playSessionId
+        assertEquals(listOf(PlaybackEvent.Started, PlaybackEvent.Stopped, PlaybackEvent.Started), reports.map { it.event })
+        assertEquals(reports[0].sessionId, reports[1].sessionId)
+        assertEquals(newSession, reports[2].sessionId)
     }
 
     @Test

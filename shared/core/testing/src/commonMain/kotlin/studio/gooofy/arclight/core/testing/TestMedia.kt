@@ -20,6 +20,7 @@ import studio.gooofy.arclight.core.player.DeviceCapabilities
 val appleCapabilities = DeviceCapabilities(
     containers = setOf("mkv", "mp4"),
     videoCodecs = setOf("hevc", "h264"),
+    videoLimits = emptyMap(),
     audioCodecs = setOf("eac3", "ac3", "aac"),
     dolbyVisionProfiles = setOf(5, 8),
     convertsProfileSeven = true,
@@ -55,11 +56,14 @@ fun testStream(
     type: StreamType,
     codec: String,
     dvProfile: DvProfile? = null,
+    width: Int? = null,
+    height: Int? = null,
+    bitDepth: Int? = null,
     isDefault: Boolean = true,
     isForced: Boolean = false,
     isTextSubtitle: Boolean = false,
 ) = MediaStream(
-    index = index, type = type, codec = codec, language = null, title = null, width = null, height = null,
-    dvProfile = dvProfile, hdrFormat = null, channels = null, isAtmos = false, isDefault = isDefault, isForced = isForced,
+    index = index, type = type, codec = codec, language = null, title = null, width = width, height = height,
+    bitDepth = bitDepth, dvProfile = dvProfile, hdrFormat = null, channels = null, isAtmos = false, isDefault = isDefault, isForced = isForced,
     isExternal = false, isTextSubtitle = isTextSubtitle,
 )

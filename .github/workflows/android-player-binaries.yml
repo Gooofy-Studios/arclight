@@ -1,0 +1,32 @@
+name: Android player binaries
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install build tools
+        run: |
+          sudo apt-get install -y zsh
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;28.2.13676358" "cmake;3.22.1"
+      - name: Build FFmpeg extension
+        run: androidApp/ffmpeg/scripts/build-ffmpeg-extension.sh
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=$(<androidApp/ffmpeg/binaries.version)
+          cd androidApp/ffmpeg/libs
+          sha256sum *.aar > SHA256SUMS
+          gh release create "$TAG" *.aar SHA256SUMS --title "$TAG" \
+            --notes "Media3 FFmpeg audio extension (LGPL FFmpeg) for the Android player."

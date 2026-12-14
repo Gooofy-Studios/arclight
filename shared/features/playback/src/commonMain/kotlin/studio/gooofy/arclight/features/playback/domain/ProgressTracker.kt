@@ -12,10 +12,11 @@ import kotlin.time.TimeSource
 class ProgressTracker(
     private val itemId: ItemId,
     private val versionId: VersionId,
-    private val sessionId: String,
+    sessionId: String,
     private val interval: Duration = 10.seconds,
     private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
+    private var sessionId = sessionId
     private var lastReport: TimeMark? = null
     private var positionSeconds = 0.0
     var isTranscoded = false
@@ -29,6 +30,11 @@ class ProgressTracker(
     }
 
     fun stop(): PlaybackReport? = lastReport?.let { report(PlaybackEvent.Stopped) }
+
+    fun switchSession(sessionId: String): PlaybackReport? = stop().also {
+        this.sessionId = sessionId
+        lastReport = null
+    }
 
     private fun nextEvent(playStateChanged: Boolean): PlaybackEvent? {
         val lastReport = lastReport ?: return PlaybackEvent.Started.takeIf { isPlaying }

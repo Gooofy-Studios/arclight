@@ -19,6 +19,10 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+      - name: Fetch player binaries
+        run: androidApp/ffmpeg/scripts/fetch-binaries.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: ./gradlew testAndroidHostTest :androidApp:assembleDebug
 
   ios:

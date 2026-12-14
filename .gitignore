@@ -15,3 +15,5 @@ appleApp/ArclightPlayer/dist/
 appleApp/ArclightPlayer/vendor/
 *.jks
 *.keystore
+androidApp/ffmpeg/libs/
+androidApp/ffmpeg/vendor/

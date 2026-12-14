@@ -17,6 +17,13 @@ class EmbyMappingTest {
     }
 
     @Test
+    fun videoSizeAndBitDepthAreMapped() {
+        val stream = MediaStreamDto(index = 0, type = "Video", codec = "hevc", width = 3840, height = 1606, bitDepth = 10).toMediaStream()!!
+
+        assertEquals(listOf(3840, 1606, 10), listOf(stream.width, stream.height, stream.bitDepth))
+    }
+
+    @Test
     fun atmosIsDetectedFromDisplayTitle() {
         val stream = MediaStreamDto(index = 1, type = "Audio", codec = "eac3", displayTitle = "English Dolby Digital+ Atmos 5.1").toMediaStream()!!
 

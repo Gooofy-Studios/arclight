@@ -1,11 +1,13 @@
 package studio.gooofy.arclight.features.playback
 
 import studio.gooofy.arclight.core.model.DvProfile
+import studio.gooofy.arclight.core.model.MediaStream
 import studio.gooofy.arclight.core.model.StreamType
 import studio.gooofy.arclight.core.player.DeviceCapabilities
 import studio.gooofy.arclight.core.player.PlanReason
 import studio.gooofy.arclight.core.player.PlaybackMethod
 import studio.gooofy.arclight.core.player.QualityOption
+import studio.gooofy.arclight.core.player.VideoDecoderLimit
 import studio.gooofy.arclight.core.player.VideoPath
 import studio.gooofy.arclight.core.testing.appleCapabilities
 import studio.gooofy.arclight.core.testing.testItem
@@ -59,6 +61,28 @@ class PlaybackPlannerTest {
     }
 
     @Test
+    fun videoLargerThanTheDecoderIsTranscoded() {
+        val plan = plan(video = uhdTenBit, capabilities = limitedTo(VideoDecoderLimit(1920, 1080, decodesTenBit = true)))
+
+        assertEquals(PlaybackMethod.Transcode, plan.method)
+        assertEquals(listOf<PlanReason>(PlanReason.VideoExceedsDecoder("hevc", 3840, 1606, 10)), plan.reasons)
+    }
+
+    @Test
+    fun tenBitVideoNeedsATenBitDecoder() {
+        val plan = plan(video = uhdTenBit, capabilities = limitedTo(VideoDecoderLimit(3840, 2160, decodesTenBit = false)))
+
+        assertEquals(PlaybackMethod.Transcode, plan.method)
+    }
+
+    @Test
+    fun videoWithinTheDecoderLimitPlaysDirectly() {
+        val plan = plan(video = uhdTenBit, capabilities = limitedTo(VideoDecoderLimit(3840, 2160, decodesTenBit = true)))
+
+        assertEquals(PlaybackMethod.DirectPlay, plan.method)
+    }
+
+    @Test
     fun originalQualityComesFirstWhenDirectPlayable() {
         val plan = plan(bitrate = 12_000_000)
 
@@ -96,14 +120,19 @@ class PlaybackPlannerTest {
         assertEquals(listOf(false, true), plan.audioTracks.map { it.isPlayable })
     }
 
+    private val uhdTenBit = testStream(0, StreamType.Video, "hevc", width = 3840, height = 1606, bitDepth = 10)
+
+    private fun limitedTo(limit: VideoDecoderLimit) = appleCapabilities.copy(videoLimits = mapOf("hevc" to limit))
+
     private fun plan(
         dv: DvProfile? = null,
         audioCodec: String = "eac3",
         bitrate: Long? = null,
         capabilities: DeviceCapabilities = appleCapabilities,
+        video: MediaStream = testStream(0, StreamType.Video, "hevc", dv),
     ) = planner.plan(
         testItem(),
-        testVersion(bitrate = bitrate, streams = listOf(testStream(0, StreamType.Video, "hevc", dv), testStream(1, StreamType.Audio, audioCodec))),
+        testVersion(bitrate = bitrate, streams = listOf(video, testStream(1, StreamType.Audio, audioCodec))),
         emptyMap(),
         capabilities,
     )

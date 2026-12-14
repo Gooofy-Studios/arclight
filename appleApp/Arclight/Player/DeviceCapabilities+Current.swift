@@ -7,6 +7,7 @@ extension DeviceCapabilities {
         return DeviceCapabilities(
             containers: ["mkv", "mp4", "mov", "m4v"],
             videoCodecs: ["hevc", "h264"],
+            videoLimits: [:],
             audioCodecs: [
                 "eac3", "ac3", "aac", "opus", "dts", "truehd", "flac", "mp3", "vorbis",
                 "pcm_s16le", "pcm_s16be", "pcm_s24le", "pcm_s32le", "pcm_f32le",

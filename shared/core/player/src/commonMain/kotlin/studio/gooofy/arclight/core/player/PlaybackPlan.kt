@@ -11,6 +11,7 @@ enum class VideoPath { DolbyVisionPassthrough, DolbyVisionConverted, BaseLayer, 
 sealed interface PlanReason {
     data class ContainerUnsupported(val container: String) : PlanReason
     data class VideoCodecUnsupported(val codec: String) : PlanReason
+    data class VideoExceedsDecoder(val codec: String, val width: Int?, val height: Int?, val bitDepth: Int?) : PlanReason
     data class AudioCodecUnsupported(val codec: String) : PlanReason
     data class DolbyVisionProfileUnsupported(val profile: Int) : PlanReason
     data class DolbyVisionConverted(val fromProfile: Int) : PlanReason

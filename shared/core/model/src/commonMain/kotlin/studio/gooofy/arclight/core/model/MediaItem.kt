@@ -49,6 +49,7 @@ data class MediaStream(
     val title: String?,
     val width: Int?,
     val height: Int?,
+    val bitDepth: Int?,
     val dvProfile: DvProfile?,
     val hdrFormat: HdrFormat?,
     val channels: Int?,

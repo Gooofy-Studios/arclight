@@ -74,6 +74,7 @@ internal data class MediaStreamDto(
     @SerialName("DisplayTitle") val displayTitle: String? = null,
     @SerialName("Width") val width: Int? = null,
     @SerialName("Height") val height: Int? = null,
+    @SerialName("BitDepth") val bitDepth: Int? = null,
     @SerialName("Channels") val channels: Int? = null,
     @SerialName("IsDefault") val isDefault: Boolean = false,
     @SerialName("IsForced") val isForced: Boolean = false,
