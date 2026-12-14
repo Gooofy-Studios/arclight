@@ -1,4 +1,4 @@
-import AVFoundation
+import Combine
 
 @MainActor
 public protocol PlaybackEngine: ObservableObject {
@@ -13,13 +13,4 @@ public protocol PlaybackEngine: ObservableObject {
     func togglePlayback()
     func seek(to seconds: Double)
     func close()
-}
-
-enum PlaybackAudioSession {
-    static func activate() {
-        let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playback, mode: .moviePlayback)
-        try? session.setSupportsMultichannelContent(true)
-        try? session.setActive(true)
-    }
 }

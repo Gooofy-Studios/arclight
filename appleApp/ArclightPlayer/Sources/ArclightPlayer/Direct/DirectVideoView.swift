@@ -1,10 +1,10 @@
 import AVFoundation
 import SwiftUI
 
-public struct PlayerVideoView: UIViewRepresentable {
-    private let engine: PlayerEngine
+public struct DirectVideoView: UIViewRepresentable {
+    private let engine: DirectPlaybackEngine
 
-    public init(engine: PlayerEngine) {
+    public init(engine: DirectPlaybackEngine) {
         self.engine = engine
     }
 

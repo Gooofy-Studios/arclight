@@ -2,7 +2,7 @@ import AVFoundation
 import Combine
 
 @MainActor
-public final class StreamEngine: PlaybackEngine {
+public final class ConvertedPlaybackEngine: PlaybackEngine {
     private static let timeUpdateInterval = CMTime(seconds: 0.5, preferredTimescale: 600)
 
     public let player = AVPlayer()

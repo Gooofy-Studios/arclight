@@ -9,8 +9,3 @@ enum ByteSourceError: Error {
     case missingLength
     case transport(Error)
 }
-
-struct NetworkStats {
-    let downloadBitsPerSecond: Double
-    let fileBitsPerSecond: Double
-}

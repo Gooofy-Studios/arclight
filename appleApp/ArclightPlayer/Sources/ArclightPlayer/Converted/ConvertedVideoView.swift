@@ -1,10 +1,10 @@
 import AVFoundation
 import SwiftUI
 
-public struct StreamVideoView: UIViewRepresentable {
-    private let engine: StreamEngine
+public struct ConvertedVideoView: UIViewRepresentable {
+    private let engine: ConvertedPlaybackEngine
 
-    public init(engine: StreamEngine) {
+    public init(engine: ConvertedPlaybackEngine) {
         self.engine = engine
     }
 

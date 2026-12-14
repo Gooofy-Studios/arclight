@@ -4,7 +4,7 @@ import AVFoundation
 final class FeedLoop {
     private static let packetsPerTurn = 24
 
-    private let queue = DispatchQueue(label: "dvspike.feed")
+    private let queue = DispatchQueue(label: "studio.gooofy.arclight.feed")
     private let demuxer: Demuxer
     private let videoPlan: VideoPlan
     private(set) var audioPlan: AudioPlan?
@@ -14,8 +14,6 @@ final class FeedLoop {
     private var pendingVideo: [MediaPacket] = []
     private var pendingAudio: [MediaPacket] = []
     private var hideBefore: CMTime
-    private let statsLock = NSLock()
-    private var latestConverterStats: ProfileSevenConverter.Stats?
 
     init(demuxer: Demuxer, videoPlan: VideoPlan, audioPlan: AudioPlan?, startTime: CMTime,
          videoRenderer: AVSampleBufferVideoRenderer, audioRenderer: AVSampleBufferAudioRenderer) {
@@ -25,10 +23,6 @@ final class FeedLoop {
         self.audioPlan = audioPlan
         self.videoRenderer = videoRenderer
         self.audioRenderer = audioRenderer
-    }
-
-    var converterStats: ProfileSevenConverter.Stats? {
-        statsLock.withLock { latestConverterStats }
     }
 
     func start() {
@@ -76,17 +70,11 @@ final class FeedLoop {
                 return
             }
             let data = videoPlan.converter?.convert(packet.data) ?? packet.data
-            publishConverterStats()
             let hidden = packet.pts.isValid && packet.pts < hideBefore
             if let buffer = SampleBufferFactory.video(data, packet: packet, format: videoPlan.formatDescription, hidden: hidden) {
                 videoRenderer.enqueue(buffer)
             }
         }
-    }
-
-    private func publishConverterStats() {
-        guard let stats = videoPlan.converter?.stats else { return }
-        statsLock.withLock { latestConverterStats = stats }
     }
 
     private func feedAudio() {
@@ -132,5 +120,3 @@ final class FeedLoop {
         }
     }
 }
-
-

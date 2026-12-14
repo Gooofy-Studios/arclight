@@ -2,42 +2,7 @@ import CFFmpeg
 import CoreMedia
 import VideoToolbox
 
-struct VideoPlan {
-    enum Path {
-        case dolbyVisionPassthrough
-        case profileSevenToEightOne
-        case baseLayer(reason: String)
-        case plainHEVC
-        case plainH264
-    }
-
-    let path: Path
-    let formatDescription: CMVideoFormatDescription
-    let converter: ProfileSevenConverter?
-    let dolbyVisionOut: DolbyVisionConfig?
-}
-
-enum VideoPlanError: LocalizedError {
-    case unsupportedCodec(String)
-    case missingHvcC
-    case missingAvcC
-    case formatDescription(OSStatus)
-
-    var errorDescription: String? {
-        switch self {
-        case .unsupportedCodec(let name): "Only HEVC and H.264 are supported, got \(name)"
-        case .missingHvcC: "No hvcC in extradata (Annex B input is out of scope)"
-        case .missingAvcC: "No avcC in extradata (Annex B input is out of scope)"
-        case .formatDescription(let status): "CMVideoFormatDescriptionCreate failed (\(status))"
-        }
-    }
-}
-
 enum VideoPlanner {
-    static var deviceDecodesDolbyVision: Bool {
-        VTIsHardwareDecodeSupported(kCMVideoCodecType_DolbyVisionHEVC)
-    }
-
     static func plan(for stream: VideoStreamInfo, forcedBaseLayerReason: String?) throws -> VideoPlan {
         if stream.codecID == AV_CODEC_ID_H264 { return try h264Plan(stream) }
         guard stream.codecID == AV_CODEC_ID_HEVC else {
@@ -64,14 +29,14 @@ enum VideoPlanner {
         guard stream.extradata.first == 1 else { throw VideoPlanError.missingAvcC }
         return VideoPlan(
             path: .plainH264,
-            formatDescription: try FormatDescriptions.video(stream, codecType: kCMVideoCodecType_H264, atoms: ["avcC": stream.extradata]),
+            formatDescription: try VideoFormatDescription.make(stream, codecType: kCMVideoCodecType_H264, atoms: ["avcC": stream.extradata]),
             converter: nil,
             dolbyVisionOut: nil
         )
     }
 
     private static var missingDecoderReason: String? {
-        deviceDecodesDolbyVision ? nil : "no DV hardware decoder"
+        VTIsHardwareDecodeSupported(kCMVideoCodecType_DolbyVisionHEVC) ? nil : "no DV hardware decoder"
     }
 
     private static func missingDataReason(_ stream: VideoStreamInfo) -> String? {
@@ -84,7 +49,7 @@ enum VideoPlanner {
         let atoms = ["hvcC": hvcC, output.atomName: output.atomPayload]
         return VideoPlan(
             path: convertsProfileSeven ? .profileSevenToEightOne : .dolbyVisionPassthrough,
-            formatDescription: try FormatDescriptions.video(stream, codecType: kCMVideoCodecType_DolbyVisionHEVC, atoms: atoms),
+            formatDescription: try VideoFormatDescription.make(stream, codecType: kCMVideoCodecType_DolbyVisionHEVC, atoms: atoms),
             converter: convertsProfileSeven ? converter(hvcC, rewritesRPU: true) : nil,
             dolbyVisionOut: output
         )
@@ -94,7 +59,7 @@ enum VideoPlanner {
         let hvcC = dropsEnhancementLayer ? HEVCConfigurationRecord.removingEnhancementLayer(stream.extradata) : stream.extradata
         return VideoPlan(
             path: path,
-            formatDescription: try FormatDescriptions.video(stream, codecType: kCMVideoCodecType_HEVC, atoms: ["hvcC": hvcC]),
+            formatDescription: try VideoFormatDescription.make(stream, codecType: kCMVideoCodecType_HEVC, atoms: ["hvcC": hvcC]),
             converter: dropsEnhancementLayer ? converter(hvcC, rewritesRPU: false) : nil,
             dolbyVisionOut: nil
         )

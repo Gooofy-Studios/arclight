@@ -1,0 +1,161 @@
+import CFFmpeg
+import CoreMedia
+import Foundation
+
+enum DemuxerError: LocalizedError {
+    case source(Error)
+    case open(Int32)
+    case streamInfo(Int32)
+    case noVideo
+
+    var errorDescription: String? {
+        switch self {
+        case .source(let error): "Couldn't read the file: \(error)"
+        case .open(let code): "avformat_open_input failed (\(code))"
+        case .streamInfo(let code): "avformat_find_stream_info failed (\(code))"
+        case .noVideo: "No video stream"
+        }
+    }
+}
+
+final class Demuxer {
+    let containerName: String
+    let duration: Double
+    private(set) var video: VideoStreamInfo
+    private(set) var audio: AudioStreamInfo?
+
+    private var context: UnsafeMutablePointer<AVFormatContext>?
+    private let videoIndex: Int32
+    private var audioIndex: Int32
+    private let packet = av_packet_alloc()
+    private let source: HTTPByteSource
+    private let customIO: CustomIOContext
+
+    init(input: MediaInput, audioStreamIndex: Int?) throws {
+        do {
+            source = try HTTPByteSource(url: input.url, headers: input.headers)
+        } catch {
+            throw DemuxerError.source(error)
+        }
+        customIO = CustomIOContext(source: source)
+        let context = try Self.openContext(input, io: customIO)
+        self.context = context
+
+        videoIndex = av_find_best_stream(context, AVMEDIA_TYPE_VIDEO, -1, -1, nil, 0)
+        guard videoIndex >= 0 else { throw DemuxerError.noVideo }
+        audioIndex = Self.audioStream(audioStreamIndex, in: context)
+            ?? av_find_best_stream(context, AVMEDIA_TYPE_AUDIO, -1, videoIndex, nil, 0)
+
+        Self.discardUnusedStreams(context, keeping: [videoIndex, audioIndex])
+        containerName = String(cString: context.pointee.iformat.pointee.name)
+        duration = Double(context.pointee.duration) / Double(AV_TIME_BASE)
+        video = VideoStreamInfo(context.pointee.streams[Int(videoIndex)]!)
+        audio = audioIndex >= 0 ? AudioStreamInfo(context.pointee.streams[Int(audioIndex)]!) : nil
+        if video.codecID == AV_CODEC_ID_HEVC, HEVCConfigurationRecord.isValid(video.extradata) {
+            inspectFirstKeyframe()
+        }
+    }
+
+    deinit {
+        var packet = packet
+        av_packet_free(&packet)
+        avformat_close_input(&context)
+    }
+
+    var audioStreamIndex: Int? {
+        audioIndex >= 0 ? Int(audioIndex) : nil
+    }
+
+    var audioParameters: UnsafePointer<AVCodecParameters>? {
+        guard let context, audioIndex >= 0 else { return nil }
+        return UnsafePointer(context.pointee.streams[Int(audioIndex)]!.pointee.codecpar)
+    }
+
+    var network: NetworkStats? {
+        guard let downloadRate = source.averageBitsPerSecond, duration > 0 else { return nil }
+        return NetworkStats(downloadBitsPerSecond: downloadRate, fileBitsPerSecond: Double(source.size) * 8 / duration)
+    }
+
+    func readPacket() -> MediaPacket? {
+        guard let context, let packet else { return nil }
+        while av_read_frame(context, packet) >= 0 {
+            defer { av_packet_unref(packet) }
+            let kind: MediaPacket.Kind
+            switch packet.pointee.stream_index {
+            case videoIndex: kind = .video
+            case audioIndex: kind = .audio
+            default: continue
+            }
+            let timeBase = context.pointee.streams[Int(packet.pointee.stream_index)]!.pointee.time_base
+            return MediaPacket(
+                kind: kind,
+                data: Data(bytes: packet.pointee.data, count: Int(packet.pointee.size)),
+                pts: Self.time(packet.pointee.pts, timeBase),
+                dts: Self.time(packet.pointee.dts, timeBase),
+                duration: Self.time(packet.pointee.duration, timeBase),
+                isKeyframe: packet.pointee.flags & AV_PKT_FLAG_KEY != 0
+            )
+        }
+        return nil
+    }
+
+    func seek(to seconds: Double) {
+        guard let context else { return }
+        let timeBase = context.pointee.streams[Int(videoIndex)]!.pointee.time_base
+        let timestamp = Int64(seconds * Double(timeBase.den) / Double(timeBase.num))
+        av_seek_frame(context, videoIndex, timestamp, AVSEEK_FLAG_BACKWARD)
+    }
+
+    func selectAudio(streamIndex: Int) {
+        guard let context, let index = Self.audioStream(streamIndex, in: context), index != audioIndex else { return }
+        if audioIndex >= 0 { context.pointee.streams[Int(audioIndex)]!.pointee.discard = AVDISCARD_ALL }
+        context.pointee.streams[Int(index)]!.pointee.discard = AVDISCARD_DEFAULT
+        audioIndex = index
+        audio = AudioStreamInfo(context.pointee.streams[Int(index)]!)
+    }
+
+    private static func openContext(_ input: MediaInput, io: CustomIOContext) throws -> UnsafeMutablePointer<AVFormatContext> {
+        var context = avformat_alloc_context()
+        context?.pointee.pb = io.context
+        context?.pointee.flags |= AVFMT_FLAG_CUSTOM_IO
+        let openResult = avformat_open_input(&context, input.url.absoluteString, nil, nil)
+        guard openResult >= 0, let context else { throw DemuxerError.open(openResult) }
+        let infoResult = avformat_find_stream_info(context, nil)
+        guard infoResult >= 0 else { throw DemuxerError.streamInfo(infoResult) }
+        return context
+    }
+
+    private static func audioStream(_ index: Int?, in context: UnsafeMutablePointer<AVFormatContext>) -> Int32? {
+        guard let index, index >= 0, index < Int(context.pointee.nb_streams),
+              context.pointee.streams[index]!.pointee.codecpar.pointee.codec_type == AVMEDIA_TYPE_AUDIO else { return nil }
+        return Int32(index)
+    }
+
+    private static func discardUnusedStreams(_ context: UnsafeMutablePointer<AVFormatContext>, keeping indices: [Int32]) {
+        for index in 0..<Int32(context.pointee.nb_streams) where !indices.contains(index) {
+            context.pointee.streams[Int(index)]!.pointee.discard = AVDISCARD_ALL
+        }
+    }
+
+    private func inspectFirstKeyframe() {
+        let needsParameterSets = !HEVCConfigurationRecord.hasParameterSets(video.extradata)
+        guard needsParameterSets || video.doviConfig != nil, let keyframe = firstVideoKeyframe() else { return }
+        if needsParameterSets {
+            video.extradata = HEVCConfigurationRecord.withParameterSets(video.extradata, from: keyframe)
+        }
+        video.hasDolbyVisionData = HEVCNalUnits.containsRPU(keyframe, lengthSize: HEVCConfigurationRecord.nalLengthSize(video.extradata))
+    }
+
+    private func firstVideoKeyframe() -> Data? {
+        defer { seek(to: 0) }
+        while let packet = readPacket() {
+            if packet.kind == .video, packet.isKeyframe { return packet.data }
+        }
+        return nil
+    }
+
+    private static func time(_ value: Int64, _ timeBase: AVRational) -> CMTime {
+        guard value != Int64.min else { return .invalid }
+        return CMTime(value: value * Int64(timeBase.num), timescale: timeBase.den)
+    }
+}

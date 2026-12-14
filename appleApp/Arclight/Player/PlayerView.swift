@@ -35,7 +35,7 @@ private struct StreamRouter: View {
                 if context.stream.isTranscoded {
                     ConvertedPlayerView(url: url, context: context)
                 } else {
-                    DirectPlayerView(input: .http(url, headers: context.stream.endpoint.headers), context: context)
+                    DirectPlayerView(input: MediaInput(url: url, headers: context.stream.endpoint.headers), context: context)
                 }
             }
             .id(context.stream.endpoint.url)
@@ -47,10 +47,10 @@ private struct DirectPlayerView: View {
     let input: MediaInput
     let context: PlayerContext
 
-    @StateObject private var engine = PlayerEngine()
+    @StateObject private var engine = DirectPlaybackEngine()
 
     var body: some View {
-        PlayerScreen(engine: engine, context: context) { PlayerVideoView(engine: engine) }
+        PlayerScreen(engine: engine, context: context) { DirectVideoView(engine: engine) }
             .onAppear {
                 engine.open(input, startAt: context.stream.startSeconds, audioStreamIndex: context.stream.audioStreamIndex?.intValue)
             }
@@ -64,10 +64,10 @@ private struct ConvertedPlayerView: View {
     let url: URL
     let context: PlayerContext
 
-    @StateObject private var engine = StreamEngine()
+    @StateObject private var engine = ConvertedPlaybackEngine()
 
     var body: some View {
-        PlayerScreen(engine: engine, context: context) { StreamVideoView(engine: engine) }
+        PlayerScreen(engine: engine, context: context) { ConvertedVideoView(engine: engine) }
             .onAppear { engine.open(url, startAt: context.stream.startSeconds) }
     }
 }

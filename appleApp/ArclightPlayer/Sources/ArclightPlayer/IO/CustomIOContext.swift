@@ -2,11 +2,12 @@ import CFFmpeg
 import Foundation
 
 final class CustomIOContext {
+    private static let bufferSize: Int32 = 1 << 18
+
     let context: UnsafeMutablePointer<AVIOContext>
 
-    let source: ByteSource
+    private let source: ByteSource
     private var position: Int64 = 0
-    private static let bufferSize: Int32 = 1 << 18
 
     init(source: ByteSource) {
         self.source = source
@@ -19,6 +20,16 @@ final class CustomIOContext {
         av_freep(&context.pointee.buffer)
         var pointer: UnsafeMutablePointer<AVIOContext>? = context
         avio_context_free(&pointer)
+    }
+
+    private static let readPacket: @convention(c) (UnsafeMutableRawPointer?, UnsafeMutablePointer<UInt8>?, Int32) -> Int32 = { opaque, buffer, count in
+        guard let opaque, let buffer else { return cffmpeg_error_io() }
+        return Unmanaged<CustomIOContext>.fromOpaque(opaque).takeUnretainedValue().read(buffer, count: count)
+    }
+
+    private static let seek: @convention(c) (UnsafeMutableRawPointer?, Int64, Int32) -> Int64 = { opaque, offset, whence in
+        guard let opaque else { return -1 }
+        return Unmanaged<CustomIOContext>.fromOpaque(opaque).takeUnretainedValue().seek(offset, whence: whence)
     }
 
     private func read(_ buffer: UnsafeMutablePointer<UInt8>, count: Int32) -> Int32 {
@@ -41,15 +52,5 @@ final class CustomIOContext {
         default: return -1
         }
         return position
-    }
-
-    private static let readPacket: @convention(c) (UnsafeMutableRawPointer?, UnsafeMutablePointer<UInt8>?, Int32) -> Int32 = { opaque, buffer, count in
-        guard let opaque, let buffer else { return cffmpeg_error_io() }
-        return Unmanaged<CustomIOContext>.fromOpaque(opaque).takeUnretainedValue().read(buffer, count: count)
-    }
-
-    private static let seek: @convention(c) (UnsafeMutableRawPointer?, Int64, Int32) -> Int64 = { opaque, offset, whence in
-        guard let opaque else { return -1 }
-        return Unmanaged<CustomIOContext>.fromOpaque(opaque).takeUnretainedValue().seek(offset, whence: whence)
     }
 }

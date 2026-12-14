@@ -2,8 +2,8 @@ import CFFmpeg
 import Foundation
 
 struct DolbyVisionConfig: Equatable {
-    var versionMajor: UInt8 = 1
-    var versionMinor: UInt8 = 0
+    var versionMajor: UInt8
+    var versionMinor: UInt8
     var profile: UInt8
     var level: UInt8
     var rpuPresent: Bool

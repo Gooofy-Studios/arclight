@@ -1,13 +1,15 @@
 import Foundation
 
-public enum MediaInput {
-    case file(URL)
-    case http(URL, headers: [String: String])
+public struct MediaInput {
+    let url: URL
+    let headers: [String: String]
+
+    public init(url: URL, headers: [String: String]) {
+        self.url = url
+        self.headers = headers
+    }
 
     var displayName: String {
-        switch self {
-        case .file(let url): url.lastPathComponent
-        case .http(let url, _): url.deletingPathExtension().lastPathComponent
-        }
+        url.deletingPathExtension().lastPathComponent
     }
 }
