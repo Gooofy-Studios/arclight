@@ -19,6 +19,11 @@ struct PlayerView: View {
                     plan: ready.plan,
                     stream: ready.stream,
                     subtitles: ready.subtitles,
+                    imageSubtitleStreamIndex: ready.imageSubtitleStreamIndex?.intValue,
+                    prompt: ready.prompt,
+                    chapters: ready.chapters,
+                    trickplay: ready.trickplay,
+                    commands: store.viewModel.commands,
                     actions: PlayerActions(viewModel: store.viewModel)
                 ))
             }
@@ -53,13 +58,23 @@ private struct DirectPlayerView: View {
     @StateObject private var engine = DirectPlaybackEngine()
 
     var body: some View {
-        PlayerScreen(engine: engine, context: context) { DirectVideoView(engine: engine) }
-            .onAppear {
-                engine.open(input, startAt: context.stream.startSeconds, audioStreamIndex: context.stream.audioStreamIndex?.intValue)
-            }
-            .onChange(of: context.stream.audioStreamIndex?.intValue) { _, index in
-                index.map(engine.selectAudioTrack)
-            }
+        PlayerScreen(engine: engine, context: context) {
+            DirectVideoView(engine: engine).overlay { ImageSubtitleOverlay(engine: engine) }
+        }
+        .onAppear {
+            engine.open(
+                input,
+                startAt: context.stream.startSeconds,
+                audioStreamIndex: context.stream.audioStreamIndex?.intValue,
+                subtitleStreamIndex: context.imageSubtitleStreamIndex
+            )
+        }
+        .onChange(of: context.stream.audioStreamIndex?.intValue) { _, index in
+            index.map(engine.selectAudioTrack)
+        }
+        .onChange(of: context.imageSubtitleStreamIndex) { _, index in
+            engine.selectImageSubtitle(index)
+        }
     }
 }
 

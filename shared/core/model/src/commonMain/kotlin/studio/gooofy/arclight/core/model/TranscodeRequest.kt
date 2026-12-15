@@ -5,4 +5,5 @@ data class TranscodeRequest(
     val maxBitrate: Long,
     val maxHeight: Int?,
     val audioStreamIndex: Int?,
+    val burnedSubtitleIndex: Int? = null,
 )

@@ -4,14 +4,18 @@ import SwiftUI
 
 struct PlayerControls<Engine: PlaybackEngine, Menus: View>: View {
     private static var skipSeconds: Double { 10 }
+    private static var previewLift: CGFloat { 72 }
 
     @ObservedObject var engine: Engine
     let title: String
     let subtitle: String?
     let showsInfo: Bool
+    let chapters: [Chapter]
+    let trickplay: Trickplay?
     let onClose: () -> Void
     let onToggleInfo: () -> Void
     let onInteract: () -> Void
+    @Binding var showsChapters: Bool
     @ViewBuilder let menus: () -> Menus
     @State private var scrubTime: Double?
     @Environment(\.theme) private var theme
@@ -23,7 +27,11 @@ struct PlayerControls<Engine: PlaybackEngine, Menus: View>: View {
             VStack {
                 titleBar
                 Spacer()
-                bottomBar
+                if showsChapters {
+                    ChapterStrip(chapters: chapters, currentIndex: currentChapterIndex, onSelect: selectChapter)
+                } else {
+                    bottomBar
+                }
             }
             .padding(.horizontal, Space.xl)
             .padding(.vertical, Space.s)
@@ -97,16 +105,45 @@ struct PlayerControls<Engine: PlaybackEngine, Menus: View>: View {
     private var bottomBar: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(spacing: 14) {
-                timeLabel(Self.timestamp(displayedTime))
+                timeLabel(playbackTimestamp(displayedTime))
                 Scrubber(value: scrubBinding, range: 0...max(engine.duration, 1), onEditingChanged: finishScrub)
                     .disabled(engine.isLoading)
-                timeLabel("-" + Self.timestamp(max(engine.duration - displayedTime, 0)))
+                    .overlay { seekPreview }
+                timeLabel("-" + playbackTimestamp(max(engine.duration - displayedTime, 0)))
             }
             HStack(spacing: Space.xs) {
-                menus()
-                PlayerChip(icon: .info, label: "Info", isActive: showsInfo, action: onToggleInfo)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: Space.xs) {
+                        menus()
+                        PlayerChip(icon: .info, label: "Info", isActive: showsInfo, action: onToggleInfo)
+                    }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                if chapters.count > 1 {
+                    PlayerChip(icon: .chapters, label: "Chapters") { showsChapters = true }
+                }
             }
         }
+    }
+
+    @ViewBuilder private var seekPreview: some View {
+        if let trickplay, let scrubTime {
+            GeometryReader { proxy in
+                let fraction = engine.duration > 0 ? scrubTime / engine.duration : 0
+                let half = SeekPreview.width / 2
+                SeekPreview(trickplay: trickplay, seconds: scrubTime)
+                    .position(x: min(max(proxy.size.width * fraction, half), proxy.size.width - half), y: -Self.previewLift)
+            }
+        }
+    }
+
+    private var currentChapterIndex: Int {
+        chapters.lastIndex { $0.startSeconds <= engine.currentTime } ?? 0
+    }
+
+    private func selectChapter(_ chapter: Chapter) {
+        engine.seek(to: chapter.startSeconds)
+        showsChapters = false
     }
 
     private func timeLabel(_ text: String) -> some View {
@@ -128,10 +165,11 @@ struct PlayerControls<Engine: PlaybackEngine, Menus: View>: View {
         self.scrubTime = nil
     }
 
-    private static func timestamp(_ seconds: Double) -> String {
-        let pattern: Duration.TimeFormatStyle.Pattern = seconds >= 3600 ? .hourMinuteSecond : .minuteSecond
-        return Duration.seconds(seconds).formatted(.time(pattern: pattern))
-    }
+}
+
+func playbackTimestamp(_ seconds: Double) -> String {
+    let pattern: Duration.TimeFormatStyle.Pattern = seconds >= 3600 ? .hourMinuteSecond : .minuteSecond
+    return Duration.seconds(seconds).formatted(.time(pattern: pattern))
 }
 
 struct PlayerChip: View {

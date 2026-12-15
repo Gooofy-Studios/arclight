@@ -13,6 +13,7 @@ import studio.gooofy.arclight.core.player.PlanReason
 import studio.gooofy.arclight.core.player.PlaybackMethod
 import studio.gooofy.arclight.core.player.PlaybackPlan
 import studio.gooofy.arclight.core.player.QualityOption
+import studio.gooofy.arclight.core.player.SubtitleDelivery
 import studio.gooofy.arclight.core.player.SubtitleOption
 import studio.gooofy.arclight.core.player.SubtitleTrack
 import studio.gooofy.arclight.core.player.TrackChoices
@@ -54,7 +55,7 @@ class PlaybackPlanner {
         return TrackChoices(
             versions = versionOptions(item),
             audioTracks = audioTracks,
-            subtitles = version.textSubtitles.map { SubtitleOption(it.index, it.label) },
+            subtitles = version.playableSubtitles.map { SubtitleOption(it.index, it.label) },
             selection = TrackSelection(version.id, preferredAudioIndex(version, audioTracks, audioLanguage), defaultSubtitleIndex(version)),
         )
     }
@@ -128,15 +129,26 @@ class PlaybackPlanner {
 
     private fun versionOptions(item: MediaItem): List<VersionOption> = item.versions.map { VersionOption(it.id, it.label) }
 
-    private fun defaultSubtitleIndex(version: MediaVersion): Int? = version.textSubtitles.firstOrNull { it.isForced }?.index
+    private fun defaultSubtitleIndex(version: MediaVersion): Int? = version.playableSubtitles.firstOrNull { it.isForced }?.index
 
     private fun subtitleTracks(version: MediaVersion, endpoints: Map<Int, StreamEndpoint>): List<SubtitleTrack> =
-        version.textSubtitles.mapNotNull { stream ->
-            endpoints[stream.index]?.let { SubtitleTrack(stream.index, stream.label, stream.isForced, stream.isExternal, SubtitleFormat.forCodec(stream.codec), it) }
+        version.playableSubtitles.mapNotNull { stream ->
+            val delivery = if (stream.isTextSubtitle) {
+                endpoints[stream.index]?.let { SubtitleDelivery.Text(SubtitleFormat.forCodec(stream.codec), it) }
+            } else {
+                SubtitleDelivery.Image
+            }
+            delivery?.let { SubtitleTrack(stream.index, stream.label, stream.isForced, stream.isExternal, it) }
         }
 
+    private val MediaVersion.playableSubtitles: List<MediaStream>
+        get() = (textSubtitles + imageSubtitles).sortedBy { it.index }
+
     private val MediaStream.label: String
-        get() = title ?: listOfNotNull(language, codec.uppercase()).joinToString(" ")
+        get() = title ?: listOfNotNull(language, codecLabel).joinToString(" ")
+
+    private val MediaStream.codecLabel: String
+        get() = IMAGE_SUBTITLE_CODECS[codec.lowercase()] ?: codec.uppercase()
 
     private val MediaVersion.label: String
         get() = name?.takeIf { it.isNotBlank() }
@@ -186,6 +198,7 @@ class PlaybackPlanner {
 
     private companion object {
         val HDR_BASE_LAYERS = setOf(1, 2, 4, 6)
+        val IMAGE_SUBTITLE_CODECS = mapOf("pgssub" to "PGS", "dvdsub" to "VobSub")
         const val UHD_MIN_WIDTH = 3200
         const val FULL_HD_MIN_WIDTH = 1800
         const val HD_MIN_WIDTH = 1200

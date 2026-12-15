@@ -21,6 +21,8 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
+import androidx.media3.common.text.Cue
+import androidx.media3.common.text.CueGroup
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -29,6 +31,7 @@ import androidx.media3.exoplayer.upstream.BandwidthMeter
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import androidx.media3.session.MediaSession
 import kotlinx.coroutines.delay
+import studio.gooofy.arclight.core.model.StreamType
 import studio.gooofy.arclight.core.player.PlaybackPlan
 import studio.gooofy.arclight.core.player.PlaybackStream
 import studio.gooofy.arclight.core.player.VideoPath
@@ -51,6 +54,7 @@ class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private v
     private val bandwidthMeter = DefaultBandwidthMeter.getSingletonInstance(context)
     private val diagnostics = PlaybackDiagnostics(plan, stream, bandwidthMeter)
     private var audioTrackOrdinal: Int? = null
+    private var imageSubtitleOrdinal: Int? = null
 
     val player: ExoPlayer = createExoPlayer(context, plan, stream, bandwidthMeter)
     private val session = MediaSession.Builder(context, player).setId(stream.endpoint.url).build()
@@ -69,12 +73,18 @@ class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private v
         private set
     var videoAspect by mutableStateOf<Rational?>(null)
         private set
+    var imageCues by mutableStateOf(emptyList<Cue>())
+        private set
 
     val playbackTime: Double get() = player.currentPosition.toSeconds()
 
     init {
         player.addListener(object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) = refresh(events)
+
+            override fun onCues(cueGroup: CueGroup) {
+                imageCues = cueGroup.cues.filter { it.bitmap != null }
+            }
         })
         player.addAnalyticsListener(diagnostics)
     }
@@ -97,6 +107,12 @@ class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private v
         applyAudioSelection()
     }
 
+    fun selectImageSubtitle(streamIndex: Int?) {
+        if (stream.isTranscoded) return
+        imageSubtitleOrdinal = streamIndex?.let { embeddedSubtitleIndices.indexOf(it).takeIf { ordinal -> ordinal >= 0 } }
+        applySubtitleSelection()
+    }
+
     fun close() {
         session.release()
         player.release()
@@ -116,7 +132,10 @@ class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private v
         duration = player.duration.takeIf { it != C.TIME_UNSET }?.toSeconds() ?: duration
         errorMessage = player.playerError?.let { "${it.errorCodeName}: ${it.message}" }
         videoAspect = player.videoSize.takeIf { it.width > 0 && it.height > 0 }?.let { Rational(it.width, it.height) } ?: videoAspect
-        if (events.contains(Player.EVENT_TRACKS_CHANGED)) applyAudioSelection()
+        if (events.contains(Player.EVENT_TRACKS_CHANGED)) {
+            applyAudioSelection()
+            applySubtitleSelection()
+        }
     }
 
     private fun applyAudioSelection() {
@@ -127,7 +146,20 @@ class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private v
             .build()
     }
 
-    private fun audioGroups(): List<Tracks.Group> = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+    private fun applySubtitleSelection() {
+        val group = imageSubtitleOrdinal?.let(groups(C.TRACK_TYPE_TEXT)::getOrNull)
+        if (group == null) imageCues = emptyList()
+        val parameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, group == null)
+        group?.takeUnless { it.isSelected }?.let { parameters.setOverrideForType(TrackSelectionOverride(it.mediaTrackGroup, 0)) }
+        player.trackSelectionParameters = parameters.build()
+    }
+
+    private val embeddedSubtitleIndices: List<Int> =
+        plan.version.streams.filter { it.type == StreamType.Subtitle && !it.isExternal }.map { it.index }
+
+    private fun audioGroups(): List<Tracks.Group> = groups(C.TRACK_TYPE_AUDIO)
+
+    private fun groups(type: Int): List<Tracks.Group> = player.currentTracks.groups.filter { it.type == type }
 }
 
 private fun createExoPlayer(context: Context, plan: PlaybackPlan, stream: PlaybackStream, bandwidthMeter: BandwidthMeter): ExoPlayer {

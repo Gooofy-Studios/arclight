@@ -36,9 +36,12 @@ data class MediaDetails(
     val seasonCount: Int? = null,
     val seriesId: ItemId? = null,
     val seasonId: ItemId? = null,
-    val creditsStartSeconds: Double? = null,
     val cast: List<Person> = emptyList(),
-)
+    val chapters: List<Chapter> = emptyList(),
+    val markers: List<MediaMarker> = emptyList(),
+) {
+    val creditsStartSeconds: Double? get() = markers.firstOrNull { it.kind == MarkerKind.Credits }?.startSeconds
+}
 
 data class YearMonth(val year: Int, val month: Int)
 
@@ -66,6 +69,7 @@ data class MediaVersion(
     val video: MediaStream? get() = streams.firstOrNull { it.type == StreamType.Video }
     val audio: List<MediaStream> get() = streams.filter { it.type == StreamType.Audio }
     val textSubtitles: List<MediaStream> get() = streams.filter { it.type == StreamType.Subtitle && it.isTextSubtitle }
+    val imageSubtitles: List<MediaStream> get() = streams.filter { it.type == StreamType.Subtitle && !it.isTextSubtitle && !it.isExternal }
 }
 
 enum class StreamType { Video, Audio, Subtitle }

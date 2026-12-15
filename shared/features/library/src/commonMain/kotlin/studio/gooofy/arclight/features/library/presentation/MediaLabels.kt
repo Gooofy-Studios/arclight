@@ -31,6 +31,9 @@ val MediaItem.headline: String
 val MediaItem.episodeLabel: String?
     get() = episodeCode?.let { "$it, $title" }
 
+val MediaItem.upNextLabel: String?
+    get() = listOfNotNull(playingLabel, runtimeSeconds?.let(::durationLabel)).joinToString(", ").ifEmpty { null }
+
 val MediaItem.resumeLabel: String?
     get() = listOfNotNull(episodeLabel, timeLeftLabel).joinToString(". ").ifEmpty { null }
 

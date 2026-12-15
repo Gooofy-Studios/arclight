@@ -10,6 +10,7 @@ interface SourceConnector {
     suspend fun episodes(session: SourceSession, seriesId: ItemId, seasonId: ItemId): List<MediaItem>
     suspend fun continueWatching(session: SourceSession, limit: Int): List<MediaItem>
     suspend fun nextUp(session: SourceSession, limit: Int, seriesId: ItemId? = null): List<MediaItem>
+    suspend fun nextEpisode(session: SourceSession, episode: MediaItem): MediaItem?
     suspend fun recentlyAdded(session: SourceSession, limit: Int, parentId: ItemId? = null): List<MediaItem>
     suspend fun search(session: SourceSession, term: String, limit: Int): List<MediaItem>
     suspend fun streamEndpoint(session: SourceSession, item: MediaItem, version: MediaVersion): StreamEndpoint
@@ -17,6 +18,7 @@ interface SourceConnector {
     suspend fun stopTranscode(session: SourceSession, playSessionId: String)
     suspend fun subtitleEndpoint(session: SourceSession, item: MediaItem, version: MediaVersion, stream: MediaStream): StreamEndpoint
     suspend fun subtitles(session: SourceSession, endpoint: StreamEndpoint): String
+    suspend fun trickplayImages(session: SourceSession, item: MediaItem, version: MediaVersion): ByteArray
     suspend fun reportPlayback(session: SourceSession, report: PlaybackReport)
     suspend fun setPlayed(session: SourceSession, id: ItemId, played: Boolean)
 }

@@ -5,6 +5,7 @@ import SwiftUI
 struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     private static var controlsTimeout: Duration { .seconds(3) }
     private static var subtitleInsetWithControls: CGFloat { 120 }
+    private static var promptInsetWithControls: CGFloat { 104 }
     private static var diagnosticsTopInset: CGFloat { 56 }
     private static var subtitleInset: CGFloat { 24 }
     private static var subtitleTopInsetWithControls: CGFloat { 72 }
@@ -19,6 +20,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     @State private var showsControls = true
     @State private var lastInteraction = Date.now
     @State private var isMenuOpen = false
+    @State private var showsChapters = false
     @State private var nowPlaying: NowPlaying<Engine>?
     @State private var pictureInPicture: PictureInPicture?
     @Environment(\.dismiss) private var dismiss
@@ -35,13 +37,21 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
                 title: context.plan.item.title,
                 subtitle: context.plan.item.year.map { "\($0)" },
                 showsInfo: showsDiagnostics,
+                chapters: context.chapters,
+                trickplay: context.trickplay,
                 onClose: { dismiss() },
                 onToggleInfo: { showsDiagnostics.toggle(); lastInteraction = .now },
                 onInteract: { lastInteraction = .now },
+                showsChapters: $showsChapters,
                 menus: { menus }
             )
             .opacity(showsControls ? 1 : 0)
             .allowsHitTesting(showsControls)
+            if let prompt = context.prompt {
+                PromptOverlay(prompt: prompt, actions: context.actions, onStop: { dismiss() })
+                    .padding(.horizontal, Space.xl)
+                    .padding(.bottom, showsControls ? Self.promptInsetWithControls : Self.subtitleInset)
+            }
             SubtitleOverlay(
                 subtitles: context.subtitles,
                 engine: engine,
@@ -56,6 +66,9 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         .toolbar(.hidden, for: .navigationBar)
         .statusBarHidden(!showsControls)
         .task(id: lastInteraction) { await hideControlsWhenIdle() }
+        .task { await followCommands() }
+        .onChange(of: lastInteraction) { context.actions.interacted() }
+        .onChange(of: showsChapters) { _, isShown in menuOpenChanged(isShown) }
         .onChange(of: engine.currentTime) { old, new in
             reportProgress()
             if abs(new - old) > Self.seekJumpSeconds { nowPlaying?.update() }
@@ -141,8 +154,21 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     }
 
     private func toggleControls() {
-        showsControls.toggle()
+        if showsChapters {
+            showsChapters = false
+        } else {
+            showsControls.toggle()
+        }
         lastInteraction = .now
+    }
+
+    private func followCommands() async {
+        for await command in context.commands {
+            switch onEnum(of: command) {
+            case .seek(let seek): engine.seek(to: seek.seconds)
+            case .pause: engine.pause()
+            }
+        }
     }
 
     private func menuOpenChanged(_ isOpen: Bool) {

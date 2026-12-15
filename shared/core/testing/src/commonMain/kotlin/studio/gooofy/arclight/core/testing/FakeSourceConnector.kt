@@ -29,10 +29,13 @@ class FakeSourceConnector : SourceConnector {
     val childrenByParent = mutableMapOf<ItemId, List<MediaItem>>()
     var item: MediaItem = testItem()
     var subtitleText = ""
+    var trickplayImages = ByteArray(0)
     val continueWatching = mutableMapOf<SourceId, List<MediaItem>>()
     val nextUp = mutableMapOf<SourceId, List<MediaItem>>()
     val seriesNextUp = mutableMapOf<ItemId, List<MediaItem>>()
     val seasonEpisodes = mutableMapOf<ItemId, List<MediaItem>>()
+    val items = mutableMapOf<ItemId, MediaItem>()
+    val nextEpisodes = mutableMapOf<ItemId, MediaItem>()
     val recentlyAdded = mutableMapOf<SourceId, List<MediaItem>>()
     val libraryRecentlyAdded = mutableMapOf<ItemId, List<MediaItem>>()
     val searchResults = mutableMapOf<SourceId, List<MediaItem>>()
@@ -61,7 +64,7 @@ class FakeSourceConnector : SourceConnector {
         ItemPage(items.drop(query.startIndex).take(query.limit), items.size)
     }
 
-    override suspend fun item(session: SourceSession, id: ItemId) = answer(session) { item }
+    override suspend fun item(session: SourceSession, id: ItemId) = answer(session) { items[id] ?: item }
 
     override suspend fun episodes(session: SourceSession, seriesId: ItemId, seasonId: ItemId) = answer(session) {
         seasonEpisodes[seasonId].orEmpty()
@@ -75,6 +78,8 @@ class FakeSourceConnector : SourceConnector {
         val items = if (seriesId == null) nextUp[session.sourceId] else seriesNextUp[seriesId]
         items.orEmpty().take(limit)
     }
+
+    override suspend fun nextEpisode(session: SourceSession, episode: MediaItem) = answer(session) { nextEpisodes[episode.id] }
 
     override suspend fun recentlyAdded(session: SourceSession, limit: Int, parentId: ItemId?) = answer(session) {
         val items = if (parentId == null) recentlyAdded[session.sourceId] else libraryRecentlyAdded[parentId]
@@ -105,6 +110,9 @@ class FakeSourceConnector : SourceConnector {
         answer(session) { StreamEndpoint("subtitles/${stream.index}", AUTH_HEADERS) }
 
     override suspend fun subtitles(session: SourceSession, endpoint: StreamEndpoint) = answer(session) { subtitleText }
+
+    override suspend fun trickplayImages(session: SourceSession, item: MediaItem, version: MediaVersion) =
+        answer(session) { trickplayImages }
 
     override suspend fun reportPlayback(session: SourceSession, report: PlaybackReport) = answer(session) {
         reports += session.sourceId to report

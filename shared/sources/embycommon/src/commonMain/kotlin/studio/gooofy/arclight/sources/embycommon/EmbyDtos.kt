@@ -79,7 +79,10 @@ internal data class PersonDto(
 @Serializable
 internal data class ChapterDto(
     @SerialName("StartPositionTicks") val startPositionTicks: Long = 0,
+    @SerialName("Name") val name: String? = null,
     @SerialName("MarkerType") val markerType: String? = null,
+    @SerialName("ImageTag") val imageTag: String? = null,
+    @SerialName("ChapterIndex") val chapterIndex: Int? = null,
 )
 
 @Serializable

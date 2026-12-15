@@ -2,6 +2,9 @@ package studio.gooofy.arclight.features.playback
 
 import kotlinx.coroutines.test.TestScope
 import studio.gooofy.arclight.core.common.AppError
+import studio.gooofy.arclight.core.common.ProAccess
+import studio.gooofy.arclight.core.model.MarkerKind
+import studio.gooofy.arclight.core.model.MediaMarker
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.MediaDetails
 import studio.gooofy.arclight.core.model.VersionId
@@ -45,6 +48,7 @@ class PlayerViewModelTest {
                         testStream(1, StreamType.Audio, "eac3"),
                         testStream(2, StreamType.Audio, "ac3", isDefault = false),
                         testStream(3, StreamType.Subtitle, "srt", isForced = true, isTextSubtitle = true),
+                        testStream(4, StreamType.Subtitle, "pgssub"),
                     ),
                 ),
             ),
@@ -257,7 +261,7 @@ class PlayerViewModelTest {
 
     @Test
     fun marksWatchedWhenTheCreditsStart() = runViewModelTest {
-        sources.connector.item = sources.connector.item.copy(runtimeSeconds = 100.0, details = MediaDetails(creditsStartSeconds = 70.0))
+        sources.connector.item = sources.connector.item.copy(runtimeSeconds = 100.0, details = MediaDetails(markers = listOf(MediaMarker(MarkerKind.Credits, 70.0, endSeconds = null))))
         val viewModel = playerViewModel()
 
         viewModel.onAction(PlayerAction.Progressed(71.0, isPlaying = true))
@@ -279,10 +283,61 @@ class PlayerViewModelTest {
         assertEquals(2, sources.connector.playedChanges.size)
     }
 
+    @Test
+    fun imageSubtitlesPlayDirectlyAreDrawnByThePlayer() = runViewModelTest {
+        val viewModel = playerViewModel()
+
+        viewModel.onAction(PlayerAction.SelectSubtitle(4))
+
+        assertEquals(4, viewModel.ready().imageSubtitleStreamIndex)
+        assertTrue(sources.connector.transcodeRequests.isEmpty())
+    }
+
+    @Test
+    fun imageSubtitlesAreBurnedIntoConvertedStreams() = runViewModelTest {
+        val viewModel = playerViewModel()
+        viewModel.onAction(PlayerAction.SelectQuality(viewModel.ready().plan.qualities[1]))
+        testScheduler.advanceUntilIdle()
+
+        viewModel.onAction(PlayerAction.SelectSubtitle(4))
+        testScheduler.advanceUntilIdle()
+        viewModel.onAction(PlayerAction.SelectSubtitle(3))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf(null, 4, null), sources.connector.transcodeRequests.map { it.burnedSubtitleIndex })
+        assertEquals(null, viewModel.ready().imageSubtitleStreamIndex)
+    }
+
+    @Test
+    fun originalQualityDrawsBurnedSubtitlesAgain() = runViewModelTest {
+        val viewModel = playerViewModel()
+        viewModel.onAction(PlayerAction.SelectSubtitle(4))
+        viewModel.onAction(PlayerAction.SelectQuality(viewModel.ready().plan.qualities[1]))
+        testScheduler.advanceUntilIdle()
+
+        viewModel.onAction(PlayerAction.SelectQuality(viewModel.ready().plan.qualities[0]))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(4, sources.connector.transcodeRequests.single().burnedSubtitleIndex)
+        assertEquals(4, viewModel.ready().imageSubtitleStreamIndex)
+    }
+
+    @Test
+    fun loadsTrickplayForTheVersion() = runViewModelTest {
+        sources.connector.trickplayImages = bif(listOf(byteArrayOf(1), byteArrayOf(2)))
+
+        assertEquals(2, playerViewModel().ready().trickplay?.frameCount)
+    }
+
+    @Test
+    fun itemWithoutTrickplayHasNone() = runViewModelTest {
+        assertEquals(null, playerViewModel().ready().trickplay)
+    }
+
     private fun TestScope.playerViewModel(start: PlaybackStart = PlaybackStart()): PlayerViewModel {
         val repository = DefaultPlaybackRepository(sources.access)
         val reporter = PlaybackReporter(repository, backgroundScope)
-        return PlayerViewModel(session.sourceId, ItemId("item"), start, appleCapabilities, repository, PlaybackPlanner(), reporter, preferences)
+        return PlayerViewModel(session.sourceId, ItemId("item"), start, appleCapabilities, repository, PlaybackPlanner(), reporter, preferences, ProAccess.Unlocked)
             .also { testScheduler.advanceUntilIdle() }
     }
 

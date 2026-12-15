@@ -2,6 +2,7 @@ package studio.gooofy.arclight.umbrella
 
 import org.koin.core.module.Module
 import org.koin.dsl.module
+import studio.gooofy.arclight.core.common.ProAccess
 import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.model.SourceConnectors
 import studio.gooofy.arclight.core.network.createHttpClient
@@ -29,6 +30,7 @@ fun arclightModules(
 
 private fun coreModule(client: ClientInfo, secureStore: () -> SecureStore, preferenceStore: () -> PreferenceStore) = module {
     single { client }
+    single { ProAccess.Unlocked }
     single { preferenceStore() }
     single { createHttpClient() }
     single { SessionStore(secureStore()) }

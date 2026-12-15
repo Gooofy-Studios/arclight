@@ -11,6 +11,15 @@ interface PlaybackPreferences {
 
     val watchedThreshold: StateFlow<WatchedThreshold>
 
+    val introSkip: StateFlow<SkipMode>
+
+    val creditsSkip: StateFlow<SkipMode>
+
+    val playsNextEpisode: StateFlow<Boolean>
+
     fun setAudioLanguage(language: AudioLanguage?)
     fun setWatchedThreshold(threshold: WatchedThreshold)
+    fun setIntroSkip(mode: SkipMode)
+    fun setCreditsSkip(mode: SkipMode)
+    fun setPlaysNextEpisode(enabled: Boolean)
 }

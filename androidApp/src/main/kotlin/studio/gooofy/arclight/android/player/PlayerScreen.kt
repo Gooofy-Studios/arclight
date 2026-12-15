@@ -37,12 +37,14 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.ui.compose.ContentFrame
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.player.PlaybackStart
 import studio.gooofy.arclight.features.playback.presentation.PlayerAction
+import studio.gooofy.arclight.features.playback.presentation.PlayerCommand
 import studio.gooofy.arclight.features.playback.presentation.PlayerState
 import studio.gooofy.arclight.features.playback.presentation.PlayerViewModel
 import studio.gooofy.arclight.ui.theme.ArclightTheme
@@ -52,6 +54,7 @@ private val CONTROLS_TIMEOUT = 3.seconds
 private val SUBTITLE_INSET_WITH_CONTROLS = 120.dp
 private val SUBTITLE_INSET = 24.dp
 private val TOP_BAR_HEIGHT = 72.dp
+private val PROMPT_INSET_WITH_CONTROLS = 104.dp
 
 @Composable
 fun PlayerScreen(sourceId: SourceId, itemId: ItemId, start: PlaybackStart, onBack: () -> Unit) {
@@ -63,23 +66,33 @@ fun PlayerScreen(sourceId: SourceId, itemId: ItemId, start: PlaybackStart, onBac
             when (val current = state) {
                 PlayerState.Preparing -> CircularProgressIndicator(color = ArclightTheme.colors.accent)
                 is PlayerState.Failed -> Text(current.error.userMessage, style = ArclightTheme.typography.body)
-                is PlayerState.Ready -> PlayerContent(current, viewModel::onAction, onBack)
+                is PlayerState.Ready -> PlayerContent(current, viewModel.commands, viewModel::onAction, onBack)
             }
         }
     }
 }
 
 @Composable
-private fun PlayerContent(ready: PlayerState.Ready, onAction: (PlayerAction) -> Unit, onBack: () -> Unit) {
+private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand>, onAction: (PlayerAction) -> Unit, onBack: () -> Unit) {
     val engine = rememberPlaybackEngine(ready.plan, ready.stream)
     var showsControls by remember { mutableStateOf(true) }
     var showsDiagnostics by remember { mutableStateOf(false) }
+    var showsChapters by remember { mutableStateOf(false) }
     var isMenuOpen by remember { mutableStateOf(false) }
     var interactions by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(interactions) {
+        if (interactions > 0) onAction(PlayerAction.Interacted)
         delay(CONTROLS_TIMEOUT)
-        if (engine.isPlaying && !isMenuOpen) showsControls = false
+        if (engine.isPlaying && !isMenuOpen && !showsChapters) showsControls = false
+    }
+    LaunchedEffect(engine) {
+        commands.collect { command ->
+            when (command) {
+                is PlayerCommand.Seek -> engine.seek(command.seconds)
+                PlayerCommand.Pause -> engine.pause()
+            }
+        }
     }
     LaunchedEffect(engine) {
         snapshotFlow { engine.currentTime to engine.isPlaying }
@@ -87,6 +100,9 @@ private fun PlayerContent(ready: PlayerState.Ready, onAction: (PlayerAction) -> 
     }
     LaunchedEffect(engine, ready.stream.audioStreamIndex) {
         ready.stream.audioStreamIndex?.let(engine::selectAudioTrack)
+    }
+    LaunchedEffect(engine, ready.imageSubtitleStreamIndex) {
+        engine.selectImageSubtitle(ready.imageSubtitleStreamIndex)
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { engine.pause() }
     val isInPictureInPicture = rememberPictureInPicture(engine)
@@ -97,11 +113,12 @@ private fun PlayerContent(ready: PlayerState.Ready, onAction: (PlayerAction) -> 
         Modifier
             .fillMaxSize()
             .clickable(interactionSource = null, indication = null) {
-                showsControls = !showsControls
+                if (showsChapters) showsChapters = false else showsControls = !showsControls
                 interactions++
             },
     ) {
         ContentFrame(engine.player, Modifier.align(Alignment.Center))
+        ImageSubtitleOverlay(engine)
         AnimatedVisibility(showsChrome, enter = fadeIn(), exit = fadeOut()) {
             PlayerChrome(
                 engine = engine,
@@ -118,6 +135,11 @@ private fun PlayerContent(ready: PlayerState.Ready, onAction: (PlayerAction) -> 
                     interactions++
                 },
                 onInteract = { interactions++ },
+                showsChapters = showsChapters,
+                onShowChapters = {
+                    showsChapters = it
+                    interactions++
+                },
             )
         }
         SubtitleOverlay(
@@ -126,6 +148,17 @@ private fun PlayerContent(ready: PlayerState.Ready, onAction: (PlayerAction) -> 
             topInset = if (showsChrome) TOP_BAR_HEIGHT else SUBTITLE_INSET,
             bottomInset = if (showsChrome) SUBTITLE_INSET_WITH_CONTROLS else SUBTITLE_INSET,
         )
+        ready.prompt?.takeUnless { isInPictureInPicture }?.let { prompt ->
+            PromptOverlay(
+                prompt,
+                onAction,
+                onStop = onBack,
+                modifier = Modifier
+                    .safeDrawingPadding()
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = if (showsChrome) PROMPT_INSET_WITH_CONTROLS else SUBTITLE_INSET),
+            )
+        }
         if (!isInPictureInPicture && (showsDiagnostics || engine.errorMessage != null)) {
             DiagnosticsOverlay(
                 rows = engine.diagnosticRows,

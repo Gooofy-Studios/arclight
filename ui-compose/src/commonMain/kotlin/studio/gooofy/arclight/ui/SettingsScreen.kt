@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -16,10 +17,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import studio.gooofy.arclight.features.library.presentation.HomeAction
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
 import studio.gooofy.arclight.features.library.presentation.ServerSection
+import studio.gooofy.arclight.features.playback.domain.SkipMode
+import studio.gooofy.arclight.features.playback.presentation.EpisodeSettings
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsAction
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsViewModel
 import studio.gooofy.arclight.features.playback.presentation.label
 import studio.gooofy.arclight.features.settings.domain.AppearanceSettings
+import studio.gooofy.arclight.ui.components.ArclightToggle
 import studio.gooofy.arclight.ui.components.Avatar
 import studio.gooofy.arclight.ui.components.CircleButton
 import studio.gooofy.arclight.ui.components.FieldLabel
@@ -29,6 +33,7 @@ import studio.gooofy.arclight.ui.components.ListDivider
 import studio.gooofy.arclight.ui.components.ListRow
 import studio.gooofy.arclight.ui.components.MenuOption
 import studio.gooofy.arclight.ui.components.OptionMenu
+import studio.gooofy.arclight.ui.components.SegmentedControl
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
@@ -48,6 +53,7 @@ fun SettingsScreen(
     val state by homeViewModel.state.collectAsStateWithLifecycle()
     val audioLanguage by playback.audioLanguage.collectAsStateWithLifecycle()
     val watchedThreshold by playback.watchedThreshold.collectAsStateWithLifecycle()
+    val episodes by playback.episodes.collectAsStateWithLifecycle()
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding).widthIn(max = SettingsMaxWidth),
         verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl),
@@ -80,8 +86,41 @@ fun SettingsScreen(
                 }
             }
         }
+        EpisodeSettings(episodes, playback.skipModes, playback::onAction)
     }
 }
+
+@Composable
+private fun EpisodeSettings(settings: EpisodeSettings, skipModes: List<SkipMode>, onAction: (PlaybackSettingsAction) -> Unit) {
+    Column(Modifier.padding(horizontal = ArclightSpace.l)) {
+        FieldLabel("Episodes")
+        ListCard {
+            SkipRow("Skip intro", settings.introSkip, skipModes) { onAction(PlaybackSettingsAction.SelectIntroSkip(it)) }
+            ListDivider()
+            SkipRow("Skip credits", settings.creditsSkip, skipModes) { onAction(PlaybackSettingsAction.SelectCreditsSkip(it)) }
+            ListDivider()
+            ListRow(
+                "Play next episode",
+                subtitle = "Asks if you're still watching after 3",
+                trailing = {
+                    ArclightToggle(settings.playsNextEpisode, { onAction(PlaybackSettingsAction.SetPlaysNextEpisode(it)) })
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SkipRow(title: String, mode: SkipMode, skipModes: List<SkipMode>, onSelect: (SkipMode) -> Unit) {
+    ListRow(
+        title,
+        trailing = {
+            SegmentedControl(skipModes.map { it to it.label }, mode, onSelect, Modifier.width(SkipControlWidth))
+        },
+    )
+}
+
+private val SkipControlWidth = 196.dp
 
 @Composable
 private fun ServerRow(server: ServerSection, onRemove: () -> Unit) {

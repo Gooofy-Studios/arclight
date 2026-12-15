@@ -1,14 +1,17 @@
 package studio.gooofy.arclight.sources.embycommon
 
+import studio.gooofy.arclight.core.model.Chapter
 import studio.gooofy.arclight.core.model.DvProfile
 import studio.gooofy.arclight.core.model.HdrFormat
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.Library
 import studio.gooofy.arclight.core.model.LibraryId
 import studio.gooofy.arclight.core.model.LibraryType
+import studio.gooofy.arclight.core.model.MarkerKind
 import studio.gooofy.arclight.core.model.MediaDetails
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
+import studio.gooofy.arclight.core.model.MediaMarker
 import studio.gooofy.arclight.core.model.MediaStream
 import studio.gooofy.arclight.core.model.MediaVersion
 import studio.gooofy.arclight.core.model.Person
@@ -22,6 +25,7 @@ import kotlin.time.Instant
 
 private const val TICKS_PER_SECOND = 10_000_000.0
 private const val YEAR_LENGTH = 4
+private const val CHAPTER_MARKER = "Chapter"
 private val CAST_TYPES = setOf("Actor", "GuestStar")
 private val isoYearMonth = Regex("""^(\d{4})-(\d{2})""")
 private val doviSubType = Regex("""DoviProfile(\d)(\d)?""")
@@ -72,9 +76,30 @@ private fun BaseItemDto.details(session: SourceSession) = MediaDetails(
     seasonCount = childCount.takeIf { type == "Series" },
     seriesId = seriesId?.let(::ItemId),
     seasonId = seasonId?.let(::ItemId),
-    creditsStartSeconds = chapters.firstOrNull { it.markerType == "CreditsStart" }?.let { it.startPositionTicks / TICKS_PER_SECOND },
     cast = people.filter { it.type in CAST_TYPES }.map { it.toPerson(session) },
+    chapters = chapters(session),
+    markers = markers(),
 )
+
+private fun BaseItemDto.chapters(session: SourceSession): List<Chapter> =
+    chapters.withIndex()
+        .filter { (_, chapter) -> chapter.markerType == null || chapter.markerType == CHAPTER_MARKER }
+        .map { (index, chapter) ->
+            Chapter(
+                name = chapter.name?.takeIf { it.isNotBlank() },
+                startSeconds = chapter.startSeconds,
+                imageUrl = imageUrl(session, id, "Chapter/${chapter.chapterIndex ?: index}", chapter.imageTag, "maxWidth=480"),
+            )
+        }
+
+private fun BaseItemDto.markers(): List<MediaMarker> = listOfNotNull(
+    marker("IntroStart")?.let { MediaMarker(MarkerKind.Intro, it, marker("IntroEnd")) },
+    marker("CreditsStart")?.let { MediaMarker(MarkerKind.Credits, it, endSeconds = null) },
+)
+
+private fun BaseItemDto.marker(type: String): Double? = chapters.firstOrNull { it.markerType == type }?.startSeconds
+
+private val ChapterDto.startSeconds: Double get() = startPositionTicks / TICKS_PER_SECOND
 
 private fun PersonDto.toPerson(session: SourceSession) = Person(
     id = ItemId(id),

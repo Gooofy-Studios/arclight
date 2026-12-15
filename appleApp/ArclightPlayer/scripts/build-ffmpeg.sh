@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds LGPL FFmpeg (demuxers and audio decoders) as dynamic xcframeworks
+# Builds LGPL FFmpeg (demuxers, audio decoders and image subtitle decoders) as dynamic xcframeworks
 # (libavutil, libswresample, libavcodec, libavformat)
 # for iOS device and simulator. Output: Frameworks/<lib>.xcframework
 set -euo pipefail
@@ -49,7 +49,8 @@ build_slice() {
     --enable-demuxer=matroska,mov \
     --enable-parser=hevc,ac3,aac,opus,dca,mlp,flac,mpegaudio,vorbis \
     --enable-decoder=ac3,eac3,aac,opus,dca,truehd,mlp,flac,mp3float,vorbis \
-    --enable-decoder=pcm_s16le,pcm_s16be,pcm_s24le,pcm_s32le,pcm_f32le
+    --enable-decoder=pcm_s16le,pcm_s16be,pcm_s24le,pcm_s32le,pcm_f32le \
+    --enable-decoder=pgssub,dvdsub
   make -j$(sysctl -n hw.ncpu)
   make install
 }

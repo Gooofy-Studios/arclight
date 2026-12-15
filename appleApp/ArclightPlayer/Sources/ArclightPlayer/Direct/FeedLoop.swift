@@ -8,6 +8,8 @@ final class FeedLoop {
     private let demuxer: Demuxer
     private let videoPlan: VideoPlan
     private(set) var audioPlan: AudioPlan?
+    private var subtitleDecoder: ImageSubtitleDecoder?
+    private let imageSubtitles: ImageSubtitleTrack
     private let videoRenderer: AVSampleBufferVideoRenderer
     private let audioRenderer: AVSampleBufferAudioRenderer
 
@@ -15,12 +17,14 @@ final class FeedLoop {
     private var pendingAudio: [MediaPacket] = []
     private var hideBefore: CMTime
 
-    init(demuxer: Demuxer, videoPlan: VideoPlan, audioPlan: AudioPlan?, startTime: CMTime,
+    init(media: PreparedMedia, startTime: CMTime, imageSubtitles: ImageSubtitleTrack,
          videoRenderer: AVSampleBufferVideoRenderer, audioRenderer: AVSampleBufferAudioRenderer) {
         hideBefore = startTime
-        self.demuxer = demuxer
-        self.videoPlan = videoPlan
-        self.audioPlan = audioPlan
+        demuxer = media.demuxer
+        videoPlan = media.videoPlan
+        audioPlan = media.audioPlan
+        subtitleDecoder = media.subtitleDecoder
+        self.imageSubtitles = imageSubtitles
         self.videoRenderer = videoRenderer
         self.audioRenderer = audioRenderer
     }
@@ -47,6 +51,21 @@ final class FeedLoop {
         }
     }
 
+    func switchSubtitle(to streamIndex: Int, at time: CMTime, completion: @escaping () -> Void) {
+        reposition(to: time, completion: completion) { [self] in
+            demuxer.selectSubtitle(streamIndex: streamIndex)
+            subtitleDecoder = ImageSubtitleDecoder.make(for: demuxer)
+        }
+    }
+
+    func disableSubtitles() {
+        queue.async { [self] in
+            demuxer.selectSubtitle(streamIndex: nil)
+            subtitleDecoder = nil
+            imageSubtitles.reset()
+        }
+    }
+
     private func reposition(to time: CMTime, completion: @escaping () -> Void, reconfigure: @escaping () -> Void = {}) {
         stop()
         queue.async { [self] in
@@ -55,6 +74,8 @@ final class FeedLoop {
             pendingVideo.removeAll()
             pendingAudio.removeAll()
             if case .decode(let decoder) = audioPlan { decoder.flush() }
+            subtitleDecoder?.flush()
+            imageSubtitles.reset()
             reconfigure()
             demuxer.seek(to: time.seconds)
             hideBefore = time
@@ -101,7 +122,11 @@ final class FeedLoop {
         if let packet = popPending(kind) { return packet }
         while let packet = demuxer.readPacket() {
             if packet.kind == kind { return packet }
-            appendPending(packet)
+            if packet.kind == .subtitle {
+                subtitleDecoder?.decode(packet).map(imageSubtitles.add)
+            } else {
+                appendPending(packet)
+            }
         }
         return nil
     }
@@ -110,6 +135,7 @@ final class FeedLoop {
         switch kind {
         case .video: pendingVideo.isEmpty ? nil : pendingVideo.removeFirst()
         case .audio: pendingAudio.isEmpty ? nil : pendingAudio.removeFirst()
+        case .subtitle: nil
         }
     }
 
@@ -117,6 +143,7 @@ final class FeedLoop {
         switch packet.kind {
         case .video: pendingVideo.append(packet)
         case .audio: if audioPlan != nil { pendingAudio.append(packet) }
+        case .subtitle: break
         }
     }
 }

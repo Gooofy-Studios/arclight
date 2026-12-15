@@ -30,9 +30,15 @@ data class SubtitleTrack(
     val label: String,
     val isForced: Boolean,
     val isExternal: Boolean,
-    val format: SubtitleFormat,
-    val endpoint: StreamEndpoint,
-)
+    val delivery: SubtitleDelivery,
+) {
+    val isImage: Boolean get() = delivery == SubtitleDelivery.Image
+}
+
+sealed interface SubtitleDelivery {
+    data class Text(val format: SubtitleFormat, val endpoint: StreamEndpoint) : SubtitleDelivery
+    data object Image : SubtitleDelivery
+}
 
 data class VersionOption(
     val id: VersionId,
@@ -56,6 +62,7 @@ data class PlaybackStream(
     val quality: QualityOption,
     val startSeconds: Double,
     val audioStreamIndex: Int?,
+    val burnedSubtitleIndex: Int? = null,
 ) {
     val isTranscoded: Boolean get() = !quality.isOriginal
 }
@@ -75,4 +82,6 @@ data class PlaybackPlan(
     val reasons: List<PlanReason>,
 ) {
     val selectedVersion: VersionOption get() = versions.first { it.id == version.id }
+
+    fun subtitleTrack(streamIndex: Int?): SubtitleTrack? = subtitleTracks.firstOrNull { it.streamIndex == streamIndex }
 }

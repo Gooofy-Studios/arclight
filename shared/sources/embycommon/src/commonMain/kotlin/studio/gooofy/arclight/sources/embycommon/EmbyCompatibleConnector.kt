@@ -105,6 +105,16 @@ abstract class EmbyCompatibleConnector(
         }
     }
 
+    override suspend fun nextEpisode(session: SourceSession, episode: MediaItem): MediaItem? = safeCall {
+        val seriesId = episode.details.seriesId ?: return@safeCall null
+        get<ItemsResultDto>(session, "Shows/${seriesId.value}/Episodes") {
+            parameter("UserId", session.userId)
+            parameter("StartItemId", episode.id.value)
+            parameter("Limit", 2)
+            parameter("Fields", LIST_FIELDS)
+        }.items.map { it.toMediaItem(session) }.dropWhile { it.id == episode.id }.firstOrNull()
+    }
+
     override suspend fun recentlyAdded(session: SourceSession, limit: Int, parentId: ItemId?): List<MediaItem> = safeCall {
         get<List<BaseItemDto>>(session, "Users/${session.userId}/Items/Latest") {
             parameter("ParentId", parentId?.value)
@@ -154,6 +164,13 @@ abstract class EmbyCompatibleConnector(
         http.get(endpoint.url) { endpoint.headers.forEach { (name, value) -> header(name, value) } }.bodyAsText()
     }
 
+    override suspend fun trickplayImages(session: SourceSession, item: MediaItem, version: MediaVersion): ByteArray = safeCall {
+        get(session, "Videos/${item.id.value}/index.bif") {
+            parameter("MediaSourceId", version.id.value)
+            parameter("Width", TRICKPLAY_WIDTH)
+        }
+    }
+
     override suspend fun reportPlayback(session: SourceSession, report: PlaybackReport) {
         safeCall {
             http.post("${session.baseUrl}/${report.event.path}") {
@@ -187,6 +204,10 @@ abstract class EmbyCompatibleConnector(
         put("BreakOnNonKeyFrames", "True")
         request.maxHeight?.let { put("MaxHeight", it.toString()) }
         request.audioStreamIndex?.let { put("AudioStreamIndex", it.toString()) }
+        request.burnedSubtitleIndex?.let {
+            put("SubtitleStreamIndex", it.toString())
+            put("SubtitleMethod", "Encode")
+        }
     }
 
     private val PlaybackEvent.path: String
@@ -230,6 +251,7 @@ abstract class EmbyCompatibleConnector(
 }
 
 private const val TRANSCODE_AUDIO_BITRATE = 192_000L
+private const val TRICKPLAY_WIDTH = 320
 private const val LIST_FIELDS = "Overview,ProductionYear,UserData,DateCreated,MediaSources"
 
 internal fun normalizeBaseUrl(input: String): String {

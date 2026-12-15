@@ -95,3 +95,44 @@ private struct LanguageRow: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
+
+struct EpisodeSettingsCard: View {
+    private static var skipControlWidth: CGFloat { 196 }
+
+    var body: some View {
+        WithViewModel(make: { ViewModelStore(ArclightShared.shared.playbackSettingsViewModel(), state: \.episodes) }) { store in
+            VStack(alignment: .leading, spacing: Space.xs) {
+                FieldLabel(text: "Episodes")
+                ListCard {
+                    skipRow("Skip intro", mode: store.state.introSkip, store: store) { PlaybackSettingsActionSelectIntroSkip(mode: $0) }
+                    ListDivider()
+                    skipRow("Skip credits", mode: store.state.creditsSkip, store: store) { PlaybackSettingsActionSelectCreditsSkip(mode: $0) }
+                    ListDivider()
+                    ListRow(title: "Play next episode", subtitle: "Asks if you're still watching after 3", showsChevron: false, leading: { EmptyView() }) {
+                        Toggle("Play next episode", isOn: Binding(
+                            get: { store.state.playsNextEpisode },
+                            set: { store.viewModel.onAction(action: PlaybackSettingsActionSetPlaysNextEpisode(enabled: $0)) }
+                        ))
+                        .labelsHidden()
+                        .toggleStyle(ArclightToggleStyle())
+                    }
+                }
+            }
+        }
+    }
+
+    private func skipRow(
+        _ title: String,
+        mode: SkipMode,
+        store: ViewModelStore<PlaybackSettingsViewModel, EpisodeSettings>,
+        action: @escaping (SkipMode) -> PlaybackSettingsAction
+    ) -> some View {
+        ListRow(title: title, showsChevron: false, leading: { EmptyView() }) {
+            SegmentedControl(
+                options: store.viewModel.skipModes.map { (value: $0, label: $0.label) },
+                selection: Binding(get: { mode }, set: { store.viewModel.onAction(action: action($0)) })
+            )
+            .frame(width: Self.skipControlWidth)
+        }
+    }
+}

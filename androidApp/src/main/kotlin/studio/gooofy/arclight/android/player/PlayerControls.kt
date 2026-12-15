@@ -2,6 +2,8 @@ package studio.gooofy.arclight.android.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import studio.gooofy.arclight.features.playback.domain.Trickplay
 import studio.gooofy.arclight.features.playback.presentation.PlayerAction
 import studio.gooofy.arclight.features.playback.presentation.PlayerState
 import studio.gooofy.arclight.ui.theme.ArclightIcons
@@ -61,6 +64,8 @@ fun PlayerChrome(
     onToggleDiagnostics: () -> Unit,
     onMenuOpenChange: (Boolean) -> Unit,
     onInteract: () -> Unit,
+    showsChapters: Boolean,
+    onShowChapters: (Boolean) -> Unit,
 ) {
     Box(Modifier.fillMaxSize().background(Scrim)) {
         PlayerTitleBar(ready, onBack, Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(horizontal = ChromeInset, vertical = ArclightSpace.s))
@@ -73,8 +78,15 @@ fun PlayerChrome(
             Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(horizontal = ChromeInset, vertical = ArclightSpace.s),
             verticalArrangement = Arrangement.spacedBy(ArclightSpace.s),
         ) {
-            Timeline(engine, onInteract)
-            TrackChips(ready, onAction, showsDiagnostics, onToggleDiagnostics, onMenuOpenChange)
+            if (showsChapters) {
+                ChapterStrip(ready.chapters, ready.chapterIndexAt(engine.currentTime)) {
+                    engine.seek(it.startSeconds)
+                    onShowChapters(false)
+                }
+            } else {
+                Timeline(engine, ready.trickplay, onInteract)
+                TrackChips(ready, onAction, showsDiagnostics, onToggleDiagnostics, onMenuOpenChange) { onShowChapters(true) }
+            }
         }
     }
 }
@@ -137,41 +149,48 @@ private fun TransportButton(icon: ImageVector, description: String, onInteract: 
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Timeline(engine: PlaybackEngine, onInteract: () -> Unit) {
+private fun Timeline(engine: PlaybackEngine, trickplay: Trickplay?, onInteract: () -> Unit) {
     var scrubTime by remember { mutableStateOf<Double?>(null) }
     val displayedTime = scrubTime ?: engine.currentTime
-    val accent = ArclightTheme.colors.accent
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        TimeLabel(timestamp(displayedTime))
-        Slider(
-            value = displayedTime.toFloat(),
-            onValueChange = {
-                scrubTime = it.toDouble()
-                onInteract()
-            },
-            onValueChangeFinished = {
+        TimeLabel(playbackTimestamp(displayedTime))
+        Box(Modifier.weight(1f)) {
+            ScrubSlider(engine, displayedTime, onScrub = { scrubTime = it; onInteract() }) {
                 scrubTime?.let(engine::seek)
                 scrubTime = null
                 onInteract()
-            },
-            valueRange = 0f..engine.duration.coerceAtLeast(1.0).toFloat(),
-            enabled = !engine.isLoading,
-            modifier = Modifier.weight(1f),
-            thumb = { Box(Modifier.size(16.dp).background(Color.White, CircleShape)) },
-            track = { state ->
-                SliderDefaults.Track(
-                    sliderState = state,
-                    modifier = Modifier.height(6.dp),
-                    colors = SliderDefaults.colors(activeTrackColor = accent, inactiveTrackColor = TrackBackground),
-                    thumbTrackGapSize = 0.dp,
-                    drawStopIndicator = null,
-                )
-            },
-        )
-        TimeLabel("-" + timestamp((engine.duration - displayedTime).coerceAtLeast(0.0)))
+            }
+            val scrubbed = scrubTime
+            if (trickplay != null && scrubbed != null) {
+                SeekPreview(trickplay, scrubbed, (scrubbed / engine.duration.coerceAtLeast(1.0)).toFloat())
+            }
+        }
+        TimeLabel("-" + playbackTimestamp((engine.duration - displayedTime).coerceAtLeast(0.0)))
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ScrubSlider(engine: PlaybackEngine, displayedTime: Double, onScrub: (Double) -> Unit, onScrubFinished: () -> Unit) {
+    val accent = ArclightTheme.colors.accent
+    Slider(
+        value = displayedTime.toFloat(),
+        onValueChange = { onScrub(it.toDouble()) },
+        onValueChangeFinished = onScrubFinished,
+        valueRange = 0f..engine.duration.coerceAtLeast(1.0).toFloat(),
+        enabled = !engine.isLoading,
+        thumb = { Box(Modifier.size(16.dp).background(Color.White, CircleShape)) },
+        track = { state ->
+            SliderDefaults.Track(
+                sliderState = state,
+                modifier = Modifier.height(6.dp),
+                colors = SliderDefaults.colors(activeTrackColor = accent, inactiveTrackColor = TrackBackground),
+                thumbTrackGapSize = 0.dp,
+                drawStopIndicator = null,
+            )
+        },
+    )
 }
 
 @Composable
@@ -181,44 +200,55 @@ private fun TrackChips(
     showsDiagnostics: Boolean,
     onToggleDiagnostics: () -> Unit,
     onMenuOpenChange: (Boolean) -> Unit,
+    onShowChapters: () -> Unit,
 ) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
+        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
+            TrackMenus(ready, onAction, onMenuOpenChange)
+            PlayerChip(ArclightIcons.Info, "Info", isActive = showsDiagnostics, onClick = onToggleDiagnostics)
+        }
+        if (ready.chapters.size > 1) {
+            PlayerChip(ArclightIcons.Chapters, "Chapters", onClick = onShowChapters)
+        }
+    }
+}
+
+@Composable
+private fun TrackMenus(ready: PlayerState.Ready, onAction: (PlayerAction) -> Unit, onMenuOpenChange: (Boolean) -> Unit) {
     val plan = ready.plan
     val stream = ready.stream
-    Row(horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
-        if (plan.audioTracks.size > 1) {
-            AudioMenu(
-                tracks = plan.audioTracks,
-                selected = stream.audioStreamIndex,
-                convertsAudio = stream.isTranscoded,
-                onSelect = { onAction(PlayerAction.SelectAudio(it)) },
-                onOpenChange = onMenuOpenChange,
-            )
-        }
-        if (plan.subtitleTracks.isNotEmpty()) {
-            SubtitleMenu(
-                tracks = plan.subtitleTracks,
-                selected = ready.subtitles.streamIndex,
-                onSelect = { onAction(PlayerAction.SelectSubtitle(it)) },
-                onOpenChange = onMenuOpenChange,
-            )
-        }
-        if (plan.versions.size > 1) {
-            VersionMenu(
-                options = plan.versions,
-                selected = plan.selectedVersion,
-                onSelect = { onAction(PlayerAction.SelectVersion(it.id)) },
-                onOpenChange = onMenuOpenChange,
-            )
-        }
-        if (plan.qualities.size > 1) {
-            QualityMenu(
-                options = plan.qualities,
-                selected = stream.quality,
-                onSelect = { onAction(PlayerAction.SelectQuality(it)) },
-                onOpenChange = onMenuOpenChange,
-            )
-        }
-        PlayerChip(ArclightIcons.Info, "Info", isActive = showsDiagnostics, onClick = onToggleDiagnostics)
+    if (plan.audioTracks.size > 1) {
+        AudioMenu(
+            tracks = plan.audioTracks,
+            selected = stream.audioStreamIndex,
+            convertsAudio = stream.isTranscoded,
+            onSelect = { onAction(PlayerAction.SelectAudio(it)) },
+            onOpenChange = onMenuOpenChange,
+        )
+    }
+    if (plan.subtitleTracks.isNotEmpty()) {
+        SubtitleMenu(
+            tracks = plan.subtitleTracks,
+            selected = ready.subtitles.streamIndex,
+            onSelect = { onAction(PlayerAction.SelectSubtitle(it)) },
+            onOpenChange = onMenuOpenChange,
+        )
+    }
+    if (plan.versions.size > 1) {
+        VersionMenu(
+            options = plan.versions,
+            selected = plan.selectedVersion,
+            onSelect = { onAction(PlayerAction.SelectVersion(it.id)) },
+            onOpenChange = onMenuOpenChange,
+        )
+    }
+    if (plan.qualities.size > 1) {
+        QualityMenu(
+            options = plan.qualities,
+            selected = stream.quality,
+            onSelect = { onAction(PlayerAction.SelectQuality(it)) },
+            onOpenChange = onMenuOpenChange,
+        )
     }
 }
 
@@ -246,7 +276,7 @@ private fun TimeLabel(text: String) {
     Text(text, style = ArclightTheme.typography.caption.copy(fontFeatureSettings = "tnum"))
 }
 
-private fun timestamp(seconds: Double): String {
+fun playbackTimestamp(seconds: Double): String {
     val total = seconds.toLong()
     val hours = total / 3600
     val minutes = total % 3600 / 60

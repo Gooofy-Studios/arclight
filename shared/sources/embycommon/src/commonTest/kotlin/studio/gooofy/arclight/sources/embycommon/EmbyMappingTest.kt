@@ -1,7 +1,10 @@
 package studio.gooofy.arclight.sources.embycommon
 
+import studio.gooofy.arclight.core.model.Chapter
 import studio.gooofy.arclight.core.model.DvProfile
 import studio.gooofy.arclight.core.model.HdrFormat
+import studio.gooofy.arclight.core.model.MarkerKind
+import studio.gooofy.arclight.core.model.MediaMarker
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceKind
 import studio.gooofy.arclight.core.model.SourceSession
@@ -34,6 +37,33 @@ class EmbyMappingTest {
         assertEquals(900.0, item.details.creditsStartSeconds)
         assertEquals(listOf("Timothée Chalamet"), item.details.cast.map { it.name })
         assertEquals("http://emby.local/Items/p1/Images/Primary?tag=tag&maxHeight=300&quality=90", item.details.cast.first().imageUrl)
+    }
+
+    @Test
+    fun markerChaptersBecomeIntroAndCreditsMarkers() {
+        val item = BaseItemDto(
+            id = "episode",
+            type = "Episode",
+            chapters = listOf(
+                ChapterDto(0, name = "Cold open", markerType = "Chapter", imageTag = "c0"),
+                ChapterDto(600_000_000, markerType = "IntroStart"),
+                ChapterDto(900_000_000, markerType = "IntroEnd"),
+                ChapterDto(1_200_000_000, name = "Act one", chapterIndex = 4),
+                ChapterDto(24_000_000_000, markerType = "CreditsStart"),
+            ),
+        ).toMediaItem(testSession)
+
+        assertEquals(
+            listOf(MediaMarker(MarkerKind.Intro, 60.0, 90.0), MediaMarker(MarkerKind.Credits, 2_400.0, null)),
+            item.details.markers,
+        )
+        assertEquals(
+            listOf(
+                Chapter("Cold open", 0.0, "http://emby.local/Items/episode/Images/Chapter/0?tag=c0&maxWidth=480&quality=90"),
+                Chapter("Act one", 120.0, null),
+            ),
+            item.details.chapters,
+        )
     }
 
     @Test

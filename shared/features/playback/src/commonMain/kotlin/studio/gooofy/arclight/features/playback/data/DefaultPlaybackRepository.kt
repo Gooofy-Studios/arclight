@@ -9,10 +9,14 @@ import studio.gooofy.arclight.core.model.StreamEndpoint
 import studio.gooofy.arclight.core.model.TranscodeRequest
 import studio.gooofy.arclight.core.storage.SourceAccess
 import studio.gooofy.arclight.features.playback.domain.PlaybackRepository
+import studio.gooofy.arclight.features.playback.domain.Trickplay
 
 internal class DefaultPlaybackRepository(private val sources: SourceAccess) : PlaybackRepository {
     override suspend fun item(sourceId: SourceId, itemId: ItemId) =
         sources.withSource(sourceId) { item(it, itemId) }
+
+    override suspend fun nextEpisode(sourceId: SourceId, episode: MediaItem) =
+        sources.withSource(sourceId) { nextEpisode(it, episode) }
 
     override suspend fun streamEndpoint(sourceId: SourceId, item: MediaItem, version: MediaVersion) =
         sources.withSource(sourceId) { streamEndpoint(it, item, version) }
@@ -30,6 +34,9 @@ internal class DefaultPlaybackRepository(private val sources: SourceAccess) : Pl
 
     override suspend fun subtitles(sourceId: SourceId, endpoint: StreamEndpoint) =
         sources.withSource(sourceId) { subtitles(it, endpoint) }
+
+    override suspend fun trickplay(sourceId: SourceId, item: MediaItem, version: MediaVersion) =
+        sources.withSource(sourceId) { Trickplay.parse(trickplayImages(it, item, version)) }
 
     override suspend fun reportPlayback(sourceId: SourceId, report: PlaybackReport) =
         sources.withSource(sourceId) { reportPlayback(it, report) }

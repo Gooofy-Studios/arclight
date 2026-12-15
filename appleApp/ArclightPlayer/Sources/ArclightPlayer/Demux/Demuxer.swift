@@ -27,11 +27,12 @@ final class Demuxer {
     private var context: UnsafeMutablePointer<AVFormatContext>?
     private let videoIndex: Int32
     private var audioIndex: Int32
+    private var subtitleIndex: Int32
     private let packet = av_packet_alloc()
     private let source: HTTPByteSource
     private let customIO: CustomIOContext
 
-    init(input: MediaInput, audioStreamIndex: Int?) throws {
+    init(input: MediaInput, audioStreamIndex: Int?, subtitleStreamIndex: Int?) throws {
         do {
             source = try HTTPByteSource(url: input.url, headers: input.headers)
         } catch {
@@ -43,10 +44,11 @@ final class Demuxer {
 
         videoIndex = av_find_best_stream(context, AVMEDIA_TYPE_VIDEO, -1, -1, nil, 0)
         guard videoIndex >= 0 else { throw DemuxerError.noVideo }
-        audioIndex = Self.audioStream(audioStreamIndex, in: context)
+        audioIndex = Self.stream(audioStreamIndex, of: AVMEDIA_TYPE_AUDIO, in: context)
             ?? av_find_best_stream(context, AVMEDIA_TYPE_AUDIO, -1, videoIndex, nil, 0)
+        subtitleIndex = Self.stream(subtitleStreamIndex, of: AVMEDIA_TYPE_SUBTITLE, in: context) ?? -1
 
-        Self.discardUnusedStreams(context, keeping: [videoIndex, audioIndex])
+        Self.discardUnusedStreams(context, keeping: [videoIndex, audioIndex, subtitleIndex])
         containerName = String(cString: context.pointee.iformat.pointee.name)
         duration = Double(context.pointee.duration) / Double(AV_TIME_BASE)
         video = VideoStreamInfo(context.pointee.streams[Int(videoIndex)]!)
@@ -71,6 +73,11 @@ final class Demuxer {
         return UnsafePointer(context.pointee.streams[Int(audioIndex)]!.pointee.codecpar)
     }
 
+    var subtitleParameters: UnsafePointer<AVCodecParameters>? {
+        guard let context, subtitleIndex >= 0 else { return nil }
+        return UnsafePointer(context.pointee.streams[Int(subtitleIndex)]!.pointee.codecpar)
+    }
+
     var network: NetworkStats? {
         guard let downloadRate = source.averageBitsPerSecond, duration > 0 else { return nil }
         return NetworkStats(downloadBitsPerSecond: downloadRate, fileBitsPerSecond: Double(source.size) * 8 / duration)
@@ -84,6 +91,7 @@ final class Demuxer {
             switch packet.pointee.stream_index {
             case videoIndex: kind = .video
             case audioIndex: kind = .audio
+            case subtitleIndex: kind = .subtitle
             default: continue
             }
             let timeBase = context.pointee.streams[Int(packet.pointee.stream_index)]!.pointee.time_base
@@ -107,11 +115,17 @@ final class Demuxer {
     }
 
     func selectAudio(streamIndex: Int) {
-        guard let context, let index = Self.audioStream(streamIndex, in: context), index != audioIndex else { return }
-        if audioIndex >= 0 { context.pointee.streams[Int(audioIndex)]!.pointee.discard = AVDISCARD_ALL }
-        context.pointee.streams[Int(index)]!.pointee.discard = AVDISCARD_DEFAULT
+        guard let context, let index = Self.stream(streamIndex, of: AVMEDIA_TYPE_AUDIO, in: context), index != audioIndex else { return }
+        Self.swapStream(from: audioIndex, to: index, in: context)
         audioIndex = index
         audio = AudioStreamInfo(context.pointee.streams[Int(index)]!)
+    }
+
+    func selectSubtitle(streamIndex: Int?) {
+        guard let context else { return }
+        let index = Self.stream(streamIndex, of: AVMEDIA_TYPE_SUBTITLE, in: context) ?? -1
+        Self.swapStream(from: subtitleIndex, to: index, in: context)
+        subtitleIndex = index
     }
 
     private static func openContext(_ input: MediaInput, io: CustomIOContext) throws -> UnsafeMutablePointer<AVFormatContext> {
@@ -125,10 +139,15 @@ final class Demuxer {
         return context
     }
 
-    private static func audioStream(_ index: Int?, in context: UnsafeMutablePointer<AVFormatContext>) -> Int32? {
+    private static func stream(_ index: Int?, of type: AVMediaType, in context: UnsafeMutablePointer<AVFormatContext>) -> Int32? {
         guard let index, index >= 0, index < Int(context.pointee.nb_streams),
-              context.pointee.streams[index]!.pointee.codecpar.pointee.codec_type == AVMEDIA_TYPE_AUDIO else { return nil }
+              context.pointee.streams[index]!.pointee.codecpar.pointee.codec_type == type else { return nil }
         return Int32(index)
+    }
+
+    private static func swapStream(from old: Int32, to new: Int32, in context: UnsafeMutablePointer<AVFormatContext>) {
+        if old >= 0 { context.pointee.streams[Int(old)]!.pointee.discard = AVDISCARD_ALL }
+        if new >= 0 { context.pointee.streams[Int(new)]!.pointee.discard = AVDISCARD_DEFAULT }
     }
 
     private static func discardUnusedStreams(_ context: UnsafeMutablePointer<AVFormatContext>, keeping indices: [Int32]) {

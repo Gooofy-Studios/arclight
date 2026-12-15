@@ -3,6 +3,7 @@ package studio.gooofy.arclight.features.playback
 import studio.gooofy.arclight.core.model.DvProfile
 import studio.gooofy.arclight.core.model.HdrFormat
 import studio.gooofy.arclight.core.model.MediaStream
+import studio.gooofy.arclight.core.model.StreamEndpoint
 import studio.gooofy.arclight.core.model.StreamType
 import studio.gooofy.arclight.core.player.DeviceCapabilities
 import studio.gooofy.arclight.core.player.PlanReason
@@ -189,6 +190,24 @@ class PlaybackPlannerTest {
         val plan = planner.plan(testItem(versions = listOf(named, dv, plain)), named, emptyMap(), appleCapabilities)
 
         assertEquals(listOf("Director's Cut", "4K Dolby Vision", "1080p"), plan.versions.map { it.label })
+    }
+
+    @Test
+    fun imageSubtitlesAreOfferedAlongsideText() {
+        val version = testVersion(
+            streams = listOf(
+                testStream(0, StreamType.Video, "hevc"),
+                testStream(1, StreamType.Subtitle, "srt", language = "eng", isTextSubtitle = true),
+                testStream(2, StreamType.Subtitle, "pgssub", language = "eng", isForced = true),
+                testStream(3, StreamType.Subtitle, "dvdsub", language = "fre"),
+            ),
+        )
+
+        val plan = planner.plan(testItem(versions = listOf(version)), version, mapOf(1 to StreamEndpoint("srt", emptyMap())), appleCapabilities)
+
+        assertEquals(listOf("eng SRT", "eng PGS", "fre VobSub"), plan.subtitleTracks.map { it.label })
+        assertEquals(listOf(false, true, true), plan.subtitleTracks.map { it.isImage })
+        assertEquals(2, plan.subtitleStreamIndex)
     }
 
     private val eac3 = testStream(1, StreamType.Audio, "eac3")

@@ -6,6 +6,7 @@ public final class DirectPlaybackEngine: PlaybackEngine {
     private static let readinessTimeout = Duration.seconds(3)
 
     public let displayLayer = AVSampleBufferDisplayLayer()
+    public let imageSubtitles = ImageSubtitleTrack()
 
     @Published public private(set) var currentTime: Double = 0
     @Published public private(set) var duration: Double = 0
@@ -19,6 +20,7 @@ public final class DirectPlaybackEngine: PlaybackEngine {
     private lazy var healthMonitor = VideoHealthMonitor(renderer: displayLayer.sampleBufferRenderer)
     private var input: MediaInput?
     private var audioStreamIndex: Int?
+    private var subtitleStreamIndex: Int?
     private var media: PreparedMedia?
     private var feedLoop: FeedLoop?
     private var loadGeneration = 0
@@ -47,9 +49,10 @@ public final class DirectPlaybackEngine: PlaybackEngine {
         AVPictureInPictureController.ContentSource(sampleBufferDisplayLayer: displayLayer, playbackDelegate: pictureInPictureDelegate)
     }
 
-    public func open(_ input: MediaInput, startAt seconds: Double = 0, audioStreamIndex: Int? = nil) {
+    public func open(_ input: MediaInput, startAt seconds: Double = 0, audioStreamIndex: Int? = nil, subtitleStreamIndex: Int? = nil) {
         self.input = input
         self.audioStreamIndex = audioStreamIndex
+        self.subtitleStreamIndex = subtitleStreamIndex
         load(input, forcedBaseLayerReason: nil, at: CMTime(seconds: seconds, preferredTimescale: 90_000))
         startTimer()
     }
@@ -75,6 +78,15 @@ public final class DirectPlaybackEngine: PlaybackEngine {
         let time = synchronizer.currentTime()
         synchronizer.setRate(0, time: time)
         feedLoop.switchAudio(to: streamIndex, at: time) { [weak self] in self?.audioSwitched(at: time) }
+    }
+
+    public func selectImageSubtitle(_ streamIndex: Int?) {
+        guard let feedLoop, streamIndex != subtitleStreamIndex else { return }
+        subtitleStreamIndex = streamIndex
+        guard let streamIndex else { return feedLoop.disableSubtitles() }
+        let time = synchronizer.currentTime()
+        synchronizer.setRate(0, time: time)
+        feedLoop.switchSubtitle(to: streamIndex, at: time) { [weak self] in self?.startClock(at: time) }
     }
 
     public func close() {
@@ -104,9 +116,11 @@ public final class DirectPlaybackEngine: PlaybackEngine {
         isLoading = true
         let generation = loadGeneration
         let audioStreamIndex = audioStreamIndex
+        let subtitleStreamIndex = subtitleStreamIndex
         Task.detached(priority: .userInitiated) {
             let result = Result {
-                try PreparedMedia(input: input, audioStreamIndex: audioStreamIndex, forcedBaseLayerReason: forcedBaseLayerReason, startingAt: time)
+                try PreparedMedia(input: input, audioStreamIndex: audioStreamIndex, subtitleStreamIndex: subtitleStreamIndex,
+                                  forcedBaseLayerReason: forcedBaseLayerReason, startingAt: time)
             }
             await self.start(result, fileName: input.displayName, generation: generation, at: time)
         }
@@ -121,7 +135,8 @@ public final class DirectPlaybackEngine: PlaybackEngine {
             duration = media.demuxer.duration
             audioStreamIndex = media.demuxer.audioStreamIndex
 
-            let loop = FeedLoop(demuxer: media.demuxer, videoPlan: media.videoPlan, audioPlan: media.audioPlan, startTime: time,
+            imageSubtitles.reset()
+            let loop = FeedLoop(media: media, startTime: time, imageSubtitles: imageSubtitles,
                                 videoRenderer: displayLayer.sampleBufferRenderer, audioRenderer: audioRenderer)
             feedLoop = loop
             loop.start()
