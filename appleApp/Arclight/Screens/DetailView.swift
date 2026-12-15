@@ -29,6 +29,12 @@ private struct DetailContent: View {
                 VStack(alignment: .leading, spacing: Space.xl) {
                     DetailHeader(item: item, badges: state.badges)
                     PlayActions(store: store)
+                    if let collection = state.collections.first, let label = state.collectionLabel {
+                        NavigationLink(value: Route(opening: collection)) {
+                            ListCard { ListRow(label, icon: .lib) }
+                        }
+                        .buttonStyle(.plain)
+                    }
                     if let overview = item.overview, !overview.isEmpty {
                         Text(overview).textStyle(.body).lineLimit(5)
                     }
@@ -40,6 +46,9 @@ private struct DetailContent: View {
                     }
                     if !item.details.cast.isEmpty {
                         CastRow(cast: item.details.cast)
+                    }
+                    if !state.extrasRow.isEmpty {
+                        ExtrasRow(extras: state.extrasRow, start: state.extraStart)
                     }
                 }
                 .frame(maxWidth: detailMaxWidth)
@@ -158,6 +167,12 @@ private struct PlayActions: View {
                 .buttonStyle(ArclightButtonStyle())
             }
             HStack(spacing: Space.xxl) {
+                if let trailer = state.trailer {
+                    NavigationLink(value: Route(playing: trailer, start: state.extraStart)) {
+                        ActionLabel(icon: .film, title: "Trailer")
+                    }
+                    .buttonStyle(.plain)
+                }
                 if state.canRestart, let target = state.playTarget {
                     NavigationLink(value: Route(playing: target, start: state.start(fromBeginning: true))) {
                         ActionLabel(icon: .restart, title: "Restart")
@@ -326,6 +341,36 @@ private struct CastRow: View {
                         }
                         .multilineTextAlignment(.center)
                         .frame(width: 80)
+                    }
+                }
+            }
+            .scrollClipDisabled()
+        }
+    }
+}
+
+private struct ExtrasRow: View {
+    let extras: [MediaItem]
+    let start: PlaybackStart
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            SectionHeader(text: "Extras")
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: Space.m) {
+                    ForEach(extras, id: \.idValue) { extra in
+                        NavigationLink(value: Route(playing: extra, start: start)) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Artwork(imageUrl: extra.thumbUrl ?? extra.posterUrl, aspectRatio: wideRatio, radius: 15)
+                                Text(extra.title).textStyle(.bodyStrong).lineLimit(1)
+                                if let label = extra.extraLabel {
+                                    Text(label).textStyle(.secondary).foregroundStyle(theme.colors.muted)
+                                }
+                            }
+                            .frame(width: 220)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
             }

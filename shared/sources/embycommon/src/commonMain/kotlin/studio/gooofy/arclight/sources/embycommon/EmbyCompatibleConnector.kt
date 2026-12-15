@@ -74,13 +74,11 @@ abstract class EmbyCompatibleConnector(
             parameter("StartIndex", query.startIndex)
             parameter("Limit", query.limit)
             parameter("Fields", "Overview,ProductionYear,UserData,PremiereDate,SortName,DateCreated")
-            if (query.itemTypes.isEmpty()) {
-                parameter("SortBy", "ParentIndexNumber,IndexNumber,SortName")
-            } else {
+            if (query.itemTypes.isNotEmpty()) {
                 parameter("Recursive", true)
                 parameter("IncludeItemTypes", query.itemTypes.embyTypes)
-                sort(query.sort ?: ItemSort())
             }
+            query.sort?.let { sort(it) } ?: parameter("SortBy", "ParentIndexNumber,IndexNumber,SortName")
             filters(query.filters)
         }
         ItemPage(result.items.map { it.toMediaItem(session) }, result.totalRecordCount)
@@ -93,6 +91,21 @@ abstract class EmbyCompatibleConnector(
             parameter("IncludeItemTypes", itemTypes.embyTypes)
             parameter("SortBy", "SortName")
         }.items.mapNotNull { it.name }
+    }
+
+    override suspend fun extras(session: SourceSession, id: ItemId): List<MediaItem> = safeCall {
+        val path = "Users/${session.userId}/Items/${id.value}"
+        val trailers = get<List<BaseItemDto>>(session, "$path/LocalTrailers") { parameter("Fields", LIST_FIELDS) }
+        val features = get<List<BaseItemDto>>(session, "$path/SpecialFeatures") { parameter("Fields", LIST_FIELDS) }
+        (trailers + features).map { it.toMediaItem(session) }
+    }
+
+    override suspend fun collectionsContaining(session: SourceSession, id: ItemId): List<MediaItem> = safeCall {
+        list(session, "Users/${session.userId}/Items", COLLECTIONS_LIMIT) {
+            parameter("Recursive", true)
+            parameter("IncludeItemTypes", MediaItemType.Collection.embyType)
+            parameter("ListItemIds", id.value)
+        }
     }
 
     override suspend fun item(session: SourceSession, id: ItemId): MediaItem = safeCall {
@@ -268,6 +281,7 @@ abstract class EmbyCompatibleConnector(
 
 private const val TRANSCODE_AUDIO_BITRATE = 192_000L
 private const val TRICKPLAY_WIDTH = 320
+private const val COLLECTIONS_LIMIT = 10
 private const val LIST_FIELDS = "Overview,ProductionYear,UserData,DateCreated,MediaSources"
 
 internal fun normalizeBaseUrl(input: String): String {

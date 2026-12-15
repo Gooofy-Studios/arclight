@@ -25,6 +25,8 @@ interface LibraryRepository {
     ): ItemPage
     suspend fun genres(sourceId: SourceId, parentId: ItemId, itemTypes: Set<MediaItemType>): List<String>
     suspend fun item(sourceId: SourceId, itemId: ItemId): MediaItem
+    suspend fun extras(sourceId: SourceId, itemId: ItemId): List<MediaItem>
+    suspend fun collectionsContaining(sourceId: SourceId, itemId: ItemId): List<MediaItem>
     suspend fun episodes(sourceId: SourceId, seriesId: ItemId, seasonId: ItemId): List<MediaItem>
     suspend fun nextEpisode(sourceId: SourceId, seriesId: ItemId): MediaItem?
     suspend fun setPlayed(sourceId: SourceId, itemId: ItemId, played: Boolean)

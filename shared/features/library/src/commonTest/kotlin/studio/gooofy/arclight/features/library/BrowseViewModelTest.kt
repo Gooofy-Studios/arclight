@@ -16,6 +16,7 @@ import studio.gooofy.arclight.features.library.domain.BrowseSource
 import studio.gooofy.arclight.features.library.domain.BrowseTarget
 import studio.gooofy.arclight.features.library.domain.LibrarySorts
 import studio.gooofy.arclight.features.library.presentation.BrowseAction
+import studio.gooofy.arclight.features.library.presentation.BrowseMode
 import studio.gooofy.arclight.features.library.presentation.BrowseViewModel
 import studio.gooofy.arclight.features.library.presentation.FilterKind
 import kotlin.test.Test
@@ -100,7 +101,7 @@ class BrowseViewModelTest {
 
         assertEquals(listOf("Alien", "Brazil", "Heat", "Jaws", "Ronin"), viewModel.state.value.items.map { it.title })
         assertEquals(5, viewModel.state.value.totalCount)
-        assertEquals(setOf(MediaItemType.Movie), merged.connector.itemQueries.map { it.itemTypes }.distinct().single())
+        assertEquals(setOf(setOf(MediaItemType.Movie), setOf(MediaItemType.Collection)), merged.connector.itemQueries.map { it.itemTypes }.toSet())
     }
 
     @Test
@@ -162,6 +163,31 @@ class BrowseViewModelTest {
         testScheduler.advanceUntilIdle()
         assertEquals(ItemSort(SortField.DateAdded, descending = false), sources.connector.itemQueries.last().sort)
         assertEquals(ItemSort(), browseViewModel(BrowseTarget(listOf(BrowseSource(session.sourceId, ItemId("other"))), setOf(MediaItemType.Movie))).state.value.sort)
+    }
+
+    @Test
+    fun movieLibrariesWithCollectionsOfferACollectionsMode() = runViewModelTest {
+        sources.connector.children = listOf(testItem("saga", type = MediaItemType.Collection))
+        val viewModel = browseViewModel(movies)
+        testScheduler.advanceUntilIdle()
+        assertEquals(BrowseMode.entries, viewModel.state.value.modes)
+
+        viewModel.onAction(BrowseAction.SelectMode(BrowseMode.Collections))
+        testScheduler.advanceUntilIdle()
+
+        val query = sources.connector.itemQueries.last()
+        assertEquals(setOf(MediaItemType.Collection), query.itemTypes)
+        assertTrue(query.filters.isEmpty)
+        assertFalse(viewModel.state.value.isFilterable)
+    }
+
+    @Test
+    fun collectionsOpenInReleaseOrder() = runViewModelTest {
+        val viewModel = browseViewModel(BrowseTarget.folder(testItem("saga", type = MediaItemType.Collection)))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(ItemSort(SortField.ReleaseDate, descending = false), sources.connector.itemQueries.single().sort)
+        assertTrue(viewModel.state.value.modes.isEmpty())
     }
 
     private fun movie(title: String) = testItem(title.lowercase()).copy(title = title, sortName = title)

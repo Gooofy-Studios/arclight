@@ -29,6 +29,7 @@ import studio.gooofy.arclight.core.model.ItemSort
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.features.library.presentation.BrowseAction
+import studio.gooofy.arclight.features.library.presentation.BrowseMode
 import studio.gooofy.arclight.features.library.presentation.BrowseState
 import studio.gooofy.arclight.features.library.presentation.BrowseViewModel
 import studio.gooofy.arclight.features.library.presentation.FilterChip
@@ -39,6 +40,7 @@ import studio.gooofy.arclight.ui.components.ButtonStyle
 import studio.gooofy.arclight.ui.components.ArclightButton
 import studio.gooofy.arclight.ui.components.EpisodeRow
 import studio.gooofy.arclight.ui.components.FilterChipLabel
+import studio.gooofy.arclight.ui.components.FilterChips
 import studio.gooofy.arclight.ui.components.LargeTitle
 import studio.gooofy.arclight.ui.components.MenuOption
 import studio.gooofy.arclight.ui.components.OptionMenu
@@ -73,6 +75,15 @@ fun BrowseScreen(
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             LargeTitle(title, Modifier.padding(bottom = ArclightSpace.xs), detail = state.countLabel(), onBack = onBack, inset = TitleInset)
+        }
+        if (state.modes.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                FilterChips(
+                    state.modes.map { it to if (it == BrowseMode.Titles) title else "Collections" },
+                    state.mode,
+                    { viewModel.onAction(BrowseAction.SelectMode(it)) },
+                )
+            }
         }
         if (state.isFilterable) {
             item(span = { GridItemSpan(maxLineSpan) }) { LibraryFilterBar(state, viewModel::onAction) }
@@ -160,6 +171,7 @@ private fun BrowseState.countLabel(): String? {
         MediaItemType.Series -> "show" to "shows"
         MediaItemType.Season -> "season" to "seasons"
         MediaItemType.Episode -> "episode" to "episodes"
+        MediaItemType.Collection -> "collection" to "collections"
         else -> "item" to "items"
     }
     return "$count ${if (count == 1) singular else plural}"

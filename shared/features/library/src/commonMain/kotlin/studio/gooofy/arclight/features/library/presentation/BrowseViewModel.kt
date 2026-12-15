@@ -24,6 +24,8 @@ import studio.gooofy.arclight.features.library.domain.LibrarySorts
 import studio.gooofy.arclight.features.library.domain.MergedPager
 import studio.gooofy.arclight.features.library.domain.order
 
+enum class BrowseMode { Titles, Collections }
+
 data class BrowseState(
     val items: List<MediaItem> = emptyList(),
     val totalCount: Int? = null,
@@ -33,6 +35,8 @@ data class BrowseState(
     val sort: ItemSort = ItemSort(),
     val filters: ItemFilters = ItemFilters(),
     val filterChips: List<FilterChip> = emptyList(),
+    val modes: List<BrowseMode> = emptyList(),
+    val mode: BrowseMode = BrowseMode.Titles,
 ) {
     val canLoadMore: Boolean get() = !isLoading && error == null && totalCount?.let { items.size < it } ?: true
     val sortFields: List<SortField> get() = SortField.entries
@@ -45,6 +49,7 @@ sealed interface BrowseAction {
     data class SelectSort(val sort: ItemSort) : BrowseAction
     data class SelectFilter(val kind: FilterKind, val index: Int?) : BrowseAction
     data object ClearFilters : BrowseAction
+    data class SelectMode(val mode: BrowseMode) : BrowseAction
 }
 
 class BrowseViewModel(
@@ -52,17 +57,21 @@ class BrowseViewModel(
     private val repository: LibraryRepository,
     private val sorts: LibrarySorts,
 ) : ViewModel() {
-    private val isFilterable = target.itemTypes.isNotEmpty()
+    private val isFilterable: Boolean get() = target.itemTypes.isNotEmpty() && _state.value.mode == BrowseMode.Titles
+    private val activeTarget: BrowseTarget get() = if (_state.value.mode == BrowseMode.Collections) target.collections else target
     private var choices = FilterChoices(emptyList(), includesMediaFilters)
-    private val _state = MutableStateFlow(initialState())
-    private var pager = pager()
+    private val _state = MutableStateFlow(BrowseState())
+    private lateinit var pager: MergedPager
     private var load: Job? = null
 
     val state: StateFlow<BrowseState> = _state.asStateFlow()
 
     init {
+        _state.value = initialState()
+        pager = pager()
         loadMore()
         if (isFilterable) loadGenres()
+        if (target.offersCollections) loadCollectionsMode()
     }
 
     fun onAction(action: BrowseAction) {
@@ -75,6 +84,7 @@ class BrowseViewModel(
             is BrowseAction.SelectSort -> selectSort(action.sort)
             is BrowseAction.SelectFilter -> applyFilters(choices.select(_state.value.filters, action.kind, action.index))
             BrowseAction.ClearFilters -> applyFilters(ItemFilters())
+            is BrowseAction.SelectMode -> if (action.mode != _state.value.mode) restart { it.copy(mode = action.mode) }
         }
     }
 
@@ -96,15 +106,31 @@ class BrowseViewModel(
     private fun restart(change: (BrowseState) -> BrowseState) {
         load?.cancel()
         _state.update { change(it).copy(items = emptyList(), totalCount = null, error = null) }
+        _state.update { it.copy(isFilterable = isFilterable) }
         pager = pager()
         loadMore()
     }
 
     private fun pager(): MergedPager {
-        val (sort, filters) = _state.value.let { it.sort to it.filters }
-        val querySort = sort.takeIf { isFilterable }
-        return MergedPager(target.sources, sort.order) { source, startIndex ->
-            repository.items(source.sourceId, source.parentId, startIndex, target.itemTypes, querySort, filters)
+        val active = activeTarget
+        val filters = if (isFilterable) _state.value.filters else ItemFilters()
+        val sort = if (isFilterable) _state.value.sort else active.defaultSort
+        return MergedPager(active.sources, (sort ?: ItemSort()).order) { source, startIndex ->
+            repository.items(source.sourceId, source.parentId, startIndex, active.itemTypes, sort, filters)
+        }
+    }
+
+    private fun loadCollectionsMode() {
+        viewModelScope.launch {
+            val collections = target.collections
+            val hasCollections = collections.sources.any { source ->
+                try {
+                    repository.items(source.sourceId, source.parentId, 0, collections.itemTypes, collections.defaultSort).totalCount > 0
+                } catch (e: AppException) {
+                    false
+                }
+            }
+            if (hasCollections) _state.update { it.copy(modes = BrowseMode.entries) }
         }
     }
 

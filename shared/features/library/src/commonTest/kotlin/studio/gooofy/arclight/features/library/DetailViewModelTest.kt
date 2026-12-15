@@ -1,6 +1,7 @@
 package studio.gooofy.arclight.features.library
 
 import kotlinx.coroutines.test.TestScope
+import studio.gooofy.arclight.core.model.ExtraKind
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.MediaDetails
 import studio.gooofy.arclight.core.model.MediaItem
@@ -20,6 +21,7 @@ import studio.gooofy.arclight.features.library.data.DefaultLibraryRepository
 import studio.gooofy.arclight.features.library.presentation.DetailAction
 import studio.gooofy.arclight.features.library.presentation.DetailViewModel
 import studio.gooofy.arclight.features.library.presentation.PlayLabel
+import studio.gooofy.arclight.features.library.presentation.collectionLabel
 import studio.gooofy.arclight.features.library.presentation.playLabel
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -96,6 +98,25 @@ class DetailViewModelTest {
 
         assertEquals(3, viewModel.state.value.start().selection?.subtitleStreamIndex)
     }
+
+    @Test
+    fun moviesShowTheirTrailerExtrasAndCollection() = runViewModelTest {
+        val trailer = extra("trailer", ExtraKind.Trailer)
+        val featurette = extra("featurette", ExtraKind.Featurette)
+        sources.connector.item = testItem("movie")
+        sources.connector.extras[ItemId("movie")] = listOf(trailer, featurette)
+        sources.connector.collections[ItemId("movie")] = listOf(testItem("saga", type = MediaItemType.Collection).copy(title = "The Saga"))
+
+        val state = detailViewModel("movie").state.value
+
+        assertEquals(trailer, state.trailer)
+        assertEquals(listOf(featurette), state.extrasRow)
+        assertEquals("Part of The Saga", state.collectionLabel)
+        assertTrue(state.extraStart.isExtra)
+    }
+
+    private fun extra(id: String, kind: ExtraKind) =
+        testItem(id, type = MediaItemType.Video).let { it.copy(details = it.details.copy(extraKind = kind)) }
 
     private fun TestScope.detailViewModel(id: String = "item"): DetailViewModel =
         DetailViewModel(session.sourceId, ItemId(id), appleCapabilities, DefaultLibraryRepository(sources.access, sources.sessionStore), FirstVersionChoices)

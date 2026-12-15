@@ -18,7 +18,7 @@ enum Route: Hashable {
         self = .browse(target: library.browseTarget, title: library.name)
     }
 
-    init(playing item: MediaItem, start: PlaybackStart = PlaybackStart(selection: nil, fromBeginning: false)) {
+    init(playing item: MediaItem, start: PlaybackStart = PlaybackStart(selection: nil, fromBeginning: false, isExtra: false)) {
         self = .player(sourceId: item.sourceIdValue, itemId: item.idValue, start: start)
     }
 }

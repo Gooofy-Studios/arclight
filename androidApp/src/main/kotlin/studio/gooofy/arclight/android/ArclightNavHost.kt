@@ -29,8 +29,10 @@ import org.koin.core.parameter.parametersOf
 import studio.gooofy.arclight.android.player.PlayerScreen
 import studio.gooofy.arclight.android.player.rememberDeviceCapabilities
 import studio.gooofy.arclight.core.model.ItemId
+import studio.gooofy.arclight.core.model.ItemSort
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
+import studio.gooofy.arclight.core.model.SortField
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.VersionId
 import studio.gooofy.arclight.core.player.PlaybackStart
@@ -64,18 +66,28 @@ import java.time.LocalTime
 @Serializable private data object AudioLanguageRoute
 @Serializable private data class AddServerRoute(val isOnboarding: Boolean)
 @Serializable
-private data class BrowseRoute(val sourceIds: List<String>, val parentIds: List<String>, val itemTypes: List<String>, val title: String) {
+private data class BrowseRoute(
+    val sourceIds: List<String>,
+    val parentIds: List<String>,
+    val itemTypes: List<String>,
+    val title: String,
+    val sortField: String? = null,
+    val sortsDescending: Boolean = false,
+) {
     constructor(target: BrowseTarget, title: String) : this(
         target.sources.map { it.sourceId.value },
         target.sources.map { it.parentId.value },
         target.itemTypes.map { it.name },
         title,
+        target.defaultSort?.field?.name,
+        target.defaultSort?.descending ?: false,
     )
 
     val target: BrowseTarget
         get() = BrowseTarget(
             sourceIds.zip(parentIds) { sourceId, parentId -> BrowseSource(SourceId(sourceId), ItemId(parentId)) },
             itemTypes.mapTo(mutableSetOf(), MediaItemType::valueOf),
+            sortField?.let { ItemSort(SortField.valueOf(it), sortsDescending) },
         )
 }
 @Serializable private data class DetailRoute(val sourceId: String, val itemId: String)
@@ -89,11 +101,13 @@ private data class PlayerRoute(
     val audioStreamIndex: Int? = null,
     val subtitleStreamIndex: Int? = null,
     val fromBeginning: Boolean = false,
+    val isExtra: Boolean = false,
 ) {
     val start: PlaybackStart
         get() = PlaybackStart(
             selection = versionId?.let { TrackSelection(VersionId(it), audioStreamIndex, subtitleStreamIndex) },
             fromBeginning = fromBeginning,
+            isExtra = isExtra,
         )
 }
 
@@ -276,6 +290,7 @@ private fun NavController.play(item: MediaItem, start: PlaybackStart = PlaybackS
             audioStreamIndex = selection?.audioStreamIndex,
             subtitleStreamIndex = selection?.subtitleStreamIndex,
             fromBeginning = start.fromBeginning,
+            isExtra = start.isExtra,
         ),
     )
 }

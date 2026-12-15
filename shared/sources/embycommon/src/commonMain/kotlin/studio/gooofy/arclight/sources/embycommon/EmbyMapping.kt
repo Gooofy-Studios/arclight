@@ -2,6 +2,7 @@ package studio.gooofy.arclight.sources.embycommon
 
 import studio.gooofy.arclight.core.model.Chapter
 import studio.gooofy.arclight.core.model.DvProfile
+import studio.gooofy.arclight.core.model.ExtraKind
 import studio.gooofy.arclight.core.model.HdrFormat
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.Library
@@ -79,6 +80,7 @@ private fun BaseItemDto.details(session: SourceSession) = MediaDetails(
     cast = people.filter { it.type in CAST_TYPES }.map { it.toPerson(session) },
     chapters = chapters(session),
     markers = markers(),
+    extraKind = extraKind,
 )
 
 private fun BaseItemDto.chapters(session: SourceSession): List<Chapter> =
@@ -116,6 +118,7 @@ internal val MediaItemType.embyType: String
         MediaItemType.Episode -> "Episode"
         MediaItemType.Folder -> "Folder"
         MediaItemType.Video -> "Video"
+        MediaItemType.Collection -> "BoxSet"
     }
 
 private fun BaseItemDto.itemType(): MediaItemType = when (type) {
@@ -123,7 +126,8 @@ private fun BaseItemDto.itemType(): MediaItemType = when (type) {
     "Series" -> MediaItemType.Series
     "Season" -> MediaItemType.Season
     "Episode" -> MediaItemType.Episode
-    "Video", "MusicVideo" -> MediaItemType.Video
+    "Video", "MusicVideo", "Trailer" -> MediaItemType.Video
+    "BoxSet" -> MediaItemType.Collection
     else -> if (isFolder) MediaItemType.Folder else MediaItemType.Video
 }
 
@@ -208,3 +212,17 @@ internal fun PlaybackReport.toDto() = PlaybackProgressDto(
     isPaused = isPaused,
     playMethod = if (isTranscoded) "Transcode" else "DirectPlay",
 )
+
+private val BaseItemDto.extraKind: ExtraKind?
+    get() = when (extraType ?: type?.takeIf { it == "Trailer" }) {
+        null -> null
+        "Trailer" -> ExtraKind.Trailer
+        "Featurette" -> ExtraKind.Featurette
+        "BehindTheScenes" -> ExtraKind.BehindTheScenes
+        "DeletedScene" -> ExtraKind.DeletedScene
+        "Interview" -> ExtraKind.Interview
+        "Scene" -> ExtraKind.Scene
+        "Short" -> ExtraKind.Short
+        "Clip" -> ExtraKind.Clip
+        else -> ExtraKind.Other
+    }

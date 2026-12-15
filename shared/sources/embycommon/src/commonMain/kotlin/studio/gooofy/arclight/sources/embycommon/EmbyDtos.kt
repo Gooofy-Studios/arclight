@@ -65,6 +65,7 @@ internal data class BaseItemDto(
     @SerialName("SeasonId") val seasonId: String? = null,
     @SerialName("People") val people: List<PersonDto> = emptyList(),
     @SerialName("Chapters") val chapters: List<ChapterDto> = emptyList(),
+    @SerialName("ExtraType") val extraType: String? = null,
 )
 
 @Serializable

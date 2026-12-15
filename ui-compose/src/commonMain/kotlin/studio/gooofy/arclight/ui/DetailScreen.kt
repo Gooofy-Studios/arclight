@@ -53,8 +53,10 @@ import studio.gooofy.arclight.features.library.presentation.DetailState
 import studio.gooofy.arclight.features.library.presentation.DetailViewModel
 import studio.gooofy.arclight.features.library.presentation.audioLabel
 import studio.gooofy.arclight.features.library.presentation.badges
+import studio.gooofy.arclight.features.library.presentation.collectionLabel
 import studio.gooofy.arclight.features.library.presentation.detailFacts
 import studio.gooofy.arclight.features.library.presentation.episodeHeading
+import studio.gooofy.arclight.features.library.presentation.extraLabel
 import studio.gooofy.arclight.features.library.presentation.playLabel
 import studio.gooofy.arclight.features.library.presentation.subtitleLabel
 import studio.gooofy.arclight.ui.components.Artwork
@@ -63,6 +65,7 @@ import studio.gooofy.arclight.ui.components.EpisodeRow
 import studio.gooofy.arclight.ui.components.FilterChips
 import studio.gooofy.arclight.ui.components.ListCard
 import studio.gooofy.arclight.ui.components.ListDivider
+import studio.gooofy.arclight.ui.components.ListRow
 import studio.gooofy.arclight.ui.components.MenuOption
 import studio.gooofy.arclight.ui.components.OptionMenu
 import studio.gooofy.arclight.ui.components.WIDE_RATIO
@@ -77,6 +80,7 @@ private val PosterWidth = 176.dp
 private val BackdropHeight = 470.dp
 private val HeaderClearance = 64.dp
 private val CastSize = 72.dp
+private val ExtraWidth = 220.dp
 private const val BACKDROP_ALPHA = 0.7f
 private const val SUBTITLE_OFF = -1
 
@@ -126,12 +130,16 @@ private fun DetailBody(
     ) {
         DetailHeader(item, state.badges)
         PlayActions(state, onAction, onPlay) { onOpenMediaInfo(state.tracks?.selection?.versionId) }
+        state.collections.firstOrNull()?.let { collection ->
+            ListCard { ListRow(state.collectionLabel.orEmpty(), icon = ArclightIcons.Lib, onClick = { onOpenItem(collection) }) }
+        }
         item.overview?.takeIf { it.isNotBlank() }?.let {
             Text(it, style = ArclightTheme.typography.body, maxLines = 5, overflow = TextOverflow.Ellipsis)
         }
         state.tracks?.let { TrackRows(it, state, onAction) }
         if (item.type == MediaItemType.Series) SeasonEpisodes(state, onAction, onOpenItem)
         if (item.details.cast.isNotEmpty()) CastRow(item.details.cast)
+        if (state.extrasRow.isNotEmpty()) ExtrasRow(state.extrasRow) { onPlay(it, state.extraStart) }
     }
 }
 
@@ -208,6 +216,9 @@ private fun PlayActions(
             PlayButton(label.title, label.detail) { onPlay(target, state.start()) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xxl)) {
+            state.trailer?.let { trailer ->
+                ActionButton(ArclightIcons.Film, "Trailer") { onPlay(trailer, state.extraStart) }
+            }
             if (state.canRestart && target != null) {
                 ActionButton(ArclightIcons.Restart, "Restart") { onPlay(target, state.start(fromBeginning = true)) }
             }
@@ -337,6 +348,25 @@ private fun CastMember(person: Person) {
         person.role?.let {
             Text(it, style = ArclightTheme.typography.caption, color = ArclightTheme.colors.muted, textAlign = TextAlign.Center, maxLines = 2)
         }
+    }
+}
+
+@Composable
+private fun ExtrasRow(extras: List<MediaItem>, onPlay: (MediaItem) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
+        Text("Extras", style = ArclightTheme.typography.section)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(ArclightSpace.m)) {
+            items(extras, key = { it.id.value }) { extra -> ExtraCard(extra) { onPlay(extra) } }
+        }
+    }
+}
+
+@Composable
+private fun ExtraCard(extra: MediaItem, onClick: () -> Unit) {
+    Column(Modifier.width(ExtraWidth).clickable(role = Role.Button, onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Artwork(extra.thumbUrl ?: extra.posterUrl, extra.title, Modifier.size(ExtraWidth, ExtraWidth / WIDE_RATIO), radius = 15.dp)
+        Text(extra.title, style = ArclightTheme.typography.bodyStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        extra.extraLabel?.let { Text(it, style = ArclightTheme.typography.secondary, color = ArclightTheme.colors.muted) }
     }
 }
 

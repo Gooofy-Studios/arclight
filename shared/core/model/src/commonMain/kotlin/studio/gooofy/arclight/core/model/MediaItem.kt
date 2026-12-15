@@ -2,7 +2,9 @@ package studio.gooofy.arclight.core.model
 
 import kotlin.time.Instant
 
-enum class MediaItemType { Movie, Series, Season, Episode, Folder, Video }
+enum class MediaItemType { Movie, Series, Season, Episode, Folder, Video, Collection }
+
+enum class ExtraKind { Trailer, Featurette, BehindTheScenes, DeletedScene, Interview, Scene, Short, Clip, Other }
 
 data class MediaItem(
     val id: ItemId,
@@ -39,6 +41,7 @@ data class MediaDetails(
     val cast: List<Person> = emptyList(),
     val chapters: List<Chapter> = emptyList(),
     val markers: List<MediaMarker> = emptyList(),
+    val extraKind: ExtraKind? = null,
 ) {
     val creditsStartSeconds: Double? get() = markers.firstOrNull { it.kind == MarkerKind.Credits }?.startSeconds
 }

@@ -29,6 +29,12 @@ private struct BrowseGrid: View {
             LargeTitle(text: title, detail: countLabel, onBack: { dismiss() })
                 .padding(.horizontal, Space.xl)
                 .padding(.bottom, Space.xs)
+            if !store.state.modes.isEmpty {
+                FilterChips(options: store.state.modes.map { (value: $0, label: $0 == .titles ? title : "Collections") }, selection: modeBinding)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Space.l)
+                    .padding(.bottom, Space.xs)
+            }
             if store.state.isFilterable {
                 LibraryFilterBar(store: store).padding(.bottom, Space.s)
             }
@@ -58,6 +64,10 @@ private struct BrowseGrid: View {
         }
     }
 
+    private var modeBinding: Binding<BrowseMode> {
+        Binding(get: { store.state.mode }, set: { store.viewModel.onAction(action: BrowseActionSelectMode(mode: $0)) })
+    }
+
     private var columns: [GridItem] {
         [GridItem(.adaptive(minimum: isEpisodeList ? 340 : 150), spacing: 14, alignment: .top)]
     }
@@ -84,6 +94,7 @@ private struct BrowseGrid: View {
         case .series: ("show", "shows")
         case .season: ("season", "seasons")
         case .episode: ("episode", "episodes")
+        case .collection: ("collection", "collections")
         default: ("item", "items")
         }
         return "\(total) \(total == 1 ? singular : plural)"

@@ -28,6 +28,7 @@ data class TrackChoices(
 data class PlaybackStart(
     val selection: TrackSelection? = null,
     val fromBeginning: Boolean = false,
+    val isExtra: Boolean = false,
 )
 
 interface TrackChoiceProvider {

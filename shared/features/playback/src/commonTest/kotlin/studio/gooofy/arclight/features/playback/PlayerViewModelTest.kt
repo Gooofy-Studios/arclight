@@ -151,6 +151,19 @@ class PlayerViewModelTest {
     }
 
     @Test
+    fun extrasStartAtTheBeginningAndNeverReport() = runViewModelTest {
+        sources.connector.item = sources.connector.item.copy(runtimeSeconds = 100.0)
+        val viewModel = playerViewModel(PlaybackStart(isExtra = true))
+
+        viewModel.onAction(PlayerAction.Progressed(95.0, isPlaying = true))
+        testScheduler.runCurrent()
+
+        assertEquals(0.0, viewModel.ready().stream.startSeconds)
+        assertTrue(sources.connector.reports.isEmpty())
+        assertTrue(sources.connector.playedChanges.isEmpty())
+    }
+
+    @Test
     fun audioSwitchOnDirectPlayStaysLocal() = runViewModelTest {
         val viewModel = playerViewModel()
 

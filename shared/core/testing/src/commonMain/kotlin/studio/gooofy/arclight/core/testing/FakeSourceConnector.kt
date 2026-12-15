@@ -41,6 +41,8 @@ class FakeSourceConnector : SourceConnector {
     val libraryRecentlyAdded = mutableMapOf<ItemId, List<MediaItem>>()
     val searchResults = mutableMapOf<SourceId, List<MediaItem>>()
     val genres = mutableMapOf<ItemId, List<String>>()
+    val extras = mutableMapOf<ItemId, List<MediaItem>>()
+    val collections = mutableMapOf<ItemId, List<MediaItem>>()
 
     val authRequests = mutableListOf<AuthRequest>()
     val itemQueries = mutableListOf<ItemQuery>()
@@ -69,6 +71,10 @@ class FakeSourceConnector : SourceConnector {
     override suspend fun genres(session: SourceSession, parentId: ItemId, itemTypes: Set<MediaItemType>) = answer(session) {
         genres[parentId].orEmpty()
     }
+
+    override suspend fun extras(session: SourceSession, id: ItemId) = answer(session) { extras[id].orEmpty() }
+
+    override suspend fun collectionsContaining(session: SourceSession, id: ItemId) = answer(session) { collections[id].orEmpty() }
 
     override suspend fun item(session: SourceSession, id: ItemId) = answer(session) { items[id] ?: item }
 

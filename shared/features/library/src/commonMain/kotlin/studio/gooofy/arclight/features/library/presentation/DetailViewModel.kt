@@ -3,6 +3,8 @@ package studio.gooofy.arclight.features.library.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -10,6 +12,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.AppException
+import studio.gooofy.arclight.core.model.ExtraKind
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
@@ -30,13 +33,20 @@ data class DetailState(
     val seasonId: ItemId? = null,
     val episodes: List<MediaItem> = emptyList(),
     val nextEpisode: MediaItem? = null,
+    val extras: List<MediaItem> = emptyList(),
+    val collections: List<MediaItem> = emptyList(),
 ) {
+    val trailer: MediaItem? get() = extras.firstOrNull { it.details.extraKind == ExtraKind.Trailer }
+    val extrasRow: List<MediaItem> get() = extras - setOfNotNull(trailer)
+
     val playTarget: MediaItem?
         get() = if (item?.type == MediaItemType.Series) nextEpisode else item
 
     val canRestart: Boolean get() = item?.type != MediaItemType.Series && playTarget?.isResumable == true
 
     fun start(fromBeginning: Boolean = false) = PlaybackStart(tracks?.selection, fromBeginning)
+
+    val extraStart: PlaybackStart get() = PlaybackStart(isExtra = true)
 }
 
 sealed interface DetailAction {
@@ -82,6 +92,7 @@ class DetailViewModel(
                 val item = repository.item(sourceId, itemId)
                 _state.update { it.copy(item = item, error = null, tracks = it.tracks ?: trackChoices.choices(item, capabilities)) }
                 if (item.type == MediaItemType.Series) loadSeries(item)
+                if (item.type != MediaItemType.Episode) loadExtras(item)
             } catch (e: AppException) {
                 _state.update { it.copy(error = e.error) }
             }
@@ -94,6 +105,18 @@ class DetailViewModel(
         val seasonId = _state.value.seasonId ?: nextEpisode?.details?.seasonId ?: seasons.firstOrNull()?.id
         val episodes = seasonId?.let { episodes(it) }.orEmpty()
         _state.update { it.copy(seasons = seasons, seasonId = seasonId, episodes = episodes, nextEpisode = nextEpisode ?: episodes.firstOrNull()) }
+    }
+
+    private suspend fun loadExtras(item: MediaItem) = coroutineScope {
+        val extras = async { orEmpty { repository.extras(sourceId, itemId) } }
+        val collections = async { if (item.type == MediaItemType.Movie) orEmpty { repository.collectionsContaining(sourceId, itemId) } else emptyList() }
+        _state.update { it.copy(extras = extras.await(), collections = collections.await()) }
+    }
+
+    private suspend fun orEmpty(load: suspend () -> List<MediaItem>): List<MediaItem> = try {
+        load()
+    } catch (e: AppException) {
+        emptyList()
     }
 
     private suspend fun episodes(seasonId: ItemId): List<MediaItem> = repository.episodes(sourceId, itemId, seasonId)

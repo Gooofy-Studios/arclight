@@ -146,7 +146,7 @@ class PlayerViewModel(
     private suspend fun prepare(): PlayerState = try {
         val item = repository.item(sourceId, itemId)
         val version = startVersion(item) ?: throw AppException(AppError.Unexpected("No playable version"))
-        positionSeconds = if (start.fromBeginning) 0.0 else item.userData.positionSeconds
+        positionSeconds = if (start.fromBeginning || start.isExtra) 0.0 else item.userData.positionSeconds
         ready(item, version, start.selection?.takeIf { it.versionId == version.id })
     } catch (e: AppException) {
         PlayerState.Failed(e.error)
@@ -237,7 +237,7 @@ class PlayerViewModel(
 
     private fun markWatchedAtThreshold(positionSeconds: Double) {
         val item = (_state.value as? PlayerState.Ready)?.plan?.item ?: return
-        if (isMarkedWatched || !preferences.watchedThreshold.value.isReached(item, positionSeconds)) return
+        if (start.isExtra || isMarkedWatched || !preferences.watchedThreshold.value.isReached(item, positionSeconds)) return
         isMarkedWatched = true
         reporter.markPlayed(sourceId, itemId)
     }
@@ -337,7 +337,9 @@ class PlayerViewModel(
         _state.update { (it as? PlayerState.Ready)?.copy(subtitles = subtitles) ?: it }
     }
 
-    private fun report(report: PlaybackReport) = reporter.report(sourceId, report)
+    private fun report(report: PlaybackReport) {
+        if (!start.isExtra) reporter.report(sourceId, report)
+    }
 }
 
 private fun newPlaySessionId(): String = Uuid.random().toString()

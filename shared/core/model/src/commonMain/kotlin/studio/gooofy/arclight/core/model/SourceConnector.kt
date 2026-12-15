@@ -8,6 +8,8 @@ interface SourceConnector {
     suspend fun items(session: SourceSession, query: ItemQuery): ItemPage
     suspend fun genres(session: SourceSession, parentId: ItemId, itemTypes: Set<MediaItemType>): List<String>
     suspend fun item(session: SourceSession, id: ItemId): MediaItem
+    suspend fun extras(session: SourceSession, id: ItemId): List<MediaItem>
+    suspend fun collectionsContaining(session: SourceSession, id: ItemId): List<MediaItem>
     suspend fun episodes(session: SourceSession, seriesId: ItemId, seasonId: ItemId): List<MediaItem>
     suspend fun continueWatching(session: SourceSession, limit: Int): List<MediaItem>
     suspend fun nextUp(session: SourceSession, limit: Int, seriesId: ItemId? = null): List<MediaItem>
