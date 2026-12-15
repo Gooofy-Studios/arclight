@@ -26,17 +26,34 @@ class PlaybackExplanationTest {
     }
 
     @Test
-    fun serverConversionSaysWhyAndWhatChanges() {
+    fun remuxSaysWhyAndKeepsTheVideo() {
         val explanation = playbackExplanation(plan(audioCodec = "truehd"))
 
-        assertEquals("Converted by the server", explanation.headline)
+        assertEquals("Repackaged by the server", explanation.headline)
         assertEquals(
             listOf(
                 "This device can't play TRUEHD audio.",
-                "The server converts the video to H.264 at up to 1080p and the audio to stereo AAC.",
+                "The server keeps the original video and converts the audio to stereo AAC.",
             ),
             explanation.reasons,
         )
+    }
+
+    @Test
+    fun aLowerQualityConvertsEverything() {
+        val plan = plan(audioCodec = "truehd")
+
+        val explanation = playbackExplanation(plan, stream(LOW))
+
+        assertEquals("Converted by the server", explanation.headline)
+        assertEquals("The server converts the video to H.264 at up to 720p and the audio to stereo AAC.", explanation.reasons.last())
+    }
+
+    @Test
+    fun aContainerOnlyProblemIsRepackagedWithoutConverting() {
+        val explanation = playbackExplanation(plan(container = "avi"))
+
+        assertEquals("The server repackages the file without converting it.", explanation.reasons.last())
     }
 
     @Test
@@ -66,10 +83,10 @@ class PlaybackExplanationTest {
     private fun stream(quality: QualityOption, burnedSubtitleIndex: Int? = null) =
         PlaybackStream(StreamEndpoint("http://stream", emptyMap()), quality, 0.0, audioStreamIndex = 1, burnedSubtitleIndex = burnedSubtitleIndex)
 
-    private fun plan(dv: DvProfile? = null, audioCodec: String = "eac3", extraStreams: List<MediaStream> = emptyList()) =
+    private fun plan(dv: DvProfile? = null, audioCodec: String = "eac3", container: String = "mkv", extraStreams: List<MediaStream> = emptyList()) =
         PlaybackPlanner().plan(
             testItem(),
-            testVersion(streams = listOf(testStream(0, StreamType.Video, "hevc", dv), testStream(1, StreamType.Audio, audioCodec)) + extraStreams),
+            testVersion(container = container, streams = listOf(testStream(0, StreamType.Video, "hevc", dv), testStream(1, StreamType.Audio, audioCodec)) + extraStreams),
             emptyMap(),
             appleCapabilities,
         )

@@ -27,6 +27,7 @@ val appleCapabilities = DeviceCapabilities(
     audioCodecs = setOf("eac3", "ac3", "aac"),
     dolbyVisionProfiles = setOf(5, 8),
     convertsProfileSeven = true,
+    streamCopyVideoCodecs = setOf("hevc", "h264"),
 )
 
 fun testSession(

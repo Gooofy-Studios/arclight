@@ -46,15 +46,19 @@ data class VersionOption(
     val label: String,
 )
 
+enum class StreamDelivery { Direct, Remux, Convert }
+
 data class QualityOption(
     val label: String,
     val maxBitrate: Long?,
     val maxHeight: Int?,
+    val delivery: StreamDelivery = StreamDelivery.Convert,
 ) {
-    val isOriginal: Boolean get() = maxBitrate == null
+    val isOriginal: Boolean get() = delivery == StreamDelivery.Direct
 
     companion object {
-        val Original = QualityOption("Original", maxBitrate = null, maxHeight = null)
+        val Original = QualityOption("Original", maxBitrate = null, maxHeight = null, StreamDelivery.Direct)
+        val OriginalVideo = QualityOption("Original video", maxBitrate = null, maxHeight = null, StreamDelivery.Remux)
     }
 }
 

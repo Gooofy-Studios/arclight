@@ -36,6 +36,7 @@ import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceSession
 import studio.gooofy.arclight.core.model.StreamEndpoint
 import studio.gooofy.arclight.core.model.SubtitleFormat
+import studio.gooofy.arclight.core.model.Conversion
 import studio.gooofy.arclight.core.model.TranscodeRequest
 import studio.gooofy.arclight.core.model.VideoRange
 import studio.gooofy.arclight.core.model.WatchedFilter
@@ -245,20 +246,27 @@ abstract class EmbyCompatibleConnector(
         put("PlaySessionId", request.playSessionId)
         put("DeviceId", session.deviceId)
         put("api_key", session.accessToken)
-        put("VideoCodec", TranscodeRequest.VIDEO_CODEC)
-        put("AudioCodec", TranscodeRequest.AUDIO_CODEC)
-        put("VideoBitrate", (request.maxBitrate - TRANSCODE_AUDIO_BITRATE).toString())
-        put("AudioBitrate", TRANSCODE_AUDIO_BITRATE.toString())
-        put("TranscodingMaxAudioChannels", TranscodeRequest.AUDIO_CHANNELS.toString())
-        put("SegmentContainer", "ts")
+        putAll(conversionParameters(request.conversion))
         put("MinSegments", "1")
         put("BreakOnNonKeyFrames", "True")
-        request.maxHeight?.let { put("MaxHeight", it.toString()) }
         request.audioStreamIndex?.let { put("AudioStreamIndex", it.toString()) }
         request.burnedSubtitleIndex?.let {
             put("SubtitleStreamIndex", it.toString())
             put("SubtitleMethod", "Encode")
         }
+    }
+
+    private fun conversionParameters(conversion: Conversion) = buildMap {
+        val audioBitrate = TRANSCODE_AUDIO_BITRATE_PER_CHANNEL * conversion.audioChannels
+        put("VideoCodec", conversion.copiedVideoCodec ?: Conversion.VIDEO_CODEC)
+        put("AllowVideoStreamCopy", conversion.copiesVideo.toString())
+        put("AudioCodec", conversion.copiedAudioCodec ?: Conversion.AUDIO_CODEC)
+        put("AllowAudioStreamCopy", conversion.copiesAudio.toString())
+        put("AudioBitrate", audioBitrate.toString())
+        put("TranscodingMaxAudioChannels", conversion.audioChannels.toString())
+        put("SegmentContainer", if (conversion.copiesVideo) "mp4" else "ts")
+        conversion.maxBitrate?.let { put("VideoBitrate", (it - audioBitrate).toString()) }
+        conversion.maxHeight?.let { put("MaxHeight", it.toString()) }
     }
 
     private val PlaybackEvent.path: String
@@ -301,7 +309,7 @@ abstract class EmbyCompatibleConnector(
     }.joinToString(", ", prefix = "MediaBrowser ")
 }
 
-private const val TRANSCODE_AUDIO_BITRATE = 192_000L
+private const val TRANSCODE_AUDIO_BITRATE_PER_CHANNEL = 96_000L
 private const val TRICKPLAY_WIDTH = 320
 private const val COLLECTIONS_LIMIT = 10
 private const val COLLAGE_SIZE = 4

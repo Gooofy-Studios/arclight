@@ -46,8 +46,8 @@ build_slice() {
     --disable-network --disable-iconv --disable-bzlib --disable-lzma \
     --disable-videotoolbox --disable-audiotoolbox \
     --enable-protocol=file \
-    --enable-demuxer=matroska,mov \
-    --enable-parser=hevc,ac3,aac,opus,dca,mlp,flac,mpegaudio,vorbis \
+    --enable-demuxer=matroska,mov,mpegts,avi \
+    --enable-parser=h264,hevc,ac3,aac,opus,dca,mlp,flac,mpegaudio,vorbis \
     --enable-decoder=ac3,eac3,aac,opus,dca,truehd,mlp,flac,mp3float,vorbis \
     --enable-decoder=pcm_s16le,pcm_s16be,pcm_s24le,pcm_s32le,pcm_f32le \
     --enable-decoder=pgssub,dvdsub

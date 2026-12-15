@@ -9,19 +9,25 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.Parameters
+import io.ktor.http.Url
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.test.runTest
 import studio.gooofy.arclight.core.model.ClientInfo
+import studio.gooofy.arclight.core.model.Conversion
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.ItemQuery
 import studio.gooofy.arclight.core.model.MediaDetails
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
+import studio.gooofy.arclight.core.model.MediaVersion
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceKind
 import studio.gooofy.arclight.core.model.SourceSession
+import studio.gooofy.arclight.core.model.TranscodeRequest
 import studio.gooofy.arclight.core.model.UserData
+import studio.gooofy.arclight.core.model.VersionId
 import studio.gooofy.arclight.core.network.networkJson
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -47,6 +53,39 @@ class EmbyConnectorTest {
         val next = connector().nextEpisode(session, finale)
 
         assertEquals("s2e1", next?.id?.value)
+    }
+
+    @Test
+    fun remuxCopiesTheVideoIntoFragmentedMp4Segments() = runTest {
+        val conversion = Conversion(maxBitrate = null, maxHeight = null, copiedVideoCodec = "hevc", audioChannels = 6)
+
+        val parameters = transcodeParameters(conversion)
+
+        assertEquals("hevc", parameters["VideoCodec"])
+        assertEquals("true", parameters["AllowVideoStreamCopy"])
+        assertEquals("aac", parameters["AudioCodec"])
+        assertEquals("false", parameters["AllowAudioStreamCopy"])
+        assertEquals("6", parameters["TranscodingMaxAudioChannels"])
+        assertEquals("mp4", parameters["SegmentContainer"])
+        assertEquals(null, parameters["VideoBitrate"])
+    }
+
+    @Test
+    fun conversionEncodesH264IntoTransportStreamSegments() = runTest {
+        val parameters = transcodeParameters(Conversion(maxBitrate = 4_000_000, maxHeight = 720))
+
+        assertEquals("h264", parameters["VideoCodec"])
+        assertEquals("false", parameters["AllowVideoStreamCopy"])
+        assertEquals("ts", parameters["SegmentContainer"])
+        assertEquals("3808000", parameters["VideoBitrate"])
+        assertEquals("720", parameters["MaxHeight"])
+    }
+
+    private suspend fun transcodeParameters(conversion: Conversion): Parameters {
+        val item = testEpisode("movie", number = null)
+        val version = MediaVersion(VersionId("v"), name = null, container = "mkv", sizeBytes = null, bitrate = null, streams = emptyList())
+        val endpoint = connector().transcodeEndpoint(session, item, version, TranscodeRequest("play", conversion, audioStreamIndex = 1))
+        return Url(endpoint.url).parameters
     }
 
     private fun testEpisode(id: String, number: Int?) = MediaItem(

@@ -41,6 +41,7 @@ import studio.gooofy.arclight.features.playback.domain.SubtitleStyle
 import studio.gooofy.arclight.features.playback.domain.SyncOffsets
 import studio.gooofy.arclight.features.playback.domain.SyncTarget
 import studio.gooofy.arclight.features.playback.domain.Trickplay
+import studio.gooofy.arclight.features.playback.domain.conversion
 import studio.gooofy.arclight.features.playback.domain.subtitles.SubtitleParser
 import kotlin.uuid.Uuid
 
@@ -306,7 +307,7 @@ class PlayerViewModel(
         val endpoint = if (quality.isOriginal) {
             repository.streamEndpoint(sourceId, plan.item, plan.version)
         } else {
-            val request = TranscodeRequest(playSessionId, quality.maxBitrate!!, quality.maxHeight, audioStreamIndex, burnedSubtitleIndex)
+            val request = TranscodeRequest(playSessionId, conversion(plan, quality, audioStreamIndex, burnedSubtitleIndex), audioStreamIndex, burnedSubtitleIndex)
             repository.transcodeEndpoint(sourceId, plan.item, plan.version, request)
         }
         tracker?.isTranscoded = !quality.isOriginal

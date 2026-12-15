@@ -9,6 +9,7 @@ import studio.gooofy.arclight.core.player.DeviceCapabilities
 import studio.gooofy.arclight.core.player.PlanReason
 import studio.gooofy.arclight.core.player.PlaybackMethod
 import studio.gooofy.arclight.core.player.QualityOption
+import studio.gooofy.arclight.core.player.StreamDelivery
 import studio.gooofy.arclight.core.player.VideoDecoderLimit
 import studio.gooofy.arclight.core.player.VideoPath
 import studio.gooofy.arclight.core.testing.appleCapabilities
@@ -119,18 +120,33 @@ class PlaybackPlannerTest {
     }
 
     @Test
-    fun transcodedPlanOffersOnlyConvertedQualities() {
+    fun unsupportedAudioOffersTheOriginalVideoFirst() {
         val plan = plan(audioCodec = "truehd")
 
-        assertEquals(QualityOption("1080p · 20 Mbps", 20_000_000, 1080), plan.qualities.first())
+        assertEquals(QualityOption.OriginalVideo, plan.qualities.first())
+        assertEquals(QualityOption("1080p · 20 Mbps", 20_000_000, 1080), plan.qualities[1])
         assertTrue(plan.qualities.none { it.isOriginal })
+    }
+
+    @Test
+    fun videoTheDeviceCantCopyOffersOnlyConvertedQualities() {
+        val plan = plan(audioCodec = "truehd", capabilities = appleCapabilities.copy(streamCopyVideoCodecs = setOf("h264")))
+
+        assertEquals(QualityOption("1080p · 20 Mbps", 20_000_000, 1080), plan.qualities.first())
+    }
+
+    @Test
+    fun videoProblemsOfferOnlyConvertedQualities() {
+        val plan = plan(video = uhdTenBit, capabilities = limitedTo(VideoDecoderLimit(1920, 1080, decodesTenBit = true)))
+
+        assertTrue(plan.qualities.none { it.delivery != StreamDelivery.Convert })
     }
 
     @Test
     fun lowBitrateSourceStillGetsTheLowestQuality() {
         val plan = plan(audioCodec = "truehd", bitrate = 1_000_000)
 
-        assertEquals(listOf("480p · 1.5 Mbps"), plan.qualities.map { it.label })
+        assertEquals(listOf("Original video", "480p · 1.5 Mbps"), plan.qualities.map { it.label })
     }
 
     @Test

@@ -76,7 +76,7 @@ class PlaybackDiagnostics(
     }
 
     private fun videoPath(): String {
-        val path = if (stream.isTranscoded) "Converted by server (HLS, ${stream.quality.label})" else directVideoPath()
+        val path = if (stream.isTranscoded) "Server HLS (${stream.quality.label})" else directVideoPath()
         return listOf(path, videoDecoder).filter { it.isNotEmpty() }.joinToString(" · ")
     }
 
@@ -101,7 +101,7 @@ class PlaybackDiagnostics(
     }
 
     private fun network(): String {
-        val fileBitrate = if (stream.isTranscoded) stream.quality.maxBitrate else plan.version.bitrate
+        val fileBitrate = stream.quality.maxBitrate ?: plan.version.bitrate
         val download = "download ${megabits(bandwidthMeter.bitrateEstimate)}"
         return fileBitrate?.let { "$download, file needs ${megabits(it)}" } ?: download
     }

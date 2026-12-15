@@ -40,7 +40,7 @@ class PlaybackPlanner {
             method = if (assessment.isDirectPlayable) PlaybackMethod.DirectPlay else PlaybackMethod.Transcode,
             videoPath = assessment.videoPath,
             startSeconds = item.userData.positionSeconds,
-            qualities = qualities(version, assessment.isDirectPlayable),
+            qualities = qualities(version, assessment, capabilities),
             audioTracks = audioTracks,
             audioStreamIndex = preferredAudioIndex(version, audioTracks, audioLanguage),
             subtitleTracks = subtitleTracks,
@@ -122,10 +122,14 @@ class PlaybackPlanner {
         }
     }
 
-    private fun qualities(version: MediaVersion, isDirectPlayable: Boolean): List<QualityOption> {
+    private fun qualities(version: MediaVersion, assessment: Assessment, capabilities: DeviceCapabilities): List<QualityOption> {
         val sourceBitrate = version.bitrate ?: Long.MAX_VALUE
         val converted = TRANSCODE_QUALITIES.filter { it.maxBitrate!! < sourceBitrate }.ifEmpty { listOf(TRANSCODE_QUALITIES.last()) }
-        return if (isDirectPlayable) listOf(QualityOption.Original) + converted else converted
+        return when {
+            assessment.isDirectPlayable -> listOf(QualityOption.Original) + converted
+            assessment.isRemuxable(version, capabilities) -> listOf(QualityOption.OriginalVideo) + converted
+            else -> converted
+        }
     }
 
     private fun audioTracks(version: MediaVersion, capabilities: DeviceCapabilities): List<AudioTrack> =
@@ -162,6 +166,9 @@ class PlaybackPlanner {
     private inner class Assessment(val videoPath: VideoPath, val reasons: List<PlanReason>, private val isHdr: Boolean) {
         val isDirectPlayable: Boolean get() = reasons.none { it.blocksDirectPlay }
 
+        fun isRemuxable(version: MediaVersion, capabilities: DeviceCapabilities): Boolean =
+            version.video?.codec in capabilities.streamCopyVideoCodecs && reasons.filter { it.blocksDirectPlay }.all { it.isSolvedByRemux }
+
         val rangeRank: Int
             get() = when (videoPath) {
                 VideoPath.DolbyVisionPassthrough, VideoPath.DolbyVisionConverted -> 2
@@ -187,6 +194,9 @@ internal val PlanReason.blocksDirectPlay: Boolean
         is PlanReason.DolbyVisionProfileUnsupported -> profileHasNoFallback
         else -> true
     }
+
+private val PlanReason.isSolvedByRemux: Boolean
+    get() = this is PlanReason.ContainerUnsupported || this is PlanReason.AudioCodecUnsupported
 
 private val PlanReason.DolbyVisionProfileUnsupported.profileHasNoFallback: Boolean
     get() = profile == 5

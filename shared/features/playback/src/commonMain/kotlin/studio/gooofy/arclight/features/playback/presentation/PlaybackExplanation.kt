@@ -1,6 +1,6 @@
 package studio.gooofy.arclight.features.playback.presentation
 
-import studio.gooofy.arclight.core.model.TranscodeRequest
+import studio.gooofy.arclight.core.model.Conversion
 import studio.gooofy.arclight.core.player.PlanReason
 import studio.gooofy.arclight.core.player.PlaybackMethod
 import studio.gooofy.arclight.core.player.PlaybackPlan
@@ -8,6 +8,7 @@ import studio.gooofy.arclight.core.player.PlaybackStream
 import studio.gooofy.arclight.core.player.QualityOption
 import studio.gooofy.arclight.core.player.VideoPath
 import studio.gooofy.arclight.features.playback.domain.blocksDirectPlay
+import studio.gooofy.arclight.features.playback.domain.conversion
 
 data class PlaybackExplanation(val headline: String, val reasons: List<String>) {
     val text: String get() = (listOf(headline) + reasons).joinToString("\n")
@@ -15,24 +16,33 @@ data class PlaybackExplanation(val headline: String, val reasons: List<String>) 
 
 fun playbackExplanation(plan: PlaybackPlan, stream: PlaybackStream? = null): PlaybackExplanation {
     val quality = stream?.quality ?: plan.qualities.first()
-    return if (quality.isOriginal) {
-        PlaybackExplanation(plan.directHeadline, plan.reasons.map { it.label })
-    } else {
-        PlaybackExplanation("Converted by the server", conversionReasons(plan, quality, stream?.burnedSubtitleIndex))
-    }
+    if (quality.isOriginal) return PlaybackExplanation(plan.directHeadline, plan.reasons.map { it.label })
+    val audioStreamIndex = stream?.audioStreamIndex ?: plan.audioStreamIndex
+    val burnedSubtitleIndex = stream?.burnedSubtitleIndex
+    val conversion = conversion(plan, quality, audioStreamIndex, burnedSubtitleIndex)
+    val headline = if (conversion.copiesVideo) "Repackaged by the server" else "Converted by the server"
+    return PlaybackExplanation(headline, conversionReasons(plan, quality, conversion, burnedSubtitleIndex))
 }
 
-private fun conversionReasons(plan: PlaybackPlan, quality: QualityOption, burnedSubtitleIndex: Int?): List<String> {
+private fun conversionReasons(plan: PlaybackPlan, quality: QualityOption, conversion: Conversion, burnedSubtitleIndex: Int?): List<String> {
     val blocking = plan.reasons.filter { it.blocksDirectPlay }.map { it.label }
     val choice = "You chose ${quality.label} instead of the original file.".takeIf { plan.method == PlaybackMethod.DirectPlay }
     val burnedSubtitle = plan.subtitleTrack(burnedSubtitleIndex)?.let { "The ${it.label} subtitles are burned into the video." }
-    return blocking + listOfNotNull(choice, conversionTarget(quality), burnedSubtitle)
+    return blocking + listOfNotNull(choice, conversion.description, burnedSubtitle)
 }
 
-private fun conversionTarget(quality: QualityOption): String {
-    val video = codecLabel(TranscodeRequest.VIDEO_CODEC) + (quality.maxHeight?.let { " at up to ${it}p" } ?: "")
-    return "The server converts the video to $video and the audio to ${channelsLabel(TranscodeRequest.AUDIO_CHANNELS)} ${codecLabel(TranscodeRequest.AUDIO_CODEC)}."
-}
+private val Conversion.description: String
+    get() = when {
+        copiesVideo && copiesAudio -> "The server repackages the file without converting it."
+        copiesVideo -> "The server keeps the original video and converts the audio to $audioLabel."
+        else -> "The server converts the video to $videoLabel and the audio to $audioLabel."
+    }
+
+private val Conversion.videoLabel: String
+    get() = codecLabel(Conversion.VIDEO_CODEC) + (maxHeight?.let { " at up to ${it}p" } ?: "")
+
+private val Conversion.audioLabel: String
+    get() = "${channelsLabel(audioChannels)} ${codecLabel(Conversion.AUDIO_CODEC)}"
 
 private val PlaybackPlan.directHeadline: String
     get() = when (videoPath) {
@@ -55,6 +65,10 @@ private val PlanReason.label: String
 
 private fun codecLabel(codec: String): String = CODEC_LABELS[codec] ?: codec.uppercase()
 
-private fun channelsLabel(channels: Int): String = if (channels == 2) "stereo" else "$channels-channel"
+private fun channelsLabel(channels: Int): String = when (channels) {
+    Conversion.STEREO -> "stereo"
+    Conversion.SURROUND -> "5.1"
+    else -> "$channels-channel"
+}
 
 private val CODEC_LABELS = mapOf("h264" to "H.264", "aac" to "AAC")

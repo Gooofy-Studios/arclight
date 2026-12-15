@@ -113,7 +113,7 @@ class PlayerViewModelTest {
         val stream = viewModel.ready().stream
         assertEquals(converted, stream.quality)
         assertEquals(30.0, stream.startSeconds)
-        assertEquals(converted.maxBitrate, sources.connector.transcodeRequests.single().maxBitrate)
+        assertEquals(converted.maxBitrate, sources.connector.transcodeRequests.single().conversion.maxBitrate)
         assertTrue(sources.connector.stoppedTranscodes.isEmpty())
     }
 

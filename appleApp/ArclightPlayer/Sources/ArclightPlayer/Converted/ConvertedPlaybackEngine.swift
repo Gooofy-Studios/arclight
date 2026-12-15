@@ -39,7 +39,7 @@ public final class ConvertedPlaybackEngine: PlaybackEngine {
         let event = player.currentItem?.accessLog()?.events.last
         let size = player.currentItem?.presentationSize ?? .zero
         return [
-            PlaybackDiagnostics.Row(label: "Path", value: "Converted by server (HLS)"),
+            PlaybackDiagnostics.Row(label: "Path", value: "Server HLS"),
             PlaybackDiagnostics.Row(label: "Video", value: "\(Int(size.width))x\(Int(size.height))"),
             PlaybackDiagnostics.Row(label: "Bitrate", value: event.map { Self.megabits($0.indicatedBitrate) } ?? "unknown"),
             PlaybackDiagnostics.Row(label: "Network", value: event.map { Self.megabits($0.observedBitrate) } ?? "unknown"),

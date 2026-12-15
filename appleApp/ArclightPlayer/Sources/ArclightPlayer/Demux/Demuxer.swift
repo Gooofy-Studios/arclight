@@ -28,6 +28,7 @@ final class Demuxer {
     private let videoIndex: Int32
     private var audioIndex: Int32
     private var subtitleIndex: Int32
+    private var convertsAnnexB = false
     private let packet = av_packet_alloc()
     private let source: HTTPByteSource
     private let customIO: CustomIOContext
@@ -53,6 +54,9 @@ final class Demuxer {
         duration = Double(context.pointee.duration) / Double(AV_TIME_BASE)
         video = VideoStreamInfo(context.pointee.streams[Int(videoIndex)]!)
         audio = audioIndex >= 0 ? AudioStreamInfo(context.pointee.streams[Int(audioIndex)]!) : nil
+        if !hasConfigurationRecord {
+            normalizeAnnexB()
+        }
         if video.codecID == AV_CODEC_ID_HEVC, HEVCConfigurationRecord.isValid(video.extradata) {
             inspectFirstKeyframe()
         }
@@ -95,9 +99,10 @@ final class Demuxer {
             default: continue
             }
             let timeBase = context.pointee.streams[Int(packet.pointee.stream_index)]!.pointee.time_base
+            let data = Data(bytes: packet.pointee.data, count: Int(packet.pointee.size))
             return MediaPacket(
                 kind: kind,
-                data: Data(bytes: packet.pointee.data, count: Int(packet.pointee.size)),
+                data: kind == .video && convertsAnnexB ? AnnexB.lengthPrefixed(data) : data,
                 pts: Self.time(packet.pointee.pts, timeBase),
                 dts: Self.time(packet.pointee.dts, timeBase),
                 duration: Self.time(packet.pointee.duration, timeBase),
@@ -136,6 +141,9 @@ final class Demuxer {
         guard openResult >= 0, let context else { throw DemuxerError.open(openResult) }
         let infoResult = avformat_find_stream_info(context, nil)
         guard infoResult >= 0 else { throw DemuxerError.streamInfo(infoResult) }
+        if String(cString: context.pointee.iformat.pointee.name) == "avi" {
+            context.pointee.flags |= AVFMT_FLAG_GENPTS
+        }
         return context
     }
 
@@ -154,6 +162,18 @@ final class Demuxer {
         for index in 0..<Int32(context.pointee.nb_streams) where !indices.contains(index) {
             context.pointee.streams[Int(index)]!.pointee.discard = AVDISCARD_ALL
         }
+    }
+
+    private var hasConfigurationRecord: Bool {
+        video.codecID == AV_CODEC_ID_HEVC ? HEVCConfigurationRecord.isValid(video.extradata) : video.extradata.first == 1
+    }
+
+    private func normalizeAnnexB() {
+        guard let keyframe = firstVideoKeyframe(), AnnexB.startsWithStartCode(keyframe),
+              let record = AnnexB.configurationRecord(codecID: video.codecID, from: [video.extradata, keyframe])
+        else { return }
+        video.extradata = record
+        convertsAnnexB = true
     }
 
     private func inspectFirstKeyframe() {

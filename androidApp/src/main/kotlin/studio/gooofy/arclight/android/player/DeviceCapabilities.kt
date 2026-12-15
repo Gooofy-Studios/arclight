@@ -52,6 +52,8 @@ private val tenBitProfiles = mapOf(
 
 private val standardSizes = listOf(7680 to 4320, 3840 to 2160, 2560 to 1440, 1920 to 1080, 1280 to 720)
 
+private val streamCopyVideoCodecs = setOf("h264", "hevc")
+
 private val pcmCodecs = setOf("pcm_s16le", "pcm_s16be", "pcm_s24le", "pcm_s32le", "pcm_f32le")
 
 private val dolbyVisionProfiles = mapOf(
@@ -71,6 +73,7 @@ private fun detectDeviceCapabilities(context: Context): DeviceCapabilities {
         audioCodecs = audioMimes.filterValues { it in decoderMimes || FfmpegLibrary.supportsFormat(it) }.keys + pcmCodecs,
         dolbyVisionProfiles = if (displaySupportsDolbyVision(context)) dolbyVisionDecoderProfiles(decoders) else emptySet(),
         convertsProfileSeven = false,
+        streamCopyVideoCodecs = videoLimits.keys intersect streamCopyVideoCodecs,
     )
 }
 

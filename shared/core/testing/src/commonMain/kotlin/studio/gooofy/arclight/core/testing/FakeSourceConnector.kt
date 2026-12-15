@@ -110,7 +110,7 @@ class FakeSourceConnector : SourceConnector {
     override suspend fun transcodeEndpoint(session: SourceSession, item: MediaItem, version: MediaVersion, request: TranscodeRequest) =
         answer(session) {
             transcodeRequests += request
-            StreamEndpoint("transcode/${request.maxBitrate}/${request.audioStreamIndex}", AUTH_HEADERS)
+            StreamEndpoint("transcode/${request.conversion.maxBitrate}/${request.audioStreamIndex}", AUTH_HEADERS)
         }
 
     override suspend fun stopTranscode(session: SourceSession, playSessionId: String) = answer(session) {

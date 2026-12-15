@@ -5,6 +5,7 @@ import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.PlaybackEvent
 import studio.gooofy.arclight.core.model.PlaybackReport
 import studio.gooofy.arclight.core.model.StreamType
+import studio.gooofy.arclight.core.model.Conversion
 import studio.gooofy.arclight.core.model.TranscodeRequest
 import studio.gooofy.arclight.core.testing.TestSources
 import studio.gooofy.arclight.core.testing.testItem
@@ -39,7 +40,7 @@ class DefaultPlaybackRepositoryTest {
     @Test
     fun forwardsTranscodeLifecycleToTheServer() = runTest {
         val item = testItem()
-        val request = TranscodeRequest("play", maxBitrate = 4_000_000, maxHeight = 720, audioStreamIndex = 1)
+        val request = TranscodeRequest("play", Conversion(maxBitrate = 4_000_000, maxHeight = 720), audioStreamIndex = 1)
 
         val endpoint = repository.transcodeEndpoint(session.sourceId, item, item.versions.first(), request)
         repository.stopTranscode(session.sourceId, "play")
