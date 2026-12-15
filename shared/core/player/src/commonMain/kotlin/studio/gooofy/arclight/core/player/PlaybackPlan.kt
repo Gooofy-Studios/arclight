@@ -17,6 +17,7 @@ sealed interface PlanReason {
     data class AudioCodecUnsupported(val codec: String) : PlanReason
     data class DolbyVisionProfileUnsupported(val profile: Int) : PlanReason
     data class DolbyVisionConverted(val fromProfile: Int) : PlanReason
+    data class Hdr10Preferred(val fromProfile: Int) : PlanReason
 }
 
 data class AudioTrack(
@@ -82,6 +83,8 @@ data class PlaybackPlan(
     val reasons: List<PlanReason>,
 ) {
     val selectedVersion: VersionOption get() = versions.first { it.id == version.id }
+
+    val prefersBaseLayer: Boolean get() = reasons.any { it is PlanReason.Hdr10Preferred }
 
     fun subtitleTrack(streamIndex: Int?): SubtitleTrack? = subtitleTracks.firstOrNull { it.streamIndex == streamIndex }
 }

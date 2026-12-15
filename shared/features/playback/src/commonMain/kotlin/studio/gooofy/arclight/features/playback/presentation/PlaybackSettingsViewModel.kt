@@ -40,6 +40,7 @@ sealed interface PlaybackSettingsAction {
     data class SelectCreditsSkip(val mode: SkipMode) : PlaybackSettingsAction
     data class SetPlaysNextEpisode(val enabled: Boolean) : PlaybackSettingsAction
     data class SelectSubtitleStyle(val style: SubtitleStyle) : PlaybackSettingsAction
+    data class SetPrefersHdr10(val enabled: Boolean) : PlaybackSettingsAction
 }
 
 class PlaybackSettingsViewModel(private val preferences: PlaybackPreferences) : ViewModel() {
@@ -51,6 +52,7 @@ class PlaybackSettingsViewModel(private val preferences: PlaybackPreferences) : 
     val episodes: StateFlow<EpisodeSettings> = combine(preferences.introSkip, preferences.creditsSkip, preferences.playsNextEpisode, ::EpisodeSettings)
         .stateIn(viewModelScope, SharingStarted.Eagerly, preferences.episodeSettings())
     val subtitleStyle: StateFlow<SubtitleStyle> = preferences.subtitleStyle
+    val prefersHdr10: StateFlow<Boolean> = preferences.prefersHdr10
     val subtitleSizes: List<SubtitleSize> = SubtitleSize.entries
     val subtitleColors: List<SubtitleColor> = SubtitleColor.entries
     val subtitleBackgrounds: List<SubtitleBackground> = SubtitleBackground.entries
@@ -64,6 +66,7 @@ class PlaybackSettingsViewModel(private val preferences: PlaybackPreferences) : 
             is PlaybackSettingsAction.SelectCreditsSkip -> preferences.setCreditsSkip(action.mode)
             is PlaybackSettingsAction.SetPlaysNextEpisode -> preferences.setPlaysNextEpisode(action.enabled)
             is PlaybackSettingsAction.SelectSubtitleStyle -> preferences.setSubtitleStyle(action.style)
+            is PlaybackSettingsAction.SetPrefersHdr10 -> preferences.setPrefersHdr10(action.enabled)
         }
     }
 }

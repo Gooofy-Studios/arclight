@@ -41,6 +41,32 @@ class PlaybackPlannerTest {
     }
 
     @Test
+    fun profileSevenPlaysTheHdr10BaseLayerWhenPreferred() {
+        val plan = plan(dv = DvProfile(7, 6, 6), prefersHdr10 = true)
+
+        assertEquals(VideoPath.BaseLayer, plan.videoPath)
+        assertEquals(PlaybackMethod.DirectPlay, plan.method)
+        assertEquals(listOf<PlanReason>(PlanReason.Hdr10Preferred(7)), plan.reasons)
+    }
+
+    @Test
+    fun preferringHdr10KeepsProfileEightInDolbyVision() {
+        val plan = plan(dv = DvProfile(8, 6, 1), prefersHdr10 = true)
+
+        assertEquals(VideoPath.DolbyVisionPassthrough, plan.videoPath)
+    }
+
+    @Test
+    fun onlyProfileSevenConversionsOfferTheChoice() {
+        val convert = testVersion(streams = listOf(testStream(0, StreamType.Video, "hevc", DvProfile(7, 6, 6))))
+        val passthrough = testVersion(streams = listOf(testStream(0, StreamType.Video, "hevc", DvProfile(8, 6, 1))))
+
+        assertTrue(planner.convertsDolbyVision(convert, appleCapabilities))
+        assertEquals(false, planner.convertsDolbyVision(passthrough, appleCapabilities))
+        assertEquals(false, planner.convertsDolbyVision(convert, appleCapabilities.copy(convertsProfileSeven = false)))
+    }
+
+    @Test
     fun profileEightFallsBackToBaseLayerWithoutDolbyVision() {
         val plan = plan(dv = DvProfile(8, 6, 1), capabilities = appleCapabilities.copy(dolbyVisionProfiles = emptySet()))
 
@@ -222,10 +248,12 @@ class PlaybackPlannerTest {
         bitrate: Long? = null,
         capabilities: DeviceCapabilities = appleCapabilities,
         video: MediaStream = testStream(0, StreamType.Video, "hevc", dv),
+        prefersHdr10: Boolean = false,
     ) = planner.plan(
         testItem(),
         testVersion(bitrate = bitrate, streams = listOf(video, testStream(1, StreamType.Audio, audioCodec))),
         emptyMap(),
         capabilities,
+        prefersHdr10 = prefersHdr10,
     )
 }

@@ -138,6 +138,7 @@ private struct Pills: View {
 
 private struct PlayActions: View {
     let store: DetailStore
+    @State private var showsMediaInfo = false
     @Environment(\.theme) private var theme
 
     private var state: DetailState { store.state }
@@ -167,6 +168,17 @@ private struct PlayActions: View {
                     ActionLabel(icon: isWatched ? .checkCircle : .check, title: isWatched ? "Watched" : "Mark watched", isOn: isWatched)
                 }
                 .buttonStyle(.plain)
+                if state.item?.isPlayable == true {
+                    Button { showsMediaInfo = true } label: { ActionLabel(icon: .info, title: "Media info") }
+                        .buttonStyle(.plain)
+                }
+            }
+        }
+        .sheet(isPresented: $showsMediaInfo) {
+            if let item = state.item {
+                MediaInfoSheet(sourceId: item.sourceIdValue, itemId: item.idValue, versionId: state.tracks?.selection.versionIdValue) {
+                    showsMediaInfo = false
+                }
             }
         }
     }

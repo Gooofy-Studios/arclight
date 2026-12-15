@@ -10,6 +10,7 @@ import platform.UIKit.UIDevice
 import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.SourceId
+import studio.gooofy.arclight.core.model.VersionId
 import studio.gooofy.arclight.core.player.DeviceCapabilities
 import studio.gooofy.arclight.core.player.PlaybackStart
 import studio.gooofy.arclight.core.storage.KeychainSecureStore
@@ -19,6 +20,7 @@ import studio.gooofy.arclight.features.library.presentation.BrowseViewModel
 import studio.gooofy.arclight.features.library.presentation.DetailViewModel
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
 import studio.gooofy.arclight.features.library.presentation.SearchViewModel
+import studio.gooofy.arclight.features.playback.presentation.MediaInfoViewModel
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsViewModel
 import studio.gooofy.arclight.features.playback.presentation.PlayerViewModel
 import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
@@ -46,6 +48,9 @@ object ArclightShared {
 
     fun detailViewModel(sourceId: String, itemId: String, capabilities: DeviceCapabilities): DetailViewModel =
         koin.get { parametersOf(SourceId(sourceId), ItemId(itemId), capabilities) }
+
+    fun mediaInfoViewModel(sourceId: String, itemId: String, versionId: String?, capabilities: DeviceCapabilities): MediaInfoViewModel =
+        koin.get { parametersOf(SourceId(sourceId), ItemId(itemId), versionId?.let(::VersionId), capabilities) }
 
     fun playerViewModel(sourceId: String, itemId: String, start: PlaybackStart, capabilities: DeviceCapabilities): PlayerViewModel =
         koin.get { parametersOf(SourceId(sourceId), ItemId(itemId), start, capabilities) }

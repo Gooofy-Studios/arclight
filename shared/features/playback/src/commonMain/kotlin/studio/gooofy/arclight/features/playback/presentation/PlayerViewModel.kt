@@ -32,6 +32,7 @@ import studio.gooofy.arclight.core.player.QualityOption
 import studio.gooofy.arclight.core.player.SubtitleDelivery
 import studio.gooofy.arclight.core.player.TrackSelection
 import studio.gooofy.arclight.features.playback.domain.PlaybackPlanner
+import studio.gooofy.arclight.features.playback.domain.prefersHdr10
 import studio.gooofy.arclight.features.playback.domain.PlaybackPreferences
 import studio.gooofy.arclight.features.playback.domain.PlaybackReporter
 import studio.gooofy.arclight.features.playback.domain.PlaybackRepository
@@ -157,7 +158,14 @@ class PlayerViewModel(
     private suspend fun ready(item: MediaItem, version: MediaVersion, selection: TrackSelection? = null): PlayerState.Ready {
         tracker = ProgressTracker(item.id, version.id, playSessionId)
         val subtitleEndpoints = repository.subtitleEndpoints(sourceId, item, version)
-        val planned = planner.plan(item, version, subtitleEndpoints, capabilities, preferences.audioLanguage.value.effective)
+        val planned = planner.plan(
+            item,
+            version,
+            subtitleEndpoints,
+            capabilities,
+            preferences.audioLanguage.value.effective,
+            prefersHdr10 = preferences.prefersHdr10(sourceId, item.id),
+        )
         val plan = selection?.let { planned.copy(audioStreamIndex = it.audioStreamIndex, subtitleStreamIndex = it.subtitleStreamIndex) } ?: planned
         val stream = stream(plan, plan.qualities.first(), positionSeconds, plan.audioStreamIndex, plan.subtitleStreamIndex)
         val sync = (_state.value as? PlayerState.Ready)?.sync?.forNewFile() ?: SyncOffsets()

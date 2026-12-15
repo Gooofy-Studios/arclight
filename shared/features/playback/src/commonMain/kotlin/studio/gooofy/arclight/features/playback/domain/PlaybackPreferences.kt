@@ -1,6 +1,8 @@
 package studio.gooofy.arclight.features.playback.domain
 
 import kotlinx.coroutines.flow.StateFlow
+import studio.gooofy.arclight.core.model.ItemId
+import studio.gooofy.arclight.core.model.SourceId
 
 data class AudioLanguageSetting(val chosen: AudioLanguage?, val device: AudioLanguage?) {
     val effective: AudioLanguage? get() = chosen ?: device
@@ -19,10 +21,15 @@ interface PlaybackPreferences {
 
     val subtitleStyle: StateFlow<SubtitleStyle>
 
+    val prefersHdr10: StateFlow<Boolean>
+
     fun setAudioLanguage(language: AudioLanguage?)
     fun setWatchedThreshold(threshold: WatchedThreshold)
     fun setIntroSkip(mode: SkipMode)
     fun setCreditsSkip(mode: SkipMode)
     fun setPlaysNextEpisode(enabled: Boolean)
     fun setSubtitleStyle(style: SubtitleStyle)
+    fun setPrefersHdr10(enabled: Boolean)
+    fun dolbyVisionChoice(sourceId: SourceId, itemId: ItemId): DolbyVisionChoice
+    fun setDolbyVisionChoice(sourceId: SourceId, itemId: ItemId, choice: DolbyVisionChoice)
 }

@@ -45,6 +45,7 @@ import coil3.compose.AsyncImage
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.Person
+import studio.gooofy.arclight.core.model.VersionId
 import studio.gooofy.arclight.core.player.PlaybackStart
 import studio.gooofy.arclight.core.player.TrackChoices
 import studio.gooofy.arclight.features.library.presentation.DetailAction
@@ -84,6 +85,7 @@ fun DetailScreen(
     viewModel: DetailViewModel,
     onPlay: (MediaItem, PlaybackStart) -> Unit,
     onOpenItem: (MediaItem) -> Unit,
+    onOpenMediaInfo: (VersionId?) -> Unit,
     onBack: () -> Unit,
     contentPadding: PaddingValues,
 ) {
@@ -95,7 +97,7 @@ fun DetailScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             state.item?.let { item ->
-                DetailBody(item, state, viewModel::onAction, onPlay, onOpenItem)
+                DetailBody(item, state, viewModel::onAction, onPlay, onOpenItem, onOpenMediaInfo)
             } ?: state.error?.let { error ->
                 Text(error.userMessage, style = ArclightTheme.typography.body, color = ArclightTheme.colors.muted, modifier = Modifier.padding(top = 120.dp))
             }
@@ -116,13 +118,14 @@ private fun DetailBody(
     onAction: (DetailAction) -> Unit,
     onPlay: (MediaItem, PlaybackStart) -> Unit,
     onOpenItem: (MediaItem) -> Unit,
+    onOpenMediaInfo: (VersionId?) -> Unit,
 ) {
     Column(
         Modifier.widthIn(max = DetailMaxWidth).fillMaxWidth().padding(horizontal = ArclightSpace.l).padding(top = HeaderClearance, bottom = ArclightSpace.xxl),
         verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl),
     ) {
         DetailHeader(item, state.badges)
-        PlayActions(state, onAction, onPlay)
+        PlayActions(state, onAction, onPlay) { onOpenMediaInfo(state.tracks?.selection?.versionId) }
         item.overview?.takeIf { it.isNotBlank() }?.let {
             Text(it, style = ArclightTheme.typography.body, maxLines = 5, overflow = TextOverflow.Ellipsis)
         }
@@ -191,7 +194,12 @@ private fun Pills(labels: List<String>) {
 }
 
 @Composable
-private fun PlayActions(state: DetailState, onAction: (DetailAction) -> Unit, onPlay: (MediaItem, PlaybackStart) -> Unit) {
+private fun PlayActions(
+    state: DetailState,
+    onAction: (DetailAction) -> Unit,
+    onPlay: (MediaItem, PlaybackStart) -> Unit,
+    onOpenMediaInfo: () -> Unit,
+) {
     val target = state.playTarget
     val isWatched = state.item?.userData?.played == true
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(ArclightSpace.l)) {
@@ -208,6 +216,7 @@ private fun PlayActions(state: DetailState, onAction: (DetailAction) -> Unit, on
                 if (isWatched) "Watched" else "Mark watched",
                 isOn = isWatched,
             ) { onAction(DetailAction.ToggleWatched) }
+            if (state.item?.isPlayable == true) ActionButton(ArclightIcons.Info, "Media info", onClick = onOpenMediaInfo)
         }
     }
 }

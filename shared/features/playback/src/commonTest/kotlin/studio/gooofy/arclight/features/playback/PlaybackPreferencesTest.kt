@@ -1,6 +1,10 @@
 package studio.gooofy.arclight.features.playback
 
 import studio.gooofy.arclight.core.model.ClientInfo
+import studio.gooofy.arclight.core.model.ItemId
+import studio.gooofy.arclight.core.model.SourceId
+import studio.gooofy.arclight.features.playback.domain.DolbyVisionChoice
+import studio.gooofy.arclight.features.playback.domain.prefersHdr10
 import studio.gooofy.arclight.core.testing.InMemoryPreferenceStore
 import studio.gooofy.arclight.features.playback.data.DefaultPlaybackPreferences
 import studio.gooofy.arclight.features.playback.domain.AudioLanguage
@@ -66,6 +70,19 @@ class PlaybackPreferencesTest {
         preferences().setSubtitleStyle(style)
 
         assertEquals(style, preferences().subtitleStyle.value)
+    }
+
+    @Test
+    fun aTitleChoiceOverridesTheHdr10Preference() {
+        val source = SourceId("source")
+        preferences().apply {
+            setPrefersHdr10(true)
+            setDolbyVisionChoice(source, ItemId("keep"), DolbyVisionChoice.DolbyVision)
+        }
+
+        val preferences = preferences()
+        assertEquals(true, preferences.prefersHdr10(source, ItemId("other")))
+        assertEquals(false, preferences.prefersHdr10(source, ItemId("keep")))
     }
 
     private fun preferences() = DefaultPlaybackPreferences(store, ClientInfo("Arclight", "1", "Test", "ar"))

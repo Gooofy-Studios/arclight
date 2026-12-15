@@ -13,6 +13,7 @@ import studio.gooofy.arclight.features.playback.domain.PlaybackPreferences
 import studio.gooofy.arclight.features.playback.domain.PlaybackReporter
 import studio.gooofy.arclight.features.playback.domain.PlaybackRepository
 import studio.gooofy.arclight.features.playback.domain.PlannerTrackChoices
+import studio.gooofy.arclight.features.playback.presentation.MediaInfoViewModel
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsViewModel
 import studio.gooofy.arclight.features.playback.presentation.PlayerViewModel
 
@@ -24,4 +25,5 @@ val playbackFeatureModule = module {
     single { PlaybackReporter(get()) }
     viewModel { params -> PlayerViewModel(params.get(), params.get(), params.get(), params.get(), get(), get(), get(), get(), get()) }
     viewModelOf(::PlaybackSettingsViewModel)
+    viewModel { params -> MediaInfoViewModel(params.get(), params.get(), params.getOrNull(), params.get(), get(), get(), get()) }
 }

@@ -13,6 +13,10 @@ struct PlaybackSettingsCard: View {
                     .buttonStyle(.plain)
                     ListDivider()
                     WatchedThresholdRow()
+                    if DeviceCapabilities.current.convertsProfileSeven {
+                        ListDivider()
+                        PrefersHdr10Row()
+                    }
                 }
             }
         }
@@ -76,6 +80,25 @@ private struct WatchedThresholdRow: View {
     private func select(_ percent: Int32, in store: ViewModelStore<PlaybackSettingsViewModel, WatchedThreshold>) {
         guard let threshold = store.viewModel.watchedThresholds.first(where: { $0.percent == percent }) else { return }
         store.viewModel.onAction(action: PlaybackSettingsActionSelectWatchedThreshold(threshold: threshold))
+    }
+}
+
+private struct PrefersHdr10Row: View {
+    var body: some View {
+        WithViewModel(make: { ViewModelStore(ArclightShared.shared.playbackSettingsViewModel(), state: \.prefersHdr10) }) { store in
+            Toggle(isOn: Binding(
+                get: { store.state.boolValue },
+                set: { store.viewModel.onAction(action: PlaybackSettingsActionSetPrefersHdr10(enabled: $0)) }
+            )) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Prefer HDR10").textStyle(.bodyStrong)
+                    Text("Instead of converting Dolby Vision profile 7").textStyle(.secondary).foregroundStyle(.secondary)
+                }
+            }
+            .toggleStyle(ArclightToggleStyle())
+            .padding(.horizontal, Space.l)
+            .padding(.vertical, 14)
+        }
     }
 }
 

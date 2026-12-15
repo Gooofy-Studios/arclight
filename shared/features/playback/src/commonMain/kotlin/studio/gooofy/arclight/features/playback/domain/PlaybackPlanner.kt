@@ -1,6 +1,5 @@
 package studio.gooofy.arclight.features.playback.domain
 
-import studio.gooofy.arclight.core.model.HdrFormat
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaStream
 import studio.gooofy.arclight.core.model.MediaVersion
@@ -29,8 +28,9 @@ class PlaybackPlanner {
         subtitleEndpoints: Map<Int, StreamEndpoint>,
         capabilities: DeviceCapabilities,
         audioLanguage: AudioLanguage? = null,
+        prefersHdr10: Boolean = false,
     ): PlaybackPlan {
-        val assessment = assess(version, capabilities)
+        val assessment = assess(version, capabilities, prefersHdr10)
         val audioTracks = audioTracks(version, capabilities)
         val subtitleTracks = subtitleTracks(version, subtitleEndpoints)
         return PlaybackPlan(
@@ -67,24 +67,36 @@ class PlaybackPlanner {
         ?.first
         ?: item.versions.firstOrNull()
 
-    private fun assess(version: MediaVersion, capabilities: DeviceCapabilities): Assessment {
+    fun convertsDolbyVision(version: MediaVersion, capabilities: DeviceCapabilities): Boolean =
+        assess(version, capabilities).videoPath == VideoPath.DolbyVisionConverted && version.video?.hasHdrBaseLayer == true
+
+    private fun assess(version: MediaVersion, capabilities: DeviceCapabilities, prefersHdr10: Boolean = false): Assessment {
         val reasons = mutableListOf<PlanReason>()
-        val videoPath = version.video?.let { videoPath(it, capabilities, reasons) } ?: VideoPath.Plain
+        val videoPath = version.video?.let { videoPath(it, capabilities, prefersHdr10, reasons) } ?: VideoPath.Plain
         version.video?.let { checkVideoDecoder(it, capabilities, reasons) }
         checkContainer(version, capabilities, reasons)
         checkAudio(version, capabilities, reasons)
         return Assessment(videoPath, reasons, isHdr = version.video?.hdrFormat != null)
     }
 
-    private fun videoPath(video: MediaStream, capabilities: DeviceCapabilities, reasons: MutableList<PlanReason>): VideoPath {
+    private fun videoPath(
+        video: MediaStream,
+        capabilities: DeviceCapabilities,
+        prefersHdr10: Boolean,
+        reasons: MutableList<PlanReason>,
+    ): VideoPath {
         if (video.codec !in capabilities.videoCodecs) reasons += PlanReason.VideoCodecUnsupported(video.codec)
         val profile = video.dvProfile?.profile ?: return VideoPath.Plain
+        val converts = profile == 7 && capabilities.convertsProfileSeven
         return when {
             profile in capabilities.dolbyVisionProfiles -> VideoPath.DolbyVisionPassthrough
-            profile == 7 && capabilities.convertsProfileSeven -> VideoPath.DolbyVisionConverted.also {
+            converts && prefersHdr10 && video.hasHdrBaseLayer -> VideoPath.BaseLayer.also {
+                reasons += PlanReason.Hdr10Preferred(profile)
+            }
+            converts -> VideoPath.DolbyVisionConverted.also {
                 reasons += PlanReason.DolbyVisionConverted(profile)
             }
-            video.dvProfile?.compatibilityId in HDR_BASE_LAYERS -> VideoPath.BaseLayer.also {
+            video.hasHdrBaseLayer -> VideoPath.BaseLayer.also {
                 reasons += PlanReason.DolbyVisionProfileUnsupported(profile)
             }
             else -> VideoPath.Plain.also { reasons += PlanReason.DolbyVisionProfileUnsupported(profile) }
@@ -141,39 +153,11 @@ class PlaybackPlanner {
             delivery?.let { SubtitleTrack(stream.index, stream.label, stream.isForced, stream.isExternal, it) }
         }
 
+    private val MediaStream.hasHdrBaseLayer: Boolean
+        get() = dvProfile?.compatibilityId in HDR_BASE_LAYERS
+
     private val MediaVersion.playableSubtitles: List<MediaStream>
         get() = (textSubtitles + imageSubtitles).sortedBy { it.index }
-
-    private val MediaStream.label: String
-        get() = title ?: listOfNotNull(language, codecLabel).joinToString(" ")
-
-    private val MediaStream.codecLabel: String
-        get() = IMAGE_SUBTITLE_CODECS[codec.lowercase()] ?: codec.uppercase()
-
-    private val MediaVersion.label: String
-        get() = name?.takeIf { it.isNotBlank() }
-            ?: video?.let { listOfNotNull(it.resolutionLabel, it.rangeLabel).joinToString(" ") }?.ifEmpty { null }
-            ?: container.uppercase()
-
-    private val MediaStream.resolutionLabel: String?
-        get() {
-            val width = width ?: return height?.let { "${it}p" }
-            return when {
-                width >= UHD_MIN_WIDTH -> "4K"
-                width >= FULL_HD_MIN_WIDTH -> "1080p"
-                width >= HD_MIN_WIDTH -> "720p"
-                else -> height?.let { "${it}p" }
-            }
-        }
-
-    private val MediaStream.rangeLabel: String?
-        get() = if (dvProfile != null) "Dolby Vision" else when (hdrFormat) {
-            HdrFormat.HDR10 -> "HDR10"
-            HdrFormat.HDR10Plus -> "HDR10+"
-            HdrFormat.HLG -> "HLG"
-            HdrFormat.DolbyVision -> "Dolby Vision"
-            null -> null
-        }
 
     private inner class Assessment(val videoPath: VideoPath, val reasons: List<PlanReason>, private val isHdr: Boolean) {
         val isDirectPlayable: Boolean get() = reasons.none { it.blocksDirectPlay }
@@ -188,7 +172,7 @@ class PlaybackPlanner {
 
     private val PlanReason.blocksDirectPlay: Boolean
         get() = when (this) {
-            is PlanReason.DolbyVisionConverted -> false
+            is PlanReason.DolbyVisionConverted, is PlanReason.Hdr10Preferred -> false
             is PlanReason.DolbyVisionProfileUnsupported -> profileHasNoFallback
             else -> true
         }
@@ -198,10 +182,6 @@ class PlaybackPlanner {
 
     private companion object {
         val HDR_BASE_LAYERS = setOf(1, 2, 4, 6)
-        val IMAGE_SUBTITLE_CODECS = mapOf("pgssub" to "PGS", "dvdsub" to "VobSub")
-        const val UHD_MIN_WIDTH = 3200
-        const val FULL_HD_MIN_WIDTH = 1800
-        const val HD_MIN_WIDTH = 1200
         val TRANSCODE_QUALITIES = listOf(
             QualityOption("1080p · 20 Mbps", maxBitrate = 20_000_000, maxHeight = 1080),
             QualityOption("1080p · 10 Mbps", maxBitrate = 10_000_000, maxHeight = 1080),

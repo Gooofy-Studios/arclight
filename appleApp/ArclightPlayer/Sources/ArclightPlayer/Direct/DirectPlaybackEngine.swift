@@ -52,11 +52,18 @@ public final class DirectPlaybackEngine: PlaybackEngine {
         AVPictureInPictureController.ContentSource(sampleBufferDisplayLayer: displayLayer, playbackDelegate: pictureInPictureDelegate)
     }
 
-    public func open(_ input: MediaInput, startAt seconds: Double = 0, audioStreamIndex: Int? = nil, subtitleStreamIndex: Int? = nil) {
+    public func open(
+        _ input: MediaInput,
+        startAt seconds: Double = 0,
+        audioStreamIndex: Int? = nil,
+        subtitleStreamIndex: Int? = nil,
+        prefersBaseLayer: Bool = false
+    ) {
         self.input = input
         self.audioStreamIndex = audioStreamIndex
         self.subtitleStreamIndex = subtitleStreamIndex
-        load(input, forcedBaseLayerReason: nil, at: CMTime(seconds: seconds, preferredTimescale: 90_000))
+        let reason = prefersBaseLayer ? "HDR10 preferred" : nil
+        load(input, forcedBaseLayerReason: reason, at: CMTime(seconds: seconds, preferredTimescale: 90_000))
         startTimer()
     }
 

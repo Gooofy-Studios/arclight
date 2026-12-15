@@ -5,6 +5,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import studio.gooofy.arclight.core.model.ClientInfo
+import studio.gooofy.arclight.core.model.ItemId
+import studio.gooofy.arclight.core.model.SourceId
+import studio.gooofy.arclight.features.playback.domain.DolbyVisionChoice
 import studio.gooofy.arclight.core.storage.PreferenceStore
 import studio.gooofy.arclight.features.playback.domain.AudioLanguage
 import studio.gooofy.arclight.features.playback.domain.AudioLanguageSetting
@@ -45,6 +48,9 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, client: Cli
     override val playsNextEpisode: StateFlow<Boolean> = _playsNextEpisode.asStateFlow()
     override val subtitleStyle: StateFlow<SubtitleStyle> = _subtitleStyle.asStateFlow()
 
+    private val _prefersHdr10 = MutableStateFlow(store.getString(PREFERS_HDR10_KEY) == true.toString())
+    override val prefersHdr10: StateFlow<Boolean> = _prefersHdr10.asStateFlow()
+
     override fun setAudioLanguage(language: AudioLanguage?) {
         store.putString(AUDIO_LANGUAGE_KEY, language?.code.orEmpty())
         _audioLanguage.update { it.copy(chosen = language) }
@@ -78,6 +84,20 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, client: Cli
         _subtitleStyle.value = style
     }
 
+    override fun setPrefersHdr10(enabled: Boolean) {
+        store.putString(PREFERS_HDR10_KEY, enabled.toString())
+        _prefersHdr10.value = enabled
+    }
+
+    override fun dolbyVisionChoice(sourceId: SourceId, itemId: ItemId): DolbyVisionChoice =
+        stored(dolbyVisionKey(sourceId, itemId)) ?: DolbyVisionChoice.Default
+
+    override fun setDolbyVisionChoice(sourceId: SourceId, itemId: ItemId, choice: DolbyVisionChoice) {
+        store.putString(dolbyVisionKey(sourceId, itemId), choice.name)
+    }
+
+    private fun dolbyVisionKey(sourceId: SourceId, itemId: ItemId) = "$DOLBY_VISION_KEY_PREFIX${sourceId.value}_${itemId.value}"
+
     private fun skipMode(key: String): SkipMode = stored(key) ?: SkipMode.Ask
 
     private inline fun <reified T : Enum<T>> stored(key: String): T? = enumValues<T>().firstOrNull { it.name == store.getString(key) }
@@ -92,5 +112,7 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, client: Cli
         const val SUBTITLE_COLOR_KEY = "playback_subtitle_color"
         const val SUBTITLE_BACKGROUND_KEY = "playback_subtitle_background"
         const val SUBTITLE_POSITION_KEY = "playback_subtitle_position"
+        const val PREFERS_HDR10_KEY = "playback_prefers_hdr10"
+        const val DOLBY_VISION_KEY_PREFIX = "playback_dolby_vision_"
     }
 }

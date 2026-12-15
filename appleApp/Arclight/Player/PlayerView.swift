@@ -70,7 +70,8 @@ private struct DirectPlayerView: View {
                 input,
                 startAt: context.stream.startSeconds,
                 audioStreamIndex: context.stream.audioStreamIndex?.intValue,
-                subtitleStreamIndex: context.imageSubtitleStreamIndex
+                subtitleStreamIndex: context.imageSubtitleStreamIndex,
+                prefersBaseLayer: context.plan.prefersBaseLayer
             )
         }
         .onChange(of: context.stream.audioStreamIndex?.intValue) { _, index in
