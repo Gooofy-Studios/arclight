@@ -1,33 +1,51 @@
 package studio.gooofy.arclight.ui
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import studio.gooofy.arclight.core.model.ItemSort
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.features.library.presentation.BrowseAction
 import studio.gooofy.arclight.features.library.presentation.BrowseState
 import studio.gooofy.arclight.features.library.presentation.BrowseViewModel
+import studio.gooofy.arclight.features.library.presentation.FilterChip
+import studio.gooofy.arclight.features.library.presentation.directionLabel
+import studio.gooofy.arclight.features.library.presentation.label
 import studio.gooofy.arclight.features.library.presentation.qualityBadge
 import studio.gooofy.arclight.ui.components.ButtonStyle
 import studio.gooofy.arclight.ui.components.ArclightButton
 import studio.gooofy.arclight.ui.components.EpisodeRow
+import studio.gooofy.arclight.ui.components.FilterChipLabel
 import studio.gooofy.arclight.ui.components.LargeTitle
+import studio.gooofy.arclight.ui.components.MenuOption
+import studio.gooofy.arclight.ui.components.OptionMenu
 import studio.gooofy.arclight.ui.components.PosterCard
+import studio.gooofy.arclight.ui.components.SelectableMenuItem
 import studio.gooofy.arclight.ui.components.withHorizontal
+import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
@@ -56,6 +74,9 @@ fun BrowseScreen(
         item(span = { GridItemSpan(maxLineSpan) }) {
             LargeTitle(title, Modifier.padding(bottom = ArclightSpace.xs), detail = state.countLabel(), onBack = onBack, inset = TitleInset)
         }
+        if (state.isFilterable) {
+            item(span = { GridItemSpan(maxLineSpan) }) { LibraryFilterBar(state, viewModel::onAction) }
+        }
         state.error?.let { error ->
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(Modifier.padding(horizontal = TitleInset), verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
@@ -79,6 +100,56 @@ fun BrowseScreen(
                 )
             }
         }
+        if (state.items.isEmpty() && !state.isLoading && !state.filters.isEmpty) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text(
+                    "Nothing here matches these filters.",
+                    style = ArclightTheme.typography.body,
+                    color = ArclightTheme.colors.muted,
+                    modifier = Modifier.padding(horizontal = TitleInset),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryFilterBar(state: BrowseState, onAction: (BrowseAction) -> Unit) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
+        SortMenu(state, onAction)
+        state.filterChips.forEach { chip -> FilterMenu(chip, onAction) }
+        if (!state.filters.isEmpty) {
+            FilterChipLabel("Clear", isSelected = false, icon = ArclightIcons.X) { onAction(BrowseAction.ClearFilters) }
+        }
+    }
+}
+
+@Composable
+private fun SortMenu(state: BrowseState, onAction: (BrowseAction) -> Unit) {
+    var isExpanded by remember { mutableStateOf(false) }
+    val select = { sort: ItemSort ->
+        isExpanded = false
+        onAction(BrowseAction.SelectSort(sort))
+    }
+    Box {
+        FilterChipLabel(state.sort.field.label, isSelected = false, icon = ArclightIcons.Sort, showsChevron = true) { isExpanded = true }
+        DropdownMenu(expanded = isExpanded, onDismissRequest = { isExpanded = false }, containerColor = ArclightTheme.colors.surface) {
+            state.sortFields.forEach { field ->
+                SelectableMenuItem(field.label, isSelected = field == state.sort.field) { select(ItemSort(field)) }
+            }
+            HorizontalDivider(color = ArclightTheme.colors.line)
+            state.sortDirections.forEach { sort ->
+                SelectableMenuItem(sort.directionLabel, isSelected = sort == state.sort) { select(sort) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterMenu(chip: FilterChip, onAction: (BrowseAction) -> Unit) {
+    val options = listOf(MenuOption<Int?>(null, "Any")) + chip.options.mapIndexed { index, label -> MenuOption<Int?>(index, label) }
+    OptionMenu(options, chip.selectedIndex, { onAction(BrowseAction.SelectFilter(chip.kind, it)) }) { open ->
+        FilterChipLabel(chip.label, isSelected = chip.isActive, showsChevron = true, onClick = open)
     }
 }
 

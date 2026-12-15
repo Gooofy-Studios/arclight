@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
@@ -90,18 +91,34 @@ fun <T> FilterChips(options: List<Pair<T, String>>, selected: T, onSelect: (T) -
     val colors = ArclightTheme.colors
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
         options.forEach { (value, label) ->
-            val isSelected = value == selected
-            Text(
-                label,
-                style = ArclightTheme.typography.bodyStrong,
-                color = if (isSelected) colors.onAccent else colors.muted,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(if (isSelected) colors.accent else colors.surface)
-                    .border(1.dp, if (isSelected) colors.accent else colors.line, CircleShape)
-                    .clickable(role = Role.Tab) { onSelect(value) }
-                    .padding(horizontal = ArclightSpace.l, vertical = 10.dp),
-            )
+            FilterChipLabel(label, isSelected = value == selected, role = Role.Tab) { onSelect(value) }
         }
+    }
+}
+
+@Composable
+fun FilterChipLabel(
+    text: String,
+    isSelected: Boolean,
+    icon: ImageVector? = null,
+    showsChevron: Boolean = false,
+    role: Role = Role.Button,
+    onClick: () -> Unit,
+) {
+    val colors = ArclightTheme.colors
+    val tint = if (isSelected) colors.onAccent else colors.muted
+    Row(
+        Modifier
+            .clip(CircleShape)
+            .background(if (isSelected) colors.accent else colors.surface)
+            .border(1.dp, if (isSelected) colors.accent else colors.line, CircleShape)
+            .clickable(role = role, onClick = onClick)
+            .padding(horizontal = ArclightSpace.l, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        icon?.let { Icon(it, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp)) }
+        Text(text, style = ArclightTheme.typography.bodyStrong, color = tint, maxLines = 1)
+        if (showsChevron) Icon(ArclightIcons.Down, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
     }
 }

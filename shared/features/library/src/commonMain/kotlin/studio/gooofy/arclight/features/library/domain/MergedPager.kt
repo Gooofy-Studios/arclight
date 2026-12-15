@@ -4,9 +4,15 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import studio.gooofy.arclight.core.model.ItemPage
+import studio.gooofy.arclight.core.model.ItemSort
 import studio.gooofy.arclight.core.model.MediaItem
+import studio.gooofy.arclight.core.model.SortField
 
-internal class MergedPager(sources: List<BrowseSource>, private val fetch: suspend (BrowseSource, startIndex: Int) -> ItemPage) {
+internal class MergedPager(
+    sources: List<BrowseSource>,
+    private val order: Comparator<MediaItem> = ItemSort().order,
+    private val fetch: suspend (BrowseSource, startIndex: Int) -> ItemPage,
+) {
     private val cursors = sources.map(::Cursor)
 
     val totalCount: Int? get() = cursors.map { it.totalCount ?: return null }.sum()
@@ -20,7 +26,7 @@ internal class MergedPager(sources: List<BrowseSource>, private val fetch: suspe
         while (true) {
             val open = cursors.filterNot { it.isFinished }
             if (open.isEmpty() || open.any { it.buffer.isEmpty() }) break
-            add(open.minBy { it.buffer.first().sortKey }.buffer.removeFirst())
+            add(open.minWith { a, b -> order.compare(a.buffer.first(), b.buffer.first()) }.buffer.removeFirst())
         }
     }
 
@@ -44,4 +50,15 @@ internal class MergedPager(sources: List<BrowseSource>, private val fetch: suspe
     }
 }
 
-private val MediaItem.sortKey: String get() = sortName.lowercase()
+internal val ItemSort.order: Comparator<MediaItem>
+    get() {
+        val byName = compareBy<MediaItem> { it.sortName.lowercase() }
+        val byField: Comparator<MediaItem> = when (field) {
+            SortField.Name -> byName
+            SortField.DateAdded -> compareBy { it.addedAt }
+            SortField.ReleaseDate -> compareBy<MediaItem> { it.year }.thenBy { it.details.premiered?.month }
+            SortField.Rating -> compareBy { it.details.communityRating }
+            SortField.Runtime -> compareBy { it.runtimeSeconds }
+        }
+        return (if (descending) byField.reversed() else byField).then(byName)
+    }

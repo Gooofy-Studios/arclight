@@ -29,6 +29,9 @@ private struct BrowseGrid: View {
             LargeTitle(text: title, detail: countLabel, onBack: { dismiss() })
                 .padding(.horizontal, Space.xl)
                 .padding(.bottom, Space.xs)
+            if store.state.isFilterable {
+                LibraryFilterBar(store: store).padding(.bottom, Space.s)
+            }
             if let error = store.state.error {
                 VStack(alignment: .leading, spacing: Space.s) {
                     Text(error.userMessage).textStyle(.body).foregroundStyle(theme.colors.muted)
@@ -45,6 +48,13 @@ private struct BrowseGrid: View {
                 }
             }
             .padding(.horizontal, Space.l)
+            if store.state.items.isEmpty && !store.state.isLoading && !store.state.filters.isEmpty {
+                Text("Nothing here matches these filters.")
+                    .textStyle(.body)
+                    .foregroundStyle(theme.colors.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Space.xl)
+            }
         }
     }
 
@@ -83,5 +93,80 @@ private struct BrowseGrid: View {
         if item.idValue == items.last?.idValue {
             store.viewModel.onAction(action: BrowseActionLoadMore.shared)
         }
+    }
+}
+
+private struct LibraryFilterBar: View {
+    let store: ViewModelStore<BrowseViewModel, BrowseState>
+
+    private var state: BrowseState { store.state }
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Space.xs) {
+                sortMenu
+                ForEach(state.filterChips, id: \.kind) { chip in
+                    filterMenu(chip)
+                }
+                if !state.filters.isEmpty {
+                    Button { send(BrowseActionClearFilters.shared) } label: {
+                        FilterChipLabel(text: "Clear", isSelected: false, icon: .x)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, Space.l)
+        }
+    }
+
+    private var sortMenu: some View {
+        Menu {
+            Section {
+                ForEach(state.sortFields, id: \.self) { field in
+                    option(field.label, isSelected: field == state.sort.field) { selectSort(ItemSort(field: field, descending: field.startsDescending)) }
+                }
+            }
+            Section {
+                ForEach(state.sortDirections, id: \.self) { sort in
+                    option(sort.directionLabel, isSelected: sort == state.sort) { selectSort(sort) }
+                }
+            }
+        } label: {
+            FilterChipLabel(text: state.sort.field.label, isSelected: false, icon: .sort, showsChevron: true)
+        }
+        .menuActionDismissBehavior(.disabled)
+    }
+
+    private func filterMenu(_ chip: FilterChip) -> some View {
+        Menu {
+            option("Any", isSelected: !chip.isActive) { select(chip, nil) }
+            ForEach(Array(chip.options.enumerated()), id: \.offset) { index, label in
+                option(label, isSelected: chip.selectedIndex?.intValue == index) { select(chip, index) }
+            }
+        } label: {
+            FilterChipLabel(text: chip.label, isSelected: chip.isActive, showsChevron: true)
+        }
+    }
+
+    private func option(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            if isSelected {
+                Label(title, systemImage: "checkmark")
+            } else {
+                Text(title)
+            }
+        }
+    }
+
+    private func selectSort(_ sort: ItemSort) {
+        send(BrowseActionSelectSort(sort: sort))
+    }
+
+    private func select(_ chip: FilterChip, _ index: Int?) {
+        send(BrowseActionSelectFilter(kind: chip.kind, index: index.map { KotlinInt(value: Int32($0)) }))
+    }
+
+    private func send(_ action: BrowseAction) {
+        store.viewModel.onAction(action: action)
     }
 }

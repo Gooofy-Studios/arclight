@@ -15,21 +15,27 @@ import io.ktor.http.URLBuilder
 import io.ktor.http.contentType
 import studio.gooofy.arclight.core.model.AuthRequest
 import studio.gooofy.arclight.core.model.ClientInfo
+import studio.gooofy.arclight.core.model.ItemFilters
 import studio.gooofy.arclight.core.model.ItemId
+import studio.gooofy.arclight.core.model.ItemSort
 import studio.gooofy.arclight.core.model.ItemPage
 import studio.gooofy.arclight.core.model.ItemQuery
 import studio.gooofy.arclight.core.model.Library
 import studio.gooofy.arclight.core.model.MediaItem
+import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.MediaStream
 import studio.gooofy.arclight.core.model.MediaVersion
 import studio.gooofy.arclight.core.model.PlaybackEvent
 import studio.gooofy.arclight.core.model.PlaybackReport
+import studio.gooofy.arclight.core.model.SortField
 import studio.gooofy.arclight.core.model.SourceConnector
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceSession
 import studio.gooofy.arclight.core.model.StreamEndpoint
 import studio.gooofy.arclight.core.model.SubtitleFormat
 import studio.gooofy.arclight.core.model.TranscodeRequest
+import studio.gooofy.arclight.core.model.VideoRange
+import studio.gooofy.arclight.core.model.WatchedFilter
 import studio.gooofy.arclight.core.network.safeCall
 
 abstract class EmbyCompatibleConnector(
@@ -67,16 +73,26 @@ abstract class EmbyCompatibleConnector(
             parameter("ParentId", query.parentId?.value)
             parameter("StartIndex", query.startIndex)
             parameter("Limit", query.limit)
-            parameter("Fields", "Overview,ProductionYear,UserData,PremiereDate,SortName")
+            parameter("Fields", "Overview,ProductionYear,UserData,PremiereDate,SortName,DateCreated")
             if (query.itemTypes.isEmpty()) {
                 parameter("SortBy", "ParentIndexNumber,IndexNumber,SortName")
             } else {
                 parameter("Recursive", true)
-                parameter("IncludeItemTypes", query.itemTypes.joinToString(",") { it.embyType })
-                parameter("SortBy", "SortName")
+                parameter("IncludeItemTypes", query.itemTypes.embyTypes)
+                sort(query.sort ?: ItemSort())
             }
+            filters(query.filters)
         }
         ItemPage(result.items.map { it.toMediaItem(session) }, result.totalRecordCount)
+    }
+
+    override suspend fun genres(session: SourceSession, parentId: ItemId, itemTypes: Set<MediaItemType>): List<String> = safeCall {
+        get<ItemsResultDto>(session, "Genres") {
+            parameter("UserId", session.userId)
+            parameter("ParentId", parentId.value)
+            parameter("IncludeItemTypes", itemTypes.embyTypes)
+            parameter("SortBy", "SortName")
+        }.items.mapNotNull { it.name }
     }
 
     override suspend fun item(session: SourceSession, id: ItemId): MediaItem = safeCall {
@@ -258,3 +274,43 @@ internal fun normalizeBaseUrl(input: String): String {
     val trimmed = input.trim().trimEnd('/')
     return if ("://" in trimmed) trimmed else "http://$trimmed"
 }
+
+private val Set<MediaItemType>.embyTypes: String get() = joinToString(",") { it.embyType }
+
+private fun HttpRequestBuilder.sort(sort: ItemSort) {
+    parameter("SortBy", listOfNotNull(sort.field.embySortBy, "SortName".takeIf { sort.field != SortField.Name }).joinToString(","))
+    parameter("SortOrder", if (sort.descending) "Descending" else "Ascending")
+}
+
+private fun HttpRequestBuilder.filters(filters: ItemFilters) {
+    parameter("Genres", filters.genre)
+    parameter("Years", filters.years?.joinToString(","))
+    parameter("MinWidth", filters.resolution?.minWidth)
+    parameter("MaxWidth", filters.resolution?.maxWidth)
+    parameter("ExtendedVideoTypes", filters.range?.embyVideoType)
+    parameter("AudioCodecs", filters.audio?.codecs?.joinToString(","))
+    parameter("Filters", filters.watched?.embyFilter)
+}
+
+private val SortField.embySortBy: String
+    get() = when (this) {
+        SortField.Name -> "SortName"
+        SortField.DateAdded -> "DateCreated"
+        SortField.ReleaseDate -> "PremiereDate,ProductionYear"
+        SortField.Rating -> "CommunityRating"
+        SortField.Runtime -> "Runtime"
+    }
+
+private val VideoRange.embyVideoType: String
+    get() = when (this) {
+        VideoRange.DolbyVision -> "DolbyVision"
+        VideoRange.HDR10Plus -> "Hdr10Plus"
+        VideoRange.HDR10 -> "Hdr10"
+        VideoRange.HLG -> "HyperLogGamma"
+    }
+
+private val WatchedFilter.embyFilter: String
+    get() = when (this) {
+        WatchedFilter.Unwatched -> "IsUnplayed"
+        WatchedFilter.Watched -> "IsPlayed"
+    }

@@ -1,7 +1,9 @@
 package studio.gooofy.arclight.features.library.data
 
+import studio.gooofy.arclight.core.model.ItemFilters
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.ItemQuery
+import studio.gooofy.arclight.core.model.ItemSort
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.storage.SessionStore
@@ -17,8 +19,17 @@ internal class DefaultLibraryRepository(
     override suspend fun libraries(sourceId: SourceId) =
         sources.withSource(sourceId) { libraries(it) }
 
-    override suspend fun items(sourceId: SourceId, parentId: ItemId, startIndex: Int, itemTypes: Set<MediaItemType>) =
-        sources.withSource(sourceId) { items(it, ItemQuery(parentId, startIndex, PAGE_SIZE, itemTypes)) }
+    override suspend fun items(
+        sourceId: SourceId,
+        parentId: ItemId,
+        startIndex: Int,
+        itemTypes: Set<MediaItemType>,
+        sort: ItemSort?,
+        filters: ItemFilters,
+    ) = sources.withSource(sourceId) { items(it, ItemQuery(parentId, startIndex, PAGE_SIZE, itemTypes, sort, filters)) }
+
+    override suspend fun genres(sourceId: SourceId, parentId: ItemId, itemTypes: Set<MediaItemType>) =
+        sources.withSource(sourceId) { genres(it, parentId, itemTypes) }
 
     override suspend fun item(sourceId: SourceId, itemId: ItemId) =
         sources.withSource(sourceId) { item(it, itemId) }

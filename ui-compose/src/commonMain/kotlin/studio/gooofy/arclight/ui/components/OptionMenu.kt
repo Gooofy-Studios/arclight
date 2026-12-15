@@ -37,26 +37,30 @@ fun <T> OptionMenu(
         anchor { setExpanded(true) }
         DropdownMenu(expanded = isExpanded, onDismissRequest = { setExpanded(false) }, containerColor = ArclightTheme.colors.surface) {
             options.forEach { option ->
-                val isSelected = option.value == selection
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            option.label,
-                            style = if (isSelected) ArclightTheme.typography.bodyStrong else ArclightTheme.typography.body,
-                            color = if (isSelected) ArclightTheme.colors.accent else ArclightTheme.colors.text,
-                        )
-                    },
-                    enabled = option.isEnabled,
-                    trailingIcon = {
-                        if (isSelected) Icon(ArclightIcons.Check, contentDescription = null, tint = ArclightTheme.colors.accent, modifier = Modifier.size(20.dp))
-                    },
-                    onClick = {
-                        setExpanded(false)
-                        onSelect(option.value)
-                    },
-                )
+                SelectableMenuItem(option.label, isSelected = option.value == selection, isEnabled = option.isEnabled) {
+                    setExpanded(false)
+                    onSelect(option.value)
+                }
             }
             footer()
         }
     }
+}
+
+@Composable
+fun SelectableMenuItem(label: String, isSelected: Boolean, isEnabled: Boolean = true, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = {
+            Text(
+                label,
+                style = if (isSelected) ArclightTheme.typography.bodyStrong else ArclightTheme.typography.body,
+                color = if (isSelected) ArclightTheme.colors.accent else ArclightTheme.colors.text,
+            )
+        },
+        enabled = isEnabled,
+        trailingIcon = {
+            if (isSelected) Icon(ArclightIcons.Check, contentDescription = null, tint = ArclightTheme.colors.accent, modifier = Modifier.size(20.dp))
+        },
+        onClick = onClick,
+    )
 }

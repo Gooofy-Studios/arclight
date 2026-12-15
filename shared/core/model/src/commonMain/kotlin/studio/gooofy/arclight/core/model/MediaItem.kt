@@ -102,6 +102,8 @@ data class ItemQuery(
     val startIndex: Int = 0,
     val limit: Int = 100,
     val itemTypes: Set<MediaItemType> = emptySet(),
+    val sort: ItemSort? = null,
+    val filters: ItemFilters = ItemFilters(),
 )
 
 data class ItemPage(

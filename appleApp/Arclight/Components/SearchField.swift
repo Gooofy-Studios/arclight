@@ -46,17 +46,36 @@ struct FilterChips<Value: Hashable>: View {
             ForEach(options, id: \.value) { option in
                 let isSelected = option.value == selection
                 Button { selection = option.value } label: {
-                    Text(option.label)
-                        .textStyle(.bodyStrong)
-                        .foregroundStyle(isSelected ? theme.colors.onAccent : theme.colors.muted)
-                        .padding(.horizontal, Space.l)
-                        .padding(.vertical, 10)
-                        .background(isSelected ? theme.colors.accent : theme.colors.surface, in: Capsule())
-                        .overlay(Capsule().stroke(isSelected ? theme.colors.accent : theme.colors.line))
+                    FilterChipLabel(text: option.label, isSelected: isSelected)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
+    }
+}
+
+struct FilterChipLabel: View {
+    let text: String
+    let isSelected: Bool
+    var icon: ArclightIcon?
+    var showsChevron = false
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if let icon {
+                IconImage(icon, size: 16)
+            }
+            Text(text).textStyle(.bodyStrong).lineLimit(1)
+            if showsChevron {
+                IconImage(.down, size: 14)
+            }
+        }
+        .foregroundStyle(isSelected ? theme.colors.onAccent : theme.colors.muted)
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, 10)
+        .background(isSelected ? theme.colors.accent : theme.colors.surface, in: Capsule())
+        .overlay(Capsule().stroke(isSelected ? theme.colors.accent : theme.colors.line))
     }
 }

@@ -8,6 +8,7 @@ import studio.gooofy.arclight.core.model.ItemPage
 import studio.gooofy.arclight.core.model.ItemQuery
 import studio.gooofy.arclight.core.model.Library
 import studio.gooofy.arclight.core.model.MediaItem
+import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.MediaStream
 import studio.gooofy.arclight.core.model.MediaVersion
 import studio.gooofy.arclight.core.model.PlaybackReport
@@ -39,6 +40,7 @@ class FakeSourceConnector : SourceConnector {
     val recentlyAdded = mutableMapOf<SourceId, List<MediaItem>>()
     val libraryRecentlyAdded = mutableMapOf<ItemId, List<MediaItem>>()
     val searchResults = mutableMapOf<SourceId, List<MediaItem>>()
+    val genres = mutableMapOf<ItemId, List<String>>()
 
     val authRequests = mutableListOf<AuthRequest>()
     val itemQueries = mutableListOf<ItemQuery>()
@@ -62,6 +64,10 @@ class FakeSourceConnector : SourceConnector {
         itemQueries += query
         val items = query.parentId?.let(childrenByParent::get) ?: children
         ItemPage(items.drop(query.startIndex).take(query.limit), items.size)
+    }
+
+    override suspend fun genres(session: SourceSession, parentId: ItemId, itemTypes: Set<MediaItemType>) = answer(session) {
+        genres[parentId].orEmpty()
     }
 
     override suspend fun item(session: SourceSession, id: ItemId) = answer(session) { items[id] ?: item }
