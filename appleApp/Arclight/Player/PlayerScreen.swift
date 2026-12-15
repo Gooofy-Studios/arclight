@@ -62,7 +62,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
                 bottomInset: showsControls ? Self.subtitleInsetWithControls : Self.subtitleInset
             )
             if showsDiagnostics || engine.errorMessage != nil {
-                DiagnosticsPanel(rows: engine.diagnosticRows, error: engine.errorMessage).padding().padding(.top, Self.diagnosticsTopInset)
+                DiagnosticsPanel(rows: diagnosticRows, error: engine.errorMessage).padding().padding(.top, Self.diagnosticsTopInset)
             }
         }
         .background(.black)
@@ -90,6 +90,13 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         }
         .onAppear(perform: startSystemPlayback)
         .onDisappear(perform: stopPlayback)
+    }
+
+    private var diagnosticRows: [PlaybackDiagnostics.Row] {
+        var rows = engine.diagnosticRows
+        let why = PlaybackDiagnostics.Row(label: "Why", value: playbackExplanation(plan: context.plan, stream: context.stream).text)
+        rows.insert(why, at: min(1, rows.count))
+        return rows
     }
 
     private func startSystemPlayback() {

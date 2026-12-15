@@ -14,6 +14,7 @@ import studio.gooofy.arclight.core.player.PlanReason
 import studio.gooofy.arclight.core.player.PlaybackPlan
 import studio.gooofy.arclight.core.player.PlaybackStream
 import studio.gooofy.arclight.core.player.VideoPath
+import studio.gooofy.arclight.features.playback.presentation.playbackExplanation
 
 data class DiagnosticRow(val label: String, val value: String)
 
@@ -49,6 +50,7 @@ class PlaybackDiagnostics(
         val outputsDolbyVision = isDolbyVisionDecoder(videoDecoder)
         return listOf(
             DiagnosticRow("File", plan.version.name ?: plan.item.title),
+            DiagnosticRow("Why", playbackExplanation(plan, stream).text),
             DiagnosticRow("Container", container(player)),
             DiagnosticRow("Video", video?.let(::describeVideo).orEmpty()),
             DiagnosticRow("DV in", dolbyVisionIn(video)),

@@ -170,16 +170,6 @@ class PlaybackPlanner {
             }
     }
 
-    private val PlanReason.blocksDirectPlay: Boolean
-        get() = when (this) {
-            is PlanReason.DolbyVisionConverted, is PlanReason.Hdr10Preferred -> false
-            is PlanReason.DolbyVisionProfileUnsupported -> profileHasNoFallback
-            else -> true
-        }
-
-    private val PlanReason.DolbyVisionProfileUnsupported.profileHasNoFallback: Boolean
-        get() = profile == 5
-
     private companion object {
         val HDR_BASE_LAYERS = setOf(1, 2, 4, 6)
         val TRANSCODE_QUALITIES = listOf(
@@ -190,3 +180,13 @@ class PlaybackPlanner {
         )
     }
 }
+
+internal val PlanReason.blocksDirectPlay: Boolean
+    get() = when (this) {
+        is PlanReason.DolbyVisionConverted, is PlanReason.Hdr10Preferred -> false
+        is PlanReason.DolbyVisionProfileUnsupported -> profileHasNoFallback
+        else -> true
+    }
+
+private val PlanReason.DolbyVisionProfileUnsupported.profileHasNoFallback: Boolean
+    get() = profile == 5

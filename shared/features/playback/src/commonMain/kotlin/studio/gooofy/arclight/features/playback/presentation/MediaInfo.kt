@@ -3,10 +3,7 @@ package studio.gooofy.arclight.features.playback.presentation
 import studio.gooofy.arclight.core.model.MediaStream
 import studio.gooofy.arclight.core.model.MediaVersion
 import studio.gooofy.arclight.core.player.DeviceCapabilities
-import studio.gooofy.arclight.core.player.PlanReason
-import studio.gooofy.arclight.core.player.PlaybackMethod
 import studio.gooofy.arclight.core.player.PlaybackPlan
-import studio.gooofy.arclight.core.player.VideoPath
 import studio.gooofy.arclight.features.playback.domain.DolbyVisionChoice
 import studio.gooofy.arclight.features.playback.domain.label
 import studio.gooofy.arclight.features.playback.domain.rangeLabel
@@ -33,10 +30,11 @@ val DolbyVisionChoice.label: String
 
 internal fun mediaInfo(plan: PlaybackPlan, capabilities: DeviceCapabilities, dolbyVisionChoice: DolbyVisionChoice?): MediaInfo {
     val version = plan.version
+    val explanation = playbackExplanation(plan)
     return MediaInfo(
         versionLabel = version.label,
-        headline = plan.headline,
-        reasons = plan.reasons.map { it.label },
+        headline = explanation.headline,
+        reasons = explanation.reasons,
         sections = listOfNotNull(
             fileSection(version),
             version.video?.let(::videoSection),
@@ -46,28 +44,6 @@ internal fun mediaInfo(plan: PlaybackPlan, capabilities: DeviceCapabilities, dol
         dolbyVisionChoice = dolbyVisionChoice,
     )
 }
-
-private val PlaybackPlan.headline: String
-    get() = when {
-        method == PlaybackMethod.Transcode -> "Converted by the server"
-        else -> when (videoPath) {
-            VideoPath.DolbyVisionPassthrough -> "Plays directly in Dolby Vision"
-            VideoPath.DolbyVisionConverted -> "Plays directly in Dolby Vision, converted on this device"
-            VideoPath.BaseLayer -> "Plays directly in HDR10"
-            VideoPath.Plain -> "Plays directly"
-        }
-    }
-
-private val PlanReason.label: String
-    get() = when (this) {
-        is PlanReason.ContainerUnsupported -> "This device can't open ${container.uppercase()} files."
-        is PlanReason.VideoCodecUnsupported -> "This device can't decode ${codec.uppercase()} video."
-        is PlanReason.VideoExceedsDecoder -> "The video is too large for this device's ${codec.uppercase()} decoder."
-        is PlanReason.AudioCodecUnsupported -> "This device can't play ${codec.uppercase()} audio."
-        is PlanReason.DolbyVisionProfileUnsupported -> "This device doesn't support Dolby Vision profile $profile."
-        is PlanReason.DolbyVisionConverted -> "Dolby Vision profile $fromProfile is converted to profile 8.1 while it plays."
-        is PlanReason.Hdr10Preferred -> "HDR10 is chosen over converting Dolby Vision profile $fromProfile."
-    }
 
 private fun fileSection(version: MediaVersion) = InfoSection(
     "File",
