@@ -2,9 +2,11 @@ package studio.gooofy.arclight.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -49,9 +51,10 @@ fun PosterCard(
     badge: String? = null,
     isWatched: Boolean = false,
     progress: Float? = null,
+    collageUrls: List<String> = emptyList(),
 ) {
     Column(modifier.clickable(onClick = onClick)) {
-        Artwork(imageUrl, title, Modifier.fillMaxWidth().aspectRatio(aspectRatio), ArclightRadius.m) {
+        Artwork(imageUrl, title, Modifier.fillMaxWidth().aspectRatio(aspectRatio), ArclightRadius.m, collageUrls = collageUrls) {
             badge?.let { Badge(it, Modifier.align(Alignment.TopStart).padding(ArclightSpace.xs)) }
             if (isWatched) WatchedTick(Modifier.align(Alignment.TopEnd).padding(7.dp))
             progress?.let { ProgressBar(it, Modifier.align(Alignment.BottomStart)) }
@@ -69,6 +72,7 @@ fun Artwork(
     modifier: Modifier = Modifier,
     radius: Dp = ArclightRadius.m,
     onClick: (() -> Unit)? = null,
+    collageUrls: List<String> = emptyList(),
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val shape = RoundedCornerShape(radius)
@@ -79,10 +83,29 @@ fun Artwork(
             .background(ArclightTheme.colors.raised)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
     ) {
-        AsyncImage(imageUrl, contentDescription, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        if (imageUrl == null && collageUrls.isNotEmpty()) {
+            PosterCollage(collageUrls, contentDescription)
+        } else {
+            AsyncImage(imageUrl, contentDescription, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        }
         overlay()
     }
 }
+
+@Composable
+private fun PosterCollage(urls: List<String>, contentDescription: String?) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        collageRows(urls).forEach { row ->
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                row.forEach { url ->
+                    AsyncImage(url, contentDescription, contentScale = ContentScale.Crop, modifier = Modifier.weight(1f).fillMaxHeight())
+                }
+            }
+        }
+    }
+}
+
+private fun collageRows(urls: List<String>): List<List<String>> = if (urls.size == 4) urls.chunked(2) else listOf(urls)
 
 @Composable
 fun WatchedTick(modifier: Modifier = Modifier) {

@@ -1,0 +1,99 @@
+package studio.gooofy.arclight.sources.embycommon
+
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockRequestHandleScope
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.respondError
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.HttpRequestData
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.test.runTest
+import studio.gooofy.arclight.core.model.ClientInfo
+import studio.gooofy.arclight.core.model.ItemId
+import studio.gooofy.arclight.core.model.ItemQuery
+import studio.gooofy.arclight.core.model.MediaDetails
+import studio.gooofy.arclight.core.model.MediaItem
+import studio.gooofy.arclight.core.model.MediaItemType
+import studio.gooofy.arclight.core.model.SourceId
+import studio.gooofy.arclight.core.model.SourceKind
+import studio.gooofy.arclight.core.model.SourceSession
+import studio.gooofy.arclight.core.model.UserData
+import studio.gooofy.arclight.core.network.networkJson
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class EmbyConnectorTest {
+    @Test
+    fun collectionsWithoutArtGetAPosterCollage() = runTest {
+        val items = connector().items(session, ItemQuery(parentId = ItemId("movies"), itemTypes = setOf(MediaItemType.Collection))).items
+
+        assertEquals(
+            listOf(poster("m1"), poster("m2")),
+            items.single { it.id.value == "bare" }.collageUrls,
+        )
+        assertTrue(items.single { it.id.value == "art" }.collageUrls.isEmpty())
+        assertTrue(items.single { it.id.value == "broken" }.collageUrls.isEmpty())
+    }
+
+    @Test
+    fun upNextSkipsUnnumberedSeasonExtras() = runTest {
+        val finale = testEpisode("finale", number = 22)
+
+        val next = connector().nextEpisode(session, finale)
+
+        assertEquals("s2e1", next?.id?.value)
+    }
+
+    private fun testEpisode(id: String, number: Int?) = MediaItem(
+        id = ItemId(id),
+        sourceId = session.sourceId,
+        type = MediaItemType.Episode,
+        title = id,
+        year = null,
+        overview = null,
+        posterUrl = null,
+        backdropUrl = null,
+        userData = UserData(played = false, positionSeconds = 0.0),
+        versions = emptyList(),
+        episodeNumber = number,
+        details = MediaDetails(seriesId = ItemId("show")),
+    )
+
+    private fun connector() = TestConnector(
+        HttpClient(MockEngine { request -> respondTo(request) }) {
+            expectSuccess = true
+            install(ContentNegotiation) { json(networkJson) }
+        },
+    )
+
+    private fun MockRequestHandleScope.respondTo(request: HttpRequestData) = when (request.url.parameters["ParentId"] ?: request.url.parameters["StartItemId"]) {
+        "finale" -> json(
+            """{"Items":[{"Id":"finale","Type":"Episode","IndexNumber":22},{"Id":"bloopers","Type":"Episode"},{"Id":"s2e1","Type":"Episode","IndexNumber":1}],"TotalRecordCount":3}""",
+        )
+        "movies" -> json(
+            """{"Items":[{"Id":"bare","Type":"BoxSet","Name":"Bare"},{"Id":"art","Type":"BoxSet","Name":"Art","ImageTags":{"Primary":"t"}},{"Id":"broken","Type":"BoxSet","Name":"Broken"}],"TotalRecordCount":3}""",
+        )
+        "bare" -> json(
+            """{"Items":[{"Id":"m1","Type":"Movie","ImageTags":{"Primary":"m1"}},{"Id":"m2","Type":"Movie","ImageTags":{"Primary":"m2"}}],"TotalRecordCount":2}""",
+        )
+        else -> respondError(HttpStatusCode.InternalServerError)
+    }
+
+    private fun MockRequestHandleScope.json(body: String) =
+        respond(body, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+
+    private fun poster(id: String) = "http://emby.local/Items/$id/Images/Primary?tag=$id&maxHeight=900&quality=90"
+
+    private val session = SourceSession(SourceId("s"), SourceKind.Emby, "Emby", "http://emby.local", "user", "token", "device")
+
+    private class TestConnector(http: HttpClient) : EmbyCompatibleConnector(http, ClientInfo("Arclight", "1", "Test", "en")) {
+        override val kind = SourceKind.Emby
+        override val authorizationHeader = "X-Emby-Authorization"
+        override val tokenHeader = "X-Emby-Token"
+    }
+}

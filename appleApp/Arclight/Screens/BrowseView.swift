@@ -79,6 +79,7 @@ private struct BrowseGrid: View {
             PosterCard(
                 title: item.title,
                 imageUrl: item.posterUrl,
+                collageUrls: item.collageUrls,
                 subtitle: item.year.map { "\($0)" },
                 badge: showsMediaBadges ? item.qualityBadge : nil,
                 isWatched: item.userData.played

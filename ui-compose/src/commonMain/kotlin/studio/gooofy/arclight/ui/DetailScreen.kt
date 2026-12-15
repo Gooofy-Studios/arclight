@@ -57,6 +57,7 @@ import studio.gooofy.arclight.features.library.presentation.collectionLabel
 import studio.gooofy.arclight.features.library.presentation.detailFacts
 import studio.gooofy.arclight.features.library.presentation.episodeHeading
 import studio.gooofy.arclight.features.library.presentation.extraLabel
+import studio.gooofy.arclight.features.library.presentation.seasonExtrasTitle
 import studio.gooofy.arclight.features.library.presentation.playLabel
 import studio.gooofy.arclight.features.library.presentation.subtitleLabel
 import studio.gooofy.arclight.ui.components.Artwork
@@ -138,6 +139,7 @@ private fun DetailBody(
         }
         state.tracks?.let { TrackRows(it, state, onAction) }
         if (item.type == MediaItemType.Series) SeasonEpisodes(state, onAction, onOpenItem)
+        if (state.seasonExtras.isNotEmpty()) ExtrasRow(state.seasonExtras, state.seasonExtrasTitle) { onPlay(it, state.extraStart) }
         if (item.details.cast.isNotEmpty()) CastRow(item.details.cast)
         if (state.extrasRow.isNotEmpty()) ExtrasRow(state.extrasRow) { onPlay(it, state.extraStart) }
     }
@@ -352,9 +354,9 @@ private fun CastMember(person: Person) {
 }
 
 @Composable
-private fun ExtrasRow(extras: List<MediaItem>, onPlay: (MediaItem) -> Unit) {
+private fun ExtrasRow(extras: List<MediaItem>, title: String = "Extras", onPlay: (MediaItem) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
-        Text("Extras", style = ArclightTheme.typography.section)
+        Text(title, style = ArclightTheme.typography.section)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(ArclightSpace.m)) {
             items(extras, key = { it.id.value }) { extra -> ExtraCard(extra) { onPlay(extra) } }
         }

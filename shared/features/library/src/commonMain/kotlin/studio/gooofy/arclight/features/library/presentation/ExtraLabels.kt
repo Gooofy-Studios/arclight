@@ -9,6 +9,9 @@ val MediaItem.extraLabel: String?
 val DetailState.collectionLabel: String?
     get() = collections.firstOrNull()?.let { "Part of ${it.title}" }
 
+val DetailState.seasonExtrasTitle: String
+    get() = seasons.firstOrNull { it.id == seasonId }?.let { "${it.title} extras" } ?: "Extras"
+
 private val ExtraKind.label: String
     get() = when (this) {
         ExtraKind.Trailer -> "Trailer"

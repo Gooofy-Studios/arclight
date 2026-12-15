@@ -115,6 +115,34 @@ class DetailViewModelTest {
         assertTrue(state.extraStart.isExtra)
     }
 
+    @Test
+    fun unnumberedSeasonItemsBecomeSeasonExtras() = runViewModelTest {
+        val first = episode("e1", seasonId = "s1")
+        val bloopers = episode("bloopers", seasonId = "s1").copy(episodeNumber = null)
+        sources.connector.item = testItem("show", type = MediaItemType.Series)
+        sources.connector.children = listOf(season("s1"))
+        sources.connector.seasonEpisodes[ItemId("s1")] = listOf(first, bloopers)
+
+        val state = detailViewModel("show").state.value
+
+        assertEquals(listOf(first), state.episodes)
+        assertEquals(listOf(bloopers), state.seasonExtras)
+        assertEquals(first, state.playTarget)
+    }
+
+    @Test
+    fun seasonsWithoutEpisodeNumbersKeepEveryItemAsAnEpisode() = runViewModelTest {
+        val items = listOf("a", "b").map { episode(it, seasonId = "s1").copy(episodeNumber = null) }
+        sources.connector.item = testItem("show", type = MediaItemType.Series)
+        sources.connector.children = listOf(season("s1"))
+        sources.connector.seasonEpisodes[ItemId("s1")] = items
+
+        val state = detailViewModel("show").state.value
+
+        assertEquals(items, state.episodes)
+        assertTrue(state.seasonExtras.isEmpty())
+    }
+
     private fun extra(id: String, kind: ExtraKind) =
         testItem(id, type = MediaItemType.Video).let { it.copy(details = it.details.copy(extraKind = kind)) }
 

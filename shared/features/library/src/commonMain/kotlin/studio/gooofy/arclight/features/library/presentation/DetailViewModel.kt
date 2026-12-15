@@ -31,13 +31,17 @@ data class DetailState(
     val tracks: TrackChoices? = null,
     val seasons: List<MediaItem> = emptyList(),
     val seasonId: ItemId? = null,
-    val episodes: List<MediaItem> = emptyList(),
+    val seasonItems: List<MediaItem> = emptyList(),
     val nextEpisode: MediaItem? = null,
     val extras: List<MediaItem> = emptyList(),
     val collections: List<MediaItem> = emptyList(),
 ) {
     val trailer: MediaItem? get() = extras.firstOrNull { it.details.extraKind == ExtraKind.Trailer }
     val extrasRow: List<MediaItem> get() = extras - setOfNotNull(trailer)
+
+    val episodes: List<MediaItem> get() = seasonItems - seasonExtras.toSet()
+    val seasonExtras: List<MediaItem>
+        get() = if (seasonItems.any { it.episodeNumber != null }) seasonItems.filter { it.episodeNumber == null } else emptyList()
 
     val playTarget: MediaItem?
         get() = if (item?.type == MediaItemType.Series) nextEpisode else item
@@ -103,8 +107,9 @@ class DetailViewModel(
         val seasons = repository.items(sourceId, series.id, startIndex = 0).items.filter { it.type == MediaItemType.Season }
         val nextEpisode = repository.nextEpisode(sourceId, series.id)
         val seasonId = _state.value.seasonId ?: nextEpisode?.details?.seasonId ?: seasons.firstOrNull()?.id
-        val episodes = seasonId?.let { episodes(it) }.orEmpty()
-        _state.update { it.copy(seasons = seasons, seasonId = seasonId, episodes = episodes, nextEpisode = nextEpisode ?: episodes.firstOrNull()) }
+        val seasonItems = seasonId?.let { episodes(it) }.orEmpty()
+        _state.update { it.copy(seasons = seasons, seasonId = seasonId, seasonItems = seasonItems) }
+        _state.update { it.copy(nextEpisode = nextEpisode ?: it.episodes.firstOrNull()) }
     }
 
     private suspend fun loadExtras(item: MediaItem) = coroutineScope {
@@ -123,11 +128,11 @@ class DetailViewModel(
 
     private fun selectSeason(seasonId: ItemId) {
         if (seasonId == _state.value.seasonId) return
-        _state.update { it.copy(seasonId = seasonId, episodes = emptyList()) }
+        _state.update { it.copy(seasonId = seasonId, seasonItems = emptyList()) }
         load?.cancel()
         load = viewModelScope.launch {
             try {
-                _state.update { it.copy(episodes = episodes(seasonId)) }
+                _state.update { it.copy(seasonItems = episodes(seasonId)) }
             } catch (e: AppException) {
                 _state.update { it.copy(error = e.error) }
             }

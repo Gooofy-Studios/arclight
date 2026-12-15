@@ -108,6 +108,7 @@ fun BrowseScreen(
                     subtitle = item.year?.toString(),
                     badge = item.qualityBadge.takeIf { showsMediaBadges },
                     isWatched = item.userData.played,
+                    collageUrls = item.collageUrls,
                 )
             }
         }

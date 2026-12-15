@@ -13,6 +13,9 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.URLBuilder
 import io.ktor.http.contentType
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import studio.gooofy.arclight.core.model.AuthRequest
 import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.model.ItemFilters
@@ -81,8 +84,25 @@ abstract class EmbyCompatibleConnector(
             query.sort?.let { sort(it) } ?: parameter("SortBy", "ParentIndexNumber,IndexNumber,SortName")
             filters(query.filters)
         }
-        ItemPage(result.items.map { it.toMediaItem(session) }, result.totalRecordCount)
+        ItemPage(withCollages(session, result.items.map { it.toMediaItem(session) }), result.totalRecordCount)
     }
+
+    private suspend fun withCollages(session: SourceSession, items: List<MediaItem>): List<MediaItem> = coroutineScope {
+        items.map { item ->
+            async { if (item.needsCollage) item.copy(collageUrls = collageUrls(session, item.id)) else item }
+        }.awaitAll()
+    }
+
+    private suspend fun collageUrls(session: SourceSession, collectionId: ItemId): List<String> = runCatching {
+        list(session, "Users/${session.userId}/Items", COLLAGE_SIZE) {
+            parameter("ParentId", collectionId.value)
+            parameter("ImageTypes", "Primary")
+            sort(ItemSort(SortField.ReleaseDate, descending = false))
+        }.mapNotNull { it.posterUrl }
+    }.getOrDefault(emptyList())
+
+    private val MediaItem.needsCollage: Boolean
+        get() = type == MediaItemType.Collection && posterUrl == null
 
     override suspend fun genres(session: SourceSession, parentId: ItemId, itemTypes: Set<MediaItemType>): List<String> = safeCall {
         get<ItemsResultDto>(session, "Genres") {
@@ -139,9 +159,11 @@ abstract class EmbyCompatibleConnector(
         get<ItemsResultDto>(session, "Shows/${seriesId.value}/Episodes") {
             parameter("UserId", session.userId)
             parameter("StartItemId", episode.id.value)
-            parameter("Limit", 2)
+            parameter("Limit", NEXT_EPISODE_WINDOW)
             parameter("Fields", LIST_FIELDS)
-        }.items.map { it.toMediaItem(session) }.dropWhile { it.id == episode.id }.firstOrNull()
+        }.items.map { it.toMediaItem(session) }
+            .dropWhile { it.id == episode.id }
+            .firstOrNull { episode.episodeNumber == null || it.episodeNumber != null }
     }
 
     override suspend fun recentlyAdded(session: SourceSession, limit: Int, parentId: ItemId?): List<MediaItem> = safeCall {
@@ -282,6 +304,8 @@ abstract class EmbyCompatibleConnector(
 private const val TRANSCODE_AUDIO_BITRATE = 192_000L
 private const val TRICKPLAY_WIDTH = 320
 private const val COLLECTIONS_LIMIT = 10
+private const val COLLAGE_SIZE = 4
+private const val NEXT_EPISODE_WINDOW = 30
 private const val LIST_FIELDS = "Overview,ProductionYear,UserData,DateCreated,MediaSources"
 
 internal fun normalizeBaseUrl(input: String): String {

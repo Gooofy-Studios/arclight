@@ -44,6 +44,9 @@ private struct DetailContent: View {
                     if item.type == .series {
                         SeasonEpisodes(store: store)
                     }
+                    if !state.seasonExtras.isEmpty {
+                        ExtrasRow(title: state.seasonExtrasTitle, extras: state.seasonExtras, start: state.extraStart)
+                    }
                     if !item.details.cast.isEmpty {
                         CastRow(cast: item.details.cast)
                     }
@@ -350,13 +353,14 @@ private struct CastRow: View {
 }
 
 private struct ExtrasRow: View {
+    var title = "Extras"
     let extras: [MediaItem]
     let start: PlaybackStart
     @Environment(\.theme) private var theme
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            SectionHeader(text: "Extras")
+            SectionHeader(text: title)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: Space.m) {
                     ForEach(extras, id: \.idValue) { extra in
