@@ -21,6 +21,7 @@ public final class DirectPlaybackEngine: PlaybackEngine {
     private var input: MediaInput?
     private var audioStreamIndex: Int?
     private var subtitleStreamIndex: Int?
+    private var audioOffset = CMTime.zero
     private var media: PreparedMedia?
     private var feedLoop: FeedLoop?
     private var loadGeneration = 0
@@ -44,6 +45,8 @@ public final class DirectPlaybackEngine: PlaybackEngine {
     public var diagnosticRows: [PlaybackDiagnostics.Row] {
         diagnostics.rows
     }
+
+    public var supportsAudioOffset: Bool { true }
 
     public var pictureInPictureSource: AVPictureInPictureController.ContentSource {
         AVPictureInPictureController.ContentSource(sampleBufferDisplayLayer: displayLayer, playbackDelegate: pictureInPictureDelegate)
@@ -87,6 +90,16 @@ public final class DirectPlaybackEngine: PlaybackEngine {
         let time = synchronizer.currentTime()
         synchronizer.setRate(0, time: time)
         feedLoop.switchSubtitle(to: streamIndex, at: time) { [weak self] in self?.startClock(at: time) }
+    }
+
+    public func setAudioOffset(_ seconds: Double) {
+        let offset = CMTime(seconds: seconds, preferredTimescale: 90_000)
+        guard offset != audioOffset else { return }
+        audioOffset = offset
+        guard let feedLoop else { return }
+        let time = synchronizer.currentTime()
+        synchronizer.setRate(0, time: time)
+        feedLoop.shiftAudio(by: offset, at: time) { [weak self] in self?.startClock(at: time) }
     }
 
     public func close() {
@@ -136,7 +149,7 @@ public final class DirectPlaybackEngine: PlaybackEngine {
             audioStreamIndex = media.demuxer.audioStreamIndex
 
             imageSubtitles.reset()
-            let loop = FeedLoop(media: media, startTime: time, imageSubtitles: imageSubtitles,
+            let loop = FeedLoop(media: media, startTime: time, audioOffset: audioOffset, imageSubtitles: imageSubtitles,
                                 videoRenderer: displayLayer.sampleBufferRenderer, audioRenderer: audioRenderer)
             feedLoop = loop
             loop.start()

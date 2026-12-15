@@ -33,6 +33,7 @@ import androidx.media3.session.MediaSession
 import kotlinx.coroutines.delay
 import studio.gooofy.arclight.core.model.StreamType
 import studio.gooofy.arclight.core.player.PlaybackPlan
+import studio.gooofy.arclight.features.playback.domain.SyncOffsets
 import studio.gooofy.arclight.core.player.PlaybackStream
 import studio.gooofy.arclight.core.player.VideoPath
 import studio.gooofy.arclight.features.library.presentation.playingLabel
@@ -55,8 +56,9 @@ class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private v
     private val diagnostics = PlaybackDiagnostics(plan, stream, bandwidthMeter)
     private var audioTrackOrdinal: Int? = null
     private var imageSubtitleOrdinal: Int? = null
+    private val syncClock = SyncClock()
 
-    val player: ExoPlayer = createExoPlayer(context, plan, stream, bandwidthMeter)
+    val player: ExoPlayer = createExoPlayer(context, plan, stream, bandwidthMeter, syncClock)
     private val session = MediaSession.Builder(context, player).setId(stream.endpoint.url).build()
 
     var currentTime by mutableDoubleStateOf(stream.startSeconds)
@@ -113,6 +115,8 @@ class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private v
         applySubtitleSelection()
     }
 
+    fun applySync(sync: SyncOffsets) = syncClock.apply(sync)
+
     fun close() {
         session.release()
         player.release()
@@ -162,8 +166,14 @@ class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private v
     private fun groups(type: Int): List<Tracks.Group> = player.currentTracks.groups.filter { it.type == type }
 }
 
-private fun createExoPlayer(context: Context, plan: PlaybackPlan, stream: PlaybackStream, bandwidthMeter: BandwidthMeter): ExoPlayer {
-    val renderers = DefaultRenderersFactory(context)
+private fun createExoPlayer(
+    context: Context,
+    plan: PlaybackPlan,
+    stream: PlaybackStream,
+    bandwidthMeter: BandwidthMeter,
+    syncClock: SyncClock,
+): ExoPlayer {
+    val renderers = SyncedRenderersFactory(context, syncClock)
         .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         .setMediaCodecSelector(DolbyVisionCodecSelector(decodesDolbyVision = plan.videoPath == VideoPath.DolbyVisionPassthrough))
         .setEnableDecoderFallback(true)

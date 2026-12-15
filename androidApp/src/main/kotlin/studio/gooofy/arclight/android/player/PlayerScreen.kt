@@ -101,6 +101,9 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
     LaunchedEffect(engine, ready.stream.audioStreamIndex) {
         ready.stream.audioStreamIndex?.let(engine::selectAudioTrack)
     }
+    LaunchedEffect(engine, ready.sync) {
+        engine.applySync(ready.sync)
+    }
     LaunchedEffect(engine, ready.imageSubtitleStreamIndex) {
         engine.selectImageSubtitle(ready.imageSubtitleStreamIndex)
     }
@@ -118,7 +121,7 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
             },
     ) {
         ContentFrame(engine.player, Modifier.align(Alignment.Center))
-        ImageSubtitleOverlay(engine)
+        ImageSubtitleOverlay(engine, ready.subtitleStyle.position)
         AnimatedVisibility(showsChrome, enter = fadeIn(), exit = fadeOut()) {
             PlayerChrome(
                 engine = engine,
@@ -143,7 +146,7 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
             )
         }
         SubtitleOverlay(
-            subtitles = ready.subtitles,
+            ready = ready,
             engine = engine,
             topInset = if (showsChrome) TOP_BAR_HEIGHT else SUBTITLE_INSET,
             bottomInset = if (showsChrome) SUBTITLE_INSET_WITH_CONTROLS else SUBTITLE_INSET,

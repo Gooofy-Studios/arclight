@@ -5,6 +5,7 @@ extension PickerMenu where Value == Int? {
     static func subtitles(
         tracks: [SubtitleTrack],
         selected: Int?,
+        sync: SyncControl,
         onSelect: @escaping (Int?) -> Void,
         onOpenChange: @escaping (Bool) -> Void
     ) -> Self {
@@ -16,6 +17,7 @@ extension PickerMenu where Value == Int? {
             isActive: selected != nil,
             options: [off] + options,
             selection: selected,
+            sync: sync,
             onSelect: onSelect,
             onOpenChange: onOpenChange
         )
@@ -25,6 +27,7 @@ extension PickerMenu where Value == Int? {
         tracks: [AudioTrack],
         selected: Int?,
         convertsAudio: Bool,
+        sync: SyncControl?,
         onSelect: @escaping (Int) -> Void,
         onOpenChange: @escaping (Bool) -> Void
     ) -> Self {
@@ -41,6 +44,7 @@ extension PickerMenu where Value == Int? {
             icon: .audio,
             options: options,
             selection: selected,
+            sync: sync,
             onSelect: { $0.map(onSelect) },
             onOpenChange: onOpenChange
         )

@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import studio.gooofy.arclight.features.playback.domain.SyncTarget
 import studio.gooofy.arclight.features.playback.domain.Trickplay
 import studio.gooofy.arclight.features.playback.presentation.PlayerAction
 import studio.gooofy.arclight.features.playback.presentation.PlayerState
@@ -217,19 +218,19 @@ private fun TrackChips(
 private fun TrackMenus(ready: PlayerState.Ready, onAction: (PlayerAction) -> Unit, onMenuOpenChange: (Boolean) -> Unit) {
     val plan = ready.plan
     val stream = ready.stream
-    if (plan.audioTracks.size > 1) {
-        AudioMenu(
-            tracks = plan.audioTracks,
-            selected = stream.audioStreamIndex,
-            convertsAudio = stream.isTranscoded,
-            onSelect = { onAction(PlayerAction.SelectAudio(it)) },
-            onOpenChange = onMenuOpenChange,
-        )
-    }
+    AudioMenu(
+        tracks = plan.audioTracks,
+        selected = stream.audioStreamIndex,
+        convertsAudio = stream.isTranscoded,
+        sync = ready.syncControl(SyncTarget.Audio, "Audio sync", onAction),
+        onSelect = { onAction(PlayerAction.SelectAudio(it)) },
+        onOpenChange = onMenuOpenChange,
+    )
     if (plan.subtitleTracks.isNotEmpty()) {
         SubtitleMenu(
             tracks = plan.subtitleTracks,
             selected = ready.subtitles.streamIndex,
+            sync = ready.syncControl(SyncTarget.Subtitles, "Subtitle sync", onAction),
             onSelect = { onAction(PlayerAction.SelectSubtitle(it)) },
             onOpenChange = onMenuOpenChange,
         )

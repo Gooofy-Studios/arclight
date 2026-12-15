@@ -11,6 +11,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     private static var subtitleTopInsetWithControls: CGFloat { 72 }
     private static var seekJumpSeconds: Double { 2 }
     private static var pictureInPictureStartGrace: Duration { .milliseconds(500) }
+    private static var audioOffsetSettle: Duration { .milliseconds(400) }
 
     @ObservedObject var engine: Engine
     let context: PlayerContext
@@ -54,6 +55,8 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
             }
             SubtitleOverlay(
                 subtitles: context.subtitles,
+                style: context.subtitleStyle,
+                sync: context.sync,
                 engine: engine,
                 topInset: showsControls ? Self.subtitleTopInsetWithControls : Self.subtitleInset,
                 bottomInset: showsControls ? Self.subtitleInsetWithControls : Self.subtitleInset
@@ -78,6 +81,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
             playbackStateChanged()
         }
         .onChange(of: engine.duration) { playbackStateChanged() }
+        .task(id: context.sync.audioSeconds) { await applyAudioOffset() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
             Task { await pauseUnlessInPictureInPicture() }
         }
@@ -100,6 +104,12 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         if pictureInPicture?.isActive != true { engine.pause() }
     }
 
+    private func applyAudioOffset() async {
+        try? await Task.sleep(for: Self.audioOffsetSettle)
+        guard !Task.isCancelled else { return }
+        engine.setAudioOffset(context.sync.audioSeconds)
+    }
+
     private func playbackStateChanged() {
         nowPlaying?.update()
         pictureInPicture?.playbackChanged()
@@ -118,16 +128,18 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
             PickerMenu.subtitles(
                 tracks: plan.subtitleTracks,
                 selected: context.subtitles.streamIndex?.intValue,
+                sync: context.syncControl(.subtitles, title: "Subtitle sync"),
                 onSelect: context.actions.selectSubtitle,
                 onOpenChange: menuOpenChanged
             )
             .equatable()
         }
-        if plan.audioTracks.count > 1 {
+        if plan.audioTracks.count > 1 || engine.supportsAudioOffset {
             PickerMenu.audio(
                 tracks: plan.audioTracks,
                 selected: stream.audioStreamIndex?.intValue,
                 convertsAudio: stream.isTranscoded,
+                sync: engine.supportsAudioOffset ? context.syncControl(.audio, title: "Audio sync") : nil,
                 onSelect: context.actions.selectAudio,
                 onOpenChange: menuOpenChanged
             )

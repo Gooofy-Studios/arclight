@@ -36,6 +36,9 @@ import studio.gooofy.arclight.features.playback.domain.PlaybackPreferences
 import studio.gooofy.arclight.features.playback.domain.PlaybackReporter
 import studio.gooofy.arclight.features.playback.domain.PlaybackRepository
 import studio.gooofy.arclight.features.playback.domain.ProgressTracker
+import studio.gooofy.arclight.features.playback.domain.SubtitleStyle
+import studio.gooofy.arclight.features.playback.domain.SyncOffsets
+import studio.gooofy.arclight.features.playback.domain.SyncTarget
 import studio.gooofy.arclight.features.playback.domain.Trickplay
 import studio.gooofy.arclight.features.playback.domain.subtitles.SubtitleParser
 import kotlin.uuid.Uuid
@@ -48,11 +51,15 @@ sealed interface PlayerState {
         val subtitles: SubtitleState = SubtitleState(),
         val prompt: PlayerPrompt? = null,
         val trickplay: Trickplay? = null,
+        val subtitleStyle: SubtitleStyle = SubtitleStyle(),
+        val sync: SyncOffsets = SyncOffsets(),
     ) : PlayerState {
         val chapters: List<Chapter> get() = plan.item.details.chapters
 
         val imageSubtitleStreamIndex: Int?
             get() = subtitles.streamIndex.takeIf { !stream.isTranscoded && plan.subtitleTrack(it)?.isImage == true }
+
+        fun subtitleCuesAt(playbackSeconds: Double): List<SubtitleCue> = subtitles.cuesAt(sync.subtitleTime(playbackSeconds))
 
         fun chapterIndexAt(seconds: Double): Int = chapters.indexOfLast { it.startSeconds <= seconds }.coerceAtLeast(0)
     }
@@ -75,6 +82,8 @@ sealed interface PlayerAction {
     data object PlayNext : PlayerAction
     data object DismissUpNext : PlayerAction
     data object Interacted : PlayerAction
+    data class AdjustSync(val target: SyncTarget, val steps: Int) : PlayerAction
+    data class ResetSync(val target: SyncTarget) : PlayerAction
 }
 
 class PlayerViewModel(
@@ -121,6 +130,8 @@ class PlayerViewModel(
             PlayerAction.PlayNext -> prompts.playNow()
             PlayerAction.DismissUpNext -> prompts.dismissUpNext()
             PlayerAction.Interacted -> prompts.interacted()
+            is PlayerAction.AdjustSync -> updateSync { it.adjusted(action.target, action.steps) }
+            is PlayerAction.ResetSync -> updateSync { it.reset(action.target) }
         }
     }
 
@@ -148,7 +159,9 @@ class PlayerViewModel(
         val subtitleEndpoints = repository.subtitleEndpoints(sourceId, item, version)
         val planned = planner.plan(item, version, subtitleEndpoints, capabilities, preferences.audioLanguage.value.effective)
         val plan = selection?.let { planned.copy(audioStreamIndex = it.audioStreamIndex, subtitleStreamIndex = it.subtitleStreamIndex) } ?: planned
-        return PlayerState.Ready(plan, stream(plan, plan.qualities.first(), positionSeconds, plan.audioStreamIndex, plan.subtitleStreamIndex))
+        val stream = stream(plan, plan.qualities.first(), positionSeconds, plan.audioStreamIndex, plan.subtitleStreamIndex)
+        val sync = (_state.value as? PlayerState.Ready)?.sync?.forNewFile() ?: SyncOffsets()
+        return PlayerState.Ready(plan, stream, subtitleStyle = preferences.subtitleStyle.value, sync = sync)
     }
 
     private fun startItem() {
@@ -208,6 +221,10 @@ class PlayerViewModel(
 
     private fun showPrompt(prompt: PlayerPrompt?) {
         _state.update { (it as? PlayerState.Ready)?.copy(prompt = prompt) ?: it }
+    }
+
+    private fun updateSync(change: (SyncOffsets) -> SyncOffsets) {
+        _state.update { (it as? PlayerState.Ready)?.let { ready -> ready.copy(sync = change(ready.sync)) } ?: it }
     }
 
     private fun markWatchedAtThreshold(positionSeconds: Double) {

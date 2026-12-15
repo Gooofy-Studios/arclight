@@ -5,6 +5,11 @@ import studio.gooofy.arclight.core.testing.InMemoryPreferenceStore
 import studio.gooofy.arclight.features.playback.data.DefaultPlaybackPreferences
 import studio.gooofy.arclight.features.playback.domain.AudioLanguage
 import studio.gooofy.arclight.features.playback.domain.SkipMode
+import studio.gooofy.arclight.features.playback.domain.SubtitleBackground
+import studio.gooofy.arclight.features.playback.domain.SubtitleColor
+import studio.gooofy.arclight.features.playback.domain.SubtitlePosition
+import studio.gooofy.arclight.features.playback.domain.SubtitleSize
+import studio.gooofy.arclight.features.playback.domain.SubtitleStyle
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -52,6 +57,15 @@ class PlaybackPreferencesTest {
         assertEquals(SkipMode.Auto, preferences.introSkip.value)
         assertEquals(SkipMode.Off, preferences.creditsSkip.value)
         assertEquals(false, preferences.playsNextEpisode.value)
+    }
+
+    @Test
+    fun keepsTheSubtitleStyle() {
+        val style = SubtitleStyle(SubtitleSize.Large, SubtitleColor.Yellow, SubtitleBackground.Outline, SubtitlePosition.Higher)
+
+        preferences().setSubtitleStyle(style)
+
+        assertEquals(style, preferences().subtitleStyle.value)
     }
 
     private fun preferences() = DefaultPlaybackPreferences(store, ClientInfo("Arclight", "1", "Test", "ar"))

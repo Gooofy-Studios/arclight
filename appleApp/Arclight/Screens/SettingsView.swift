@@ -43,6 +43,7 @@ private struct SettingsList: View {
                     .buttonStyle(.plain)
                 }
                 PlaybackSettingsCard()
+                SubtitleStyleCard()
                 EpisodeSettingsCard()
             }
             .frame(maxWidth: settingsMaxWidth, alignment: .leading)

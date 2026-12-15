@@ -14,8 +14,9 @@ fun <T> PickerMenu(
     onSelect: (T) -> Unit,
     onOpenChange: (Boolean) -> Unit,
     isActive: Boolean = false,
+    sync: SyncControl? = null,
 ) {
-    OptionMenu(options, selection, onSelect, onExpandedChange = onOpenChange) { open ->
+    OptionMenu(options, selection, onSelect, onExpandedChange = onOpenChange, footer = { sync?.let { SyncRow(it) } }) { open ->
         PlayerChip(icon, title, isActive = isActive, onClick = open)
     }
 }

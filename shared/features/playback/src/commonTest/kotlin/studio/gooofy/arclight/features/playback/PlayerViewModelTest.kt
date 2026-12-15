@@ -27,6 +27,10 @@ import studio.gooofy.arclight.features.playback.data.DefaultPlaybackRepository
 import studio.gooofy.arclight.features.playback.domain.AudioLanguage
 import studio.gooofy.arclight.features.playback.domain.PlaybackPlanner
 import studio.gooofy.arclight.features.playback.domain.PlaybackReporter
+import studio.gooofy.arclight.features.playback.domain.SubtitleSize
+import studio.gooofy.arclight.features.playback.domain.SubtitleStyle
+import studio.gooofy.arclight.features.playback.domain.SyncOffsets
+import studio.gooofy.arclight.features.playback.domain.SyncTarget
 import studio.gooofy.arclight.features.playback.presentation.PlayerAction
 import studio.gooofy.arclight.features.playback.presentation.PlayerState
 import studio.gooofy.arclight.features.playback.presentation.PlayerViewModel
@@ -281,6 +285,40 @@ class PlayerViewModelTest {
 
         assertEquals(PlaybackEvent.Stopped, sources.connector.reports.last().second.event)
         assertEquals(2, sources.connector.playedChanges.size)
+    }
+
+    @Test
+    fun shiftsSubtitlesByTheSyncOffset() = runViewModelTest {
+        val viewModel = playerViewModel()
+        testScheduler.runCurrent()
+
+        viewModel.onAction(PlayerAction.AdjustSync(SyncTarget.Subtitles, 5))
+
+        val ready = viewModel.ready()
+        assertEquals(emptyList(), ready.subtitleCuesAt(1.2).map { it.text })
+        assertEquals(listOf("Hello"), ready.subtitleCuesAt(1.6).map { it.text })
+    }
+
+    @Test
+    fun switchingVersionResetsOnlyTheSubtitleOffset() = runViewModelTest {
+        val other = testVersion("director", name = "Director's Cut")
+        sources.connector.item = sources.connector.item.copy(versions = sources.connector.item.versions + other)
+        val viewModel = playerViewModel()
+        viewModel.onAction(PlayerAction.AdjustSync(SyncTarget.Subtitles, 5))
+        viewModel.onAction(PlayerAction.AdjustSync(SyncTarget.Audio, -2))
+
+        viewModel.onAction(PlayerAction.SelectVersion(other.id))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(SyncOffsets(audioSeconds = -0.2), viewModel.ready().sync)
+    }
+
+    @Test
+    fun usesTheSavedSubtitleStyle() = runViewModelTest {
+        val style = SubtitleStyle(size = SubtitleSize.Large)
+        preferences.setSubtitleStyle(style)
+
+        assertEquals(style, playerViewModel().ready().subtitleStyle)
     }
 
     @Test

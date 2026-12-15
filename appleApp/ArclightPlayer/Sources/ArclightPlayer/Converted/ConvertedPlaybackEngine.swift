@@ -23,6 +23,10 @@ public final class ConvertedPlaybackEngine: PlaybackEngine {
         PlaybackAudioSession.activate()
     }
 
+    public var supportsAudioOffset: Bool { false }
+
+    public func setAudioOffset(_ seconds: Double) {}
+
     public var pictureInPictureSource: AVPictureInPictureController.ContentSource {
         AVPictureInPictureController.ContentSource(playerLayer: playerLayer)
     }

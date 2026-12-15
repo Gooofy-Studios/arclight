@@ -108,14 +108,18 @@ struct EpisodeSettingsCard: View {
                     ListDivider()
                     skipRow("Skip credits", mode: store.state.creditsSkip, store: store) { PlaybackSettingsActionSelectCreditsSkip(mode: $0) }
                     ListDivider()
-                    ListRow(title: "Play next episode", subtitle: "Asks if you're still watching after 3", showsChevron: false, leading: { EmptyView() }) {
-                        Toggle("Play next episode", isOn: Binding(
-                            get: { store.state.playsNextEpisode },
-                            set: { store.viewModel.onAction(action: PlaybackSettingsActionSetPlaysNextEpisode(enabled: $0)) }
-                        ))
-                        .labelsHidden()
-                        .toggleStyle(ArclightToggleStyle())
+                    Toggle(isOn: Binding(
+                        get: { store.state.playsNextEpisode },
+                        set: { store.viewModel.onAction(action: PlaybackSettingsActionSetPlaysNextEpisode(enabled: $0)) }
+                    )) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Play next episode").textStyle(.bodyStrong)
+                            Text("Asks if you're still watching after 3").textStyle(.secondary).foregroundStyle(.secondary)
+                        }
                     }
+                    .toggleStyle(ArclightToggleStyle())
+                    .padding(.horizontal, Space.l)
+                    .padding(.vertical, 14)
                 }
             }
         }

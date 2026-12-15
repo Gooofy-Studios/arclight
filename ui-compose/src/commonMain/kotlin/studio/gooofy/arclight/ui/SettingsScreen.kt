@@ -54,6 +54,7 @@ fun SettingsScreen(
     val audioLanguage by playback.audioLanguage.collectAsStateWithLifecycle()
     val watchedThreshold by playback.watchedThreshold.collectAsStateWithLifecycle()
     val episodes by playback.episodes.collectAsStateWithLifecycle()
+    val subtitleStyle by playback.subtitleStyle.collectAsStateWithLifecycle()
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding).widthIn(max = SettingsMaxWidth),
         verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl),
@@ -86,6 +87,7 @@ fun SettingsScreen(
                 }
             }
         }
+        SubtitleStyleSettings(subtitleStyle, playback)
         EpisodeSettings(episodes, playback.skipModes, playback::onAction)
     }
 }

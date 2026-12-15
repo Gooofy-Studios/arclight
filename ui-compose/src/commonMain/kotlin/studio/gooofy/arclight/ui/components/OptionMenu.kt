@@ -25,6 +25,7 @@ fun <T> OptionMenu(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     onExpandedChange: (Boolean) -> Unit = {},
+    footer: @Composable () -> Unit = {},
     anchor: @Composable (open: () -> Unit) -> Unit,
 ) {
     var isExpanded by remember { mutableStateOf(false) }
@@ -55,6 +56,7 @@ fun <T> OptionMenu(
                     },
                 )
             }
+            footer()
         }
     }
 }

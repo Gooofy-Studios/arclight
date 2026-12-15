@@ -19,6 +19,8 @@ struct PlayerView: View {
                     plan: ready.plan,
                     stream: ready.stream,
                     subtitles: ready.subtitles,
+                    subtitleStyle: ready.subtitleStyle,
+                    sync: ready.sync,
                     imageSubtitleStreamIndex: ready.imageSubtitleStreamIndex?.intValue,
                     prompt: ready.prompt,
                     chapters: ready.chapters,
@@ -59,7 +61,9 @@ private struct DirectPlayerView: View {
 
     var body: some View {
         PlayerScreen(engine: engine, context: context) {
-            DirectVideoView(engine: engine).overlay { ImageSubtitleOverlay(engine: engine) }
+            DirectVideoView(engine: engine).overlay {
+                ImageSubtitleOverlay(engine: engine, sync: context.sync, position: context.subtitleStyle.position)
+            }
         }
         .onAppear {
             engine.open(

@@ -1,15 +1,18 @@
 import AVFoundation
 import ArclightPlayer
+import Shared
 import SwiftUI
 
 struct ImageSubtitleOverlay: View {
     private static var refreshInterval: TimeInterval { 0.1 }
 
     @ObservedObject var engine: DirectPlaybackEngine
+    let sync: SyncOffsets
+    let position: SubtitlePosition
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: Self.refreshInterval)) { _ in
-            let subtitle = engine.imageSubtitles.subtitle(at: engine.playbackTime)
+            let subtitle = engine.imageSubtitles.subtitle(at: sync.subtitleTime(playbackSeconds: engine.playbackTime))
             Canvas { context, size in
                 guard let subtitle else { return }
                 draw(subtitle, in: &context, size: size)
@@ -22,9 +25,11 @@ struct ImageSubtitleOverlay: View {
         let frame = AVMakeRect(aspectRatio: subtitle.canvas, insideRect: CGRect(origin: .zero, size: size))
         let scale = frame.width / max(subtitle.canvas.width, 1)
         for bitmap in subtitle.bitmaps {
+            let isLower = bitmap.rect.midY > subtitle.canvas.height / 2
+            let lift = isLower ? frame.height * CGFloat(position.lift) : 0
             let rect = CGRect(
                 x: frame.minX + bitmap.rect.minX * scale,
-                y: frame.minY + bitmap.rect.minY * scale,
+                y: frame.minY + bitmap.rect.minY * scale - lift,
                 width: bitmap.rect.width * scale,
                 height: bitmap.rect.height * scale
             )

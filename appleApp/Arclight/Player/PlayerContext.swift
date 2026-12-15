@@ -4,12 +4,25 @@ struct PlayerContext {
     let plan: PlaybackPlan
     let stream: PlaybackStream
     let subtitles: SubtitleState
+    let subtitleStyle: SubtitleStyle
+    let sync: SyncOffsets
     let imageSubtitleStreamIndex: Int?
     let prompt: PlayerPrompt?
     let chapters: [Chapter]
     let trickplay: Trickplay?
     let commands: SkieSwiftSharedFlow<PlayerCommand>
     let actions: PlayerActions
+}
+
+extension PlayerContext {
+    func syncControl(_ target: SyncTarget, title: String) -> SyncControl {
+        SyncControl(
+            title: title,
+            seconds: sync.get(target: target),
+            onAdjust: { actions.adjustSync(target, $0) },
+            onReset: { actions.resetSync(target) }
+        )
+    }
 }
 
 struct PlayerActions {
@@ -22,6 +35,8 @@ struct PlayerActions {
     let playNext: () -> Void
     let dismissUpNext: () -> Void
     let interacted: () -> Void
+    let adjustSync: (SyncTarget, Int) -> Void
+    let resetSync: (SyncTarget) -> Void
 }
 
 extension PlayerActions {
@@ -37,7 +52,9 @@ extension PlayerActions {
             skip: { viewModel.onAction(action: PlayerActionSkip.shared) },
             playNext: { viewModel.onAction(action: PlayerActionPlayNext.shared) },
             dismissUpNext: { viewModel.onAction(action: PlayerActionDismissUpNext.shared) },
-            interacted: { viewModel.onAction(action: PlayerActionInteracted.shared) }
+            interacted: { viewModel.onAction(action: PlayerActionInteracted.shared) },
+            adjustSync: { viewModel.onAction(action: PlayerActionAdjustSync(target: $0, steps: Int32($1))) },
+            resetSync: { viewModel.onAction(action: PlayerActionResetSync(target: $0)) }
         )
     }
 }

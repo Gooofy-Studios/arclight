@@ -16,10 +16,12 @@ final class FeedLoop {
     private var pendingVideo: [MediaPacket] = []
     private var pendingAudio: [MediaPacket] = []
     private var hideBefore: CMTime
+    private var audioOffset: CMTime
 
-    init(media: PreparedMedia, startTime: CMTime, imageSubtitles: ImageSubtitleTrack,
+    init(media: PreparedMedia, startTime: CMTime, audioOffset: CMTime, imageSubtitles: ImageSubtitleTrack,
          videoRenderer: AVSampleBufferVideoRenderer, audioRenderer: AVSampleBufferAudioRenderer) {
         hideBefore = startTime
+        self.audioOffset = audioOffset
         demuxer = media.demuxer
         videoPlan = media.videoPlan
         audioPlan = media.audioPlan
@@ -56,6 +58,10 @@ final class FeedLoop {
             demuxer.selectSubtitle(streamIndex: streamIndex)
             subtitleDecoder = ImageSubtitleDecoder.make(for: demuxer)
         }
+    }
+
+    func shiftAudio(by offset: CMTime, at time: CMTime, completion: @escaping () -> Void) {
+        reposition(to: time, completion: completion) { [self] in audioOffset = offset }
     }
 
     func disableSubtitles() {
@@ -107,7 +113,7 @@ final class FeedLoop {
             }
             let end = packet.duration.isValid ? packet.pts + packet.duration : packet.pts
             guard end >= hideBefore else { continue }
-            audioBuffers(packet, plan: audioPlan).forEach(audioRenderer.enqueue)
+            audioBuffers(packet.shifted(by: audioOffset), plan: audioPlan).forEach(audioRenderer.enqueue)
         }
     }
 

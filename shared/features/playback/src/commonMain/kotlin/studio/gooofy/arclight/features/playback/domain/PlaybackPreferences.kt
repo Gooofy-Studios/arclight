@@ -17,9 +17,12 @@ interface PlaybackPreferences {
 
     val playsNextEpisode: StateFlow<Boolean>
 
+    val subtitleStyle: StateFlow<SubtitleStyle>
+
     fun setAudioLanguage(language: AudioLanguage?)
     fun setWatchedThreshold(threshold: WatchedThreshold)
     fun setIntroSkip(mode: SkipMode)
     fun setCreditsSkip(mode: SkipMode)
     fun setPlaysNextEpisode(enabled: Boolean)
+    fun setSubtitleStyle(style: SubtitleStyle)
 }

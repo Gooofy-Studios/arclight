@@ -12,6 +12,7 @@ import studio.gooofy.arclight.ui.theme.ArclightIcons
 fun SubtitleMenu(
     tracks: List<SubtitleTrack>,
     selected: Int?,
+    sync: SyncControl,
     onSelect: (Int?) -> Unit,
     onOpenChange: (Boolean) -> Unit,
 ) {
@@ -24,6 +25,7 @@ fun SubtitleMenu(
         onSelect = onSelect,
         onOpenChange = onOpenChange,
         isActive = selected != null,
+        sync = sync,
     )
 }
 
@@ -32,6 +34,7 @@ fun AudioMenu(
     tracks: List<AudioTrack>,
     selected: Int?,
     convertsAudio: Boolean,
+    sync: SyncControl,
     onSelect: (Int) -> Unit,
     onOpenChange: (Boolean) -> Unit,
 ) {
@@ -45,6 +48,7 @@ fun AudioMenu(
         selection = selected,
         onSelect = { it?.let(onSelect) },
         onOpenChange = onOpenChange,
+        sync = sync,
     )
 }
 

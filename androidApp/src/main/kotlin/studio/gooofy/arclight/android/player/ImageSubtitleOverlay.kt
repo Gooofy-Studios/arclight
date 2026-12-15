@@ -12,9 +12,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.media3.common.text.Cue
+import studio.gooofy.arclight.features.playback.domain.SubtitlePosition
 
 @Composable
-fun ImageSubtitleOverlay(engine: PlaybackEngine) {
+fun ImageSubtitleOverlay(engine: PlaybackEngine, position: SubtitlePosition) {
     val aspect = engine.videoAspect?.toFloat() ?: return
     val cues = engine.imageCues
     val images = remember(cues) { cues.mapNotNull { cue -> cue.bitmap?.let { cue to it.asImageBitmap() } } }
@@ -22,7 +23,7 @@ fun ImageSubtitleOverlay(engine: PlaybackEngine) {
     Canvas(Modifier.fillMaxSize()) {
         val video = fittedRect(size, aspect)
         images.forEach { (cue, image) ->
-            val bounds = cue.bounds(video, image)
+            val bounds = cue.bounds(video, image).lifted(video, position)
             drawImage(
                 image,
                 dstOffset = IntOffset(bounds.left.toInt(), bounds.top.toInt()),
@@ -45,6 +46,9 @@ private fun Cue.bounds(video: Rect, image: ImageBitmap): Rect {
     val top = video.top + video.height * line.orWhenUnset(1f) - height * anchorShare(lineAnchor)
     return Rect(left, top, left + width, top + height)
 }
+
+private fun Rect.lifted(video: Rect, position: SubtitlePosition): Rect =
+    if (center.y > video.center.y) translate(0f, -video.height * position.lift) else this
 
 private fun Float.orWhenUnset(fallback: Float): Float = if (this == Cue.DIMEN_UNSET) fallback else this
 

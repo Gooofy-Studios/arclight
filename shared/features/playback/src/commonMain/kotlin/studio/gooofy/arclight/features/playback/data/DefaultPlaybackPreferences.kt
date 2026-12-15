@@ -10,6 +10,11 @@ import studio.gooofy.arclight.features.playback.domain.AudioLanguage
 import studio.gooofy.arclight.features.playback.domain.AudioLanguageSetting
 import studio.gooofy.arclight.features.playback.domain.PlaybackPreferences
 import studio.gooofy.arclight.features.playback.domain.SkipMode
+import studio.gooofy.arclight.features.playback.domain.SubtitleBackground
+import studio.gooofy.arclight.features.playback.domain.SubtitleColor
+import studio.gooofy.arclight.features.playback.domain.SubtitlePosition
+import studio.gooofy.arclight.features.playback.domain.SubtitleSize
+import studio.gooofy.arclight.features.playback.domain.SubtitleStyle
 import studio.gooofy.arclight.features.playback.domain.WatchedThreshold
 
 class DefaultPlaybackPreferences(private val store: PreferenceStore, client: ClientInfo) : PlaybackPreferences {
@@ -24,12 +29,21 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, client: Cli
     private val _introSkip = MutableStateFlow(skipMode(INTRO_SKIP_KEY))
     private val _creditsSkip = MutableStateFlow(skipMode(CREDITS_SKIP_KEY))
     private val _playsNextEpisode = MutableStateFlow(store.getString(PLAYS_NEXT_KEY) != false.toString())
+    private val _subtitleStyle = MutableStateFlow(
+        SubtitleStyle(
+            size = stored(SUBTITLE_SIZE_KEY) ?: SubtitleSize.Medium,
+            color = stored(SUBTITLE_COLOR_KEY) ?: SubtitleColor.White,
+            background = stored(SUBTITLE_BACKGROUND_KEY) ?: SubtitleBackground.Box,
+            position = stored(SUBTITLE_POSITION_KEY) ?: SubtitlePosition.Bottom,
+        ),
+    )
 
     override val audioLanguage: StateFlow<AudioLanguageSetting> = _audioLanguage.asStateFlow()
     override val watchedThreshold: StateFlow<WatchedThreshold> = _watchedThreshold.asStateFlow()
     override val introSkip: StateFlow<SkipMode> = _introSkip.asStateFlow()
     override val creditsSkip: StateFlow<SkipMode> = _creditsSkip.asStateFlow()
     override val playsNextEpisode: StateFlow<Boolean> = _playsNextEpisode.asStateFlow()
+    override val subtitleStyle: StateFlow<SubtitleStyle> = _subtitleStyle.asStateFlow()
 
     override fun setAudioLanguage(language: AudioLanguage?) {
         store.putString(AUDIO_LANGUAGE_KEY, language?.code.orEmpty())
@@ -56,7 +70,17 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, client: Cli
         _playsNextEpisode.value = enabled
     }
 
-    private fun skipMode(key: String): SkipMode = SkipMode.entries.firstOrNull { it.name == store.getString(key) } ?: SkipMode.Ask
+    override fun setSubtitleStyle(style: SubtitleStyle) {
+        store.putString(SUBTITLE_SIZE_KEY, style.size.name)
+        store.putString(SUBTITLE_COLOR_KEY, style.color.name)
+        store.putString(SUBTITLE_BACKGROUND_KEY, style.background.name)
+        store.putString(SUBTITLE_POSITION_KEY, style.position.name)
+        _subtitleStyle.value = style
+    }
+
+    private fun skipMode(key: String): SkipMode = stored(key) ?: SkipMode.Ask
+
+    private inline fun <reified T : Enum<T>> stored(key: String): T? = enumValues<T>().firstOrNull { it.name == store.getString(key) }
 
     private companion object {
         const val AUDIO_LANGUAGE_KEY = "playback_audio_language"
@@ -64,5 +88,9 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, client: Cli
         const val INTRO_SKIP_KEY = "playback_intro_skip"
         const val CREDITS_SKIP_KEY = "playback_credits_skip"
         const val PLAYS_NEXT_KEY = "playback_plays_next_episode"
+        const val SUBTITLE_SIZE_KEY = "playback_subtitle_size"
+        const val SUBTITLE_COLOR_KEY = "playback_subtitle_color"
+        const val SUBTITLE_BACKGROUND_KEY = "playback_subtitle_background"
+        const val SUBTITLE_POSITION_KEY = "playback_subtitle_position"
     }
 }
