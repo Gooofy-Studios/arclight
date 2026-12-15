@@ -4,7 +4,16 @@ import SwiftUI
 struct EpisodeRow: View {
     let item: MediaItem
     var isCurrent = false
+    private let title: String
+    private let detail: String?
     @Environment(\.theme) private var theme
+
+    init(item: MediaItem, isCurrent: Bool = false, title: String? = nil, detail: String? = nil) {
+        self.item = item
+        self.isCurrent = isCurrent
+        self.title = title ?? item.numberedTitle
+        self.detail = detail ?? item.episodeStatus
+    }
 
     var body: some View {
         HStack(spacing: 14) {
@@ -17,9 +26,9 @@ struct EpisodeRow: View {
                     }
                 }
             VStack(alignment: .leading, spacing: 3) {
-                Text(item.numberedTitle).textStyle(.bodyStrong).foregroundStyle(isCurrent ? theme.colors.accent : theme.colors.text).lineLimit(2)
-                if let status = item.episodeStatus {
-                    Text(status).textStyle(.secondary).foregroundStyle(theme.colors.muted)
+                Text(title).textStyle(.bodyStrong).foregroundStyle(isCurrent ? theme.colors.accent : theme.colors.text).lineLimit(2)
+                if let detail {
+                    Text(detail).textStyle(.secondary).foregroundStyle(theme.colors.muted)
                 }
             }
             Spacer(minLength: 0)

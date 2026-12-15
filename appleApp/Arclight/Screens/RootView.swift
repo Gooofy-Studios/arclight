@@ -80,6 +80,8 @@ struct RootView: View {
             BrowseView(target: target, title: title, showsMediaBadges: appearance.state.showsMediaBadges)
         case .detail(let sourceId, let itemId):
             DetailView(sourceId: sourceId, itemId: itemId)
+        case .playlist(let sourceId, let itemId, let title):
+            PlaylistView(sourceId: sourceId, itemId: itemId, title: title)
         case .player(let sourceId, let itemId, let start):
             DarkThemed { PlayerView(sourceId: sourceId, itemId: itemId, start: start) }
         case .appearance:

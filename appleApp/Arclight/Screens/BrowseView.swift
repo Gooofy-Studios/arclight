@@ -96,6 +96,7 @@ private struct BrowseGrid: View {
         case .season: ("season", "seasons")
         case .episode: ("episode", "episodes")
         case .collection: ("collection", "collections")
+        case .playlist: ("playlist", "playlists")
         default: ("item", "items")
         }
         return "\(total) \(total == 1 ? singular : plural)"

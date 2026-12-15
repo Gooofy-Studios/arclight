@@ -101,8 +101,8 @@ class PlayerViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow<PlayerState>(PlayerState.Preparing)
     private val _commands = MutableSharedFlow<PlayerCommand>(extraBufferCapacity = COMMAND_BUFFER)
-    private val prompts = PlayerPrompts(viewModelScope, preferences, pro, ::showPrompt, { _commands.tryEmit(it) }, ::playEpisode)
-    private var nextEpisodeLoad: Job? = null
+    private val prompts = PlayerPrompts(viewModelScope, preferences, pro, ::showPrompt, { _commands.tryEmit(it) }, ::playItem)
+    private var nextItemLoad: Job? = null
     private var trickplayLoad: Job? = null
     private var playSessionId = newPlaySessionId()
     private var tracker: ProgressTracker? = null
@@ -177,8 +177,8 @@ class PlayerViewModel(
         val ready = _state.value as? PlayerState.Ready ?: return
         selectSubtitle(ready.plan.subtitleStreamIndex)
         prompts.startItem()
-        nextEpisodeLoad?.cancel()
-        nextEpisodeLoad = viewModelScope.launch { prompts.nextEpisode = loadNextEpisode(ready.plan.item) }
+        nextItemLoad?.cancel()
+        nextItemLoad = viewModelScope.launch { prompts.nextItem = loadNextItem(ready.plan.item) }
         loadTrickplay(ready.plan)
     }
 
@@ -194,20 +194,25 @@ class PlayerViewModel(
         }
     }
 
-    private suspend fun loadNextEpisode(item: MediaItem): MediaItem? = try {
-        if (item.type == MediaItemType.Episode) repository.nextEpisode(sourceId, item) else null
+    private suspend fun loadNextItem(item: MediaItem): MediaItem? = try {
+        val playlistId = start.playlistId
+        when {
+            playlistId != null -> repository.playlistItems(sourceId, playlistId).playableAfter(item.id)
+            item.type == MediaItemType.Episode -> repository.nextEpisode(sourceId, item)
+            else -> null
+        }
     } catch (e: AppException) {
         null
     }
 
-    private fun playEpisode(episode: MediaItem) {
+    private fun playItem(next: MediaItem) {
         val ready = _state.value as? PlayerState.Ready ?: return
         streamSwitch?.cancel()
         streamSwitch = viewModelScope.launch {
             try {
                 if (ready.stream.isTranscoded) repository.stopTranscode(sourceId, playSessionId)
                 finishItem()
-                val item = repository.item(sourceId, episode.id)
+                val item = repository.item(sourceId, next.id)
                 val version = planner.bestVersion(item, capabilities) ?: return@launch
                 itemId = item.id
                 isMarkedWatched = false
@@ -344,5 +349,8 @@ class PlayerViewModel(
 }
 
 private fun newPlaySessionId(): String = Uuid.random().toString()
+
+private fun List<MediaItem>.playableAfter(id: ItemId): MediaItem? =
+    dropWhile { it.id != id }.drop(1).firstOrNull { it.isPlayable }
 
 private const val COMMAND_BUFFER = 4

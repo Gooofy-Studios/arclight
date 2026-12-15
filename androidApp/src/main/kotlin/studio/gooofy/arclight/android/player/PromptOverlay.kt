@@ -101,15 +101,15 @@ private fun UpNextCard(upNext: PlayerPrompt.UpNext, onWatchCredits: () -> Unit, 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Artwork(
-                upNext.episode.thumbUrl,
+                upNext.item.thumbUrl,
                 contentDescription = null,
                 radius = ArclightRadius.s,
                 modifier = Modifier.width(ThumbnailWidth).aspectRatio(THUMBNAIL_RATIO),
             )
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(upNext.countdownLabel, style = ArclightTheme.typography.caption, color = colors.accent)
-                Text(upNext.episode.numberedTitle, style = ArclightTheme.typography.bodyStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                upNext.episode.upNextLabel?.let {
+                Text(upNext.item.numberedTitle, style = ArclightTheme.typography.bodyStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                upNext.item.upNextLabel?.let {
                     Text(it, style = ArclightTheme.typography.caption, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
                 }
             }

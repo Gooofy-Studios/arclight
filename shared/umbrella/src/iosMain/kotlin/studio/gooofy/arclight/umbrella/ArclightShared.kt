@@ -18,6 +18,7 @@ import studio.gooofy.arclight.core.storage.UserDefaultsStore
 import studio.gooofy.arclight.features.library.domain.BrowseTarget
 import studio.gooofy.arclight.features.library.presentation.BrowseViewModel
 import studio.gooofy.arclight.features.library.presentation.DetailViewModel
+import studio.gooofy.arclight.features.library.presentation.PlaylistViewModel
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
 import studio.gooofy.arclight.features.library.presentation.SearchViewModel
 import studio.gooofy.arclight.features.playback.presentation.MediaInfoViewModel
@@ -48,6 +49,9 @@ object ArclightShared {
 
     fun detailViewModel(sourceId: String, itemId: String, capabilities: DeviceCapabilities): DetailViewModel =
         koin.get { parametersOf(SourceId(sourceId), ItemId(itemId), capabilities) }
+
+    fun playlistViewModel(sourceId: String, itemId: String): PlaylistViewModel =
+        koin.get { parametersOf(SourceId(sourceId), ItemId(itemId)) }
 
     fun mediaInfoViewModel(sourceId: String, itemId: String, versionId: String?, capabilities: DeviceCapabilities): MediaInfoViewModel =
         koin.get { parametersOf(SourceId(sourceId), ItemId(itemId), versionId?.let(::VersionId), capabilities) }

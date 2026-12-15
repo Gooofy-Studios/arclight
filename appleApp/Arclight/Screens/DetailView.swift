@@ -159,13 +159,7 @@ private struct PlayActions: View {
         VStack(spacing: Space.l) {
             if let target = state.playTarget, let label = state.playLabel {
                 NavigationLink(value: Route(playing: target, start: state.start(fromBeginning: false))) {
-                    HStack(spacing: 10) {
-                        IconImage(.play, size: 18)
-                        Text(label.title)
-                        if let detail = label.detail {
-                            Text(detail).fontWeight(.regular).opacity(0.72)
-                        }
-                    }
+                    PlayButtonLabel(label: label)
                 }
                 .buttonStyle(ArclightButtonStyle())
             }

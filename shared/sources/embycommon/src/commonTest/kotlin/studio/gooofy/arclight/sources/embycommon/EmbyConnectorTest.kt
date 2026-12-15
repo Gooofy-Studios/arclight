@@ -18,6 +18,7 @@ import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.model.Conversion
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.ItemQuery
+import studio.gooofy.arclight.core.model.LibraryType
 import studio.gooofy.arclight.core.model.MediaDetails
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
@@ -31,19 +32,42 @@ import studio.gooofy.arclight.core.model.VersionId
 import studio.gooofy.arclight.core.network.networkJson
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class EmbyConnectorTest {
     @Test
-    fun collectionsWithoutArtGetAPosterCollage() = runTest {
+    fun collectionsShowAPosterCollageInsteadOfTheServerArt() = runTest {
         val items = connector().items(session, ItemQuery(parentId = ItemId("movies"), itemTypes = setOf(MediaItemType.Collection))).items
 
-        assertEquals(
-            listOf(poster("m1"), poster("m2")),
-            items.single { it.id.value == "bare" }.collageUrls,
-        )
-        assertTrue(items.single { it.id.value == "art" }.collageUrls.isEmpty())
-        assertTrue(items.single { it.id.value == "broken" }.collageUrls.isEmpty())
+        val art = items.single { it.id.value == "art" }
+        assertEquals(listOf(poster("m1"), poster("m2")), art.collageUrls)
+        assertNull(art.posterUrl)
+        assertEquals(listOf(poster("m1"), poster("m2")), items.single { it.id.value == "bare" }.collageUrls)
+    }
+
+    @Test
+    fun collectionsKeepTheServerArtWhenTheCollageFails() = runTest {
+        val items = connector().items(session, ItemQuery(parentId = ItemId("movies"), itemTypes = setOf(MediaItemType.Collection))).items
+
+        val broken = items.single { it.id.value == "broken" }
+        assertTrue(broken.collageUrls.isEmpty())
+        assertEquals(poster("broken"), broken.posterUrl)
+    }
+
+    @Test
+    fun playlistsKeepTheServerOrder() = runTest {
+        val items = connector().playlistItems(session, ItemId("list"))
+
+        assertEquals(listOf("e4", "avengers"), items.map { it.id.value })
+        assertEquals(listOf(MediaItemType.Episode, MediaItemType.Movie), items.map { it.type })
+    }
+
+    @Test
+    fun thePlaylistsViewBecomesAPlaylistsLibrary() = runTest {
+        val libraries = connector().libraries(session)
+
+        assertEquals(listOf(LibraryType.Movies, LibraryType.Playlists), libraries.map { it.type })
     }
 
     @Test
@@ -110,14 +134,24 @@ class EmbyConnectorTest {
         },
     )
 
-    private fun MockRequestHandleScope.respondTo(request: HttpRequestData) = when (request.url.parameters["ParentId"] ?: request.url.parameters["StartItemId"]) {
+    private fun MockRequestHandleScope.respondTo(request: HttpRequestData) = when {
+        request.url.encodedPath.endsWith("Playlists/list/Items") -> json(
+            """{"Items":[{"Id":"e4","Type":"Episode","IndexNumber":4},{"Id":"avengers","Type":"Movie"}],"TotalRecordCount":2}""",
+        )
+        request.url.encodedPath.endsWith("/Views") -> json(
+            """{"Items":[{"Id":"movies","CollectionType":"movies","Name":"Movies"},{"Id":"lists","CollectionType":"playlists","Name":"Playlists"}],"TotalRecordCount":2}""",
+        )
+        else -> respondToItems(request)
+    }
+
+    private fun MockRequestHandleScope.respondToItems(request: HttpRequestData) = when (request.url.parameters["ParentId"] ?: request.url.parameters["StartItemId"]) {
         "finale" -> json(
             """{"Items":[{"Id":"finale","Type":"Episode","IndexNumber":22},{"Id":"bloopers","Type":"Episode"},{"Id":"s2e1","Type":"Episode","IndexNumber":1}],"TotalRecordCount":3}""",
         )
         "movies" -> json(
-            """{"Items":[{"Id":"bare","Type":"BoxSet","Name":"Bare"},{"Id":"art","Type":"BoxSet","Name":"Art","ImageTags":{"Primary":"t"}},{"Id":"broken","Type":"BoxSet","Name":"Broken"}],"TotalRecordCount":3}""",
+            """{"Items":[{"Id":"bare","Type":"BoxSet","Name":"Bare"},{"Id":"art","Type":"BoxSet","Name":"Art","ImageTags":{"Primary":"t"}},{"Id":"broken","Type":"BoxSet","Name":"Broken","ImageTags":{"Primary":"broken"}}],"TotalRecordCount":3}""",
         )
-        "bare" -> json(
+        "bare", "art" -> json(
             """{"Items":[{"Id":"m1","Type":"Movie","ImageTags":{"Primary":"m1"}},{"Id":"m2","Type":"Movie","ImageTags":{"Primary":"m2"}}],"TotalRecordCount":2}""",
         )
         else -> respondError(HttpStatusCode.InternalServerError)

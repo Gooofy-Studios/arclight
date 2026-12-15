@@ -29,7 +29,14 @@ private val ThumbWidth = 136.dp
 private val ThumbRadius = 15.dp
 
 @Composable
-fun EpisodeRow(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifier, isCurrent: Boolean = false) {
+fun EpisodeRow(
+    item: MediaItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    isCurrent: Boolean = false,
+    title: String = item.numberedTitle,
+    detail: String? = item.episodeStatus,
+) {
     val colors = ArclightTheme.colors
     val shape = RoundedCornerShape(ArclightRadius.l)
     Row(
@@ -49,13 +56,13 @@ fun EpisodeRow(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifi
         }
         Column(Modifier.weight(1f)) {
             Text(
-                item.numberedTitle,
+                title,
                 style = ArclightTheme.typography.bodyStrong,
                 color = if (isCurrent) colors.accent else colors.text,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            item.episodeStatus?.let { Text(it, style = ArclightTheme.typography.secondary, color = colors.muted) }
+            detail?.let { Text(it, style = ArclightTheme.typography.secondary, color = colors.muted) }
         }
     }
 }

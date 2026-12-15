@@ -2,7 +2,7 @@ package studio.gooofy.arclight.core.model
 
 import kotlin.time.Instant
 
-enum class MediaItemType { Movie, Series, Season, Episode, Folder, Video, Collection }
+enum class MediaItemType { Movie, Series, Season, Episode, Folder, Video, Collection, Playlist }
 
 enum class ExtraKind { Trailer, Featurette, BehindTheScenes, DeletedScene, Interview, Scene, Short, Clip, Other }
 

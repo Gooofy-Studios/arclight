@@ -41,6 +41,8 @@ import studio.gooofy.arclight.features.library.domain.BrowseSource
 import studio.gooofy.arclight.features.library.domain.BrowseTarget
 import studio.gooofy.arclight.features.library.presentation.DetailAction
 import studio.gooofy.arclight.features.library.presentation.DetailViewModel
+import studio.gooofy.arclight.features.library.presentation.PlaylistAction
+import studio.gooofy.arclight.features.library.presentation.PlaylistViewModel
 import studio.gooofy.arclight.features.library.presentation.HomeAction
 import studio.gooofy.arclight.features.library.presentation.HomeGreeting
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
@@ -53,6 +55,7 @@ import studio.gooofy.arclight.ui.BrowseScreen
 import studio.gooofy.arclight.ui.DetailScreen
 import studio.gooofy.arclight.ui.HomeScreen
 import studio.gooofy.arclight.ui.MediaInfoScreen
+import studio.gooofy.arclight.ui.PlaylistScreen
 import studio.gooofy.arclight.ui.SearchScreen
 import studio.gooofy.arclight.ui.SettingsScreen
 import studio.gooofy.arclight.ui.components.DenBackground
@@ -91,6 +94,7 @@ private data class BrowseRoute(
         )
 }
 @Serializable private data class DetailRoute(val sourceId: String, val itemId: String)
+@Serializable private data class PlaylistRoute(val sourceId: String, val itemId: String, val title: String)
 @Serializable private data class MediaInfoRoute(val sourceId: String, val itemId: String, val versionId: String?)
 
 @Serializable
@@ -102,12 +106,14 @@ private data class PlayerRoute(
     val subtitleStreamIndex: Int? = null,
     val fromBeginning: Boolean = false,
     val isExtra: Boolean = false,
+    val playlistId: String? = null,
 ) {
     val start: PlaybackStart
         get() = PlaybackStart(
             selection = versionId?.let { TrackSelection(VersionId(it), audioStreamIndex, subtitleStreamIndex) },
             fromBeginning = fromBeginning,
             isExtra = isExtra,
+            playlistId = playlistId?.let(::ItemId),
         )
 }
 
@@ -140,6 +146,7 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                 }
                 composable<BrowseRoute> { entry -> BrowseDestination(entry.toRoute(), navController, appearance, layout) }
                 composable<DetailRoute> { entry -> DetailDestination(entry.toRoute(), navController, layout) }
+                composable<PlaylistRoute> { entry -> PlaylistDestination(entry.toRoute(), navController, layout) }
                 composable<MediaInfoRoute> { entry -> MediaInfoDestination(entry.toRoute(), navController, layout) }
                 composable<PlayerRoute> { entry ->
                     val route = entry.toRoute<PlayerRoute>()
@@ -244,6 +251,24 @@ private fun DetailDestination(route: DetailRoute, navController: NavController, 
 }
 
 @Composable
+private fun PlaylistDestination(route: PlaylistRoute, navController: NavController, layout: ShellLayout) {
+    val viewModel: PlaylistViewModel = koinViewModel(key = route.itemId) { parametersOf(SourceId(route.sourceId), ItemId(route.itemId)) }
+    var hasResumed by rememberSaveable { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        if (hasResumed) viewModel.onAction(PlaylistAction.Refresh)
+        hasResumed = true
+        onPauseOrDispose {}
+    }
+    PlaylistScreen(
+        viewModel,
+        title = route.title,
+        onPlay = { item, start -> navController.play(item, start) },
+        onBack = { navController.popBackStack() },
+        contentPadding = layout.contentPadding(),
+    )
+}
+
+@Composable
 private fun MediaInfoDestination(route: MediaInfoRoute, navController: NavController, layout: ShellLayout) {
     val capabilities = rememberDeviceCapabilities()
     val viewModel: MediaInfoViewModel = koinViewModel {
@@ -276,6 +301,7 @@ private fun NavController.open(item: MediaItem) {
     when (item.type) {
         MediaItemType.Movie, MediaItemType.Episode, MediaItemType.Series, MediaItemType.Video ->
             navigate(DetailRoute(item.sourceId.value, item.id.value))
+        MediaItemType.Playlist -> navigate(PlaylistRoute(item.sourceId.value, item.id.value, item.title))
         else -> navigate(BrowseRoute(BrowseTarget.folder(item), item.title))
     }
 }
@@ -291,6 +317,7 @@ private fun NavController.play(item: MediaItem, start: PlaybackStart = PlaybackS
             subtitleStreamIndex = selection?.subtitleStreamIndex,
             fromBeginning = start.fromBeginning,
             isExtra = start.isExtra,
+            playlistId = start.playlistId?.value,
         ),
     )
 }

@@ -1,5 +1,6 @@
 package studio.gooofy.arclight.core.player
 
+import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.VersionId
 
@@ -29,6 +30,7 @@ data class PlaybackStart(
     val selection: TrackSelection? = null,
     val fromBeginning: Boolean = false,
     val isExtra: Boolean = false,
+    val playlistId: ItemId? = null,
 )
 
 interface TrackChoiceProvider {

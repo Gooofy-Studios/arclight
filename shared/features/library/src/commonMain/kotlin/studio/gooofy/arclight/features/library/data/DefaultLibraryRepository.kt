@@ -40,6 +40,9 @@ internal class DefaultLibraryRepository(
     override suspend fun collectionsContaining(sourceId: SourceId, itemId: ItemId) =
         sources.withSource(sourceId) { collectionsContaining(it, itemId) }
 
+    override suspend fun playlistItems(sourceId: SourceId, playlistId: ItemId) =
+        sources.withSource(sourceId) { playlistItems(it, playlistId) }
+
     override suspend fun episodes(sourceId: SourceId, seriesId: ItemId, seasonId: ItemId) =
         sources.withSource(sourceId) { episodes(it, seriesId, seasonId) }
 

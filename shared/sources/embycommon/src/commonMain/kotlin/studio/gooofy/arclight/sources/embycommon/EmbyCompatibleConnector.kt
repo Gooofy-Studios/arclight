@@ -90,7 +90,7 @@ abstract class EmbyCompatibleConnector(
 
     private suspend fun withCollages(session: SourceSession, items: List<MediaItem>): List<MediaItem> = coroutineScope {
         items.map { item ->
-            async { if (item.needsCollage) item.copy(collageUrls = collageUrls(session, item.id)) else item }
+            async { if (item.isGroup) withCollage(session, item) else item }
         }.awaitAll()
     }
 
@@ -102,8 +102,13 @@ abstract class EmbyCompatibleConnector(
         }.mapNotNull { it.posterUrl }
     }.getOrDefault(emptyList())
 
-    private val MediaItem.needsCollage: Boolean
-        get() = type == MediaItemType.Collection && posterUrl == null
+    private suspend fun withCollage(session: SourceSession, item: MediaItem): MediaItem {
+        val urls = collageUrls(session, item.id)
+        return if (urls.isEmpty()) item else item.copy(posterUrl = null, collageUrls = urls)
+    }
+
+    private val MediaItem.isGroup: Boolean
+        get() = type == MediaItemType.Collection || type == MediaItemType.Playlist
 
     override suspend fun genres(session: SourceSession, parentId: ItemId, itemTypes: Set<MediaItemType>): List<String> = safeCall {
         get<ItemsResultDto>(session, "Genres") {
@@ -127,6 +132,13 @@ abstract class EmbyCompatibleConnector(
             parameter("IncludeItemTypes", MediaItemType.Collection.embyType)
             parameter("ListItemIds", id.value)
         }
+    }
+
+    override suspend fun playlistItems(session: SourceSession, playlistId: ItemId): List<MediaItem> = safeCall {
+        get<ItemsResultDto>(session, "Playlists/${playlistId.value}/Items") {
+            parameter("UserId", session.userId)
+            parameter("Fields", LIST_FIELDS)
+        }.items.map { it.toMediaItem(session) }
     }
 
     override suspend fun item(session: SourceSession, id: ItemId): MediaItem = safeCall {

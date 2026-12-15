@@ -1,3 +1,4 @@
+import Shared
 import SwiftUI
 
 enum ButtonKind { case primary, secondary, ghost }
@@ -54,5 +55,19 @@ struct CircleButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+    }
+}
+
+struct PlayButtonLabel: View {
+    let label: PlayLabel
+
+    var body: some View {
+        HStack(spacing: 10) {
+            IconImage(.play, size: 18)
+            Text(label.title)
+            if let detail = label.detail {
+                Text(detail).fontWeight(.regular).opacity(0.72).lineLimit(1)
+            }
+        }
     }
 }

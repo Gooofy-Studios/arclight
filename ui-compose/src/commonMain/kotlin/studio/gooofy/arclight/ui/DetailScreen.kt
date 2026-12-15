@@ -63,6 +63,7 @@ import studio.gooofy.arclight.features.library.presentation.subtitleLabel
 import studio.gooofy.arclight.ui.components.Artwork
 import studio.gooofy.arclight.ui.components.CircleButton
 import studio.gooofy.arclight.ui.components.EpisodeRow
+import studio.gooofy.arclight.ui.components.PlayButton
 import studio.gooofy.arclight.ui.components.FilterChips
 import studio.gooofy.arclight.ui.components.ListCard
 import studio.gooofy.arclight.ui.components.ListDivider
@@ -231,25 +232,6 @@ private fun PlayActions(
             ) { onAction(DetailAction.ToggleWatched) }
             if (state.item?.isPlayable == true) ActionButton(ArclightIcons.Info, "Media info", onClick = onOpenMediaInfo)
         }
-    }
-}
-
-@Composable
-private fun PlayButton(title: String, detail: String?, onClick: () -> Unit) {
-    val colors = ArclightTheme.colors
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(ArclightControl.button)
-            .clip(CircleShape)
-            .background(colors.accent)
-            .clickable(role = Role.Button, onClick = onClick),
-        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(ArclightIcons.Play, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(18.dp))
-        Text(title, style = ArclightTheme.typography.button, color = colors.onAccent)
-        detail?.let { Text(it, style = ArclightTheme.typography.body, color = colors.onAccent, modifier = Modifier.alpha(0.72f)) }
     }
 }
 

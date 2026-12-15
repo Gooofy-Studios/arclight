@@ -38,6 +38,7 @@ internal fun BaseItemDto.toLibrary(session: SourceSession) = Library(
     type = when (collectionType) {
         "movies" -> LibraryType.Movies
         "tvshows" -> LibraryType.Shows
+        "playlists" -> LibraryType.Playlists
         else -> LibraryType.Mixed
     },
     imageUrl = posterUrl(session, id, imageTags["Primary"]),
@@ -119,6 +120,7 @@ internal val MediaItemType.embyType: String
         MediaItemType.Folder -> "Folder"
         MediaItemType.Video -> "Video"
         MediaItemType.Collection -> "BoxSet"
+        MediaItemType.Playlist -> "Playlist"
     }
 
 private fun BaseItemDto.itemType(): MediaItemType = when (type) {
@@ -128,6 +130,7 @@ private fun BaseItemDto.itemType(): MediaItemType = when (type) {
     "Episode" -> MediaItemType.Episode
     "Video", "MusicVideo", "Trailer" -> MediaItemType.Video
     "BoxSet" -> MediaItemType.Collection
+    "Playlist" -> MediaItemType.Playlist
     else -> if (isFolder) MediaItemType.Folder else MediaItemType.Video
 }
 

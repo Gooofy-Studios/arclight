@@ -58,12 +58,12 @@ private struct UpNextCard: View {
                 PromptButton(label: "Play now", icon: .play, kind: .primary, action: onPlayNow)
             }
             HStack(spacing: Space.s) {
-                Artwork(imageUrl: upNext.episode.thumbUrl, aspectRatio: 16 / 9, radius: Radius.s)
+                Artwork(imageUrl: upNext.item.thumbUrl, aspectRatio: 16 / 9, radius: Radius.s)
                     .frame(width: Self.thumbnailWidth)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(upNext.countdownLabel).textStyle(.caption).foregroundStyle(theme.colors.accent)
-                    Text(upNext.episode.numberedTitle).textStyle(.bodyStrong).lineLimit(1)
-                    if let detail = upNext.episode.upNextLabel {
+                    Text(upNext.item.numberedTitle).textStyle(.bodyStrong).lineLimit(1)
+                    if let detail = upNext.item.upNextLabel {
                         Text(detail).textStyle(.caption).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
                     }
                 }

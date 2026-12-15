@@ -33,6 +33,7 @@ import studio.gooofy.arclight.features.playback.presentation.PlayerViewModel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertIsNot
 import kotlin.test.assertNull
 
 class PlayerPromptsTest {
@@ -110,6 +111,35 @@ class PlayerPromptsTest {
         assertEquals(0.0, ready.stream.startSeconds)
         assertNull(ready.prompt)
         assertEquals(PlaybackEvent.Stopped, sources.connector.reports.last().second.event)
+    }
+
+    @Test
+    fun aPlaylistPlaysItsNextItemInsteadOfTheNextEpisode() = runViewModelTest {
+        withNextEpisode()
+        val movie = testItem("movie", runtimeSeconds = 7_200.0)
+        sources.connector.items[movie.id] = movie
+        sources.connector.playlists[ItemId("list")] = listOf(testItem("earlier"), episode("item"), testItem("folder", type = MediaItemType.Folder), movie)
+        val viewModel = playerViewModel(PlaybackStart(playlistId = ItemId("list")))
+
+        viewModel.onAction(PlayerAction.Progressed(1_250.0, isPlaying = true))
+        assertEquals(PlayerPrompt.UpNext(movie, 10), viewModel.ready().prompt)
+
+        viewModel.onAction(PlayerAction.PlayNext)
+        testScheduler.advanceUntilIdle()
+        assertEquals(movie.id, viewModel.ready().plan.item.id)
+        viewModel.clear()
+    }
+
+    @Test
+    fun theLastPlaylistItemOffersNothingNext() = runViewModelTest {
+        withNextEpisode()
+        sources.connector.playlists[ItemId("list")] = listOf(episode("item"))
+        val viewModel = playerViewModel(PlaybackStart(playlistId = ItemId("list")))
+
+        viewModel.onAction(PlayerAction.Progressed(1_250.0, isPlaying = true))
+
+        assertIsNot<PlayerPrompt.UpNext>(viewModel.ready().prompt)
+        viewModel.clear()
     }
 
     @Test
@@ -261,10 +291,10 @@ class PlayerPromptsTest {
         details = MediaDetails(seriesId = ItemId("series"), markers = markers),
     )
 
-    private fun TestScope.playerViewModel(): PlayerViewModel {
+    private fun TestScope.playerViewModel(start: PlaybackStart = PlaybackStart()): PlayerViewModel {
         val repository = DefaultPlaybackRepository(sources.access)
         val reporter = PlaybackReporter(repository, backgroundScope)
-        return PlayerViewModel(session.sourceId, ItemId("item"), PlaybackStart(), appleCapabilities, repository, PlaybackPlanner(), reporter, preferences, pro)
+        return PlayerViewModel(session.sourceId, ItemId("item"), start, appleCapabilities, repository, PlaybackPlanner(), reporter, preferences, pro)
             .also { testScheduler.advanceUntilIdle() }
     }
 

@@ -14,8 +14,8 @@ import kotlin.time.Duration.Companion.seconds
 
 sealed interface PlayerPrompt {
     data class Skip(val kind: MarkerKind, val targetSeconds: Double) : PlayerPrompt
-    data class UpNext(val episode: MediaItem, val secondsLeft: Int) : PlayerPrompt
-    data class StillWatching(val episode: MediaItem) : PlayerPrompt
+    data class UpNext(val item: MediaItem, val secondsLeft: Int) : PlayerPrompt
+    data class StillWatching(val item: MediaItem) : PlayerPrompt
 }
 
 sealed interface PlayerCommand {
@@ -34,7 +34,7 @@ internal class PlayerPrompts(
     private val playNext: (MediaItem) -> Unit,
 ) {
     private var prompt: PlayerPrompt? = null
-    var nextEpisode: MediaItem? = null
+    var nextItem: MediaItem? = null
     private val autoSkipped = mutableSetOf<MarkerKind>()
     private var isUpNextDismissed = false
     private var countdown: Job? = null
@@ -42,7 +42,7 @@ internal class PlayerPrompts(
     private var autoplayedInARow = 0
 
     fun startItem() {
-        nextEpisode = null
+        nextItem = null
         autoSkipped.clear()
         isUpNextDismissed = false
         update(null)
@@ -65,14 +65,14 @@ internal class PlayerPrompts(
     }
 
     fun playNow() {
-        val episode = when (val current = prompt) {
-            is PlayerPrompt.UpNext -> current.episode
-            is PlayerPrompt.StillWatching -> current.episode
-            else -> nextEpisode
+        val item = when (val current = prompt) {
+            is PlayerPrompt.UpNext -> current.item
+            is PlayerPrompt.StillWatching -> current.item
+            else -> nextItem
         } ?: return
         autoplayedInARow = 0
         update(null)
-        playNext(episode)
+        playNext(item)
     }
 
     fun dismissUpNext() {
@@ -85,12 +85,12 @@ internal class PlayerPrompts(
     }
 
     private fun ending(window: PlaybackWindow.Ending) {
-        val episode = nextEpisode?.takeIf { preferences.playsNextEpisode.value }
+        val item = nextItem?.takeIf { preferences.playsNextEpisode.value }
         when {
-            episode == null -> window.creditsEndSeconds?.let { offerSkip(MarkerKind.Credits, it, preferences.creditsSkip.value) } ?: update(null)
+            item == null -> window.creditsEndSeconds?.let { offerSkip(MarkerKind.Credits, it, preferences.creditsSkip.value) } ?: update(null)
             isUpNextDismissed -> update(null)
-            window.hasCredits && creditsMode() == SkipMode.Auto -> autoplay(episode)
-            prompt !is PlayerPrompt.UpNext -> startCountdown(episode)
+            window.hasCredits && creditsMode() == SkipMode.Auto -> autoplay(item)
+            prompt !is PlayerPrompt.UpNext -> startCountdown(item)
         }
     }
 
@@ -109,28 +109,28 @@ internal class PlayerPrompts(
 
     private fun creditsMode(): SkipMode = preferences.creditsSkip.value.allowedBy(pro)
 
-    private fun startCountdown(episode: MediaItem) {
-        update(PlayerPrompt.UpNext(episode, UP_NEXT_SECONDS))
+    private fun startCountdown(item: MediaItem) {
+        update(PlayerPrompt.UpNext(item, UP_NEXT_SECONDS))
         countdown = scope.launch {
             var secondsLeft = UP_NEXT_SECONDS
             while (secondsLeft > 0) {
                 delay(1.seconds)
                 if (isPlaying) secondsLeft--
-                update(PlayerPrompt.UpNext(episode, secondsLeft))
+                update(PlayerPrompt.UpNext(item, secondsLeft))
             }
-            autoplay(episode)
+            autoplay(item)
         }
     }
 
-    private fun autoplay(episode: MediaItem) {
+    private fun autoplay(item: MediaItem) {
         if (autoplayedInARow >= STILL_WATCHING_AFTER) {
             command(PlayerCommand.Pause)
-            update(PlayerPrompt.StillWatching(episode))
+            update(PlayerPrompt.StillWatching(item))
             return
         }
         autoplayedInARow++
         update(null)
-        playNext(episode)
+        playNext(item)
     }
 
     private fun update(prompt: PlayerPrompt?) {

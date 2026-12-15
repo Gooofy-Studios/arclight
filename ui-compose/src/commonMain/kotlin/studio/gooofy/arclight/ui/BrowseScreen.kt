@@ -173,6 +173,7 @@ private fun BrowseState.countLabel(): String? {
         MediaItemType.Season -> "season" to "seasons"
         MediaItemType.Episode -> "episode" to "episodes"
         MediaItemType.Collection -> "collection" to "collections"
+        MediaItemType.Playlist -> "playlist" to "playlists"
         else -> "item" to "items"
     }
     return "$count ${if (count == 1) singular else plural}"

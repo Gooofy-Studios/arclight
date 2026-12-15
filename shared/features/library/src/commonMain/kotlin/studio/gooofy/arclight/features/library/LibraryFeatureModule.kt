@@ -13,6 +13,7 @@ import studio.gooofy.arclight.features.library.domain.SearchHistory
 import studio.gooofy.arclight.features.library.presentation.BrowseViewModel
 import studio.gooofy.arclight.features.library.presentation.DetailViewModel
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
+import studio.gooofy.arclight.features.library.presentation.PlaylistViewModel
 import studio.gooofy.arclight.features.library.presentation.SearchViewModel
 
 val libraryFeatureModule = module {
@@ -23,4 +24,5 @@ val libraryFeatureModule = module {
     singleOf(::LibrarySorts)
     viewModel { params -> BrowseViewModel(params.get(), get(), get()) }
     viewModel { params -> DetailViewModel(params.get(), params.get(), params.get(), get(), get()) }
+    viewModel { params -> PlaylistViewModel(params.get(), params.get(), get()) }
 }
