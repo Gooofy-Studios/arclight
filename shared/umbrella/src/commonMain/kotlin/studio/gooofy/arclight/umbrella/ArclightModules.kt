@@ -2,7 +2,6 @@ package studio.gooofy.arclight.umbrella
 
 import org.koin.core.module.Module
 import org.koin.dsl.module
-import studio.gooofy.arclight.core.common.ProAccess
 import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.model.SourceConnectors
 import studio.gooofy.arclight.core.network.createHttpClient
@@ -12,6 +11,8 @@ import studio.gooofy.arclight.core.storage.SessionStore
 import studio.gooofy.arclight.core.storage.SourceAccess
 import studio.gooofy.arclight.features.library.libraryFeatureModule
 import studio.gooofy.arclight.features.playback.playbackFeatureModule
+import studio.gooofy.arclight.features.pro.domain.StoreBilling
+import studio.gooofy.arclight.features.pro.proFeatureModule
 import studio.gooofy.arclight.features.settings.settingsFeatureModule
 import studio.gooofy.arclight.features.sources.sourcesFeatureModule
 import studio.gooofy.arclight.sources.emby.EmbyConnector
@@ -20,8 +21,10 @@ fun arclightModules(
     client: ClientInfo,
     secureStore: () -> SecureStore,
     preferenceStore: () -> PreferenceStore,
+    billing: StoreBilling?,
 ): List<Module> = listOf(
     coreModule(client, secureStore, preferenceStore),
+    proFeatureModule(billing),
     sourcesFeatureModule,
     libraryFeatureModule,
     playbackFeatureModule,
@@ -30,7 +33,6 @@ fun arclightModules(
 
 private fun coreModule(client: ClientInfo, secureStore: () -> SecureStore, preferenceStore: () -> PreferenceStore) = module {
     single { client }
-    single { ProAccess.Unlocked }
     single { preferenceStore() }
     single { createHttpClient() }
     single { SessionStore(secureStore()) }

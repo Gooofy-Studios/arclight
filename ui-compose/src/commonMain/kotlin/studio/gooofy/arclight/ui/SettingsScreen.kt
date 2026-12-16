@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -20,8 +21,12 @@ import studio.gooofy.arclight.features.library.presentation.ServerSection
 import studio.gooofy.arclight.features.playback.domain.SkipMode
 import studio.gooofy.arclight.features.playback.presentation.EpisodeSettings
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsAction
+import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsEffect
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsViewModel
 import studio.gooofy.arclight.features.playback.presentation.label
+import studio.gooofy.arclight.features.pro.presentation.PaywallCopy
+import studio.gooofy.arclight.features.pro.presentation.ProState
+import studio.gooofy.arclight.features.pro.presentation.settingsValue
 import studio.gooofy.arclight.features.settings.domain.AppearanceSettings
 import studio.gooofy.arclight.ui.components.ArclightToggle
 import studio.gooofy.arclight.ui.components.Avatar
@@ -45,6 +50,9 @@ fun SettingsScreen(
     homeViewModel: HomeViewModel,
     appearance: AppearanceSettings,
     playback: PlaybackSettingsViewModel,
+    pro: ProState,
+    onOpenPaywall: () -> Unit,
+    onManageSubscription: () -> Unit,
     onOpenAppearance: () -> Unit,
     onOpenAudioLanguage: () -> Unit,
     onAddServer: () -> Unit,
@@ -55,11 +63,15 @@ fun SettingsScreen(
     val watchedThreshold by playback.watchedThreshold.collectAsStateWithLifecycle()
     val episodes by playback.episodes.collectAsStateWithLifecycle()
     val subtitleStyle by playback.subtitleStyle.collectAsStateWithLifecycle()
+    LaunchedEffect(playback) {
+        playback.effects.collect { if (it == PlaybackSettingsEffect.ShowPaywall) onOpenPaywall() }
+    }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding).widthIn(max = SettingsMaxWidth),
         verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl),
     ) {
         LargeTitle("Settings")
+        if (pro.isAvailable) ProCard(pro, onOpenPaywall, onManageSubscription)
         Column(Modifier.padding(horizontal = ArclightSpace.l)) {
             FieldLabel("Servers")
             ListCard {
@@ -67,7 +79,11 @@ fun SettingsScreen(
                     ServerRow(server) { homeViewModel.onAction(HomeAction.RemoveServer(server.sourceId)) }
                     ListDivider()
                 }
-                ListRow("Add a server", icon = ArclightIcons.Plus, onClick = onAddServer)
+                ListRow(
+                    "Add a server",
+                    icon = ArclightIcons.Plus,
+                    onClick = { if (pro.canAddServer(state.servers.size)) onAddServer() else onOpenPaywall() },
+                )
             }
         }
         ListCard(Modifier.padding(horizontal = ArclightSpace.l)) {
@@ -89,6 +105,21 @@ fun SettingsScreen(
         }
         SubtitleStyleSettings(subtitleStyle, playback)
         EpisodeSettings(episodes, playback.skipModes, playback::onAction)
+    }
+}
+
+@Composable
+private fun ProCard(pro: ProState, onOpenPaywall: () -> Unit, onManageSubscription: () -> Unit) {
+    ListCard(Modifier.padding(horizontal = ArclightSpace.l)) {
+        if (pro.status.isActive) {
+            ListRow(PaywallCopy.TITLE, icon = ArclightIcons.Sparkle, value = pro.settingsValue, showsChevron = false)
+            if (!pro.status.isLifetime) {
+                ListDivider()
+                ListRow("Manage subscription", icon = ArclightIcons.Pencil, onClick = onManageSubscription)
+            }
+        } else {
+            ListRow("Get Arclight Pro", icon = ArclightIcons.Sparkle, subtitle = "Unlimited servers and automatic skip", onClick = onOpenPaywall)
+        }
     }
 }
 

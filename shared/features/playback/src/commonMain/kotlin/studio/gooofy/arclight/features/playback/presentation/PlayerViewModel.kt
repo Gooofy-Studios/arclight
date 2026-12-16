@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.AppException
+import studio.gooofy.arclight.core.common.PlaybackMilestones
 import studio.gooofy.arclight.core.common.ProAccess
 import studio.gooofy.arclight.core.model.Chapter
 import studio.gooofy.arclight.core.model.ItemId
@@ -98,6 +99,7 @@ class PlayerViewModel(
     private val reporter: PlaybackReporter,
     private val preferences: PlaybackPreferences,
     pro: ProAccess,
+    private val milestones: PlaybackMilestones = PlaybackMilestones.None,
 ) : ViewModel() {
     private val _state = MutableStateFlow<PlayerState>(PlayerState.Preparing)
     private val _commands = MutableSharedFlow<PlayerCommand>(extraBufferCapacity = COMMAND_BUFFER)
@@ -110,6 +112,7 @@ class PlayerViewModel(
     private var subtitleLoad: Job? = null
     private var streamSwitch: Job? = null
     private var isMarkedWatched = false
+    private var hasStartedPlaying = false
 
     val state: StateFlow<PlayerState> = _state.asStateFlow()
     val commands: SharedFlow<PlayerCommand> = _commands.asSharedFlow()
@@ -228,9 +231,16 @@ class PlayerViewModel(
 
     private fun progressed(positionSeconds: Double, isPlaying: Boolean) {
         this.positionSeconds = positionSeconds
+        if (isPlaying) noteStartedPlaying()
         tracker?.update(positionSeconds, isPlaying)?.let(::report)
         markWatchedAtThreshold(positionSeconds)
         (_state.value as? PlayerState.Ready)?.let { prompts.progressed(it.plan.item, positionSeconds, isPlaying) }
+    }
+
+    private fun noteStartedPlaying() {
+        if (hasStartedPlaying) return
+        hasStartedPlaying = true
+        milestones.playbackStarted()
     }
 
     private fun showPrompt(prompt: PlayerPrompt?) {

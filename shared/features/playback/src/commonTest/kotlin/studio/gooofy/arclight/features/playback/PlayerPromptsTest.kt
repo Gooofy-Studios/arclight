@@ -75,7 +75,7 @@ class PlayerPromptsTest {
     @Test
     fun automaticSkipAsksWithoutPro() = runViewModelTest {
         preferences.setIntroSkip(SkipMode.Auto)
-        pro = ProAccess { false }
+        pro = ProAccess.Locked
         sources.connector.item = episode("item")
         val viewModel = playerViewModel()
 

@@ -1,2 +1,4 @@
+#include "Billing.xcconfig"
+
 MARKETING_VERSION = 0.4.0
 CURRENT_PROJECT_VERSION = 5

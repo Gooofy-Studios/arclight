@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("arclight.android.application")
     alias(libs.plugins.kotlin.serialization)
@@ -9,6 +11,11 @@ android {
         applicationId = "com.gooofystudios.arclight"
     }
     sourceSets.getByName("main").assets.srcDir(rootProject.file("design/fonts"))
+    val billing = Properties().apply { rootProject.file("Billing.xcconfig").reader().use(::load) }
+    buildTypes {
+        getByName("debug") { buildConfigField("String", "REVENUECAT_KEY", "\"${billing.getProperty("REVENUECAT_TEST_KEY")}\"") }
+        getByName("release") { buildConfigField("String", "REVENUECAT_KEY", "\"${billing.getProperty("REVENUECAT_GOOGLE_KEY")}\"") }
+    }
 }
 
 dependencies {
@@ -23,5 +30,6 @@ dependencies {
     implementation(libs.media3.ui.compose)
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.session)
+    implementation(libs.revenuecat)
     implementation(files("ffmpeg/libs/media3-decoder-ffmpeg.aar"))
 }

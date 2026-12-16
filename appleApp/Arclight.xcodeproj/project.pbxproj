@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		B10000000000000000000101 /* ArclightPlayer in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000001001 /* ArclightPlayer */; };
+		B10000000000000000000102 /* RevenueCat in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000001002 /* RevenueCat */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -48,6 +49,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B10000000000000000000101 /* ArclightPlayer in Frameworks */,
+				B10000000000000000000102 /* RevenueCat in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -95,6 +97,7 @@
 			name = Arclight;
 			packageProductDependencies = (
 				B10000000000000000001001 /* ArclightPlayer */,
+				B10000000000000000001002 /* RevenueCat */,
 			);
 			productName = Arclight;
 			productReference = B10000000000000000000205 /* Arclight.app */;
@@ -121,6 +124,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				B10000000000000000001101 /* XCLocalSwiftPackageReference "ArclightPlayer" */,
+				B10000000000000000001201 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = B10000000000000000000603 /* Products */;
@@ -314,10 +318,26 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		B10000000000000000001201 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/RevenueCat/purchases-ios-spm.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 5.0.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		B10000000000000000001001 /* ArclightPlayer */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = ArclightPlayer;
+		};
+		B10000000000000000001002 /* RevenueCat */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B10000000000000000001201 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */;
+			productName = RevenueCat;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

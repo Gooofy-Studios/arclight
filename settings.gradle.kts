@@ -30,6 +30,7 @@ include(
     ":shared:features:library",
     ":shared:features:playback",
     ":shared:features:settings",
+    ":shared:features:pro",
     ":shared:umbrella",
     ":ui-compose",
     ":androidApp",

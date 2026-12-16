@@ -2,6 +2,7 @@ package studio.gooofy.arclight.features.playback
 
 import kotlinx.coroutines.test.TestScope
 import studio.gooofy.arclight.core.common.AppError
+import studio.gooofy.arclight.core.common.PlaybackMilestones
 import studio.gooofy.arclight.core.common.ProAccess
 import studio.gooofy.arclight.core.model.MarkerKind
 import studio.gooofy.arclight.core.model.MediaMarker
@@ -385,10 +386,25 @@ class PlayerViewModelTest {
         assertEquals(null, playerViewModel().ready().trickplay)
     }
 
-    private fun TestScope.playerViewModel(start: PlaybackStart = PlaybackStart()): PlayerViewModel {
+    @Test
+    fun theFirstPlaybackIsReportedOnce() = runViewModelTest {
+        var starts = 0
+        val viewModel = playerViewModel(milestones = { starts++ })
+
+        viewModel.onAction(PlayerAction.Progressed(0.0, isPlaying = false))
+        viewModel.onAction(PlayerAction.Progressed(1.0, isPlaying = true))
+        viewModel.onAction(PlayerAction.Progressed(2.0, isPlaying = true))
+
+        assertEquals(1, starts)
+    }
+
+    private fun TestScope.playerViewModel(
+        start: PlaybackStart = PlaybackStart(),
+        milestones: PlaybackMilestones = PlaybackMilestones.None,
+    ): PlayerViewModel {
         val repository = DefaultPlaybackRepository(sources.access)
         val reporter = PlaybackReporter(repository, backgroundScope)
-        return PlayerViewModel(session.sourceId, ItemId("item"), start, appleCapabilities, repository, PlaybackPlanner(), reporter, preferences, ProAccess.Unlocked)
+        return PlayerViewModel(session.sourceId, ItemId("item"), start, appleCapabilities, repository, PlaybackPlanner(), reporter, preferences, ProAccess.Unlocked, milestones)
             .also { testScheduler.advanceUntilIdle() }
     }
 

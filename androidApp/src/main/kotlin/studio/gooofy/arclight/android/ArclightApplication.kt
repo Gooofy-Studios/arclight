@@ -10,7 +10,13 @@ class ArclightApplication : Application() {
         super.onCreate()
         startKoin {
             androidContext(this@ArclightApplication)
-            modules(arclightAndroidModules(this@ArclightApplication, BuildConfig.VERSION_NAME))
+            modules(
+                arclightAndroidModules(
+                    this@ArclightApplication,
+                    BuildConfig.VERSION_NAME,
+                    RevenueCatBilling.make(this@ArclightApplication, BuildConfig.REVENUECAT_KEY),
+                ),
+            )
         }
     }
 }

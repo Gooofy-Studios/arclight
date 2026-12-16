@@ -32,7 +32,7 @@ what the Pro entitlement adds.
 | Plan     | Price  | Notes                                                  |
 |----------|--------|--------------------------------------------------------|
 | Monthly  | $1.99  |                                                        |
-| Yearly   | $14.99 | 14-day free trial (introductory offer)                 |
+| Yearly   | $14.99 | 7-day free trial (introductory offer)                  |
 | Lifetime | $59.99 | One-time; covers every platform with an account number |
 
 Other storefronts use the App Store / Play price tier closest to these. The web checkout charges the

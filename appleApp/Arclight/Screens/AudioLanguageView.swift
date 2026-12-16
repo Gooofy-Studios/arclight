@@ -121,6 +121,7 @@ private struct LanguageRow: View {
 
 struct EpisodeSettingsCard: View {
     private static var skipControlWidth: CGFloat { 196 }
+    @Environment(\.openPaywall) private var openPaywall
 
     var body: some View {
         WithViewModel(make: { ViewModelStore(ArclightShared.shared.playbackSettingsViewModel(), state: \.episodes) }) { store in
@@ -143,6 +144,11 @@ struct EpisodeSettingsCard: View {
                     .toggleStyle(ArclightToggleStyle())
                     .padding(.horizontal, Space.l)
                     .padding(.vertical, 14)
+                }
+            }
+            .task {
+                for await effect in store.viewModel.effects where effect is PlaybackSettingsEffectShowPaywall {
+                    openPaywall()
                 }
             }
         }

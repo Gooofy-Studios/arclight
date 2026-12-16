@@ -5,11 +5,12 @@ let settingsMaxWidth: CGFloat = 640
 
 struct SettingsView: View {
     let appearance: AppearanceStore
+    let pro: ProStore
     let onAddServer: () -> Void
 
     var body: some View {
         WithViewModel(make: { ViewModelStore(ArclightShared.shared.homeViewModel(), state: \.state) }) { store in
-            SettingsList(store: store, appearance: appearance, onAddServer: onAddServer)
+            SettingsList(store: store, appearance: appearance, pro: pro, onAddServer: onAddServer)
         }
         .denScreen()
     }
@@ -18,12 +19,17 @@ struct SettingsView: View {
 private struct SettingsList: View {
     let store: ViewModelStore<HomeViewModel, HomeState>
     let appearance: AppearanceStore
+    let pro: ProStore
     let onAddServer: () -> Void
+    @Environment(\.openPaywall) private var openPaywall
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xl) {
                 LargeTitle(text: "Settings").padding(.horizontal, Space.xl - Space.l)
+                if pro.state.isAvailable {
+                    ProCard(state: pro.state)
+                }
                 VStack(alignment: .leading, spacing: Space.xs) {
                     FieldLabel(text: "Servers")
                     ListCard {
@@ -33,7 +39,7 @@ private struct SettingsList: View {
                             }
                             ListDivider()
                         }
-                        Button(action: onAddServer) { ListRow("Add a server", icon: .plus) }.buttonStyle(.plain)
+                        Button(action: addServer) { ListRow("Add a server", icon: .plus) }.buttonStyle(.plain)
                     }
                 }
                 ListCard {
@@ -50,6 +56,36 @@ private struct SettingsList: View {
             .padding(.horizontal, Space.l)
             .padding(.top, Space.xs)
         }
+    }
+}
+
+private extension SettingsList {
+    func addServer() {
+        if pro.state.canAddServer(serverCount: Int32(store.state.servers.count)) { onAddServer() } else { openPaywall() }
+    }
+}
+
+private struct ProCard: View {
+    let state: ProState
+    @State private var managesSubscription = false
+    @Environment(\.openPaywall) private var openPaywall
+
+    var body: some View {
+        ListCard {
+            if state.status.isActive {
+                ListRow(title: PaywallCopy.shared.TITLE, value: state.settingsValue, showsChevron: false, leading: { IconTile(icon: .sparkle) }, trailing: { EmptyView() })
+                if !state.status.isLifetime {
+                    ListDivider()
+                    Button { managesSubscription = true } label: { ListRow("Manage subscription", icon: .pencil) }.buttonStyle(.plain)
+                }
+            } else {
+                Button(action: openPaywall.callAsFunction) {
+                    ListRow("Get Arclight Pro", icon: .sparkle, subtitle: "Unlimited servers and automatic skip")
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .manageSubscriptionsSheet(isPresented: $managesSubscription)
     }
 }
 

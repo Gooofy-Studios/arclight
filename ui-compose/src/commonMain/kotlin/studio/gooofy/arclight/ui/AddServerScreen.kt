@@ -36,7 +36,7 @@ import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
-private val FormMaxWidth = 520.dp
+internal val FormMaxWidth = 520.dp
 private val AppTileSize = 92.dp
 
 @Composable

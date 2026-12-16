@@ -14,14 +14,20 @@ private let tabBarClearance: CGFloat = 84
 
 struct RootView: View {
     let appearance: AppearanceStore
+    let pro: ProStore
     @State private var tab = AppTab.home
     @State private var homePath: [Route] = []
     @State private var searchPath: [Route] = []
     @State private var settingsPath: [Route] = []
     @State private var addServer: AddServerSheet?
+    @State private var showsPaywall = false
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var isWide: Bool { sizeClass == .regular }
+    private var isPlaying: Bool {
+        [homePath, searchPath, settingsPath].joined().contains { if case .player = $0 { true } else { false } }
+    }
+    private var isIntroOfferDue: Bool { pro.state.hasIntroOffer && !isPlaying }
     private var showsTabBar: Bool {
         switch tab {
         case .home: homePath.isEmpty
@@ -39,7 +45,7 @@ struct RootView: View {
                 SearchView()
             }
             stack(.settings, path: $settingsPath) {
-                SettingsView(appearance: appearance, onAddServer: { addServer = .adding })
+                SettingsView(appearance: appearance, pro: pro, onAddServer: { addServer = .adding })
             }
         }
         .overlay(alignment: isWide ? .top : .bottom) {
@@ -48,6 +54,15 @@ struct RootView: View {
         .sheet(item: $addServer) { sheet in
             AddServerView(isOnboarding: sheet == .onboarding) { addServer = nil }
                 .interactiveDismissDisabled(sheet == .onboarding)
+        }
+        .sheet(isPresented: $showsPaywall) {
+            PaywallView { showsPaywall = false }
+        }
+        .environment(\.openPaywall, OpenPaywallAction { showsPaywall = true })
+        .onChange(of: isIntroOfferDue, initial: true) { _, isDue in
+            guard isDue else { return }
+            pro.viewModel.onAction(action: ProActionIntroOfferShown.shared)
+            showsPaywall = true
         }
     }
 

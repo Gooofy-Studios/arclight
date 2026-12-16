@@ -23,7 +23,7 @@ val playbackFeatureModule = module {
     singleOf(::DefaultPlaybackPreferences) bind PlaybackPreferences::class
     singleOf(::PlannerTrackChoices) bind TrackChoiceProvider::class
     single { PlaybackReporter(get()) }
-    viewModel { params -> PlayerViewModel(params.get(), params.get(), params.get(), params.get(), get(), get(), get(), get(), get()) }
+    viewModel { params -> PlayerViewModel(params.get(), params.get(), params.get(), params.get(), get(), get(), get(), get(), get(), get()) }
     viewModelOf(::PlaybackSettingsViewModel)
     viewModel { params -> MediaInfoViewModel(params.get(), params.get(), params.getOrNull(), params.get(), get(), get(), get()) }
 }

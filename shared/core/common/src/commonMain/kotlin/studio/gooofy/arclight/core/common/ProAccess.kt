@@ -1,11 +1,31 @@
 package studio.gooofy.arclight.core.common
 
-enum class ProFeature { AutoSkip }
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
-fun interface ProAccess {
+enum class ProFeature { AutoSkip, MoreSources }
+
+interface ProAccess {
+    val isPro: Flow<Boolean>
+
     fun allows(feature: ProFeature): Boolean
 
     companion object {
-        val Unlocked = ProAccess { true }
+        val Unlocked: ProAccess = FixedProAccess(true)
+        val Locked: ProAccess = FixedProAccess(false)
+    }
+}
+
+private class FixedProAccess(private val pro: Boolean) : ProAccess {
+    override val isPro: Flow<Boolean> = flowOf(pro)
+
+    override fun allows(feature: ProFeature): Boolean = pro
+}
+
+fun interface PlaybackMilestones {
+    fun playbackStarted()
+
+    companion object {
+        val None = PlaybackMilestones {}
     }
 }

@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41,12 +42,14 @@ import studio.gooofy.arclight.features.library.domain.BrowseSource
 import studio.gooofy.arclight.features.library.domain.BrowseTarget
 import studio.gooofy.arclight.features.library.presentation.DetailAction
 import studio.gooofy.arclight.features.library.presentation.DetailViewModel
-import studio.gooofy.arclight.features.library.presentation.PlaylistAction
-import studio.gooofy.arclight.features.library.presentation.PlaylistViewModel
 import studio.gooofy.arclight.features.library.presentation.HomeAction
 import studio.gooofy.arclight.features.library.presentation.HomeGreeting
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
+import studio.gooofy.arclight.features.library.presentation.PlaylistAction
+import studio.gooofy.arclight.features.library.presentation.PlaylistViewModel
 import studio.gooofy.arclight.features.playback.presentation.MediaInfoViewModel
+import studio.gooofy.arclight.features.pro.presentation.ProAction
+import studio.gooofy.arclight.features.pro.presentation.ProViewModel
 import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
 import studio.gooofy.arclight.ui.AddServerScreen
 import studio.gooofy.arclight.ui.AppearanceScreen
@@ -55,6 +58,7 @@ import studio.gooofy.arclight.ui.BrowseScreen
 import studio.gooofy.arclight.ui.DetailScreen
 import studio.gooofy.arclight.ui.HomeScreen
 import studio.gooofy.arclight.ui.MediaInfoScreen
+import studio.gooofy.arclight.ui.PaywallScreen
 import studio.gooofy.arclight.ui.PlaylistScreen
 import studio.gooofy.arclight.ui.SearchScreen
 import studio.gooofy.arclight.ui.SettingsScreen
@@ -68,6 +72,7 @@ import java.time.LocalTime
 @Serializable private data object AppearanceRoute
 @Serializable private data object AudioLanguageRoute
 @Serializable private data class AddServerRoute(val isOnboarding: Boolean)
+@Serializable private data object PaywallRoute
 @Serializable
 private data class BrowseRoute(
     val sourceIds: List<String>,
@@ -118,12 +123,15 @@ private data class PlayerRoute(
 }
 
 private val WideLayoutMinWidth = 600.dp
+private const val PLAY_SUBSCRIPTIONS_URL = "https://play.google.com/store/account/subscriptions?package=com.gooofystudios.arclight"
 
 @Composable
 fun ArclightNavHost(appearance: AppearanceViewModel) {
     val navController = rememberNavController()
     val entry by navController.currentBackStackEntryAsState()
     val currentTab = entry?.destination?.tab()
+    val pro: ProViewModel = koinViewModel()
+    IntroOffer(pro, isPlaying = entry?.destination?.hasRoute<PlayerRoute>() == true) { navController.navigate(PaywallRoute) }
     BoxWithConstraints {
         val layout = ShellLayout(isWide = maxWidth >= WideLayoutMinWidth, hasTabBar = currentTab != null)
         DenBackground {
@@ -132,7 +140,10 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                 composable<SearchRoute> {
                     SearchScreen(koinViewModel(), onOpenItem = { navController.open(it) }, contentPadding = layout.contentPadding())
                 }
-                composable<SettingsRoute> { SettingsDestination(navController, appearance, layout) }
+                composable<SettingsRoute> { SettingsDestination(navController, appearance, pro, layout) }
+                composable<PaywallRoute> {
+                    PaywallScreen(koinViewModel(), onClose = { navController.popBackStack() }, contentPadding = layout.contentPadding())
+                }
                 composable<AppearanceRoute> { AppearanceScreen(appearance, onBack = { navController.popBackStack() }, layout.contentPadding()) }
                 composable<AudioLanguageRoute> { AudioLanguageScreen(koinViewModel(), onBack = { navController.popBackStack() }, layout.contentPadding()) }
                 composable<AddServerRoute> { entry ->
@@ -204,12 +215,28 @@ private fun HomeDestination(navController: NavController, appearance: Appearance
 }
 
 @Composable
-private fun SettingsDestination(navController: NavController, appearance: AppearanceViewModel, layout: ShellLayout) {
+private fun IntroOffer(pro: ProViewModel, isPlaying: Boolean, onShow: () -> Unit) {
+    val state by pro.state.collectAsStateWithLifecycle()
+    val isDue = state.hasIntroOffer && !isPlaying
+    LaunchedEffect(isDue) {
+        if (!isDue) return@LaunchedEffect
+        pro.onAction(ProAction.IntroOfferShown)
+        onShow()
+    }
+}
+
+@Composable
+private fun SettingsDestination(navController: NavController, appearance: AppearanceViewModel, pro: ProViewModel, layout: ShellLayout) {
     val settings by appearance.state.collectAsStateWithLifecycle()
+    val proState by pro.state.collectAsStateWithLifecycle()
+    val uriHandler = LocalUriHandler.current
     SettingsScreen(
         homeViewModel = koinViewModel(),
         appearance = settings,
         playback = koinViewModel(),
+        pro = proState,
+        onOpenPaywall = { navController.navigate(PaywallRoute) },
+        onManageSubscription = { uriHandler.openUri(PLAY_SUBSCRIPTIONS_URL) },
         onOpenAppearance = { navController.navigate(AppearanceRoute) },
         onOpenAudioLanguage = { navController.navigate(AudioLanguageRoute) },
         onAddServer = { navController.navigate(AddServerRoute(isOnboarding = false)) },

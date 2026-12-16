@@ -24,15 +24,18 @@ import studio.gooofy.arclight.features.library.presentation.SearchViewModel
 import studio.gooofy.arclight.features.playback.presentation.MediaInfoViewModel
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsViewModel
 import studio.gooofy.arclight.features.playback.presentation.PlayerViewModel
+import studio.gooofy.arclight.features.pro.domain.StoreBilling
+import studio.gooofy.arclight.features.pro.presentation.PaywallViewModel
+import studio.gooofy.arclight.features.pro.presentation.ProViewModel
 import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
 import studio.gooofy.arclight.features.sources.presentation.AddServerViewModel
 
 object ArclightShared {
     private lateinit var koin: Koin
 
-    fun start(appVersion: String) {
+    fun start(appVersion: String, billing: StoreBilling?) {
         val client = ClientInfo("Arclight", appVersion, UIDevice.currentDevice.name, NSLocale.currentLocale.languageCode)
-        koin = startKoin { modules(arclightModules(client, ::KeychainSecureStore, ::UserDefaultsStore)) }.koin
+        koin = startKoin { modules(arclightModules(client, ::KeychainSecureStore, ::UserDefaultsStore, billing)) }.koin
     }
 
     fun addServerViewModel(): AddServerViewModel = koin.get()
@@ -42,6 +45,10 @@ object ArclightShared {
     fun searchViewModel(): SearchViewModel = koin.get()
 
     fun appearanceViewModel(): AppearanceViewModel = koin.get()
+
+    fun proViewModel(): ProViewModel = koin.get()
+
+    fun paywallViewModel(): PaywallViewModel = koin.get()
 
     fun playbackSettingsViewModel(): PlaybackSettingsViewModel = koin.get()
 
