@@ -33,6 +33,19 @@ class AccountViewModelTest {
     }
 
     @Test
+    fun aRefusedCreateShowsWhy() = runViewModelTest {
+        backend.error = AccountError.TooManyAttempts
+        val viewModel = AccountViewModel(repository)
+
+        viewModel.onAction(AccountAction.Create)
+        advanceUntilIdle()
+
+        assertEquals(AccountError.TooManyAttempts, viewModel.state.value.error)
+        assertNull(viewModel.state.value.account)
+        assertFalse(viewModel.state.value.isBusy)
+    }
+
+    @Test
     fun signInWaitsForAFullNumber() = runViewModelTest {
         val viewModel = AccountViewModel(repository)
 

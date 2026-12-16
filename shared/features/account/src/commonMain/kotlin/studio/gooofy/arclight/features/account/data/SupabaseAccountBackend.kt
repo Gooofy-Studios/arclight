@@ -48,7 +48,11 @@ class SupabaseAccountBackend(server: AccountServer, store: SecureStore) : Accoun
             }
             CreateResult.Created
         } catch (e: RestException) {
-            if (e.statusCode == HttpStatusCode.Conflict.value) CreateResult.AlreadyExists else throw e
+            when (e.statusCode) {
+                HttpStatusCode.Conflict.value -> CreateResult.AlreadyExists
+                HttpStatusCode.TooManyRequests.value -> throw AccountException(AccountError.TooManyAttempts, e)
+                else -> throw e
+            }
         }
     }
 

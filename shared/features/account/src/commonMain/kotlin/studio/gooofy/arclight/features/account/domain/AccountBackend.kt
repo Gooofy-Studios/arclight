@@ -8,6 +8,6 @@ interface AccountBackend {
 
 enum class CreateResult { Created, AlreadyExists }
 
-enum class AccountError { NotFound, Network, Unavailable, Unknown }
+enum class AccountError { NotFound, TooManyAttempts, Network, Unavailable, Unknown }
 
 class AccountException(val error: AccountError, cause: Throwable? = null) : Exception(error.name, cause)

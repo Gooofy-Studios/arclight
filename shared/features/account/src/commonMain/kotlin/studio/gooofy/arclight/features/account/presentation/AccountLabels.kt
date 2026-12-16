@@ -31,6 +31,7 @@ val AccountState.settingsValue: String
 val AccountError.text: String
     get() = when (this) {
         AccountError.NotFound -> "There's no account with that number. Check the digits and try again."
+        AccountError.TooManyAttempts -> "Too many new accounts from this network. Try again in an hour."
         AccountError.Network -> "Couldn't connect. Check your internet connection and try again."
         AccountError.Unavailable -> "Accounts aren't available in this version of the app."
         AccountError.Unknown -> "Something went wrong. Try again in a moment."
