@@ -13,6 +13,8 @@ data class SourceSession(
     val userId: String,
     val accessToken: String,
     val deviceId: String,
+    val username: String? = null,
+    val password: String? = null,
 )
 
 data class AuthRequest(

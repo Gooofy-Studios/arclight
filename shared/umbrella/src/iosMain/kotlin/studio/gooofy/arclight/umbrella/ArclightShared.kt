@@ -16,6 +16,7 @@ import studio.gooofy.arclight.core.player.PlaybackStart
 import studio.gooofy.arclight.core.storage.KeychainSecureStore
 import studio.gooofy.arclight.core.storage.UserDefaultsStore
 import studio.gooofy.arclight.features.account.data.AccountServer
+import studio.gooofy.arclight.features.account.domain.SyncEngine
 import studio.gooofy.arclight.features.account.presentation.AccountViewModel
 import studio.gooofy.arclight.features.library.domain.BrowseTarget
 import studio.gooofy.arclight.features.library.presentation.BrowseViewModel
@@ -38,7 +39,10 @@ object ArclightShared {
     fun start(appVersion: String, billing: StoreBilling?, accountServer: AccountServer?) {
         val client = ClientInfo("Arclight", appVersion, UIDevice.currentDevice.name, NSLocale.currentLocale.languageCode)
         koin = startKoin { modules(arclightModules(client, ::KeychainSecureStore, ::UserDefaultsStore, billing, accountServer)) }.koin
+        koin.get<SyncEngine>().start()
     }
+
+    fun appResumed() = koin.get<SyncEngine>().resume()
 
     fun addServerViewModel(): AddServerViewModel = koin.get()
 

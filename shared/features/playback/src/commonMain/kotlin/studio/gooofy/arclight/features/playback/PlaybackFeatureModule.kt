@@ -3,9 +3,11 @@ package studio.gooofy.arclight.features.playback
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
+import org.koin.core.qualifier.named
 import org.koin.dsl.bind
 import org.koin.dsl.module
 import studio.gooofy.arclight.core.player.TrackChoiceProvider
+import studio.gooofy.arclight.core.storage.SyncedSettings
 import studio.gooofy.arclight.features.playback.data.DefaultPlaybackPreferences
 import studio.gooofy.arclight.features.playback.data.DefaultPlaybackRepository
 import studio.gooofy.arclight.features.playback.domain.PlaybackPlanner
@@ -21,6 +23,7 @@ val playbackFeatureModule = module {
     singleOf(::DefaultPlaybackRepository) bind PlaybackRepository::class
     singleOf(::PlaybackPlanner)
     singleOf(::DefaultPlaybackPreferences) bind PlaybackPreferences::class
+    single(named<DefaultPlaybackPreferences>()) { SyncedSettings(DefaultPlaybackPreferences.SYNCED_KEYS) { get<DefaultPlaybackPreferences>().reload() } }
     singleOf(::PlannerTrackChoices) bind TrackChoiceProvider::class
     single { PlaybackReporter(get()) }
     viewModel { params -> PlayerViewModel(params.get(), params.get(), params.get(), params.get(), get(), get(), get(), get(), get(), get()) }

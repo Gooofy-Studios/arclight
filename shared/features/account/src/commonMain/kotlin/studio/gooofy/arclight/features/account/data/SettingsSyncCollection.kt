@@ -1,0 +1,24 @@
+package studio.gooofy.arclight.features.account.data
+
+import studio.gooofy.arclight.core.storage.SyncedPreferenceStore
+import studio.gooofy.arclight.core.storage.SyncedSettings
+import studio.gooofy.arclight.features.account.domain.Exported
+import studio.gooofy.arclight.features.account.domain.SyncCollection
+
+class SettingsSyncCollection(
+    private val store: SyncedPreferenceStore,
+    private val settings: () -> List<SyncedSettings>,
+) : SyncCollection {
+    override val name: String = SyncedPreferenceStore.COLLECTION
+
+    override fun localKeys(): List<String> = settings().flatMap { it.keys }.filter { store.getString(it) != null }
+
+    override fun export(key: String): Exported = store.getString(key)?.let(Exported::Present) ?: Exported.Absent
+
+    override suspend fun apply(key: String, value: String?) {
+        if (value == null) return
+        val owner = settings().firstOrNull { key in it.keys } ?: return
+        store.putSynced(key, value)
+        owner.reload()
+    }
+}

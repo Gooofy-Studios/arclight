@@ -2,16 +2,36 @@ package studio.gooofy.arclight.features.account
 
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
+import studio.gooofy.arclight.core.storage.SyncedPreferenceStore
 import studio.gooofy.arclight.features.account.data.AccountServer
 import studio.gooofy.arclight.features.account.data.DefaultAccountRepository
+import studio.gooofy.arclight.features.account.data.DefaultSyncEngine
+import studio.gooofy.arclight.features.account.data.SettingsSyncCollection
 import studio.gooofy.arclight.features.account.data.SodiumAccountCrypto
+import studio.gooofy.arclight.features.account.data.SourcesSyncCollection
 import studio.gooofy.arclight.features.account.data.SupabaseAccountBackend
+import studio.gooofy.arclight.features.account.data.SupabaseSyncBackend
+import studio.gooofy.arclight.features.account.data.supabaseClient
+import studio.gooofy.arclight.features.account.domain.AccountCrypto
 import studio.gooofy.arclight.features.account.domain.AccountRepository
+import studio.gooofy.arclight.features.account.domain.SyncEngine
 import studio.gooofy.arclight.features.account.presentation.AccountViewModel
 
 fun accountFeatureModule(server: AccountServer?) = module {
-    single<AccountRepository> {
-        DefaultAccountRepository(server?.let { SupabaseAccountBackend(it, get()) }, SodiumAccountCrypto(), get(), get())
+    if (server != null) single { supabaseClient(server, get()) }
+    single<AccountCrypto> { SodiumAccountCrypto() }
+    single<AccountRepository> { DefaultAccountRepository(server?.let { SupabaseAccountBackend(get()) }, get(), get(), get()) }
+    single<SyncEngine> {
+        val preferences = get<SyncedPreferenceStore>()
+        DefaultSyncEngine(
+            accounts = get(),
+            pro = get(),
+            backend = server?.let { SupabaseSyncBackend(get()) },
+            crypto = get(),
+            collections = listOf(SettingsSyncCollection(preferences) { getAll() }, SourcesSyncCollection(get(), get(), get())),
+            edits = preferences.edits,
+            store = preferences,
+        )
     }
     viewModelOf(::AccountViewModel)
 }

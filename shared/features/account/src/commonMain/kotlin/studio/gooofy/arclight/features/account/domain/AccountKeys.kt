@@ -5,4 +5,5 @@ data class AccountKeys(val email: String, val loginKey: String, val vaultKey: St
 interface AccountCrypto {
     suspend fun randomNumber(): AccountNumber
     suspend fun deriveKeys(number: AccountNumber): AccountKeys
+    suspend fun syncCipher(vaultKey: String): SyncCipher
 }

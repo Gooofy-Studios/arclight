@@ -39,6 +39,7 @@ revenuecat = { module = "com.revenuecat.purchases:purchases", version.ref = "rev
 supabase-bom = { module = "io.supabase:bom", version.ref = "supabase" }
 supabase-auth = { module = "io.supabase:auth-kt" }
 supabase-functions = { module = "io.supabase:functions-kt" }
+supabase-postgrest = { module = "io.supabase:postgrest-kt" }
 libsodium = { module = "com.ionspin.kotlin:multiplatform-crypto-libsodium-bindings", version.ref = "libsodium" }
 koin-compose-viewmodel = { module = "io.insert-koin:koin-compose-viewmodel", version.ref = "koin" }
 lifecycle-viewmodel = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel", version.ref = "lifecycle" }

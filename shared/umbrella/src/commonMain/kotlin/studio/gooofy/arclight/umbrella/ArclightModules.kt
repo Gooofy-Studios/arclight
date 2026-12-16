@@ -1,6 +1,7 @@
 package studio.gooofy.arclight.umbrella
 
 import org.koin.core.module.Module
+import org.koin.dsl.bind
 import org.koin.dsl.module
 import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.model.SourceConnectors
@@ -9,6 +10,8 @@ import studio.gooofy.arclight.core.storage.PreferenceStore
 import studio.gooofy.arclight.core.storage.SecureStore
 import studio.gooofy.arclight.core.storage.SessionStore
 import studio.gooofy.arclight.core.storage.SourceAccess
+import studio.gooofy.arclight.core.storage.SyncedPreferenceStore
+import studio.gooofy.arclight.core.storage.SyncedSettings
 import studio.gooofy.arclight.features.account.accountFeatureModule
 import studio.gooofy.arclight.features.account.data.AccountServer
 import studio.gooofy.arclight.features.library.libraryFeatureModule
@@ -37,10 +40,10 @@ fun arclightModules(
 
 private fun coreModule(client: ClientInfo, secureStore: () -> SecureStore, preferenceStore: () -> PreferenceStore) = module {
     single { client }
-    single { preferenceStore() }
+    single { SyncedPreferenceStore(preferenceStore()) { getAll<SyncedSettings>().flatMapTo(mutableSetOf()) { it.keys } } } bind PreferenceStore::class
     single { secureStore() }
     single { createHttpClient() }
-    single { SessionStore(get()) }
+    single { SessionStore(get(), get<SyncedPreferenceStore>().edits) }
     single { SourceConnectors(listOf(EmbyConnector(get(), get()))) }
     single { SourceAccess(get(), get()) }
 }

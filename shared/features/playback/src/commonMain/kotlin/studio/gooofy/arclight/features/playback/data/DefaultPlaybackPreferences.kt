@@ -20,26 +20,13 @@ import studio.gooofy.arclight.features.playback.domain.SubtitleSize
 import studio.gooofy.arclight.features.playback.domain.SubtitleStyle
 import studio.gooofy.arclight.features.playback.domain.WatchedThreshold
 
-class DefaultPlaybackPreferences(private val store: PreferenceStore, client: ClientInfo) : PlaybackPreferences {
-    private val _audioLanguage = MutableStateFlow(
-        AudioLanguageSetting(chosen = AudioLanguage.find(store.getString(AUDIO_LANGUAGE_KEY)), device = AudioLanguage.find(client.languageCode)),
-    )
-
-    private val _watchedThreshold = MutableStateFlow(
-        WatchedThreshold.options.firstOrNull { it.percent.toString() == store.getString(WATCHED_PERCENT_KEY) } ?: WatchedThreshold.Default,
-    )
-
+class DefaultPlaybackPreferences(private val store: PreferenceStore, private val client: ClientInfo) : PlaybackPreferences {
+    private val _audioLanguage = MutableStateFlow(storedAudioLanguage())
+    private val _watchedThreshold = MutableStateFlow(storedWatchedThreshold())
     private val _introSkip = MutableStateFlow(skipMode(INTRO_SKIP_KEY))
     private val _creditsSkip = MutableStateFlow(skipMode(CREDITS_SKIP_KEY))
-    private val _playsNextEpisode = MutableStateFlow(store.getString(PLAYS_NEXT_KEY) != false.toString())
-    private val _subtitleStyle = MutableStateFlow(
-        SubtitleStyle(
-            size = stored(SUBTITLE_SIZE_KEY) ?: SubtitleSize.Medium,
-            color = stored(SUBTITLE_COLOR_KEY) ?: SubtitleColor.White,
-            background = stored(SUBTITLE_BACKGROUND_KEY) ?: SubtitleBackground.Box,
-            position = stored(SUBTITLE_POSITION_KEY) ?: SubtitlePosition.Bottom,
-        ),
-    )
+    private val _playsNextEpisode = MutableStateFlow(storedPlaysNextEpisode())
+    private val _subtitleStyle = MutableStateFlow(storedSubtitleStyle())
 
     override val audioLanguage: StateFlow<AudioLanguageSetting> = _audioLanguage.asStateFlow()
     override val watchedThreshold: StateFlow<WatchedThreshold> = _watchedThreshold.asStateFlow()
@@ -48,7 +35,7 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, client: Cli
     override val playsNextEpisode: StateFlow<Boolean> = _playsNextEpisode.asStateFlow()
     override val subtitleStyle: StateFlow<SubtitleStyle> = _subtitleStyle.asStateFlow()
 
-    private val _prefersHdr10 = MutableStateFlow(store.getString(PREFERS_HDR10_KEY) == true.toString())
+    private val _prefersHdr10 = MutableStateFlow(storedPrefersHdr10())
     override val prefersHdr10: StateFlow<Boolean> = _prefersHdr10.asStateFlow()
 
     override fun setAudioLanguage(language: AudioLanguage?) {
@@ -96,23 +83,55 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, client: Cli
         store.putString(dolbyVisionKey(sourceId, itemId), choice.name)
     }
 
+    fun reload() {
+        _audioLanguage.value = storedAudioLanguage()
+        _watchedThreshold.value = storedWatchedThreshold()
+        _introSkip.value = skipMode(INTRO_SKIP_KEY)
+        _creditsSkip.value = skipMode(CREDITS_SKIP_KEY)
+        _playsNextEpisode.value = storedPlaysNextEpisode()
+        _subtitleStyle.value = storedSubtitleStyle()
+        _prefersHdr10.value = storedPrefersHdr10()
+    }
+
+    private fun storedAudioLanguage() =
+        AudioLanguageSetting(chosen = AudioLanguage.find(store.getString(AUDIO_LANGUAGE_KEY)), device = AudioLanguage.find(client.languageCode))
+
+    private fun storedWatchedThreshold() =
+        WatchedThreshold.options.firstOrNull { it.percent.toString() == store.getString(WATCHED_PERCENT_KEY) } ?: WatchedThreshold.Default
+
+    private fun storedPlaysNextEpisode() = store.getString(PLAYS_NEXT_KEY) != false.toString()
+
+    private fun storedSubtitleStyle() = SubtitleStyle(
+        size = stored(SUBTITLE_SIZE_KEY) ?: SubtitleSize.Medium,
+        color = stored(SUBTITLE_COLOR_KEY) ?: SubtitleColor.White,
+        background = stored(SUBTITLE_BACKGROUND_KEY) ?: SubtitleBackground.Box,
+        position = stored(SUBTITLE_POSITION_KEY) ?: SubtitlePosition.Bottom,
+    )
+
+    private fun storedPrefersHdr10() = store.getString(PREFERS_HDR10_KEY) == true.toString()
+
     private fun dolbyVisionKey(sourceId: SourceId, itemId: ItemId) = "$DOLBY_VISION_KEY_PREFIX${sourceId.value}_${itemId.value}"
 
     private fun skipMode(key: String): SkipMode = stored(key) ?: SkipMode.Ask
 
     private inline fun <reified T : Enum<T>> stored(key: String): T? = enumValues<T>().firstOrNull { it.name == store.getString(key) }
 
-    private companion object {
-        const val AUDIO_LANGUAGE_KEY = "playback_audio_language"
-        const val WATCHED_PERCENT_KEY = "playback_watched_percent"
-        const val INTRO_SKIP_KEY = "playback_intro_skip"
-        const val CREDITS_SKIP_KEY = "playback_credits_skip"
-        const val PLAYS_NEXT_KEY = "playback_plays_next_episode"
-        const val SUBTITLE_SIZE_KEY = "playback_subtitle_size"
-        const val SUBTITLE_COLOR_KEY = "playback_subtitle_color"
-        const val SUBTITLE_BACKGROUND_KEY = "playback_subtitle_background"
-        const val SUBTITLE_POSITION_KEY = "playback_subtitle_position"
-        const val PREFERS_HDR10_KEY = "playback_prefers_hdr10"
-        const val DOLBY_VISION_KEY_PREFIX = "playback_dolby_vision_"
+    companion object {
+        private const val AUDIO_LANGUAGE_KEY = "playback_audio_language"
+        private const val WATCHED_PERCENT_KEY = "playback_watched_percent"
+        private const val INTRO_SKIP_KEY = "playback_intro_skip"
+        private const val CREDITS_SKIP_KEY = "playback_credits_skip"
+        private const val PLAYS_NEXT_KEY = "playback_plays_next_episode"
+        private const val SUBTITLE_SIZE_KEY = "playback_subtitle_size"
+        private const val SUBTITLE_COLOR_KEY = "playback_subtitle_color"
+        private const val SUBTITLE_BACKGROUND_KEY = "playback_subtitle_background"
+        private const val SUBTITLE_POSITION_KEY = "playback_subtitle_position"
+        private const val PREFERS_HDR10_KEY = "playback_prefers_hdr10"
+        private const val DOLBY_VISION_KEY_PREFIX = "playback_dolby_vision_"
+
+        val SYNCED_KEYS = setOf(
+            AUDIO_LANGUAGE_KEY, WATCHED_PERCENT_KEY, INTRO_SKIP_KEY, CREDITS_SKIP_KEY, PLAYS_NEXT_KEY,
+            SUBTITLE_SIZE_KEY, SUBTITLE_COLOR_KEY, SUBTITLE_BACKGROUND_KEY, SUBTITLE_POSITION_KEY, PREFERS_HDR10_KEY,
+        )
     }
 }

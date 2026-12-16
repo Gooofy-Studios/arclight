@@ -11,7 +11,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.koin.android.ext.android.get
 import org.koin.compose.viewmodel.koinViewModel
+import studio.gooofy.arclight.features.account.domain.SyncEngine
 import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
@@ -28,6 +30,11 @@ class MainActivity : ComponentActivity() {
                 ArclightNavHost(appearance)
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        get<SyncEngine>().resume()
     }
 
     @Composable

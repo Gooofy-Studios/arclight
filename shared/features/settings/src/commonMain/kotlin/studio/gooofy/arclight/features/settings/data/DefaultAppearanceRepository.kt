@@ -30,6 +30,10 @@ class DefaultAppearanceRepository(private val store: PreferenceStore) : Appearan
         _settings.update { it.copy(showsMediaBadges = shows) }
     }
 
+    fun reload() {
+        _settings.value = load()
+    }
+
     private fun load(): AppearanceSettings {
         val defaults = AppearanceSettings()
         return AppearanceSettings(
@@ -42,9 +46,11 @@ class DefaultAppearanceRepository(private val store: PreferenceStore) : Appearan
     private inline fun <reified T : Enum<T>> PreferenceStore.enumValue(key: String): T? =
         getString(key)?.let { stored -> enumValues<T>().firstOrNull { it.name == stored } }
 
-    private companion object {
-        const val THEME_KEY = "appearance_theme"
-        const val APPEARANCE_KEY = "appearance_mode"
-        const val MEDIA_BADGES_KEY = "appearance_media_badges"
+    companion object {
+        private const val THEME_KEY = "appearance_theme"
+        private const val APPEARANCE_KEY = "appearance_mode"
+        private const val MEDIA_BADGES_KEY = "appearance_media_badges"
+
+        val SYNCED_KEYS = setOf(THEME_KEY, MEDIA_BADGES_KEY)
     }
 }

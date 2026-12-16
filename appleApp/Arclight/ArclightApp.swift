@@ -3,6 +3,8 @@ import SwiftUI
 
 @main
 struct ArclightApp: App {
+    @Environment(\.scenePhase) private var scenePhase
+
     init() {
         ArclightShared.shared.start(
             appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0",
@@ -23,6 +25,9 @@ struct ArclightApp: App {
                     }
                 }
             }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { ArclightShared.shared.appResumed() }
         }
     }
 }

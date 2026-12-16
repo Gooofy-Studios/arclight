@@ -32,4 +32,8 @@ kotlin {
         implementation(project(":shared:sources:emby"))
         api(libs.koin.core)
     }
+
+    sourceSets.commonTest.dependencies {
+        implementation(project(":shared:core:testing"))
+    }
 }

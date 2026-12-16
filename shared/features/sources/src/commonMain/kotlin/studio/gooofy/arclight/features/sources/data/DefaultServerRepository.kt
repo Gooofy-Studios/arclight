@@ -13,6 +13,8 @@ internal class DefaultServerRepository(
 ) : ServerRepository {
     override suspend fun addServer(baseUrl: String, username: String, password: String): SourceSession {
         val request = AuthRequest(baseUrl, username, password, sessionStore.deviceId)
-        return connectors[SourceKind.Emby].authenticate(request).also(sessionStore::save)
+        return connectors[SourceKind.Emby].authenticate(request)
+            .copy(username = username, password = password)
+            .also(sessionStore::save)
     }
 }

@@ -14,6 +14,7 @@ import io.supabase.createSupabaseClient
 import io.supabase.exceptions.RestException
 import io.supabase.functions.Functions
 import io.supabase.functions.functions
+import io.supabase.postgrest.Postgrest
 import kotlinx.coroutines.CancellationException
 import kotlinx.io.IOException
 import kotlinx.serialization.json.buildJsonObject
@@ -33,12 +34,14 @@ data class AccountServer(val url: String, val key: String) {
     }
 }
 
-class SupabaseAccountBackend(server: AccountServer, store: SecureStore) : AccountBackend {
-    private val client: SupabaseClient = createSupabaseClient(server.url, server.key) {
-        httpEngine = platformHttpEngine().create()
-        install(Auth) { sessionManager = SecureSessionManager(store) }
-        install(Functions)
-    }
+fun supabaseClient(server: AccountServer, store: SecureStore): SupabaseClient = createSupabaseClient(server.url, server.key) {
+    httpEngine = platformHttpEngine().create()
+    install(Auth) { sessionManager = SecureSessionManager(store) }
+    install(Functions)
+    install(Postgrest)
+}
+
+class SupabaseAccountBackend(private val client: SupabaseClient) : AccountBackend {
 
     override suspend fun create(keys: AccountKeys): CreateResult = mapErrors {
         try {

@@ -1,0 +1,35 @@
+package studio.gooofy.arclight.features.account.domain
+
+interface SyncEngine {
+    fun start()
+    fun resume()
+}
+
+interface SyncCipher {
+    fun seal(plain: String): String
+    fun open(sealed: String): String
+    fun itemKey(collection: String, key: String): String
+}
+
+data class SyncRow(val collection: String, val itemKey: String, val payload: String, val deleted: Boolean, val updatedAt: String)
+
+data class SyncUpload(val collection: String, val itemKey: String, val payload: String, val deleted: Boolean)
+
+interface SyncBackend {
+    suspend fun pull(since: String?): List<SyncRow>
+    suspend fun push(accountId: String, uploads: List<SyncUpload>)
+}
+
+sealed interface Exported {
+    data class Present(val value: String) : Exported
+    data object Absent : Exported
+    data object LocalOnly : Exported
+}
+
+interface SyncCollection {
+    val name: String
+    fun localKeys(): List<String>
+    fun export(key: String): Exported
+    suspend fun apply(key: String, value: String?)
+    suspend fun retry() {}
+}

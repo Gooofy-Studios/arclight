@@ -49,6 +49,8 @@ class DefaultAccountRepository(
         update(null)
     }
 
+    override fun vaultKey(): String? = store.getString(VAULT_KEY)
+
     private fun update(account: Account?) {
         _account.value = account
         link.accountChanged(account?.userId)

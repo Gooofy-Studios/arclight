@@ -66,42 +66,61 @@ the ciphertext goes to us.
 
 ## What syncs
 
-| Data                           | Synced | Table                                                                  |
-|--------------------------------|--------|------------------------------------------------------------------------|
-| Sources (servers, shares)      | ✅      | `sources`. Connection info in plain columns, credentials as ciphertext |
-| Settings                       | ✅      | `settings`, one row per key                                            |
-| Profiles                       | ✅      | `profiles`                                                             |
-| Watch state for file sources   | ✅      | `playback_state`                                                       |
-| Watch state for server sources | ❌      | Stays on the server                                                    |
-| Devices                        | ✅      | `devices`. Name, platform, last seen                                   |
-| Library cache                  | ❌      | Rebuilt per device                                                     |
+Sync is a Pro feature. Without Pro, changes are still recorded on the device, so they go up as soon
+as Pro is active.
 
-Every table has `account_id` and row-level security (RLS): `account_id = auth.uid()`. A signed-in
-device can only ever see its own account's rows.
+| Data                           | Synced | Notes                                                                                   |
+|--------------------------------|--------|-----------------------------------------------------------------------------------------|
+| Servers                        | ✅      | Address, username and password. Each device signs in to the server as itself            |
+| Settings                       | ✅      | Theme, media badges, audio language, mark as watched, skipping, next episode, subtitle style, HDR10. Light/dark mode stays per device |
+| Profiles                       | Later  |                                                                                         |
+| Watch state for file sources   | Later  |                                                                                         |
+| Watch state for server sources | ❌      | Stays on the server                                                                     |
+| Devices                        | Later  | Name, platform, last seen                                                               |
+| Library cache                  | ❌      | Rebuilt per device                                                                      |
+
+Servers added before sync existed have no saved password, so they stay on the device they were
+added on. Remove and add them again to sync them.
 
 ### Schema
 
-![Supabase schema](../diagrams/supabase-schema.svg)
+Everything lives in one table, `sync_items`:
 
-`link_requests` has no `account_id`: only the link Edge Functions read or write it, and rows expire
-after 10 minutes. `settings.profile_id` is set for per-profile overrides and null for account-wide
-values.
+| Column       | What it holds                                                        |
+|--------------|----------------------------------------------------------------------|
+| `account_id` | The Supabase user. Row-level security: `account_id = auth.uid()`     |
+| `collection` | `sources` or `settings`                                              |
+| `item_key`   | Keyed hash (BLAKE2b with the vault key) of the server ID or setting name |
+| `payload`    | The item, encrypted with the vault key (XSalsa20-Poly1305)           |
+| `deleted`    | Tombstone for removed items                                          |
+| `updated_at` | Set by a trigger, so device clocks don't decide the order of rows    |
+
+Supabase sees how many items an account has and when they change, nothing else: no server
+addresses, usernames, passwords, setting names or values. A signed-in device can only ever read and
+write its own account's rows, and anonymous requests are refused.
 
 ### How sync works
 
-SQLDelight stays the local source of truth. Supabase is a mailbox between devices.
+Local storage stays the source of truth. Supabase is a mailbox between devices.
 
 ![Sync](../diagrams/sync.svg)
 
-- Every synced row has `updated_at` (set by a Postgres trigger, so device clocks don't matter) and
-  `deleted` for tombstones.
-- Push on change, pull on launch, on resume and whenever Realtime reports a change.
-- Last writer wins per row. Settings are one row per key, so changing subtitle size on the TV
-  doesn't overwrite audio language from the phone.
-- Offline: writes queue locally and push when the network is back.
+- Every change to a synced item is recorded locally with the time it was made, and kept until it
+  has been pushed.
+- Push one second after a change. Pull on launch and whenever the app comes back to the front.
+- Pull before push. A remote row wins unless this device has an unpushed change that is newer.
+  Settings are one row per key, so changing subtitle size on the TV doesn't overwrite audio
+  language from the phone.
+- Signing in merges: everything already on the device is queued for upload, and the account's
+  items are downloaded. Where both have the same setting, the account's value wins unless the
+  device changed it after signing in.
+- A synced server is signed in to with the synced password and this device's own device ID. If the
+  server can't be reached (a home server while you're away), it's retried on every sync until it
+  works.
+- Offline: changes stay queued and push on the next sync.
 
-This is a few hundred lines in `features/account`. The data is tiny (a handful of sources, some
-settings, file-source watch state), so a sync framework would be more machinery than problem.
+This is a few hundred lines in `features/account`. The data is tiny, so a sync framework would be
+more machinery than problem. Realtime (live updates while two devices are open) can come later.
 
 ## Billing
 

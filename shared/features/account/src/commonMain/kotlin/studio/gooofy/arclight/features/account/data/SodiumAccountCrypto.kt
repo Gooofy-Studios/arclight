@@ -14,6 +14,7 @@ import kotlinx.coroutines.withContext
 import studio.gooofy.arclight.features.account.domain.AccountCrypto
 import studio.gooofy.arclight.features.account.domain.AccountKeys
 import studio.gooofy.arclight.features.account.domain.AccountNumber
+import studio.gooofy.arclight.features.account.domain.SyncCipher
 
 @OptIn(ExperimentalUnsignedTypes::class)
 class SodiumAccountCrypto : AccountCrypto {
@@ -32,6 +33,11 @@ class SodiumAccountCrypto : AccountCrypto {
             loginKey = LibsodiumUtil.toHex(loginKey),
             vaultKey = LibsodiumUtil.toHex(vaultKey),
         )
+    }
+
+    override suspend fun syncCipher(vaultKey: String): SyncCipher {
+        ensureInitialized()
+        return SodiumSyncCipher(LibsodiumUtil.fromHex(vaultKey))
     }
 
     private suspend fun ensureInitialized() {

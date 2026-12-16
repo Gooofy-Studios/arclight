@@ -7,12 +7,15 @@ import studio.gooofy.arclight.features.account.domain.AccountException
 import studio.gooofy.arclight.features.account.domain.AccountKeys
 import studio.gooofy.arclight.features.account.domain.AccountNumber
 import studio.gooofy.arclight.features.account.domain.CreateResult
+import studio.gooofy.arclight.features.account.domain.SyncCipher
 
 class FakeAccountCrypto(private val numbers: MutableList<String>) : AccountCrypto {
     override suspend fun randomNumber(): AccountNumber = AccountNumber.parse(numbers.removeFirst())!!
 
     override suspend fun deriveKeys(number: AccountNumber) =
         AccountKeys(email = "${number.digits}@test", loginKey = "login-${number.digits}", vaultKey = "vault-${number.digits}")
+
+    override suspend fun syncCipher(vaultKey: String): SyncCipher = FakeSyncCipher(vaultKey)
 }
 
 class FakeAccountBackend : AccountBackend {

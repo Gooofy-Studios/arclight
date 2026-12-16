@@ -4,6 +4,7 @@ import android.app.Application
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 import studio.gooofy.arclight.features.account.data.AccountServer
+import studio.gooofy.arclight.features.account.domain.SyncEngine
 import studio.gooofy.arclight.umbrella.arclightAndroidModules
 
 class ArclightApplication : Application() {
@@ -19,6 +20,6 @@ class ArclightApplication : Application() {
                     AccountServer.of(BuildConfig.SUPABASE_PROJECT, BuildConfig.SUPABASE_KEY),
                 ),
             )
-        }
+        }.koin.get<SyncEngine>().start()
     }
 }

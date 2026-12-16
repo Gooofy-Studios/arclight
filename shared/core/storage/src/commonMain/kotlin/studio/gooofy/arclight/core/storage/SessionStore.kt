@@ -11,7 +11,7 @@ import studio.gooofy.arclight.core.model.SourceSession
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
-class SessionStore(private val secureStore: SecureStore) {
+class SessionStore(private val secureStore: SecureStore, private val edits: SyncEdits = SyncEdits.None) {
     private val serializer = ListSerializer(SourceSession.serializer())
     private val _sessions = MutableStateFlow(load())
 
@@ -25,9 +25,19 @@ class SessionStore(private val secureStore: SecureStore) {
     fun session(id: SourceId): SourceSession =
         _sessions.value.first { it.sourceId == id }
 
-    fun save(session: SourceSession) = persist { sessions -> sessions.filterNot { it.sourceId == session.sourceId } + session }
+    fun save(session: SourceSession) {
+        saveSynced(session)
+        edits.edited(COLLECTION, session.sourceId.value)
+    }
 
-    fun remove(id: SourceId) = persist { sessions -> sessions.filterNot { it.sourceId == id } }
+    fun remove(id: SourceId) {
+        removeSynced(id)
+        edits.edited(COLLECTION, id.value)
+    }
+
+    fun saveSynced(session: SourceSession) = persist { sessions -> sessions.filterNot { it.sourceId == session.sourceId } + session }
+
+    fun removeSynced(id: SourceId) = persist { sessions -> sessions.filterNot { it.sourceId == id } }
 
     private fun persist(change: (List<SourceSession>) -> List<SourceSession>) {
         _sessions.update(change)
@@ -37,8 +47,9 @@ class SessionStore(private val secureStore: SecureStore) {
     private fun load(): List<SourceSession> =
         secureStore.getString(SESSIONS_KEY)?.let { Json.decodeFromString(serializer, it) }.orEmpty()
 
-    private companion object {
-        const val SESSIONS_KEY = "source_sessions"
-        const val DEVICE_ID_KEY = "device_id"
+    companion object {
+        const val COLLECTION = "sources"
+        private const val SESSIONS_KEY = "source_sessions"
+        private const val DEVICE_ID_KEY = "device_id"
     }
 }
