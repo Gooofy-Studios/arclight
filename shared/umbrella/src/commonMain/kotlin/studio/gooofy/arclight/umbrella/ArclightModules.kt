@@ -4,8 +4,10 @@ import org.koin.core.module.Module
 import org.koin.dsl.bind
 import org.koin.dsl.module
 import studio.gooofy.arclight.core.model.ClientInfo
+import studio.gooofy.arclight.core.model.ServerDiscovery
 import studio.gooofy.arclight.core.model.SourceConnectors
 import studio.gooofy.arclight.core.network.createHttpClient
+import studio.gooofy.arclight.core.storage.ConnectionResolver
 import studio.gooofy.arclight.core.storage.PreferenceStore
 import studio.gooofy.arclight.core.storage.SecureStore
 import studio.gooofy.arclight.core.storage.SessionStore
@@ -21,6 +23,7 @@ import studio.gooofy.arclight.features.pro.proFeatureModule
 import studio.gooofy.arclight.features.settings.settingsFeatureModule
 import studio.gooofy.arclight.features.sources.sourcesFeatureModule
 import studio.gooofy.arclight.sources.emby.EmbyConnector
+import studio.gooofy.arclight.sources.emby.EmbyDiscovery
 
 fun arclightModules(
     client: ClientInfo,
@@ -45,5 +48,8 @@ private fun coreModule(client: ClientInfo, secureStore: () -> SecureStore, prefe
     single { createHttpClient() }
     single { SessionStore(get(), get<SyncedPreferenceStore>().edits) }
     single { SourceConnectors(listOf(EmbyConnector(get(), get()))) }
+    single<ServerDiscovery> { EmbyDiscovery() }
+    single { ConnectionResolver(get(), get()) }
     single { SourceAccess(get(), get()) }
+    single { AppResume(get(), get()) }
 }

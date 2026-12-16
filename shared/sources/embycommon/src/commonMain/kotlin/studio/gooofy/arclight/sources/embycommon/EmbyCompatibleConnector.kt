@@ -13,9 +13,11 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.URLBuilder
 import io.ktor.http.contentType
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 import studio.gooofy.arclight.core.model.AuthRequest
 import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.model.ItemFilters
@@ -31,6 +33,7 @@ import studio.gooofy.arclight.core.model.MediaVersion
 import studio.gooofy.arclight.core.model.PlaybackEvent
 import studio.gooofy.arclight.core.model.PlaybackReport
 import studio.gooofy.arclight.core.model.SortField
+import studio.gooofy.arclight.core.model.ServerProbe
 import studio.gooofy.arclight.core.model.SourceConnector
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceSession
@@ -56,16 +59,29 @@ abstract class EmbyCompatibleConnector(
             contentType(ContentType.Application.Json)
             setBody(AuthenticateByNameRequest(request.username, request.password))
         }.body()
-        val serverName = http.get("$baseUrl/System/Info/Public").body<SystemInfoDto>().serverName
+        val info = http.get("$baseUrl/System/Info/Public").body<SystemInfoDto>()
         SourceSession(
             sourceId = SourceId("${kind.name.lowercase()}:$baseUrl:${result.user.id}"),
             kind = kind,
-            name = serverName ?: baseUrl,
+            name = info.serverName ?: baseUrl,
             baseUrl = baseUrl,
             userId = result.user.id,
             accessToken = result.accessToken,
             deviceId = request.deviceId,
+            serverId = info.id,
+            addresses = (listOf(baseUrl) + info.addresses).distinct(),
         )
+    }
+
+    override suspend fun probe(baseUrl: String): ServerProbe? = try {
+        withTimeoutOrNull(PROBE_TIMEOUT) {
+            val info = http.get("${normalizeBaseUrl(baseUrl)}/System/Info/Public").body<SystemInfoDto>()
+            info.id?.let { ServerProbe(it, info.addresses) }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 
     override suspend fun libraries(session: SourceSession): List<Library> = safeCall {
@@ -323,6 +339,7 @@ abstract class EmbyCompatibleConnector(
 
 private const val TRANSCODE_AUDIO_BITRATE_PER_CHANNEL = 96_000L
 private const val TRICKPLAY_WIDTH = 320
+private const val PROBE_TIMEOUT = 2_000L
 private const val COLLECTIONS_LIMIT = 10
 private const val COLLAGE_SIZE = 4
 private const val NEXT_EPISODE_WINDOW = 30

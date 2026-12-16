@@ -12,6 +12,7 @@ import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.MediaStream
 import studio.gooofy.arclight.core.model.MediaVersion
 import studio.gooofy.arclight.core.model.PlaybackReport
+import studio.gooofy.arclight.core.model.ServerProbe
 import studio.gooofy.arclight.core.model.SourceConnector
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceKind
@@ -45,6 +46,7 @@ class FakeSourceConnector : SourceConnector {
     val collections = mutableMapOf<ItemId, List<MediaItem>>()
     val playlists = mutableMapOf<ItemId, List<MediaItem>>()
 
+    val probes = mutableMapOf<String, ServerProbe>()
     val authRequests = mutableListOf<AuthRequest>()
     val itemQueries = mutableListOf<ItemQuery>()
     val searchTerms = mutableListOf<String>()
@@ -58,6 +60,8 @@ class FakeSourceConnector : SourceConnector {
         authRequests += request
         return testSession(baseUrl = request.baseUrl, deviceId = request.deviceId)
     }
+
+    override suspend fun probe(baseUrl: String): ServerProbe? = probes[baseUrl]
 
     override suspend fun libraries(session: SourceSession) = answer(session) {
         libraries[session.sourceId].orEmpty()

@@ -15,7 +15,11 @@ data class SourceSession(
     val deviceId: String,
     val username: String? = null,
     val password: String? = null,
+    val serverId: String? = null,
+    val addresses: List<String> = emptyList(),
 )
+
+data class ServerProbe(val serverId: String, val addresses: List<String>)
 
 data class AuthRequest(
     val baseUrl: String,
@@ -23,3 +27,9 @@ data class AuthRequest(
     val password: String,
     val deviceId: String,
 )
+
+data class DiscoveredServer(val kind: SourceKind, val serverId: String, val name: String, val address: String)
+
+fun interface ServerDiscovery {
+    suspend fun discover(): List<DiscoveredServer>
+}

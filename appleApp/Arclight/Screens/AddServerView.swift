@@ -32,6 +32,9 @@ private struct AddServerForm: View {
                     .textStyle(.body)
                     .foregroundStyle(theme.colors.muted)
                     .padding(.bottom, Space.s)
+                DiscoveredServers(isSearching: store.state.isSearching, servers: store.state.discovered) { server in
+                    store.viewModel.onAction(action: AddServerActionChooseDiscovered(server: server))
+                }
                 ArclightTextField(label: "Server address", text: binding(\.serverUrl) { AddServerActionServerUrlChanged(value: $0) }, placeholder: "192.168.1.20:8096")
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)
@@ -66,6 +69,41 @@ private struct AddServerForm: View {
 
     private func binding(_ value: KeyPath<AddServerState, String>, action: @escaping (String) -> AddServerAction) -> Binding<String> {
         Binding(get: { store.viewModel.state.value[keyPath: value] }, set: { store.viewModel.onAction(action: action($0)) })
+    }
+}
+
+private struct DiscoveredServers: View {
+    let isSearching: Bool
+    let servers: [DiscoveredServer]
+    let onChoose: (DiscoveredServer) -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        if isSearching || !servers.isEmpty {
+            VStack(alignment: .leading, spacing: Space.s) {
+                SectionHeader(text: "On your network")
+                ListCard {
+                    if isSearching {
+                        HStack(spacing: Space.s) {
+                            ProgressView()
+                            Text("Looking for servers").textStyle(.body).foregroundStyle(theme.colors.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, Space.l)
+                        .padding(.vertical, 14)
+                    } else {
+                        ForEach(Array(servers.enumerated()), id: \.offset) { index, server in
+                            if index > 0 { ListDivider() }
+                            Button { onChoose(server) } label: {
+                                ListRow(title: server.name, subtitle: server.address, leading: { Avatar(name: server.name, size: 36) }, trailing: { EmptyView() })
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+            .padding(.bottom, Space.s)
+        }
     }
 }
 

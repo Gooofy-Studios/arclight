@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.AppException
+import studio.gooofy.arclight.core.model.DiscoveredServer
 import studio.gooofy.arclight.features.sources.domain.ServerRepository
 
 data class AddServerState(
@@ -20,6 +21,8 @@ data class AddServerState(
     val password: String = "",
     val isSubmitting: Boolean = false,
     val error: AppError? = null,
+    val isSearching: Boolean = true,
+    val discovered: List<DiscoveredServer> = emptyList(),
 ) {
     val canSubmit: Boolean get() = serverUrl.isNotBlank() && username.isNotBlank() && !isSubmitting
 }
@@ -29,6 +32,7 @@ sealed interface AddServerAction {
     data class UsernameChanged(val value: String) : AddServerAction
     data class PasswordChanged(val value: String) : AddServerAction
     data object Submit : AddServerAction
+    data class ChooseDiscovered(val server: DiscoveredServer) : AddServerAction
 }
 
 sealed interface AddServerEffect {
@@ -42,12 +46,20 @@ class AddServerViewModel(private val repository: ServerRepository) : ViewModel()
     val state: StateFlow<AddServerState> = _state.asStateFlow()
     val effects: Flow<AddServerEffect> = _effects.receiveAsFlow()
 
+    init {
+        viewModelScope.launch {
+            val found = repository.discover()
+            _state.update { it.copy(isSearching = false, discovered = found) }
+        }
+    }
+
     fun onAction(action: AddServerAction) {
         when (action) {
             is AddServerAction.ServerUrlChanged -> _state.update { it.copy(serverUrl = action.value, error = null) }
             is AddServerAction.UsernameChanged -> _state.update { it.copy(username = action.value, error = null) }
             is AddServerAction.PasswordChanged -> _state.update { it.copy(password = action.value, error = null) }
             AddServerAction.Submit -> submit()
+            is AddServerAction.ChooseDiscovered -> _state.update { it.copy(serverUrl = action.server.address, error = null) }
         }
     }
 

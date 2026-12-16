@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,13 +27,18 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import studio.gooofy.arclight.core.model.DiscoveredServer
 import studio.gooofy.arclight.features.sources.presentation.AddServerAction
 import studio.gooofy.arclight.features.sources.presentation.AddServerEffect
 import studio.gooofy.arclight.features.sources.presentation.AddServerViewModel
 import studio.gooofy.arclight.ui.components.ArclightButton
 import studio.gooofy.arclight.ui.components.ArclightMark
 import studio.gooofy.arclight.ui.components.ArclightTextField
+import studio.gooofy.arclight.ui.components.Avatar
 import studio.gooofy.arclight.ui.components.CircleButton
+import studio.gooofy.arclight.ui.components.ListCard
+import studio.gooofy.arclight.ui.components.ListDivider
+import studio.gooofy.arclight.ui.components.ListRow
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
@@ -59,6 +66,7 @@ fun AddServerScreen(viewModel: AddServerViewModel, onServerAdded: () -> Unit, on
                 color = ArclightTheme.colors.muted,
                 modifier = Modifier.padding(bottom = ArclightSpace.s),
             )
+            DiscoveredServers(state.isSearching, state.discovered) { viewModel.onAction(AddServerAction.ChooseDiscovered(it)) }
             ArclightTextField(
                 value = state.serverUrl,
                 onValueChange = { viewModel.onAction(AddServerAction.ServerUrlChanged(it)) },
@@ -86,6 +94,36 @@ fun AddServerScreen(viewModel: AddServerViewModel, onServerAdded: () -> Unit, on
                 enabled = state.canSubmit,
                 isLoading = state.isSubmitting,
             )
+        }
+    }
+}
+
+@Composable
+private fun DiscoveredServers(isSearching: Boolean, servers: List<DiscoveredServer>, onChoose: (DiscoveredServer) -> Unit) {
+    if (!isSearching && servers.isEmpty()) return
+    Column(Modifier.padding(bottom = ArclightSpace.s), verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
+        Text("On your network", style = ArclightTheme.typography.section)
+        ListCard {
+            if (isSearching) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = ArclightSpace.l, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(Modifier.size(20.dp), color = ArclightTheme.colors.accent, strokeWidth = 2.dp)
+                    Text("Looking for servers", style = ArclightTheme.typography.body, color = ArclightTheme.colors.muted)
+                }
+            } else {
+                servers.forEachIndexed { index, server ->
+                    if (index > 0) ListDivider()
+                    ListRow(
+                        title = server.name,
+                        subtitle = server.address,
+                        onClick = { onChoose(server) },
+                        leading = { Avatar(server.name, size = 36.dp) },
+                    )
+                }
+            }
         }
     }
 }

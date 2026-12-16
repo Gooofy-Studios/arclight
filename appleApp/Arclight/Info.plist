@@ -8,6 +8,8 @@
 	<string>$(SUPABASE_PROJECT)</string>
 	<key>SupabaseKey</key>
 	<string>$(SUPABASE_KEY)</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Arclight finds media servers on your network and plays from them.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>

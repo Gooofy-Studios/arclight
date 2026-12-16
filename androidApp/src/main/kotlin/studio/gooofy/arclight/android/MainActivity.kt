@@ -13,9 +13,9 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.android.ext.android.get
 import org.koin.compose.viewmodel.koinViewModel
-import studio.gooofy.arclight.features.account.domain.SyncEngine
 import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
 import studio.gooofy.arclight.ui.theme.ArclightTheme
+import studio.gooofy.arclight.umbrella.AppResume
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        get<SyncEngine>().resume()
+        get<AppResume>().resumed()
     }
 
     @Composable

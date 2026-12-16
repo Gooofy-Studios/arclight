@@ -24,7 +24,15 @@ internal data class UserDto(
 @Serializable
 internal data class SystemInfoDto(
     @SerialName("ServerName") val serverName: String? = null,
-)
+    @SerialName("Id") val id: String? = null,
+    @SerialName("LocalAddress") val localAddress: String? = null,
+    @SerialName("LocalAddresses") val localAddresses: List<String> = emptyList(),
+    @SerialName("WanAddress") val wanAddress: String? = null,
+    @SerialName("RemoteAddresses") val remoteAddresses: List<String> = emptyList(),
+) {
+    val addresses: List<String>
+        get() = (listOfNotNull(localAddress) + localAddresses + listOfNotNull(wanAddress) + remoteAddresses).map(::normalizeBaseUrl).distinct()
+}
 
 @Serializable
 internal data class ItemsResultDto(

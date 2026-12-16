@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 
 class DefaultServerRepositoryTest {
     private val sources = TestSources()
-    private val repository = DefaultServerRepository(sources.connectors, sources.sessionStore)
+    private val repository = DefaultServerRepository(sources.connectors, sources.sessionStore) { emptyList() }
 
     @Test
     fun signsInWithThisDevicesId() = runTest {

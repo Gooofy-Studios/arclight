@@ -42,7 +42,7 @@ object ArclightShared {
         koin.get<SyncEngine>().start()
     }
 
-    fun appResumed() = koin.get<SyncEngine>().resume()
+    fun appResumed() = koin.get<AppResume>().resumed()
 
     fun addServerViewModel(): AddServerViewModel = koin.get()
 

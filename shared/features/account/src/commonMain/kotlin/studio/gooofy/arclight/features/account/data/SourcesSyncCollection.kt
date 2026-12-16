@@ -42,15 +42,17 @@ class SourcesSyncCollection(
 
     private suspend fun connect(key: String, source: SyncedSource) {
         if (find(key) != null) return
-        try {
-            val request = AuthRequest(source.baseUrl, source.username, source.password, sessions.deviceId)
-            val session = connectors[source.kind].authenticate(request)
-            sessions.saveSynced(session.copy(username = source.username, password = source.password))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            updateUnresolved { it + (key to source) }
-        }
+        val session = (listOf(source.baseUrl) + source.addresses).distinct().firstNotNullOfOrNull { signIn(source, it) }
+        if (session == null) updateUnresolved { it + (key to source) }
+        else sessions.saveSynced(session.copy(sourceId = SourceId(key), username = source.username, password = source.password))
+    }
+
+    private suspend fun signIn(source: SyncedSource, address: String): SourceSession? = try {
+        connectors[source.kind].authenticate(AuthRequest(address, source.username, source.password, sessions.deviceId))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 
     private fun find(key: String): SourceSession? = sessions.sessions.value.firstOrNull { it.sourceId.value == key }
@@ -58,7 +60,7 @@ class SourcesSyncCollection(
     private fun SourceSession.toSynced(): SyncedSource? {
         val username = username ?: return null
         val password = password ?: return null
-        return SyncedSource(kind, baseUrl, username, password)
+        return SyncedSource(kind, baseUrl, username, password, addresses)
     }
 
     private fun unresolved(): Map<String, SyncedSource> =
@@ -70,7 +72,13 @@ class SourcesSyncCollection(
     }
 
     @Serializable
-    private data class SyncedSource(val kind: SourceKind, val baseUrl: String, val username: String, val password: String)
+    private data class SyncedSource(
+        val kind: SourceKind,
+        val baseUrl: String,
+        val username: String,
+        val password: String,
+        val addresses: List<String> = emptyList(),
+    )
 
     private companion object {
         const val UNRESOLVED_KEY = "sync_unresolved_sources"

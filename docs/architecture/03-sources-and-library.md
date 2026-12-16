@@ -43,6 +43,14 @@ servers by HTTPS address, and Plex servers come from your plex.tv account.
 Jellyfin forked from Emby, so their connectors share a base client for the common API surface, with
 subclasses for where they've diverged (auth headers, segments vs chapters for markers, API paths).
 
+## Server addresses
+
+Each saved server keeps its server Id and every address it is known by: the one you typed plus the local and remote addresses the server reports in `/System/Info/Public`. `ConnectionResolver` picks the one that works. It tries the current address first, then the others in parallel, and the first that answers with the same server Id wins, in the saved order. A new winner is saved without counting as a sync edit.
+
+The check runs once per server after launch, again on every resume, and again when a request fails as unreachable. `SourceAccess` retries that request once on the new address.
+
+Discovery sends Emby's `who is EmbyServer?` broadcast to UDP port 7359 and lists the replies for 2.5 seconds on the Add server screen, leaving out servers already added. On iOS, local network access needs `NSLocalNetworkUsageDescription`, and broadcast on a real device also needs Apple's multicast networking entitlement.
+
 ## File sources: building a library
 
 ![Share library scan](../diagrams/share-library-scan.svg)

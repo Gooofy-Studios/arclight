@@ -4,6 +4,7 @@ interface SourceConnector {
     val kind: SourceKind
 
     suspend fun authenticate(request: AuthRequest): SourceSession
+    suspend fun probe(baseUrl: String): ServerProbe?
     suspend fun libraries(session: SourceSession): List<Library>
     suspend fun items(session: SourceSession, query: ItemQuery): ItemPage
     suspend fun genres(session: SourceSession, parentId: ItemId, itemTypes: Set<MediaItemType>): List<String>

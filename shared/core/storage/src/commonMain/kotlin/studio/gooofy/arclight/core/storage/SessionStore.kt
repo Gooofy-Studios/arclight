@@ -35,7 +35,10 @@ class SessionStore(private val secureStore: SecureStore, private val edits: Sync
         edits.edited(COLLECTION, id.value)
     }
 
-    fun saveSynced(session: SourceSession) = persist { sessions -> sessions.filterNot { it.sourceId == session.sourceId } + session }
+    fun saveSynced(session: SourceSession) = persist { sessions ->
+        if (sessions.none { it.sourceId == session.sourceId }) sessions + session
+        else sessions.map { if (it.sourceId == session.sourceId) session else it }
+    }
 
     fun removeSynced(id: SourceId) = persist { sessions -> sessions.filterNot { it.sourceId == id } }
 
