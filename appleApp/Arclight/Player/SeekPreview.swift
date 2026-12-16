@@ -12,13 +12,13 @@ struct SeekPreview: View {
             frame
             Text(playbackTimestamp(seconds)).textStyle(.caption).monospacedDigit()
         }
-        .frame(width: Self.width)
+        .fixedSize()
         .allowsHitTesting(false)
     }
 
     private var frame: some View {
         Color.black
-            .aspectRatio(16 / 9, contentMode: .fit)
+            .frame(width: Self.width, height: Self.width * 9 / 16)
             .overlay {
                 if let image {
                     Image(uiImage: image).resizable().scaledToFill()
