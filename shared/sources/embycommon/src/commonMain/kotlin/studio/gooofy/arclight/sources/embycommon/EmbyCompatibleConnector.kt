@@ -34,6 +34,7 @@ import studio.gooofy.arclight.core.model.PlaybackEvent
 import studio.gooofy.arclight.core.model.PlaybackReport
 import studio.gooofy.arclight.core.model.SortField
 import studio.gooofy.arclight.core.model.ServerProbe
+import studio.gooofy.arclight.core.model.ServerUser
 import studio.gooofy.arclight.core.model.SourceConnector
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceSession
@@ -82,6 +83,10 @@ abstract class EmbyCompatibleConnector(
         throw e
     } catch (_: Exception) {
         null
+    }
+
+    override suspend fun publicUsers(baseUrl: String): List<ServerUser> = safeCall {
+        http.get("${normalizeBaseUrl(baseUrl)}/Users/Public").body<List<PublicUserDto>>().map { ServerUser(it.id, it.name, it.hasPassword) }
     }
 
     override suspend fun libraries(session: SourceSession): List<Library> = safeCall {
@@ -170,9 +175,14 @@ abstract class EmbyCompatibleConnector(
     }
 
     override suspend fun continueWatching(session: SourceSession, limit: Int): List<MediaItem> = safeCall {
-        list(session, "Users/${session.userId}/Items/Resume", limit) {
+        list(session, if (session.maxRating == null) "Users/${session.userId}/Items/Resume" else "Users/${session.userId}/Items", limit) {
             parameter("Recursive", true)
             parameter("MediaTypes", "Video")
+            if (session.maxRating != null) {
+                parameter("Filters", "IsResumable")
+                parameter("SortBy", "DatePlayed")
+                parameter("SortOrder", "Descending")
+            }
         }
     }
 
@@ -196,12 +206,22 @@ abstract class EmbyCompatibleConnector(
     }
 
     override suspend fun recentlyAdded(session: SourceSession, limit: Int, parentId: ItemId?): List<MediaItem> = safeCall {
+        if (session.maxRating != null) return@safeCall ratedRecentlyAdded(session, limit, parentId)
         get<List<BaseItemDto>>(session, "Users/${session.userId}/Items/Latest") {
             parameter("ParentId", parentId?.value)
             parameter("Limit", limit)
             parameter("Fields", LIST_FIELDS)
         }.map { it.toMediaItem(session) }
     }
+
+    private suspend fun ratedRecentlyAdded(session: SourceSession, limit: Int, parentId: ItemId?): List<MediaItem> =
+        list(session, "Users/${session.userId}/Items", limit) {
+            parameter("ParentId", parentId?.value)
+            parameter("Recursive", true)
+            parameter("IncludeItemTypes", "Movie,Series,Video")
+            parameter("SortBy", "DateLastContentAdded,DateCreated")
+            parameter("SortOrder", "Descending")
+        }
 
     override suspend fun search(session: SourceSession, term: String, limit: Int): List<MediaItem> = safeCall {
         list(session, "Users/${session.userId}/Items", limit) {
@@ -321,6 +341,7 @@ abstract class EmbyCompatibleConnector(
         crossinline configure: HttpRequestBuilder.() -> Unit = {},
     ): T = http.get("${session.baseUrl}/$path") {
         authorize(session.deviceId, session.accessToken)
+        parameter("MaxOfficialRating", session.maxRating?.label)
         configure()
     }.body()
 

@@ -22,6 +22,13 @@ internal data class UserDto(
 )
 
 @Serializable
+internal data class PublicUserDto(
+    @SerialName("Id") val id: String,
+    @SerialName("Name") val name: String,
+    @SerialName("HasPassword") val hasPassword: Boolean = true,
+)
+
+@Serializable
 internal data class SystemInfoDto(
     @SerialName("ServerName") val serverName: String? = null,
     @SerialName("Id") val id: String? = null,

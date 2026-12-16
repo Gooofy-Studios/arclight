@@ -16,6 +16,7 @@ struct ThemeColors: Equatable {
     let tileTop: Color
     let tileBottom: Color
     let shadow: Color
+    let danger: Color
 }
 
 extension ThemeColors {
@@ -33,7 +34,8 @@ extension ThemeColors {
         glass: Color(red: 0.1294, green: 0.1098, blue: 0.0941, opacity: 0.7608),
         tileTop: Color(red: 0.1725, green: 0.1412, blue: 0.1176, opacity: 1),
         tileBottom: Color(red: 0.0745, green: 0.0627, blue: 0.0549, opacity: 1),
-        shadow: Color(red: 0, green: 0, blue: 0, opacity: 0.4)
+        shadow: Color(red: 0, green: 0, blue: 0, opacity: 0.4),
+        danger: Color(red: 0.9373, green: 0.5412, blue: 0.4784, opacity: 1)
     )
     static let charcoalLight = ThemeColors(
         bg: Color(red: 0.9373, green: 0.9137, blue: 0.8784, opacity: 1),
@@ -49,7 +51,8 @@ extension ThemeColors {
         glass: Color(red: 0.9804, green: 0.9686, blue: 0.949, opacity: 0.8196),
         tileTop: Color(red: 0.1725, green: 0.1412, blue: 0.1176, opacity: 1),
         tileBottom: Color(red: 0.0745, green: 0.0627, blue: 0.0549, opacity: 1),
-        shadow: Color(red: 0.1569, green: 0.1176, blue: 0.0784, opacity: 0.2)
+        shadow: Color(red: 0.1569, green: 0.1176, blue: 0.0784, opacity: 0.2),
+        danger: Color(red: 0.851, green: 0.4392, blue: 0.3725, opacity: 1)
     )
     static let stormDark = ThemeColors(
         bg: Color(red: 0.0667, green: 0.0824, blue: 0.0941, opacity: 1),
@@ -65,7 +68,8 @@ extension ThemeColors {
         glass: Color(red: 0.102, green: 0.1294, blue: 0.149, opacity: 0.7608),
         tileTop: Color(red: 0.1333, green: 0.1686, blue: 0.1922, opacity: 1),
         tileBottom: Color(red: 0.0667, green: 0.0824, blue: 0.0941, opacity: 1),
-        shadow: Color(red: 0, green: 0, blue: 0, opacity: 0.4)
+        shadow: Color(red: 0, green: 0, blue: 0, opacity: 0.4),
+        danger: Color(red: 0.9373, green: 0.5412, blue: 0.4784, opacity: 1)
     )
     static let stormLight = ThemeColors(
         bg: Color(red: 0.9176, green: 0.9333, blue: 0.9373, opacity: 1),
@@ -81,7 +85,8 @@ extension ThemeColors {
         glass: Color(red: 0.9765, green: 0.9804, blue: 0.9804, opacity: 0.8196),
         tileTop: Color(red: 0.1333, green: 0.1686, blue: 0.1922, opacity: 1),
         tileBottom: Color(red: 0.0667, green: 0.0824, blue: 0.0941, opacity: 1),
-        shadow: Color(red: 0.1569, green: 0.1176, blue: 0.0784, opacity: 0.2)
+        shadow: Color(red: 0.1569, green: 0.1176, blue: 0.0784, opacity: 0.2),
+        danger: Color(red: 0.851, green: 0.4392, blue: 0.3725, opacity: 1)
     )
 }
 
@@ -128,6 +133,15 @@ extension TextToken {
     static let secondary = TextToken(fontFamily: "Onest", weight: .regular, size: 13, lineHeight: 1.35)
     static let caption = TextToken(fontFamily: "Onest", weight: .medium, size: 12, lineHeight: 1.3)
     static let button = TextToken(fontFamily: "Onest", weight: .semibold, size: 15, lineHeight: 1.2)
+}
+
+enum Avatars {
+    static let gradients: [[Color]] = [
+        [Color(red: 0.7882, green: 0.5451, blue: 0.2902, opacity: 1), Color(red: 0.4784, green: 0.2902, blue: 0.1333, opacity: 1)],
+        [Color(red: 0.4784, green: 0.4157, blue: 0.6039, opacity: 1), Color(red: 0.2431, green: 0.2, blue: 0.3451, opacity: 1)],
+        [Color(red: 0.3529, green: 0.5412, blue: 0.4784, opacity: 1), Color(red: 0.1647, green: 0.2902, blue: 0.251, opacity: 1)],
+        [Color(red: 0.4196, green: 0.4784, blue: 0.5255, opacity: 1), Color(red: 0.2353, green: 0.2745, blue: 0.3059, opacity: 1)],
+    ]
 }
 
 enum ArclightIcon: String, CaseIterable {

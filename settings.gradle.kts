@@ -32,6 +32,7 @@ include(
     ":shared:features:settings",
     ":shared:features:pro",
     ":shared:features:account",
+    ":shared:features:profiles",
     ":shared:umbrella",
     ":ui-compose",
     ":androidApp",

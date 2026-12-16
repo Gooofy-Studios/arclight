@@ -3,6 +3,7 @@ package studio.gooofy.arclight.core.testing
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.AppException
 import studio.gooofy.arclight.core.model.AuthRequest
+import studio.gooofy.arclight.core.model.ContentRating
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.ItemPage
 import studio.gooofy.arclight.core.model.ItemQuery
@@ -13,6 +14,7 @@ import studio.gooofy.arclight.core.model.MediaStream
 import studio.gooofy.arclight.core.model.MediaVersion
 import studio.gooofy.arclight.core.model.PlaybackReport
 import studio.gooofy.arclight.core.model.ServerProbe
+import studio.gooofy.arclight.core.model.ServerUser
 import studio.gooofy.arclight.core.model.SourceConnector
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceKind
@@ -47,6 +49,9 @@ class FakeSourceConnector : SourceConnector {
     val playlists = mutableMapOf<ItemId, List<MediaItem>>()
 
     val probes = mutableMapOf<String, ServerProbe>()
+    val publicUsers = mutableMapOf<String, List<ServerUser>>()
+    val passwords = mutableMapOf<String, String>()
+    val ratingsSeen = mutableListOf<ContentRating?>()
     val authRequests = mutableListOf<AuthRequest>()
     val itemQueries = mutableListOf<ItemQuery>()
     val searchTerms = mutableListOf<String>()
@@ -58,7 +63,16 @@ class FakeSourceConnector : SourceConnector {
     override suspend fun authenticate(request: AuthRequest): SourceSession {
         failure?.let { throw AppException(it) }
         authRequests += request
-        return testSession(baseUrl = request.baseUrl, deviceId = request.deviceId)
+        passwords[request.username]?.let { if (it != request.password) throw AppException(AppError.Unauthorized) }
+        val users = publicUsers[request.baseUrl].orEmpty()
+        val user = users.firstOrNull { it.name == request.username }
+        return if (user == null) testSession(baseUrl = request.baseUrl, deviceId = request.deviceId)
+        else testSession(id = "${request.baseUrl}:${user.id}", baseUrl = request.baseUrl, deviceId = request.deviceId).copy(userId = user.id)
+    }
+
+    override suspend fun publicUsers(baseUrl: String): List<ServerUser> {
+        failure?.let { throw AppException(it) }
+        return publicUsers[baseUrl].orEmpty()
     }
 
     override suspend fun probe(baseUrl: String): ServerProbe? = probes[baseUrl]
@@ -145,6 +159,7 @@ class FakeSourceConnector : SourceConnector {
 
     private fun <T> answer(session: SourceSession, result: () -> T): T {
         (failingSources[session.sourceId] ?: failure)?.let { throw AppException(it) }
+        ratingsSeen += session.maxRating
         return result()
     }
 

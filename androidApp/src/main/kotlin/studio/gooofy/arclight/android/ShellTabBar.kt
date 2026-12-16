@@ -19,14 +19,15 @@ import studio.gooofy.arclight.ui.theme.ArclightSpace
 
 enum class ShellTab { Home, Search, Settings }
 
-private val tabs = listOf(
+private val allTabs = listOf(
     TabItem(ShellTab.Home, "Home", ArclightIcons.Home),
     TabItem(ShellTab.Search, "Search", ArclightIcons.Search),
     TabItem(ShellTab.Settings, "Settings", ArclightIcons.Gear),
 )
 
 @Composable
-fun BoxScope.ShellTabBar(selected: ShellTab, isWide: Boolean, onSelect: (ShellTab) -> Unit) {
+fun BoxScope.ShellTabBar(selected: ShellTab, isWide: Boolean, showsSettings: Boolean, onSelect: (ShellTab) -> Unit) {
+    val tabs = if (showsSettings) allTabs else allTabs.filter { it.value != ShellTab.Settings }
     if (isWide) {
         Box(
             Modifier.align(Alignment.TopCenter).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 40.dp, vertical = ArclightSpace.s),

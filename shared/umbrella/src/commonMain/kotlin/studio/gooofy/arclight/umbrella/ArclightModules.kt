@@ -7,8 +7,10 @@ import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.model.ServerDiscovery
 import studio.gooofy.arclight.core.model.SourceConnectors
 import studio.gooofy.arclight.core.network.createHttpClient
+import studio.gooofy.arclight.core.storage.ActiveProfile
 import studio.gooofy.arclight.core.storage.ConnectionResolver
 import studio.gooofy.arclight.core.storage.PreferenceStore
+import studio.gooofy.arclight.core.storage.ProfileStore
 import studio.gooofy.arclight.core.storage.SecureStore
 import studio.gooofy.arclight.core.storage.SessionStore
 import studio.gooofy.arclight.core.storage.SourceAccess
@@ -20,6 +22,7 @@ import studio.gooofy.arclight.features.library.libraryFeatureModule
 import studio.gooofy.arclight.features.playback.playbackFeatureModule
 import studio.gooofy.arclight.features.pro.domain.StoreBilling
 import studio.gooofy.arclight.features.pro.proFeatureModule
+import studio.gooofy.arclight.features.profiles.profilesFeatureModule
 import studio.gooofy.arclight.features.settings.settingsFeatureModule
 import studio.gooofy.arclight.features.sources.sourcesFeatureModule
 import studio.gooofy.arclight.sources.emby.EmbyConnector
@@ -39,14 +42,25 @@ fun arclightModules(
     libraryFeatureModule,
     playbackFeatureModule,
     settingsFeatureModule,
+    profilesFeatureModule,
 )
 
 private fun coreModule(client: ClientInfo, secureStore: () -> SecureStore, preferenceStore: () -> PreferenceStore) = module {
+    val rawPreferences by lazy(preferenceStore)
     single { client }
-    single { SyncedPreferenceStore(preferenceStore()) { getAll<SyncedSettings>().flatMapTo(mutableSetOf()) { it.keys } } } bind PreferenceStore::class
+    single {
+        SyncedPreferenceStore(
+            store = rawPreferences,
+            syncedKeys = { getAll<SyncedSettings>().flatMapTo(mutableSetOf()) { it.keys } },
+            profileKeys = { getAll<SyncedSettings>().filter { it.isPerProfile }.flatMapTo(mutableSetOf()) { it.keys } },
+            activeProfile = { get<ProfileStore>().active.id },
+        )
+    } bind PreferenceStore::class
+    single { ProfileStore(rawPreferences) { get<SyncedPreferenceStore>().edits } }
     single { secureStore() }
     single { createHttpClient() }
-    single { SessionStore(get(), get<SyncedPreferenceStore>().edits) }
+    single { SessionStore(get(), get(), get<SyncedPreferenceStore>().edits) }
+    single { ActiveProfile(get(), get()) { getAll() } }
     single { SourceConnectors(listOf(EmbyConnector(get(), get()))) }
     single<ServerDiscovery> { EmbyDiscovery() }
     single { ConnectionResolver(get(), get()) }

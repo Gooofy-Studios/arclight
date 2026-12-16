@@ -1,6 +1,7 @@
 package studio.gooofy.arclight.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,11 +20,13 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,11 +43,13 @@ import studio.gooofy.arclight.features.library.presentation.progressFraction
 import studio.gooofy.arclight.features.library.presentation.qualityBadge
 import studio.gooofy.arclight.features.library.presentation.resumeLabel
 import studio.gooofy.arclight.features.library.presentation.timeLeftLabel
+import studio.gooofy.arclight.features.profiles.presentation.ProfileTile
 import studio.gooofy.arclight.ui.components.Artwork
 import studio.gooofy.arclight.ui.components.MediaRow
 import studio.gooofy.arclight.ui.components.PageDots
 import studio.gooofy.arclight.ui.components.PlayButton
 import studio.gooofy.arclight.ui.components.PosterCard
+import studio.gooofy.arclight.ui.components.ProfileFace
 import studio.gooofy.arclight.ui.components.ProgressBar
 import studio.gooofy.arclight.ui.components.SectionHeader
 import studio.gooofy.arclight.ui.components.WIDE_RATIO
@@ -73,10 +78,12 @@ fun HomeScreen(
     onPlayItem: (MediaItem) -> Unit,
     contentPadding: PaddingValues,
     showsWordmark: Boolean,
+    profile: ProfileTile?,
+    onProfiles: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
-        if (showsWordmark) item { Wordmark(Modifier.padding(start = ArclightSpace.xl, top = ArclightSpace.xs)) }
+        if (showsWordmark || profile != null) item { HomeHeader(showsWordmark, profile, onProfiles) }
         item { Greeting(greeting, state.servers.size) }
         val failedServers = state.servers.filter { it.error != null }
         items(state.sections) { section ->
@@ -90,6 +97,20 @@ fun HomeScreen(
             }
         }
         item { Spacer(Modifier.height(ArclightSpace.xl)) }
+    }
+}
+
+@Composable
+private fun HomeHeader(showsWordmark: Boolean, profile: ProfileTile?, onProfiles: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = ArclightSpace.xl, end = ArclightSpace.xl, top = ArclightSpace.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (showsWordmark) Wordmark()
+        Spacer(Modifier.weight(1f))
+        profile?.let {
+            ProfileFace(it.initial, it.avatar, Modifier.clip(CircleShape).clickable(onClickLabel = "Switch profile", onClick = onProfiles), size = 38.dp)
+        }
     }
 }
 

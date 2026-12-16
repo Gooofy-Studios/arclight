@@ -5,7 +5,7 @@ typealias AppearanceStore = ViewModelStore<AppearanceViewModel, AppearanceSettin
 
 enum AppTab: Hashable { case home, search, settings }
 
-private let tabs = [
+private let allTabs = [
     TabItem(value: AppTab.home, label: "Home", icon: .home),
     TabItem(value: AppTab.search, label: "Search", icon: .search),
     TabItem(value: AppTab.settings, label: "Settings", icon: .gear),
@@ -15,6 +15,7 @@ private let tabBarClearance: CGFloat = 84
 struct RootView: View {
     let appearance: AppearanceStore
     let pro: ProStore
+    let profiles: ProfilesStore
     @State private var tab = AppTab.home
     @State private var homePath: [Route] = []
     @State private var searchPath: [Route] = []
@@ -24,6 +25,7 @@ struct RootView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var isWide: Bool { sizeClass == .regular }
+    private var tabs: [TabItem<AppTab>] { profiles.state.isKid ? allTabs.filter { $0.value != .settings } : allTabs }
     private var isPlaying: Bool {
         [homePath, searchPath, settingsPath].joined().contains { if case .player = $0 { true } else { false } }
     }
@@ -39,13 +41,19 @@ struct RootView: View {
     var body: some View {
         ZStack {
             stack(.home, path: $homePath) {
-                HomeView(isWide: isWide, showsMediaBadges: appearance.state.showsMediaBadges, onNeedsServer: { addServer = .onboarding })
+                HomeView(
+                    isWide: isWide,
+                    showsMediaBadges: appearance.state.showsMediaBadges,
+                    profile: profiles.state.hasProfiles ? profiles.state.active : nil,
+                    onProfiles: { profiles.viewModel.onAction(action: ProfilesActionShowPicker.shared) },
+                    onNeedsServer: { if profiles.state.isMainActive { addServer = .onboarding } }
+                )
             }
             stack(.search, path: $searchPath) {
                 SearchView()
             }
             stack(.settings, path: $settingsPath) {
-                SettingsView(appearance: appearance, pro: pro, onAddServer: { addServer = .adding })
+                SettingsView(appearance: appearance, pro: pro, profiles: profiles, onAddServer: { addServer = .adding })
             }
         }
         .overlay(alignment: isWide ? .top : .bottom) {
@@ -58,12 +66,23 @@ struct RootView: View {
         .sheet(isPresented: $showsPaywall) {
             PaywallView { showsPaywall = false }
         }
+        .fullScreenCover(isPresented: Binding(get: { profiles.state.showsPicker }, set: { _ in })) {
+            ProfilePickerView(profiles: profiles)
+        }
+        .onChange(of: profiles.state.active?.id) { resetNavigation() }
         .environment(\.openPaywall, OpenPaywallAction { showsPaywall = true })
         .onChange(of: isIntroOfferDue, initial: true) { _, isDue in
             guard isDue else { return }
             pro.viewModel.onAction(action: ProActionIntroOfferShown.shared)
             showsPaywall = true
         }
+    }
+
+    private func resetNavigation() {
+        homePath = []
+        searchPath = []
+        settingsPath = []
+        tab = .home
     }
 
     private func stack<Content: View>(_ value: AppTab, path: Binding<[Route]>, @ViewBuilder root: () -> Content) -> some View {
@@ -109,6 +128,8 @@ struct RootView: View {
             AccountView()
         case .audioLanguage:
             AudioLanguageView()
+        case .profile(let route):
+            ProfileRouteView(route: route, profiles: profiles, navigator: ProfileNavigator(path: $settingsPath) { .profile($0) })
         }
     }
 }

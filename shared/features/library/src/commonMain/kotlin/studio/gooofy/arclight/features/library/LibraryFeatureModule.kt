@@ -26,7 +26,7 @@ val libraryFeatureModule = module {
     singleOf(::DefaultLibraryRepository) bind LibraryRepository::class
     singleOf(::DefaultSearchHistory) bind SearchHistory::class
     singleOf(::DefaultHomeLayoutRepository) bind HomeLayoutRepository::class
-    single(named<DefaultHomeLayoutRepository>()) { SyncedSettings(DefaultHomeLayoutRepository.SYNCED_KEYS) { get<DefaultHomeLayoutRepository>().reload() } }
+    single(named<DefaultHomeLayoutRepository>()) { SyncedSettings(DefaultHomeLayoutRepository.SYNCED_KEYS, isPerProfile = true) { get<DefaultHomeLayoutRepository>().reload() } }
     viewModelOf(::HomeViewModel)
     viewModelOf(::SearchViewModel)
     viewModelOf(::HomeLayoutViewModel)

@@ -12,6 +12,7 @@ kotlin {
         api(project(":shared:features:playback"))
         api(project(":shared:features:pro"))
         api(project(":shared:features:account"))
+        api(project(":shared:features:profiles"))
         implementation(compose.runtime)
         implementation(compose.foundation)
         api(compose.material3)

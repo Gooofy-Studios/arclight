@@ -4,11 +4,13 @@ import SwiftUI
 struct HomeView: View {
     let isWide: Bool
     let showsMediaBadges: Bool
+    let profile: ProfileTile?
+    let onProfiles: () -> Void
     let onNeedsServer: () -> Void
 
     var body: some View {
         WithViewModel(make: { ViewModelStore(ArclightShared.shared.homeViewModel(), state: \.state) }) { store in
-            HomeContent(store: store, isWide: isWide, showsMediaBadges: showsMediaBadges, onNeedsServer: onNeedsServer)
+            HomeContent(store: store, isWide: isWide, showsMediaBadges: showsMediaBadges, profile: profile, onProfiles: onProfiles, onNeedsServer: onNeedsServer)
         }
         .denScreen()
     }
@@ -18,6 +20,8 @@ private struct HomeContent: View {
     let store: ViewModelStore<HomeViewModel, HomeState>
     let isWide: Bool
     let showsMediaBadges: Bool
+    let profile: ProfileTile?
+    let onProfiles: () -> Void
     let onNeedsServer: () -> Void
     @State private var hasAppeared = false
     @Environment(\.theme) private var theme
@@ -29,7 +33,17 @@ private struct HomeContent: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xxl) {
                 VStack(alignment: .leading, spacing: Space.l) {
-                    if !isWide { Wordmark() }
+                    if !isWide || profile != nil {
+                        HStack {
+                            if !isWide { Wordmark() }
+                            Spacer()
+                            if let profile {
+                                Button(action: onProfiles) { ProfileFace(initial: profile.initial, avatar: profile.avatar, size: 38) }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Switch profile")
+                            }
+                        }
+                    }
                     greeting
                 }
                 .padding(.horizontal, inset)

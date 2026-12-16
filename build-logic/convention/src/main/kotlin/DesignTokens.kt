@@ -7,6 +7,7 @@ data class DesignTokens(
     val radius: List<DimensionToken>,
     val control: List<DimensionToken>,
     val typography: List<TypeToken>,
+    val avatars: List<GradientToken>,
 ) {
     val colorNames: List<String> get() = themes.first().colors.map { it.name }
 }
@@ -14,6 +15,8 @@ data class DesignTokens(
 data class ThemeTokens(val theme: String, val mode: String, val colors: List<ColorToken>)
 
 data class ColorToken(val name: String, val red: Int, val green: Int, val blue: Int, val alpha: Int)
+
+data class GradientToken(val name: String, val colors: List<ColorToken>)
 
 data class DimensionToken(val name: String, val value: Double)
 
@@ -28,6 +31,7 @@ fun readDesignTokens(file: File): DesignTokens {
         radius = readDimensions(root.group("radius")),
         control = readDimensions(root.group("control")),
         typography = readTypography(root.group("typography")),
+        avatars = readGradients(root.group("avatar")),
     ).also(::requireSameColorNames)
 }
 
@@ -36,6 +40,13 @@ private fun readThemes(colors: Map<String, Any>): List<ThemeTokens> =
         modes.group().tokenGroups().map { (mode, values) ->
             ThemeTokens(theme, mode, values.group().tokenGroups().map { (name, token) -> parseColor(name, token.value()) })
         }
+    }
+
+@Suppress("UNCHECKED_CAST")
+private fun readGradients(group: Map<String, Any>): List<GradientToken> =
+    group.tokenGroups().map { (name, token) ->
+        val stops = (token as Map<String, Any>)["\$value"] as List<String>
+        GradientToken(name, stops.mapIndexed { index, hex -> parseColor("$name-$index", hex) })
     }
 
 private fun readDimensions(group: Map<String, Any>): List<DimensionToken> =

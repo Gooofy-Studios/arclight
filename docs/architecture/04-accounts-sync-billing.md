@@ -71,9 +71,9 @@ as Pro is active.
 
 | Data                           | Synced | Notes                                                                                   |
 |--------------------------------|--------|-----------------------------------------------------------------------------------------|
-| Servers                        | ✅      | Address, username and password. Each device signs in to the server as itself            |
-| Settings                       | ✅      | Theme, media badges, audio language, mark as watched, skipping, next episode, subtitle style, HDR10. Light/dark mode stays per device |
-| Profiles                       | Later  |                                                                                         |
+| Servers                        | ✅      | Address, username and password, for every profile. Each device signs in to the server as itself |
+| Settings                       | ✅      | Theme, media badges, home screen, audio language, mark as watched, skipping, next episode, subtitle style, HDR10. Light/dark mode stays per device |
+| Profiles                       | ✅      | Name, colour, kid rating limit and a hash of the PIN. Which profile is active stays per device |
 | Watch state for file sources   | Later  |                                                                                         |
 | Watch state for server sources | ❌      | Stays on the server                                                                     |
 | Devices                        | Later  | Name, platform, last seen                                                               |
@@ -89,8 +89,8 @@ Everything lives in one table, `sync_items`:
 | Column       | What it holds                                                        |
 |--------------|----------------------------------------------------------------------|
 | `account_id` | The Supabase user. Row-level security: `account_id = auth.uid()`     |
-| `collection` | `sources` or `settings`                                              |
-| `item_key`   | Keyed hash (BLAKE2b with the vault key) of the server ID or setting name |
+| `collection` | `sources`, `settings` or `profiles`                                  |
+| `item_key`   | Keyed hash (BLAKE2b with the vault key) of the server ID, setting name or profile ID |
 | `payload`    | The item, encrypted with the vault key (XSalsa20-Poly1305)           |
 | `deleted`    | Tombstone for removed items                                          |
 | `updated_at` | Set by a trigger, so device clocks don't decide the order of rows    |
@@ -121,6 +121,27 @@ Local storage stays the source of truth. Supabase is a mailbox between devices.
 
 This is a few hundred lines in `features/account`. The data is tiny, so a sync framework would be
 more machinery than problem. Realtime (live updates while two devices are open) can come later.
+
+## Profiles
+
+Profiles are Pro. Without Pro the app uses the main profile and keeps the others saved.
+
+- A profile signs in to each server as its own server user, so watch history stays on the server.
+  The main profile uses the sign-ins added in Settings. A server a profile isn't linked to is hidden
+  for it.
+- Each profile signs in with its own device ID (this device's ID plus the profile ID), so two
+  profiles on the same server user don't replace each other's token.
+- Home screen, audio language, subtitle style, skipping, next episode, mark as watched and HDR10
+  belong to a profile. Theme, mode and media badges are shared.
+- Kid profiles send a rating limit (`MaxOfficialRating`) with every request, and the server user's
+  own parental settings still apply. Emby ignores the limit on its Resume and Latest endpoints, so
+  kid profiles read those rows from `/Items` instead.
+- A PIN is stored as a hash. Forgot PIN asks for the password of the profile's server user and
+  turns the PIN off when it works. It isn't offered when that server user has no password.
+
+In the stores, sessions carry a profile ID and only the active profile's are shown. Per-profile
+settings are stored under `profile.<id>.<key>` (the main profile keeps the plain key), and synced
+server keys are `<profile>/<server>` for every profile but the main one.
 
 ## Billing
 

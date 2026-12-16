@@ -3,6 +3,8 @@ package studio.gooofy.arclight.android
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -55,6 +57,10 @@ import studio.gooofy.arclight.features.library.presentation.PlaylistViewModel
 import studio.gooofy.arclight.features.playback.presentation.MediaInfoViewModel
 import studio.gooofy.arclight.features.pro.presentation.ProAction
 import studio.gooofy.arclight.features.pro.presentation.ProViewModel
+import studio.gooofy.arclight.features.profiles.presentation.ProfilesAction
+import studio.gooofy.arclight.features.profiles.presentation.ProfilesEffect
+import studio.gooofy.arclight.features.profiles.presentation.ProfilesState
+import studio.gooofy.arclight.features.profiles.presentation.ProfilesViewModel
 import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
 import studio.gooofy.arclight.ui.AccountScreen
 import studio.gooofy.arclight.ui.AddServerScreen
@@ -64,6 +70,10 @@ import studio.gooofy.arclight.ui.HomeLayoutScreen
 import studio.gooofy.arclight.ui.AudioLanguageScreen
 import studio.gooofy.arclight.ui.BrowseScreen
 import studio.gooofy.arclight.ui.DetailScreen
+import studio.gooofy.arclight.ui.EditProfileScreen
+import studio.gooofy.arclight.ui.ManageProfilesScreen
+import studio.gooofy.arclight.ui.PinScreen
+import studio.gooofy.arclight.ui.ProfilePickerScreen
 import studio.gooofy.arclight.ui.HomeScreen
 import studio.gooofy.arclight.ui.MediaInfoScreen
 import studio.gooofy.arclight.ui.PaywallScreen
@@ -84,6 +94,10 @@ import java.time.LocalTime
 @Serializable private data class AddServerRoute(val isOnboarding: Boolean)
 @Serializable private data object PaywallRoute
 @Serializable private data object AccountRoute
+@Serializable private data object ProfilePickerRoute
+@Serializable private data object ManageProfilesRoute
+@Serializable private data class EditProfileRoute(val profileId: String?)
+@Serializable private data class PinRoute(val profileId: String, val opensEditor: Boolean)
 @Serializable
 private data class BrowseRoute(
     val sourceIds: List<String>,
@@ -142,16 +156,51 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
     val entry by navController.currentBackStackEntryAsState()
     val currentTab = entry?.destination?.tab()
     val pro: ProViewModel = koinViewModel()
+    val profiles: ProfilesViewModel = koinViewModel()
+    val profilesState by profiles.state.collectAsStateWithLifecycle()
     IntroOffer(pro, isPlaying = entry?.destination?.hasRoute<PlayerRoute>() == true) { navController.navigate(PaywallRoute) }
+    ProfileNavigation(profiles, navController)
     BoxWithConstraints {
         val layout = ShellLayout(isWide = maxWidth >= WideLayoutMinWidth, hasTabBar = currentTab != null)
         DenBackground {
             NavHost(navController, startDestination = HomeRoute) {
-                composable<HomeRoute> { HomeDestination(navController, appearance, layout) }
+                composable<HomeRoute> { HomeDestination(navController, appearance, profiles, layout) }
                 composable<SearchRoute> {
                     SearchScreen(koinViewModel(), onOpenItem = { navController.open(it) }, contentPadding = layout.contentPadding())
                 }
-                composable<SettingsRoute> { SettingsDestination(navController, appearance, pro, layout) }
+                composable<SettingsRoute> { SettingsDestination(navController, appearance, pro, profilesState, layout) }
+                composable<ProfilePickerRoute> {
+                    val activity = LocalActivity.current
+                    BackHandler { activity?.finish() }
+                    ProfilePickerScreen(
+                        profilesState,
+                        onChoose = { profiles.onAction(ProfilesAction.Choose(it)) },
+                        onAdd = { navController.navigate(EditProfileRoute(null)) },
+                        onManage = { navController.navigate(ManageProfilesRoute) },
+                        contentPadding = layout.contentPadding(),
+                    )
+                }
+                composable<ManageProfilesRoute> {
+                    ManageProfilesScreen(
+                        profilesState,
+                        onOpen = { tile ->
+                            val isLocked = tile.hasPin && tile.id != profilesState.active?.id
+                            navController.navigate(if (isLocked) PinRoute(tile.id, opensEditor = true) else EditProfileRoute(tile.id))
+                        },
+                        onAdd = { navController.navigate(EditProfileRoute(null)) },
+                        onBack = { navController.popBackStack() },
+                        contentPadding = layout.contentPadding(),
+                    )
+                }
+                composable<EditProfileRoute> { entry ->
+                    val route = entry.toRoute<EditProfileRoute>()
+                    EditProfileScreen(
+                        koinViewModel(key = route.profileId ?: "new") { parametersOf(route.profileId) },
+                        onFinished = { navController.popBackStack() },
+                        contentPadding = layout.contentPadding(),
+                    )
+                }
+                composable<PinRoute> { entry -> PinDestination(entry.toRoute(), navController, profiles, layout) }
                 composable<AccountRoute> {
                     val context = LocalContext.current
                     AccountScreen(koinViewModel(), onBack = { navController.popBackStack() }, onCopy = { context.copyToClipboard(it) }, layout.contentPadding())
@@ -185,7 +234,7 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                     }
                 }
             }
-            currentTab?.let { tab -> ShellTabBar(tab, layout.isWide) { navController.selectTab(it) } }
+            currentTab?.let { tab -> ShellTabBar(tab, layout.isWide, showsSettings = !profilesState.isKid) { navController.selectTab(it) } }
         }
     }
 }
@@ -208,13 +257,14 @@ data class ShellLayout(val isWide: Boolean, val hasTabBar: Boolean) {
 }
 
 @Composable
-private fun HomeDestination(navController: NavController, appearance: AppearanceViewModel, layout: ShellLayout) {
+private fun HomeDestination(navController: NavController, appearance: AppearanceViewModel, profiles: ProfilesViewModel, layout: ShellLayout) {
     val viewModel: HomeViewModel = koinViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val settings by appearance.state.collectAsStateWithLifecycle()
+    val profilesState by profiles.state.collectAsStateWithLifecycle()
     var hasResumed by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(state.hasServers) {
-        if (!state.hasServers) navController.navigate(AddServerRoute(isOnboarding = true))
+        if (!state.hasServers && profilesState.isMainActive) navController.navigate(AddServerRoute(isOnboarding = true))
     }
     LifecycleResumeEffect(Unit) {
         if (hasResumed) viewModel.onAction(HomeAction.Refresh)
@@ -230,6 +280,41 @@ private fun HomeDestination(navController: NavController, appearance: Appearance
         onPlayItem = { navController.play(it) },
         contentPadding = layout.contentPadding(),
         showsWordmark = !layout.isWide,
+        profile = profilesState.active.takeIf { profilesState.hasProfiles },
+        onProfiles = { profiles.onAction(ProfilesAction.ShowPicker) },
+    )
+}
+
+@Composable
+private fun ProfileNavigation(profiles: ProfilesViewModel, navController: NavController) {
+    val state by profiles.state.collectAsStateWithLifecycle()
+    val activeId = state.active?.id
+    var shownActiveId by rememberSaveable { mutableStateOf(activeId) }
+    LaunchedEffect(profiles) {
+        profiles.effects.collect { if (it is ProfilesEffect.AskPin) navController.navigate(PinRoute(it.id, opensEditor = false)) }
+    }
+    LaunchedEffect(state.showsPicker) {
+        if (state.showsPicker) navController.navigate(ProfilePickerRoute) { launchSingleTop = true }
+        else navController.popBackStack<ProfilePickerRoute>(inclusive = true)
+    }
+    LaunchedEffect(activeId) {
+        if (activeId == null || activeId == shownActiveId) return@LaunchedEffect
+        shownActiveId = activeId
+        navController.navigate(HomeRoute) { popUpTo(navController.graph.id) { inclusive = true } }
+    }
+}
+
+@Composable
+private fun PinDestination(route: PinRoute, navController: NavController, profiles: ProfilesViewModel, layout: ShellLayout) {
+    PinScreen(
+        koinViewModel(key = route.profileId) { parametersOf(route.profileId) },
+        onUnlocked = {
+            navController.popBackStack()
+            if (route.opensEditor) navController.navigate(EditProfileRoute(route.profileId))
+            else profiles.onAction(ProfilesAction.Unlocked(route.profileId))
+        },
+        onBack = { navController.popBackStack() },
+        contentPadding = layout.contentPadding(),
     )
 }
 
@@ -245,7 +330,7 @@ private fun IntroOffer(pro: ProViewModel, isPlaying: Boolean, onShow: () -> Unit
 }
 
 @Composable
-private fun SettingsDestination(navController: NavController, appearance: AppearanceViewModel, pro: ProViewModel, layout: ShellLayout) {
+private fun SettingsDestination(navController: NavController, appearance: AppearanceViewModel, pro: ProViewModel, profiles: ProfilesState, layout: ShellLayout) {
     val settings by appearance.state.collectAsStateWithLifecycle()
     val proState by pro.state.collectAsStateWithLifecycle()
     val accountViewModel: AccountViewModel = koinViewModel()
@@ -262,6 +347,8 @@ private fun SettingsDestination(navController: NavController, appearance: Appear
         onOpenAccount = { navController.navigate(AccountRoute) },
         onOpenAppearance = { navController.navigate(AppearanceRoute) },
         onOpenHomeLayout = { navController.navigate(if (proState.isPro) HomeLayoutRoute else PaywallRoute) },
+        profileName = profiles.active?.name?.takeIf { profiles.hasProfiles },
+        onOpenProfiles = { navController.navigate(if (proState.isPro) ManageProfilesRoute else PaywallRoute) },
         onOpenAudioLanguage = { navController.navigate(AudioLanguageRoute) },
         onAddServer = { navController.navigate(AddServerRoute(isOnboarding = false)) },
         contentPadding = layout.contentPadding(),

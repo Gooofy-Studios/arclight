@@ -15,9 +15,10 @@ internal class DefaultServerRepository(
     private val discovery: ServerDiscovery,
 ) : ServerRepository {
     override suspend fun addServer(baseUrl: String, username: String, password: String): SourceSession {
-        val request = AuthRequest(baseUrl, username, password, sessionStore.deviceId)
+        val profileId = sessionStore.activeProfileId
+        val request = AuthRequest(baseUrl, username, password, sessionStore.deviceId(profileId))
         return connectors[SourceKind.Emby].authenticate(request)
-            .copy(username = username, password = password)
+            .copy(username = username, password = password, profileId = profileId)
             .also(sessionStore::save)
     }
 

@@ -15,6 +15,7 @@ import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.test.runTest
 import studio.gooofy.arclight.core.model.ClientInfo
+import studio.gooofy.arclight.core.model.ContentRating
 import studio.gooofy.arclight.core.model.Conversion
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.ItemQuery
@@ -36,6 +37,26 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class EmbyConnectorTest {
+    private val requests = mutableListOf<HttpRequestData>()
+
+    @Test
+    fun kidProfilesOnlyGetHomeRowsTheServerFiltersByRating() = runTest {
+        val kid = session.copy(maxRating = ContentRating.PG)
+
+        connector().continueWatching(kid, 10)
+        connector().recentlyAdded(kid, 10, ItemId("movies"))
+        connector().continueWatching(session, 10)
+
+        val (resume, latest, adult) = requests.map { it.url }
+        assertEquals("/Users/user/Items", resume.encodedPath)
+        assertEquals("IsResumable", resume.parameters["Filters"])
+        assertEquals("PG", resume.parameters["MaxOfficialRating"])
+        assertEquals("/Users/user/Items", latest.encodedPath)
+        assertEquals("PG", latest.parameters["MaxOfficialRating"])
+        assertEquals("/Users/user/Items/Resume", adult.encodedPath)
+        assertNull(adult.parameters["MaxOfficialRating"])
+    }
+
     @Test
     fun collectionsShowAPosterCollageInsteadOfTheServerArt() = runTest {
         val items = connector().items(session, ItemQuery(parentId = ItemId("movies"), itemTypes = setOf(MediaItemType.Collection))).items
@@ -128,7 +149,7 @@ class EmbyConnectorTest {
     )
 
     private fun connector() = TestConnector(
-        HttpClient(MockEngine { request -> respondTo(request) }) {
+        HttpClient(MockEngine { request -> requests += request; respondTo(request) }) {
             expectSuccess = true
             install(ContentNegotiation) { json(networkJson) }
         },
@@ -141,6 +162,8 @@ class EmbyConnectorTest {
         request.url.encodedPath.endsWith("/Views") -> json(
             """{"Items":[{"Id":"movies","CollectionType":"movies","Name":"Movies"},{"Id":"lists","CollectionType":"playlists","Name":"Playlists"}],"TotalRecordCount":2}""",
         )
+        request.url.parameters["MaxOfficialRating"] != null || request.url.encodedPath.endsWith("Resume") ->
+            json("""{"Items":[],"TotalRecordCount":0}""")
         else -> respondToItems(request)
     }
 

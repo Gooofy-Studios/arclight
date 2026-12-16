@@ -25,6 +25,7 @@ data class ArclightColors(
     val tileTop: Color,
     val tileBottom: Color,
     val shadow: Color,
+    val danger: Color,
 )
 
 object ArclightPalettes {
@@ -43,6 +44,7 @@ object ArclightPalettes {
         tileTop = Color(0xFF2C241E),
         tileBottom = Color(0xFF13100E),
         shadow = Color(0x66000000),
+        danger = Color(0xFFEF8A7A),
     )
     val CharcoalLight = ArclightColors(
         bg = Color(0xFFEFE9E0),
@@ -59,6 +61,7 @@ object ArclightPalettes {
         tileTop = Color(0xFF2C241E),
         tileBottom = Color(0xFF13100E),
         shadow = Color(0x33281E14),
+        danger = Color(0xFFD9705F),
     )
     val StormDark = ArclightColors(
         bg = Color(0xFF111518),
@@ -75,6 +78,7 @@ object ArclightPalettes {
         tileTop = Color(0xFF222B31),
         tileBottom = Color(0xFF111518),
         shadow = Color(0x66000000),
+        danger = Color(0xFFEF8A7A),
     )
     val StormLight = ArclightColors(
         bg = Color(0xFFEAEEEF),
@@ -91,6 +95,7 @@ object ArclightPalettes {
         tileTop = Color(0xFF222B31),
         tileBottom = Color(0xFF111518),
         shadow = Color(0x33281E14),
+        danger = Color(0xFFD9705F),
     )
 }
 
@@ -175,5 +180,14 @@ class ArclightTypography(youngSerif: FontFamily, onest: FontFamily) {
         fontWeight = FontWeight(600),
         fontSize = 15.sp,
         lineHeight = 18.sp,
+    )
+}
+
+object ArclightAvatars {
+    val gradients: List<List<Color>> = listOf(
+        listOf(Color(0xFFC98B4A), Color(0xFF7A4A22)),
+        listOf(Color(0xFF7A6A9A), Color(0xFF3E3358)),
+        listOf(Color(0xFF5A8A7A), Color(0xFF2A4A40)),
+        listOf(Color(0xFF6B7A86), Color(0xFF3C464E)),
     )
 }

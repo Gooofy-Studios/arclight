@@ -29,7 +29,7 @@ class DefaultServerRepositoryTest {
     fun savedServerSurvivesRestart() = runTest {
         val session = repository.addServer("http://emby.local:8096", "ahmed", "secret")
 
-        assertEquals(listOf(session), SessionStore(sources.secureStore).sessions.value)
+        assertEquals(listOf(session), SessionStore(sources.secureStore, sources.profiles).sessions.value)
     }
 
     @Test

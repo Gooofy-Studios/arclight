@@ -1,6 +1,7 @@
 package studio.gooofy.arclight.core.model
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 enum class SourceKind { Emby }
 
@@ -17,6 +18,8 @@ data class SourceSession(
     val password: String? = null,
     val serverId: String? = null,
     val addresses: List<String> = emptyList(),
+    val profileId: String = MAIN_PROFILE_ID,
+    @Transient val maxRating: ContentRating? = null,
 )
 
 data class ServerProbe(val serverId: String, val addresses: List<String>)

@@ -15,6 +15,7 @@ fun swiftTokensSource(tokens: DesignTokens, icons: List<SvgIcon>): String = buil
     appendDimensions("Radius", tokens.radius)
     appendDimensions("Control", tokens.control)
     appendTypography(tokens.typography)
+    appendAvatars(tokens.avatars)
     appendIcons(icons)
 }.trimEnd() + "\n"
 
@@ -33,6 +34,15 @@ private fun StringBuilder.appendPalettes(themes: List<ThemeTokens>) {
         appendLine(arguments.joinToString(",\n"))
         appendLine("    )")
     }
+    appendLine("}")
+    appendLine()
+}
+
+private fun StringBuilder.appendAvatars(avatars: List<GradientToken>) {
+    appendLine("enum Avatars {")
+    appendLine("    static let gradients: [[Color]] = [")
+    avatars.forEach { avatar -> appendLine("        [${avatar.colors.joinToString { it.swiftLiteral() }}],") }
+    appendLine("    ]")
     appendLine("}")
     appendLine()
 }

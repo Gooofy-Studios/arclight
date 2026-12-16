@@ -37,6 +37,6 @@ class DefaultLibraryRepositoryTest {
         repository.removeServer(session.sourceId)
 
         assertTrue(repository.sessions.value.isEmpty())
-        assertTrue(SessionStore(sources.secureStore).sessions.value.isEmpty())
+        assertTrue(SessionStore(sources.secureStore, sources.profiles).sessions.value.isEmpty())
     }
 }

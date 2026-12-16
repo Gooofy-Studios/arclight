@@ -32,6 +32,9 @@ import studio.gooofy.arclight.features.playback.presentation.PlayerViewModel
 import studio.gooofy.arclight.features.pro.domain.StoreBilling
 import studio.gooofy.arclight.features.pro.presentation.PaywallViewModel
 import studio.gooofy.arclight.features.pro.presentation.ProViewModel
+import studio.gooofy.arclight.features.profiles.presentation.EditProfileViewModel
+import studio.gooofy.arclight.features.profiles.presentation.PinViewModel
+import studio.gooofy.arclight.features.profiles.presentation.ProfilesViewModel
 import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
 import studio.gooofy.arclight.features.sources.presentation.AddServerViewModel
 
@@ -57,6 +60,12 @@ object ArclightShared {
     fun addHomeRowViewModel(): AddHomeRowViewModel = koin.get()
 
     fun appearanceViewModel(): AppearanceViewModel = koin.get()
+
+    fun profilesViewModel(): ProfilesViewModel = koin.get()
+
+    fun pinViewModel(profileId: String): PinViewModel = koin.get { parametersOf(profileId) }
+
+    fun editProfileViewModel(profileId: String?): EditProfileViewModel = koin.get { parametersOf(profileId) }
 
     fun proViewModel(): ProViewModel = koin.get()
 

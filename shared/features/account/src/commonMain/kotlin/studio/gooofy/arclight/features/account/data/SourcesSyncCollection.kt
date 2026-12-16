@@ -6,6 +6,7 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import studio.gooofy.arclight.core.model.AuthRequest
+import studio.gooofy.arclight.core.model.MAIN_PROFILE_ID
 import studio.gooofy.arclight.core.model.SourceConnectors
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceKind
@@ -22,7 +23,7 @@ class SourcesSyncCollection(
 ) : SyncCollection {
     override val name: String = SessionStore.COLLECTION
 
-    override fun localKeys(): List<String> = sessions.sessions.value.filter { it.password != null }.map { it.sourceId.value }
+    override fun localKeys(): List<String> = sessions.allSessions.filter { it.password != null }.map(SessionStore::syncKey)
 
     override fun export(key: String): Exported {
         val session = find(key) ?: return Exported.Absent
@@ -33,7 +34,7 @@ class SourcesSyncCollection(
     override suspend fun apply(key: String, value: String?) {
         updateUnresolved { it - key }
         val source = value?.let { json.decodeFromString(SyncedSource.serializer(), it) }
-        if (source == null) sessions.removeSynced(SourceId(key)) else connect(key, source)
+        if (source == null) sessions.removeSynced(key) else connect(key, source)
     }
 
     override suspend fun retry() {
@@ -42,20 +43,21 @@ class SourcesSyncCollection(
 
     private suspend fun connect(key: String, source: SyncedSource) {
         if (find(key) != null) return
-        val session = (listOf(source.baseUrl) + source.addresses).distinct().firstNotNullOfOrNull { signIn(source, it) }
+        val profileId = key.substringBefore('/', MAIN_PROFILE_ID)
+        val session = (listOf(source.baseUrl) + source.addresses).distinct().firstNotNullOfOrNull { signIn(source, it, profileId) }
         if (session == null) updateUnresolved { it + (key to source) }
-        else sessions.saveSynced(session.copy(sourceId = SourceId(key), username = source.username, password = source.password))
+        else sessions.saveSynced(session.copy(sourceId = SourceId(key.substringAfter('/')), username = source.username, password = source.password, profileId = profileId))
     }
 
-    private suspend fun signIn(source: SyncedSource, address: String): SourceSession? = try {
-        connectors[source.kind].authenticate(AuthRequest(address, source.username, source.password, sessions.deviceId))
+    private suspend fun signIn(source: SyncedSource, address: String, profileId: String): SourceSession? = try {
+        connectors[source.kind].authenticate(AuthRequest(address, source.username, source.password, sessions.deviceId(profileId)))
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
         null
     }
 
-    private fun find(key: String): SourceSession? = sessions.sessions.value.firstOrNull { it.sourceId.value == key }
+    private fun find(key: String): SourceSession? = sessions.allSessions.firstOrNull { SessionStore.syncKey(it) == key }
 
     private fun SourceSession.toSynced(): SyncedSource? {
         val username = username ?: return null

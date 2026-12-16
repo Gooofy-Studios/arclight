@@ -2,14 +2,18 @@ package studio.gooofy.arclight.core.testing
 
 import studio.gooofy.arclight.core.model.SourceConnectors
 import studio.gooofy.arclight.core.model.SourceSession
+import studio.gooofy.arclight.core.storage.ActiveProfile
 import studio.gooofy.arclight.core.storage.ConnectionResolver
+import studio.gooofy.arclight.core.storage.ProfileStore
 import studio.gooofy.arclight.core.storage.SessionStore
 import studio.gooofy.arclight.core.storage.SourceAccess
 
 class TestSources(vararg sessions: SourceSession) {
     val connector = FakeSourceConnector()
     val secureStore = InMemorySecureStore()
-    val sessionStore = SessionStore(secureStore).apply { sessions.forEach(::save) }
+    val profiles = ProfileStore(InMemoryPreferenceStore())
+    val sessionStore = SessionStore(secureStore, profiles).apply { sessions.forEach(::save) }
+    val activeProfile = ActiveProfile(profiles, sessionStore) { emptyList() }
     val connectors = SourceConnectors(listOf(connector))
     val resolver = ConnectionResolver(connectors, sessionStore)
     val access = SourceAccess(connectors, resolver)

@@ -20,7 +20,17 @@ fun composeTokensSource(packageName: String, tokens: DesignTokens): String = bui
     appendDimensions("ArclightRadius", tokens.radius)
     appendDimensions("ArclightControl", tokens.control)
     appendTypography(tokens.typography)
+    appendAvatars(tokens.avatars)
 }.trimEnd() + "\n"
+
+private fun StringBuilder.appendAvatars(avatars: List<GradientToken>) {
+    appendLine()
+    appendLine("object ArclightAvatars {")
+    appendLine("    val gradients: List<List<Color>> = listOf(")
+    avatars.forEach { avatar -> appendLine("        listOf(${avatar.colors.joinToString { "Color(0x${it.argbHex()})" }}),") }
+    appendLine("    )")
+    appendLine("}")
+}
 
 private fun StringBuilder.appendColorsClass(names: List<String>) {
     appendLine("@Immutable")

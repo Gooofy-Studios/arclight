@@ -10,6 +10,7 @@ enum Route: Hashable {
     case addHomeRow
     case account
     case audioLanguage
+    case profile(ProfileRoute)
 
     init(opening item: MediaItem) {
         switch item.type {

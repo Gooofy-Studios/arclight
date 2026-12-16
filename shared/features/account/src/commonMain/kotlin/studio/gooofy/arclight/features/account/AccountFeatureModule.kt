@@ -6,6 +6,7 @@ import studio.gooofy.arclight.core.storage.SyncedPreferenceStore
 import studio.gooofy.arclight.features.account.data.AccountServer
 import studio.gooofy.arclight.features.account.data.DefaultAccountRepository
 import studio.gooofy.arclight.features.account.data.DefaultSyncEngine
+import studio.gooofy.arclight.features.account.data.ProfilesSyncCollection
 import studio.gooofy.arclight.features.account.data.SettingsSyncCollection
 import studio.gooofy.arclight.features.account.data.SodiumAccountCrypto
 import studio.gooofy.arclight.features.account.data.SourcesSyncCollection
@@ -28,7 +29,11 @@ fun accountFeatureModule(server: AccountServer?) = module {
             pro = get(),
             backend = server?.let { SupabaseSyncBackend(get()) },
             crypto = get(),
-            collections = listOf(SettingsSyncCollection(preferences) { getAll() }, SourcesSyncCollection(get(), get(), get())),
+            collections = listOf(
+                ProfilesSyncCollection(get(), get()),
+                SettingsSyncCollection(preferences, get()) { getAll() },
+                SourcesSyncCollection(get(), get(), get()),
+            ),
             edits = preferences.edits,
             store = preferences,
         )

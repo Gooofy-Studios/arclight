@@ -13,6 +13,7 @@ val exported = listOf(
     ":shared:features:settings",
     ":shared:features:pro",
     ":shared:features:account",
+    ":shared:features:profiles",
 )
 
 kotlin {

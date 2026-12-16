@@ -57,6 +57,21 @@ class SourcesSyncCollectionTest {
     }
 
     @Test
+    fun anotherProfilesServerKeepsItsProfile() = runTest {
+        val other = TestSources(home.copy(profileId = "kids"))
+        val kidsKey = "kids/$key"
+        val exported = SourcesSyncCollection(other.sessionStore, other.connectors, other.secureStore).export(kidsKey)
+
+        collection.apply(kidsKey, assertIs<Exported.Present>(exported).value)
+
+        val session = thisDevice.sessionStore.allSessions.single()
+        assertEquals("kids", session.profileId)
+        assertEquals(key, session.sourceId.value)
+        assertEquals("${thisDevice.sessionStore.deviceId}-kids", thisDevice.connector.authRequests.single().deviceId)
+        assertEquals(listOf(kidsKey), collection.localKeys())
+    }
+
+    @Test
     fun aRemovedServerIsRemovedHere() = runTest {
         collection.apply(key, exportedFromAnotherDevice())
 
