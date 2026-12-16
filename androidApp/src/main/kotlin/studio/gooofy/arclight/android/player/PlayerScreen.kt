@@ -1,16 +1,32 @@
 package studio.gooofy.arclight.android.player
 
+import android.content.pm.ActivityInfo
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,15 +35,20 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -43,48 +64,114 @@ import org.koin.core.parameter.parametersOf
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.player.PlaybackStart
+import studio.gooofy.arclight.features.playback.presentation.PlaybackSpeed
 import studio.gooofy.arclight.features.playback.presentation.PlayerAction
 import studio.gooofy.arclight.features.playback.presentation.PlayerCommand
 import studio.gooofy.arclight.features.playback.presentation.PlayerState
 import studio.gooofy.arclight.features.playback.presentation.PlayerViewModel
+import studio.gooofy.arclight.features.playback.presentation.SwipeSeek
+import studio.gooofy.arclight.features.playback.presentation.VideoFit
+import studio.gooofy.arclight.ui.theme.ArclightIcons
+import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 private val CONTROLS_TIMEOUT = 3.seconds
+private val FEEDBACK_TIMEOUT = 800.milliseconds
+private const val SEEK_HAPTIC_SECONDS = 10f
 private val SUBTITLE_INSET_WITH_CONTROLS = 120.dp
 private val SUBTITLE_INSET = 24.dp
 private val TOP_BAR_HEIGHT = 72.dp
-private val PROMPT_INSET_WITH_CONTROLS = 104.dp
+private val PROMPT_INSET_WITH_CONTROLS = 112.dp
 
 @Composable
 fun PlayerScreen(sourceId: SourceId, itemId: ItemId, start: PlaybackStart, onBack: () -> Unit) {
     val capabilities = rememberDeviceCapabilities()
     val viewModel: PlayerViewModel = koinViewModel { parametersOf(sourceId, itemId, start, capabilities) }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var isPortrait by rememberSaveable { mutableStateOf(false) }
+    var speed by rememberSaveable { mutableDoubleStateOf(PlaybackSpeed.NORMAL) }
+    var fit by rememberSaveable { mutableStateOf(VideoFit.Fit) }
+    PlayerOrientation(isPortrait)
     CompositionLocalProvider(LocalContentColor provides Color.White) {
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             when (val current = state) {
                 PlayerState.Preparing -> CircularProgressIndicator(color = ArclightTheme.colors.accent)
                 is PlayerState.Failed -> Text(current.error.userMessage, style = ArclightTheme.typography.body)
-                is PlayerState.Ready -> PlayerContent(current, viewModel.commands, viewModel::onAction, onBack)
+                is PlayerState.Ready -> PlayerContent(
+                    ready = current,
+                    commands = viewModel.commands,
+                    onAction = viewModel::onAction,
+                    onBack = onBack,
+                    view = PlayerViewState(
+                        speed = speed,
+                        onSpeed = { speed = it },
+                        fit = fit,
+                        onFit = { fit = it },
+                        onRotate = { isPortrait = !isPortrait },
+                    ),
+                )
             }
         }
     }
 }
 
+private class PlayerViewState(
+    val speed: Double,
+    val onSpeed: (Double) -> Unit,
+    val fit: VideoFit,
+    val onFit: (VideoFit) -> Unit,
+    val onRotate: () -> Unit,
+)
+
 @Composable
-private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand>, onAction: (PlayerAction) -> Unit, onBack: () -> Unit) {
+private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand>, onAction: (PlayerAction) -> Unit, onBack: () -> Unit, view: PlayerViewState) {
     val engine = rememberPlaybackEngine(ready.plan, ready.stream)
+    val levels = rememberSystemLevels()
+    val hostView = LocalView.current
+    val seekHaptics = remember(hostView) { SteppedHaptics(hostView, SEEK_HAPTIC_SECONDS) }
+    val activity = LocalActivity.current as? ComponentActivity
+    val context = LocalContext.current
     var showsControls by remember { mutableStateOf(true) }
-    var showsDiagnostics by remember { mutableStateOf(false) }
     var showsChapters by remember { mutableStateOf(false) }
-    var isMenuOpen by remember { mutableStateOf(false) }
+    var panel by remember { mutableStateOf<PlayerPanelKind?>(null) }
+    var isLocked by remember { mutableStateOf(false) }
+    var feedback by remember { mutableStateOf<PlayerFeedback?>(null) }
+    var feedbackShown by remember { mutableIntStateOf(0) }
     var interactions by remember { mutableIntStateOf(0) }
+
+    fun showFeedback(value: PlayerFeedback) {
+        feedback = value
+        feedbackShown++
+    }
+
+    fun setFit(value: VideoFit) {
+        view.onFit(value)
+        showFeedback(PlayerFeedback.Fit(value.label))
+    }
+
+    fun setLocked(locked: Boolean) {
+        isLocked = locked
+        panel = null
+        showsChapters = false
+        showsControls = !locked
+        interactions++
+    }
+
+    fun skip(seconds: Double) {
+        engine.seek(engine.currentTime + seconds)
+        interactions++
+    }
 
     LaunchedEffect(interactions) {
         if (interactions > 0) onAction(PlayerAction.Interacted)
         delay(CONTROLS_TIMEOUT)
-        if (engine.isPlaying && !isMenuOpen && !showsChapters) showsControls = false
+        if ((engine.isPlaying || isLocked) && panel == null && !showsChapters) showsControls = false
+    }
+    LaunchedEffect(feedbackShown) {
+        delay(FEEDBACK_TIMEOUT)
+        if (feedback?.isTransient == true) feedback = null
     }
     LaunchedEffect(engine) {
         commands.collect { command ->
@@ -107,44 +194,104 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
     LaunchedEffect(engine, ready.imageSubtitleStreamIndex) {
         engine.selectImageSubtitle(ready.imageSubtitleStreamIndex)
     }
+    LaunchedEffect(engine, view.speed) {
+        engine.setSpeed(view.speed)
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { engine.pause() }
+    BackHandler(panel != null) { panel = null }
     val isInPictureInPicture = rememberPictureInPicture(engine)
-    val showsChrome = showsControls && !isInPictureInPicture
+    val showsChrome = showsControls && !isLocked && !isInPictureInPicture
     ImmersiveMode(showsSystemBars = showsChrome)
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .clickable(interactionSource = null, indication = null) {
-                if (showsChapters) showsChapters = false else showsControls = !showsControls
-                interactions++
-            },
-    ) {
-        ContentFrame(engine.player, Modifier.align(Alignment.Center))
+    val gestures = PlayerGestureHandlers(
+        onTap = {
+            when {
+                panel != null -> panel = null
+                showsChapters -> showsChapters = false
+                else -> showsControls = !showsControls
+            }
+            interactions++
+        },
+        onDoubleTap = { side ->
+            val seconds = ready.controls.skipSeconds
+            skip(if (side == ScreenSide.Leading) -seconds.toDouble() else seconds.toDouble())
+            val previous = (feedback as? PlayerFeedback.Seek)?.takeIf { it.side == side }?.seconds ?: 0
+            showFeedback(PlayerFeedback.Seek(side, previous + seconds))
+        },
+        onHold = { isHolding ->
+            ready.controls.holdSpeed.rate?.let { rate ->
+                engine.setSpeed(if (isHolding) rate else view.speed)
+                feedback = if (isHolding) PlayerFeedback.Fast(PlaybackSpeed.shortLabel(rate)) else null
+            }
+        },
+        onSwipeStart = { side -> levels?.let { showFeedback(PlayerFeedback.Level(side, it.begin(side))) } },
+        onSwipe = { side, delta -> levels?.let { showFeedback(PlayerFeedback.Level(side, it.adjust(side, delta))) } },
+        onSwipeEnd = { feedbackShown++ },
+        onScrubStart = {
+            seekHaptics.begin(engine.currentTime.toFloat())
+            showFeedback(PlayerFeedback.Scrub(engine.currentTime, engine.currentTime))
+        },
+        onScrub = { fraction ->
+            (feedback as? PlayerFeedback.Scrub)?.let {
+                val target = SwipeSeek.target(it.start, fraction.toDouble(), engine.duration)
+                seekHaptics.play(target.toFloat(), isAtEdge = target <= 0.0 || target >= engine.duration)
+                feedback = it.copy(target = target)
+            }
+        },
+        onScrubEnd = {
+            (feedback as? PlayerFeedback.Scrub)?.let { engine.seek(it.target) }
+            feedback = null
+            interactions++
+        },
+        onPinch = { setFit(view.fit.pinched(it)) },
+    )
+    val gestureOptions = PlayerGestureOptions(
+        isLocked = isLocked || panel != null || isInPictureInPicture,
+        doubleTapSkips = ready.controls.doubleTapSkips,
+        holdSpeeds = ready.controls.holdSpeed.rate != null,
+        swipeAdjusts = ready.controls.swipeAdjusts,
+        swipeSeeks = ready.controls.swipeSeeks,
+    )
+
+    BoxWithConstraints(Modifier.fillMaxSize().playerGestures(gestureOptions, gestures)) {
+        val isPortrait = maxHeight > maxWidth
+        ContentFrame(engine.player, Modifier.align(Alignment.Center), contentScale = view.fit.contentScale)
         ImageSubtitleOverlay(engine, ready.subtitleStyle.position)
         AnimatedVisibility(showsChrome, enter = fadeIn(), exit = fadeOut()) {
-            PlayerChrome(
+            PlayerControls(
                 engine = engine,
                 ready = ready,
-                onAction = onAction,
-                onBack = onBack,
-                showsDiagnostics = showsDiagnostics,
-                onToggleDiagnostics = {
-                    showsDiagnostics = !showsDiagnostics
-                    interactions++
-                },
-                onMenuOpenChange = {
-                    isMenuOpen = it
-                    interactions++
-                },
-                onInteract = { interactions++ },
+                isPortrait = isPortrait,
+                speed = view.speed,
                 showsChapters = showsChapters,
-                onShowChapters = {
-                    showsChapters = it
-                    interactions++
-                },
+                onAction = onAction,
+                actions = PlayerControlActions(
+                    close = onBack,
+                    interact = { interactions++ },
+                    openPanel = {
+                        panel = it
+                        interactions++
+                    },
+                    showChapters = {
+                        showsChapters = it
+                        interactions++
+                    },
+                    lock = { setLocked(true) },
+                    rotate = {
+                        view.onRotate()
+                        interactions++
+                    },
+                    cycleFit = { setFit(view.fit.next) },
+                    pictureInPicture = { activity?.let { enterPictureInPicture(it, engine) } },
+                    cast = { Toast.makeText(context, "Casting is coming soon", Toast.LENGTH_SHORT).show() },
+                    skip = ::skip,
+                ),
             )
         }
+        AnimatedVisibility(isLocked && showsControls && !isInPictureInPicture, enter = fadeIn(), exit = fadeOut()) {
+            UnlockButton { setLocked(false) }
+        }
+        feedback?.takeUnless { isInPictureInPicture }?.let { PlayerFeedbackView(it) }
         SubtitleOverlay(
             ready = ready,
             engine = engine,
@@ -162,14 +309,81 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
                     .padding(bottom = if (showsChrome) PROMPT_INSET_WITH_CONTROLS else SUBTITLE_INSET),
             )
         }
-        if (!isInPictureInPicture && (showsDiagnostics || engine.errorMessage != null)) {
-            DiagnosticsOverlay(
-                rows = engine.diagnosticRows,
-                error = engine.errorMessage,
-                modifier = Modifier.safeDrawingPadding().padding(start = 16.dp, top = TOP_BAR_HEIGHT),
-            )
+        if (!isInPictureInPicture) {
+            PanelLayer(panel, isSheet = isPortrait) { kind ->
+                PlayerPanelContent(kind, engine, ready, isPortrait, view.speed, view.onSpeed, onAction) {
+                    panel = it
+                    interactions++
+                }
+            }
+        }
+        engine.errorMessage?.takeUnless { isInPictureInPicture }?.let { message ->
+            PlaybackErrorDialog(ready, message, onShowVersions = { panel = PlayerPanelKind.Version }, onAction = onAction, onClose = onBack)
         }
     }
+}
+
+@Composable
+private fun PanelLayer(panel: PlayerPanelKind?, isSheet: Boolean, content: @Composable (PlayerPanelKind) -> Unit) {
+    var shown by remember { mutableStateOf(panel) }
+    if (panel != null) shown = panel
+    Box(Modifier.fillMaxSize()) {
+        AnimatedVisibility(panel != null, enter = fadeIn(), exit = fadeOut()) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
+        }
+        val alignment = when {
+            shown == PlayerPanelKind.Info -> Alignment.Center
+            isSheet -> Alignment.BottomCenter
+            else -> Alignment.CenterEnd
+        }
+        AnimatedVisibility(
+            visible = panel != null,
+            modifier = Modifier.align(alignment).safeDrawingPadding(),
+            enter = panelEnter(shown, isSheet),
+            exit = panelExit(shown, isSheet),
+        ) {
+            shown?.let { content(it) }
+        }
+    }
+}
+
+private fun panelEnter(kind: PlayerPanelKind?, isSheet: Boolean) = when {
+    kind == PlayerPanelKind.Info -> fadeIn() + scaleIn(initialScale = 0.96f)
+    isSheet -> slideInVertically { it }
+    else -> slideInHorizontally { it }
+}
+
+private fun panelExit(kind: PlayerPanelKind?, isSheet: Boolean) = when {
+    kind == PlayerPanelKind.Info -> fadeOut() + scaleOut(targetScale = 0.96f)
+    isSheet -> slideOutVertically { it }
+    else -> slideOutHorizontally { it }
+}
+
+@Composable
+private fun UnlockButton(onClick: () -> Unit) {
+    val colors = ArclightTheme.colors
+    Box(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = ArclightSpace.m), contentAlignment = Alignment.CenterStart) {
+        Row(
+            Modifier.clickable(role = Role.Button, onClick = onClick),
+            horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(RoundButtonSize).background(colors.accent, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(ArclightIcons.Unlock, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(21.dp))
+            }
+            Text("Tap to unlock", style = ArclightTheme.typography.bodyStrong)
+        }
+    }
+}
+
+@Composable
+private fun PlayerOrientation(isPortrait: Boolean) {
+    val activity = LocalActivity.current ?: return
+    val original = remember(activity) { activity.requestedOrientation }
+    SideEffect {
+        activity.requestedOrientation = if (isPortrait) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    }
+    DisposableEffect(activity) { onDispose { activity.requestedOrientation = original } }
 }
 
 @Composable
@@ -189,3 +403,10 @@ private fun ImmersiveMode(showsSystemBars: Boolean) {
         }
     }
 }
+
+private val VideoFit.contentScale: ContentScale
+    get() = when (this) {
+        VideoFit.Fit -> ContentScale.Fit
+        VideoFit.Fill -> ContentScale.Crop
+        VideoFit.Stretch -> ContentScale.FillBounds
+    }

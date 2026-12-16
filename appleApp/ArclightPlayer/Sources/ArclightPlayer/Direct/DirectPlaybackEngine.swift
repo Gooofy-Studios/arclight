@@ -13,6 +13,8 @@ public final class DirectPlaybackEngine: PlaybackEngine {
     @Published public private(set) var isPlaying = false
     @Published public private(set) var isLoading = false
     @Published public private(set) var errorMessage: String?
+    @Published public private(set) var bufferedTime: Double = 0
+    @Published public private(set) var downloadBytesPerSecond: Double?
     @Published private var diagnostics = PlaybackDiagnostics()
 
     private let audioRenderer = AVSampleBufferAudioRenderer()
@@ -22,6 +24,8 @@ public final class DirectPlaybackEngine: PlaybackEngine {
     private var audioStreamIndex: Int?
     private var subtitleStreamIndex: Int?
     private var audioOffset = CMTime.zero
+    private var rate: Float = 1
+    private var lastDownloadedBytes: Int64?
     private var media: PreparedMedia?
     private var feedLoop: FeedLoop?
     private var loadGeneration = 0
@@ -32,6 +36,7 @@ public final class DirectPlaybackEngine: PlaybackEngine {
 
     public init() {
         displayLayer.videoGravity = .resizeAspect
+        audioRenderer.audioTimePitchAlgorithm = .spectral
         synchronizer.addRenderer(displayLayer)
         synchronizer.addRenderer(audioRenderer)
         PlaybackAudioSession.activate()
@@ -109,6 +114,15 @@ public final class DirectPlaybackEngine: PlaybackEngine {
         feedLoop.shiftAudio(by: offset, at: time) { [weak self] in self?.startClock(at: time) }
     }
 
+    public func setRate(_ rate: Double) {
+        self.rate = Float(rate)
+        if isPlaying { synchronizer.rate = self.rate }
+    }
+
+    public func setVideoGravity(_ gravity: AVLayerVideoGravity) {
+        displayLayer.videoGravity = gravity
+    }
+
     public func close() {
         timer?.invalidate()
         clockStart?.cancel()
@@ -120,7 +134,7 @@ public final class DirectPlaybackEngine: PlaybackEngine {
     private func setPlaying(_ playing: Bool) {
         guard feedLoop != nil, playing != isPlaying else { return }
         isPlaying = playing
-        synchronizer.rate = playing ? 1 : 0
+        synchronizer.rate = playing ? rate : 0
     }
 
     private func observeTime() {
@@ -182,7 +196,7 @@ public final class DirectPlaybackEngine: PlaybackEngine {
         clockStart = Task { [weak self] in
             await self?.waitForRenderers()
             guard let self, !Task.isCancelled else { return }
-            synchronizer.setRate(isPlaying ? 1 : 0, time: time)
+            synchronizer.setRate(isPlaying ? rate : 0, time: time)
             isLoading = false
         }
     }
@@ -216,11 +230,20 @@ public final class DirectPlaybackEngine: PlaybackEngine {
 
     private func tick() {
         diagnostics.update(network: media?.demuxer.network)
+        updateTransfer()
         resumeDecodingIfInterrupted()
         fallBackToBaseLayerIfRendererFailed()
         healthMonitor.checkFrames { [weak self] frames, isUndecodable in
             self?.framesChecked(frames, isUndecodable: isUndecodable)
         }
+    }
+
+    private func updateTransfer() {
+        guard let demuxer = media?.demuxer else { return }
+        let downloaded = demuxer.downloadedBytes
+        downloadBytesPerSecond = lastDownloadedBytes.map { Double(max(downloaded - $0, 0)) }
+        lastDownloadedBytes = downloaded
+        bufferedTime = max(demuxer.bufferedSeconds, currentTime)
     }
 
     private func resumeDecodingIfInterrupted() {

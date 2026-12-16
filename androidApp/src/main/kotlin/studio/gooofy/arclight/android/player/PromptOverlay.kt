@@ -1,18 +1,20 @@
 package studio.gooofy.arclight.android.player
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -25,13 +27,19 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import studio.gooofy.arclight.core.player.QualityOption
 import studio.gooofy.arclight.features.library.presentation.numberedTitle
 import studio.gooofy.arclight.features.library.presentation.upNextLabel
 import studio.gooofy.arclight.features.playback.presentation.PlayerAction
 import studio.gooofy.arclight.features.playback.presentation.PlayerPrompt
+import studio.gooofy.arclight.features.playback.presentation.PlayerState
 import studio.gooofy.arclight.features.playback.presentation.countdownLabel
 import studio.gooofy.arclight.features.playback.presentation.detail
 import studio.gooofy.arclight.features.playback.presentation.label
@@ -40,102 +48,134 @@ import studio.gooofy.arclight.ui.components.ArclightButton
 import studio.gooofy.arclight.ui.components.Artwork
 import studio.gooofy.arclight.ui.components.ButtonStyle
 import studio.gooofy.arclight.ui.theme.ArclightIcons
-import studio.gooofy.arclight.ui.theme.ArclightRadius
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
-private val ThumbnailWidth = 104.dp
-private val DialogWidth = 320.dp
+private val ThumbnailWidth = 132.dp
+private val UpNextWidth = 330.dp
+private val DialogWidth = 420.dp
 private const val THUMBNAIL_RATIO = 16f / 9f
 
 @Composable
 fun PromptOverlay(prompt: PlayerPrompt, onAction: (PlayerAction) -> Unit, onStop: () -> Unit, modifier: Modifier = Modifier) {
     when (prompt) {
         is PlayerPrompt.Skip -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
-            SkipButton(prompt.label) { onAction(PlayerAction.Skip) }
+            SkipPromptButton(prompt.label) { onAction(PlayerAction.Skip) }
         }
         is PlayerPrompt.UpNext -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
             UpNextCard(prompt, onWatchCredits = { onAction(PlayerAction.DismissUpNext) }, onPlayNow = { onAction(PlayerAction.PlayNext) })
         }
-        is PlayerPrompt.StillWatching -> Box(
-            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).clickable(interactionSource = null, indication = null) {},
-            contentAlignment = Alignment.Center,
-        ) {
-            StillWatchingDialog(prompt, onStop = onStop, onKeepWatching = { onAction(PlayerAction.PlayNext) })
+        is PlayerPrompt.StillWatching -> PlayerDialog(prompt.question, prompt.detail, isCentered = true) {
+            ArclightButton("Stop", onStop, Modifier.weight(1f), style = ButtonStyle.Secondary)
+            ArclightButton("Keep watching", { onAction(PlayerAction.PlayNext) }, Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun SkipButton(label: String, onClick: () -> Unit) {
+fun PlaybackErrorDialog(ready: PlayerState.Ready, message: String, onShowVersions: () -> Unit, onAction: (PlayerAction) -> Unit, onClose: () -> Unit) {
+    val playsDirectly = !ready.stream.isTranscoded
+    val converted: QualityOption? = if (playsDirectly) ready.plan.qualities.firstOrNull { !it.isOriginal } else null
+    PlayerDialog(
+        title = if (playsDirectly) "This version can't play directly" else "This version can't play",
+        detail = "${ready.plan.item.title}, ${ready.plan.selectedVersion.label}.",
+        why = if (converted == null) message else "$message. Your server can convert it while you watch.",
+    ) {
+        if (ready.plan.versions.size > 1) {
+            ArclightButton("Other versions", onShowVersions, Modifier.weight(1f), style = ButtonStyle.Secondary)
+        }
+        if (converted != null) {
+            ArclightButton("Convert and play", { onAction(PlayerAction.SelectQuality(converted)) }, Modifier.weight(1f))
+        } else {
+            ArclightButton("Close", onClose, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun PlayerDialog(title: String, detail: String, why: String? = null, isCentered: Boolean = false, buttons: @Composable RowScope.() -> Unit) {
+    val colors = ArclightTheme.colors
+    val textAlign = if (isCentered) TextAlign.Center else TextAlign.Start
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)).clickable(interactionSource = null, indication = null) {},
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.padding(ArclightSpace.m).widthIn(max = DialogWidth).panelSurface().padding(ArclightSpace.xl),
+            horizontalAlignment = if (isCentered) Alignment.CenterHorizontally else Alignment.Start,
+            verticalArrangement = Arrangement.spacedBy(ArclightSpace.xs),
+        ) {
+            Text(title, style = ArclightTheme.typography.section, color = colors.text, textAlign = textAlign)
+            Text(detail, style = ArclightTheme.typography.secondary, color = colors.muted, textAlign = textAlign)
+            why?.let { WhyNote(it) }
+            Row(Modifier.fillMaxWidth().padding(top = ArclightSpace.s), horizontalArrangement = Arrangement.spacedBy(10.dp), content = buttons)
+        }
+    }
+}
+
+@Composable
+private fun WhyNote(text: String) {
+    val colors = ArclightTheme.colors
+    Text(
+        buildAnnotatedString {
+            withStyle(SpanStyle(color = colors.accent, fontWeight = FontWeight.Bold)) { append("Why: ") }
+            append(text)
+        },
+        style = ArclightTheme.typography.secondary,
+        color = colors.text,
+        modifier = Modifier
+            .padding(top = ArclightSpace.xs)
+            .fillMaxWidth()
+            .background(colors.accent.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+    )
+}
+
+@Composable
+private fun SkipPromptButton(label: String, onClick: () -> Unit) {
+    val colors = ArclightTheme.colors
     Row(
         Modifier
-            .height(40.dp)
+            .height(44.dp)
             .shadow(10.dp, CircleShape)
             .clip(CircleShape)
-            .background(Color.White)
+            .background(colors.text)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = ArclightSpace.m),
+            .padding(horizontal = ArclightSpace.l),
         horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(ArclightIcons.Skip, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
-        Text(label, style = ArclightTheme.typography.bodyStrong, color = Color.Black)
+        Icon(ArclightIcons.Skip, contentDescription = null, tint = colors.bg, modifier = Modifier.size(18.dp))
+        Text(label, style = ArclightTheme.typography.button, color = colors.bg)
     }
 }
 
 @Composable
 private fun UpNextCard(upNext: PlayerPrompt.UpNext, onWatchCredits: () -> Unit, onPlayNow: () -> Unit) {
     val colors = ArclightTheme.colors
-    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
+    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PromptButton("Watch credits", isPrimary = false, onClick = onWatchCredits)
             PromptButton("Play now", isPrimary = true, icon = ArclightIcons.Play, onClick = onPlayNow)
         }
         Row(
-            Modifier
-                .clip(RoundedCornerShape(ArclightRadius.m))
-                .background(colors.glass)
-                .padding(start = ArclightSpace.xs, top = ArclightSpace.xs, bottom = ArclightSpace.xs, end = ArclightSpace.m),
-            horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s),
+            Modifier.width(UpNextWidth).panelSurface().padding(ArclightSpace.s),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Artwork(
                 upNext.item.thumbUrl,
                 contentDescription = null,
-                radius = ArclightRadius.s,
+                radius = 14.dp,
                 modifier = Modifier.width(ThumbnailWidth).aspectRatio(THUMBNAIL_RATIO),
             )
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(upNext.countdownLabel, style = ArclightTheme.typography.caption, color = colors.accent)
-                Text(upNext.item.numberedTitle, style = ArclightTheme.typography.bodyStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(upNext.item.numberedTitle, style = ArclightTheme.typography.bodyStrong, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 upNext.item.upNextLabel?.let {
-                    Text(it, style = ArclightTheme.typography.caption, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
+                    Text(it, style = ArclightTheme.typography.caption, color = colors.muted, maxLines = 1)
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun StillWatchingDialog(prompt: PlayerPrompt.StillWatching, onStop: () -> Unit, onKeepWatching: () -> Unit) {
-    val colors = ArclightTheme.colors
-    val shape = RoundedCornerShape(ArclightRadius.xl)
-    Column(
-        Modifier
-            .width(DialogWidth)
-            .clip(shape)
-            .background(colors.surface)
-            .border(1.dp, colors.line, shape)
-            .padding(ArclightSpace.xl),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(ArclightSpace.s),
-    ) {
-        Text(prompt.question, style = ArclightTheme.typography.section, color = colors.text, textAlign = TextAlign.Center)
-        Text(prompt.detail, style = ArclightTheme.typography.secondary, color = colors.muted, textAlign = TextAlign.Center)
-        Row(Modifier.padding(top = ArclightSpace.xs), horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
-            ArclightButton("Stop", onStop, Modifier.weight(1f), style = ButtonStyle.Secondary)
-            ArclightButton("Keep watching", onKeepWatching, Modifier.weight(1f))
         }
     }
 }
@@ -146,15 +186,15 @@ private fun PromptButton(label: String, isPrimary: Boolean, onClick: () -> Unit,
     val content = if (isPrimary) colors.onAccent else Color.White
     Row(
         Modifier
-            .height(38.dp)
+            .height(44.dp)
             .clip(CircleShape)
-            .background(if (isPrimary) colors.accent else colors.glass)
+            .background(if (isPrimary) colors.accent else Color.White.copy(alpha = 0.16f))
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = ArclightSpace.m),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = ArclightSpace.l),
+        horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        icon?.let { Icon(it, contentDescription = null, tint = content, modifier = Modifier.size(14.dp)) }
-        Text(label, style = ArclightTheme.typography.bodyStrong, color = content)
+        icon?.let { Icon(it, contentDescription = null, tint = content, modifier = Modifier.size(16.dp)) }
+        Text(label, style = ArclightTheme.typography.button, color = content)
     }
 }

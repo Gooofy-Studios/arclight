@@ -151,6 +151,7 @@ enum ArclightIcon: String, CaseIterable {
     case back
     case backspace
     case bookmark
+    case cast
     case cc
     case chapters
     case check
@@ -161,8 +162,8 @@ enum ArclightIcon: String, CaseIterable {
     case down
     case eye
     case eyeOpen
-    case f10
     case film
+    case fit
     case folder
     case gear
     case globe
@@ -178,23 +179,29 @@ enum ArclightIcon: String, CaseIterable {
     case lock
     case more
     case moreV
+    case next
     case palette
     case pause
     case pencil
     case pip
     case play
     case plus
-    case r10
+    case previous
     case restart
+    case rotate
     case search
     case server
     case share
     case skip
+    case skipAhead
+    case skipBack
     case sort
     case sparkle
+    case sun
     case sync
     case trakt
     case trash
+    case unlock
     case user
     case users
     case wifiOff

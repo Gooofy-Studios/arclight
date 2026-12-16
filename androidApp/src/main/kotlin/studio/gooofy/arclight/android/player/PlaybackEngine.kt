@@ -23,7 +23,10 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.text.Cue
 import androidx.media3.common.text.CueGroup
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -31,6 +34,7 @@ import androidx.media3.exoplayer.upstream.BandwidthMeter
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import androidx.media3.session.MediaSession
 import kotlinx.coroutines.delay
+import java.util.concurrent.atomic.AtomicLong
 import studio.gooofy.arclight.core.model.StreamType
 import studio.gooofy.arclight.core.player.PlaybackPlan
 import studio.gooofy.arclight.features.playback.domain.SyncOffsets
@@ -57,8 +61,10 @@ class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private v
     private var audioTrackOrdinal: Int? = null
     private var imageSubtitleOrdinal: Int? = null
     private val syncClock = SyncClock()
+    private val transfer = TransferCounter()
+    private var lastTransferredBytes = 0L
 
-    val player: ExoPlayer = createExoPlayer(context, plan, stream, bandwidthMeter, syncClock)
+    val player: ExoPlayer = createExoPlayer(context, plan, stream, bandwidthMeter, syncClock, transfer)
     private val session = MediaSession.Builder(context, player).setId(stream.endpoint.url).build()
 
     var currentTime by mutableDoubleStateOf(stream.startSeconds)
@@ -76,6 +82,10 @@ class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private v
     var videoAspect by mutableStateOf<Rational?>(null)
         private set
     var imageCues by mutableStateOf(emptyList<Cue>())
+        private set
+    var bufferedTime by mutableDoubleStateOf(stream.startSeconds)
+        private set
+    var downloadBytesPerSecond by mutableStateOf<Double?>(null)
         private set
 
     val playbackTime: Double get() = player.currentPosition.toSeconds()
@@ -117,6 +127,8 @@ class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private v
 
     fun applySync(sync: SyncOffsets) = syncClock.apply(sync)
 
+    fun setSpeed(speed: Double) = player.setPlaybackSpeed(speed.toFloat())
+
     fun close() {
         session.release()
         player.release()
@@ -125,9 +137,17 @@ class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private v
     suspend fun observeTime() {
         while (true) {
             currentTime = playbackTime
+            bufferedTime = player.bufferedPosition.toSeconds()
             diagnosticRows = diagnostics.rows(player)
+            updateDownloadRate()
             delay(TIME_UPDATE_INTERVAL)
         }
+    }
+
+    private fun updateDownloadRate() {
+        val bytes = transfer.bytes
+        downloadBytesPerSecond = (bytes - lastTransferredBytes) / TIME_UPDATE_INTERVAL.inWholeMilliseconds.toSeconds()
+        lastTransferredBytes = bytes
     }
 
     private fun refresh(events: Player.Events) {
@@ -172,12 +192,13 @@ private fun createExoPlayer(
     stream: PlaybackStream,
     bandwidthMeter: BandwidthMeter,
     syncClock: SyncClock,
+    transfer: TransferListener,
 ): ExoPlayer {
     val renderers = SyncedRenderersFactory(context, syncClock)
         .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         .setMediaCodecSelector(DolbyVisionCodecSelector(decodesDolbyVision = plan.videoPath == VideoPath.DolbyVisionPassthrough))
         .setEnableDecoderFallback(true)
-    val dataSource = DefaultHttpDataSource.Factory().setDefaultRequestProperties(stream.endpoint.headers)
+    val dataSource = DefaultHttpDataSource.Factory().setDefaultRequestProperties(stream.endpoint.headers).setTransferListener(transfer)
     return ExoPlayer.Builder(context, renderers)
         .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource))
         .setBandwidthMeter(bandwidthMeter)
@@ -209,3 +230,19 @@ private fun metadata(item: studio.gooofy.arclight.core.model.MediaItem): MediaMe
     .build()
 
 private fun Long.toSeconds(): Double = this / 1000.0
+
+private class TransferCounter : TransferListener {
+    private val transferred = AtomicLong()
+
+    val bytes: Long get() = transferred.get()
+
+    override fun onTransferInitializing(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
+
+    override fun onTransferStart(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
+
+    override fun onBytesTransferred(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean, bytesTransferred: Int) {
+        if (isNetwork) transferred.addAndGet(bytesTransferred.toLong())
+    }
+
+    override fun onTransferEnd(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
+}

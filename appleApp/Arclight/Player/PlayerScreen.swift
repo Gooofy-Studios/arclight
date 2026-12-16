@@ -4,74 +4,86 @@ import SwiftUI
 
 struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     private static var controlsTimeout: Duration { .seconds(3) }
+    private static var feedbackTimeout: Duration { .milliseconds(800) }
     private static var subtitleInsetWithControls: CGFloat { 120 }
-    private static var promptInsetWithControls: CGFloat { 104 }
-    private static var diagnosticsTopInset: CGFloat { 56 }
+    private static var promptInsetWithControls: CGFloat { 112 }
     private static var subtitleInset: CGFloat { 24 }
     private static var subtitleTopInsetWithControls: CGFloat { 72 }
     private static var seekJumpSeconds: Double { 2 }
     private static var pictureInPictureStartGrace: Duration { .milliseconds(500) }
     private static var audioOffsetSettle: Duration { .milliseconds(400) }
+    private static var panelAnimation: Animation { .snappy(duration: 0.3) }
 
     @ObservedObject var engine: Engine
     let context: PlayerContext
+    @ObservedObject var viewState: PlayerViewState
     @ViewBuilder let video: () -> Video
 
-    @State private var showsDiagnostics = false
     @State private var showsControls = true
     @State private var lastInteraction = Date.now
-    @State private var isMenuOpen = false
+    @State private var panel: PlayerPanelKind?
     @State private var showsChapters = false
+    @State private var isLocked = false
+    @State private var feedback: PlayerFeedback?
+    @State private var feedbackShown = Date.now
+    @State private var seekStart: Double?
     @State private var nowPlaying: NowPlaying<Engine>?
     @State private var pictureInPicture: PictureInPicture?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            video().ignoresSafeArea().allowsHitTesting(false)
-            Color.clear
-                .contentShape(.rect)
-                .ignoresSafeArea()
-                .onTapGesture { toggleControls() }
-            PlayerControls(
-                engine: engine,
-                title: context.plan.item.title,
-                subtitle: context.plan.item.year.map { "\($0)" },
-                showsInfo: showsDiagnostics,
-                chapters: context.chapters,
-                trickplay: context.trickplay,
-                onClose: { dismiss() },
-                onToggleInfo: { showsDiagnostics.toggle(); lastInteraction = .now },
-                onInteract: { lastInteraction = .now },
-                showsChapters: $showsChapters,
-                menus: { menus }
-            )
-            .opacity(showsControls ? 1 : 0)
-            .allowsHitTesting(showsControls)
-            if let prompt = context.prompt {
-                PromptOverlay(prompt: prompt, actions: context.actions, onStop: { dismiss() })
-                    .padding(.horizontal, Space.xl)
-                    .padding(.bottom, showsControls ? Self.promptInsetWithControls : Self.subtitleInset)
+        GeometryReader { proxy in
+            let isPortrait = proxy.size.height > proxy.size.width
+            ZStack {
+                video().ignoresSafeArea().allowsHitTesting(false)
+                VolumeHost(levels: viewState.levels).frame(width: 0, height: 0)
+                PlayerGestureSurface(options: gestureOptions, handlers: gestureHandlers).ignoresSafeArea()
+                if showsControls, !isLocked {
+                    PlayerControls(
+                        engine: engine,
+                        context: context,
+                        isPortrait: isPortrait,
+                        speed: viewState.speed,
+                        showsChapters: showsChapters,
+                        actions: controlActions
+                    )
+                    .transition(.opacity)
+                }
+                if isLocked, showsControls {
+                    UnlockButton { setLocked(false) }.transition(.opacity)
+                }
+                if let feedback {
+                    PlayerFeedbackView(feedback: feedback).allowsHitTesting(false)
+                }
+                SubtitleOverlay(
+                    subtitles: context.subtitles,
+                    style: context.subtitleStyle,
+                    sync: context.sync,
+                    engine: engine,
+                    topInset: showsControls ? Self.subtitleTopInsetWithControls : Self.subtitleInset,
+                    bottomInset: showsControls ? Self.subtitleInsetWithControls : Self.subtitleInset
+                )
+                if let prompt = context.prompt {
+                    PromptOverlay(prompt: prompt, actions: context.actions, onStop: { dismiss() })
+                        .padding(.horizontal, Space.xl)
+                        .padding(.bottom, showsControls ? Self.promptInsetWithControls : Self.subtitleInset)
+                }
+                panelLayer(isSheet: isPortrait)
+                if let message = engine.errorMessage {
+                    PlaybackErrorDialog(context: context, message: message, onShowVersions: { openPanel(.version) }, onClose: { dismiss() })
+                }
             }
-            SubtitleOverlay(
-                subtitles: context.subtitles,
-                style: context.subtitleStyle,
-                sync: context.sync,
-                engine: engine,
-                topInset: showsControls ? Self.subtitleTopInsetWithControls : Self.subtitleInset,
-                bottomInset: showsControls ? Self.subtitleInsetWithControls : Self.subtitleInset
-            )
-            if showsDiagnostics || engine.errorMessage != nil {
-                DiagnosticsPanel(rows: diagnosticRows, error: engine.errorMessage).padding().padding(.top, Self.diagnosticsTopInset)
-            }
+            .animation(.easeInOut(duration: 0.2), value: showsControls)
+            .animation(.easeInOut(duration: 0.2), value: isLocked)
         }
         .background(.black)
         .toolbar(.hidden, for: .navigationBar)
-        .statusBarHidden(!showsControls)
+        .statusBarHidden(!showsControls || isLocked)
+        .persistentSystemOverlays(showsControls ? .automatic : .hidden)
         .task(id: lastInteraction) { await hideControlsWhenIdle() }
+        .task(id: feedbackShown) { await hideFeedback() }
         .task { await followCommands() }
         .onChange(of: lastInteraction) { context.actions.interacted() }
-        .onChange(of: showsChapters) { _, isShown in menuOpenChanged(isShown) }
         .onChange(of: engine.currentTime) { old, new in
             reportProgress()
             if abs(new - old) > Self.seekJumpSeconds { nowPlaying?.update() }
@@ -81,6 +93,8 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
             playbackStateChanged()
         }
         .onChange(of: engine.duration) { playbackStateChanged() }
+        .onChange(of: viewState.speed, initial: true) { engine.setRate(viewState.speed) }
+        .onChange(of: viewState.fit, initial: true) { engine.setVideoGravity(viewState.fit.gravity) }
         .task(id: context.sync.audioSeconds) { await applyAudioOffset() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
             Task { await pauseUnlessInPictureInPicture() }
@@ -92,11 +106,155 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         .onDisappear(perform: stopPlayback)
     }
 
-    private var diagnosticRows: [PlaybackDiagnostics.Row] {
-        var rows = engine.diagnosticRows
-        let why = PlaybackDiagnostics.Row(label: "Why", value: playbackExplanation(plan: context.plan, stream: context.stream).text)
-        rows.insert(why, at: min(1, rows.count))
-        return rows
+    @ViewBuilder private func panelLayer(isSheet: Bool) -> some View {
+        ZStack(alignment: isSheet ? .bottom : .trailing) {
+            if panel != nil {
+                Color.black.opacity(0.5)
+                    .ignoresSafeArea()
+                    .onTapGesture { openPanel(nil) }
+                    .transition(.opacity)
+            }
+            if let panel {
+                PlayerPanelView(kind: panel, engine: engine, context: context, isSheet: isSheet, speed: $viewState.speed, onOpen: openPanel)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: panel == .info ? .center : (isSheet ? .bottom : .trailing))
+                    .transition(panel == .info ? .opacity.combined(with: .scale(scale: 0.96)) : .move(edge: isSheet ? .bottom : .trailing))
+                    .id(panel)
+            }
+        }
+    }
+
+    private var controlActions: PlayerControlActions {
+        PlayerControlActions(
+            close: { dismiss() },
+            interact: { lastInteraction = .now },
+            openPanel: { openPanel($0) },
+            showChapters: {
+                showsChapters.toggle()
+                lastInteraction = .now
+            },
+            lock: { setLocked(true) },
+            rotate: {
+                viewState.rotate()
+                lastInteraction = .now
+            },
+            cycleFit: { setFit(viewState.fit.next) },
+            pictureInPicture: { pictureInPicture?.toggle() },
+            skip: skip
+        )
+    }
+
+    private var gestureOptions: PlayerGestureOptions {
+        PlayerGestureOptions(
+            isLocked: isLocked || panel != nil,
+            doubleTapSkips: context.controls.doubleTapSkips,
+            holdSpeeds: context.controls.holdSpeed.rate != nil,
+            swipeAdjusts: context.controls.swipeAdjusts,
+            swipeSeeks: context.controls.swipeSeeks
+        )
+    }
+
+    private var gestureHandlers: PlayerGestureHandlers {
+        PlayerGestureHandlers(
+            onTap: tapped,
+            onDoubleTap: { side in
+                let seconds = Double(context.controls.skipSeconds)
+                skip(side == .leading ? -seconds : seconds)
+                showFeedback(.seek(side: side, seconds: accumulatedSkip(side, seconds)))
+            },
+            onHold: held,
+            onSwipe: swiped,
+            onPinch: { setFit(viewState.fit.pinched(zoomsIn: $0)) }
+        )
+    }
+
+    private func tapped() {
+        if panel != nil {
+            openPanel(nil)
+        } else if showsChapters {
+            showsChapters = false
+        } else {
+            showsControls.toggle()
+        }
+        lastInteraction = .now
+    }
+
+    private func held(_ isHolding: Bool) {
+        guard let rate = context.controls.holdSpeed.rate?.doubleValue else { return }
+        engine.setRate(isHolding ? rate : viewState.speed)
+        feedback = isHolding ? .fast(label: PlaybackSpeed.shared.shortLabel(speed: rate)) : nil
+    }
+
+    private func swiped(_ axis: SwipeAxis, _ phase: SwipePhase) {
+        switch axis {
+        case .vertical(let side): adjustLevel(side, phase)
+        case .horizontal: swipeSeek(phase)
+        }
+    }
+
+    private func adjustLevel(_ side: ScreenSide, _ phase: SwipePhase) {
+        switch phase {
+        case .began: showFeedback(.level(side: side, value: viewState.levels.begin(side)))
+        case .changed(let delta): showFeedback(.level(side: side, value: viewState.levels.adjust(side, by: delta)))
+        case .ended: feedbackShown = .now
+        }
+    }
+
+    private func swipeSeek(_ phase: SwipePhase) {
+        switch phase {
+        case .began:
+            seekStart = engine.currentTime
+            viewState.seekHaptics.begin(at: engine.currentTime)
+            showFeedback(.scrub(target: engine.currentTime, delta: 0))
+        case .changed(let fraction):
+            guard let seekStart else { return }
+            let target = SwipeSeek.shared.target(startSeconds: seekStart, widthFraction: fraction, durationSeconds: engine.duration)
+            viewState.seekHaptics.play(at: target, isAtEdge: target <= 0 || target >= engine.duration)
+            showFeedback(.scrub(target: target, delta: target - seekStart))
+        case .ended:
+            if case .scrub(let target, _) = feedback { engine.seek(to: target) }
+            seekStart = nil
+            withAnimation { feedback = nil }
+            lastInteraction = .now
+        }
+    }
+
+    private func accumulatedSkip(_ side: ScreenSide, _ seconds: Double) -> Double {
+        guard case .seek(let previousSide, let previous) = feedback, previousSide == side else { return seconds }
+        return previous + seconds
+    }
+
+    private func skip(_ seconds: Double) {
+        engine.seek(to: engine.currentTime + seconds)
+        lastInteraction = .now
+    }
+
+    private func setFit(_ fit: VideoFit) {
+        viewState.fit = fit
+        showFeedback(.fit(label: fit.label))
+    }
+
+    private func setLocked(_ locked: Bool) {
+        isLocked = locked
+        panel = nil
+        showsChapters = false
+        showsControls = !locked
+        lastInteraction = .now
+    }
+
+    private func openPanel(_ kind: PlayerPanelKind?) {
+        withAnimation(Self.panelAnimation) { panel = kind }
+        lastInteraction = .now
+    }
+
+    private func showFeedback(_ value: PlayerFeedback) {
+        feedback = value
+        feedbackShown = .now
+    }
+
+    private func hideFeedback() async {
+        try? await Task.sleep(for: Self.feedbackTimeout)
+        guard !Task.isCancelled, feedback?.isTransient == true else { return }
+        withAnimation { feedback = nil }
     }
 
     private func startSystemPlayback() {
@@ -128,59 +286,6 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         engine.close()
     }
 
-    @ViewBuilder private var menus: some View {
-        let plan = context.plan
-        let stream = context.stream
-        if !plan.subtitleTracks.isEmpty {
-            PickerMenu.subtitles(
-                tracks: plan.subtitleTracks,
-                selected: context.subtitles.streamIndex?.intValue,
-                sync: context.syncControl(.subtitles, title: "Subtitle sync"),
-                onSelect: context.actions.selectSubtitle,
-                onOpenChange: menuOpenChanged
-            )
-            .equatable()
-        }
-        if plan.audioTracks.count > 1 || engine.supportsAudioOffset {
-            PickerMenu.audio(
-                tracks: plan.audioTracks,
-                selected: stream.audioStreamIndex?.intValue,
-                convertsAudio: stream.isTranscoded,
-                sync: engine.supportsAudioOffset ? context.syncControl(.audio, title: "Audio sync") : nil,
-                onSelect: context.actions.selectAudio,
-                onOpenChange: menuOpenChanged
-            )
-            .equatable()
-        }
-        if plan.versions.count > 1 {
-            PickerMenu.version(
-                options: plan.versions,
-                selected: plan.selectedVersion,
-                onSelect: context.actions.selectVersion,
-                onOpenChange: menuOpenChanged
-            )
-            .equatable()
-        }
-        if plan.qualities.count > 1 {
-            PickerMenu.quality(
-                options: plan.qualities,
-                selected: stream.quality,
-                onSelect: context.actions.selectQuality,
-                onOpenChange: menuOpenChanged
-            )
-            .equatable()
-        }
-    }
-
-    private func toggleControls() {
-        if showsChapters {
-            showsChapters = false
-        } else {
-            showsControls.toggle()
-        }
-        lastInteraction = .now
-    }
-
     private func followCommands() async {
         for await command in context.commands {
             switch onEnum(of: command) {
@@ -190,18 +295,33 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         }
     }
 
-    private func menuOpenChanged(_ isOpen: Bool) {
-        isMenuOpen = isOpen
-        lastInteraction = .now
-    }
-
     private func hideControlsWhenIdle() async {
         try? await Task.sleep(for: Self.controlsTimeout)
-        guard !Task.isCancelled, engine.isPlaying, !isMenuOpen else { return }
+        guard !Task.isCancelled, engine.isPlaying || isLocked, panel == nil, !showsChapters else { return }
         showsControls = false
     }
 
     private func reportProgress() {
         context.actions.progress(engine.currentTime, engine.isPlaying)
+    }
+}
+
+private struct UnlockButton: View {
+    let action: () -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Space.xs) {
+                IconImage(.unlock, size: 21)
+                    .foregroundStyle(theme.colors.onAccent)
+                    .frame(width: PlayerButtonSize.round, height: PlayerButtonSize.round)
+                    .background(theme.colors.accent, in: Circle())
+                Text("Tap to unlock").textStyle(.bodyStrong).foregroundStyle(.white)
+            }
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .padding(.horizontal, Space.m)
     }
 }

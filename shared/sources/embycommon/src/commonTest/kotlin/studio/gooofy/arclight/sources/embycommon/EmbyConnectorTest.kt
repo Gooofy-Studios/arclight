@@ -101,6 +101,22 @@ class EmbyConnectorTest {
     }
 
     @Test
+    fun previousEpisodeIsTheOneBeforeInTheShow() = runTest {
+        val premiere = testEpisode("s2e1", number = 1)
+
+        val previous = connector().previousEpisode(session, premiere)
+
+        assertEquals("finale", previous?.id?.value)
+    }
+
+    @Test
+    fun theFirstEpisodeHasNoPreviousEpisode() = runTest {
+        val pilot = testEpisode("pilot", number = 1)
+
+        assertEquals(null, connector().previousEpisode(session, pilot))
+    }
+
+    @Test
     fun remuxCopiesTheVideoIntoFragmentedMp4Segments() = runTest {
         val conversion = Conversion(maxBitrate = null, maxHeight = null, copiedVideoCodec = "hevc", audioChannels = 6)
 
@@ -167,9 +183,15 @@ class EmbyConnectorTest {
         else -> respondToItems(request)
     }
 
-    private fun MockRequestHandleScope.respondToItems(request: HttpRequestData) = when (request.url.parameters["ParentId"] ?: request.url.parameters["StartItemId"]) {
+    private fun MockRequestHandleScope.respondToItems(request: HttpRequestData) = when (request.url.parameters["ParentId"] ?: request.url.parameters["StartItemId"] ?: request.url.parameters["AdjacentTo"]) {
         "finale" -> json(
             """{"Items":[{"Id":"finale","Type":"Episode","IndexNumber":22},{"Id":"bloopers","Type":"Episode"},{"Id":"s2e1","Type":"Episode","IndexNumber":1}],"TotalRecordCount":3}""",
+        )
+        "s2e1" -> json(
+            """{"Items":[{"Id":"finale","Type":"Episode","IndexNumber":22},{"Id":"s2e1","Type":"Episode","IndexNumber":1},{"Id":"s2e2","Type":"Episode","IndexNumber":2}],"TotalRecordCount":3}""",
+        )
+        "pilot" -> json(
+            """{"Items":[{"Id":"pilot","Type":"Episode","IndexNumber":1},{"Id":"e2","Type":"Episode","IndexNumber":2}],"TotalRecordCount":2}""",
         )
         "movies" -> json(
             """{"Items":[{"Id":"bare","Type":"BoxSet","Name":"Bare"},{"Id":"art","Type":"BoxSet","Name":"Art","ImageTags":{"Primary":"t"}},{"Id":"broken","Type":"BoxSet","Name":"Broken","ImageTags":{"Primary":"broken"}}],"TotalRecordCount":3}""",

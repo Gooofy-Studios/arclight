@@ -9,6 +9,7 @@ import studio.gooofy.arclight.core.testing.testVersion
 import studio.gooofy.arclight.features.library.presentation.HomeGreeting
 import studio.gooofy.arclight.features.library.presentation.durationLabel
 import studio.gooofy.arclight.features.library.presentation.headline
+import studio.gooofy.arclight.features.library.presentation.playerSubtitle
 import studio.gooofy.arclight.features.library.presentation.progressFraction
 import studio.gooofy.arclight.features.library.presentation.resumeLabel
 import studio.gooofy.arclight.features.library.presentation.searchLabel
@@ -49,6 +50,15 @@ class HomePresentationTest {
         assertEquals("Severance", episode.headline)
         assertEquals("S2 E4, Woe's Hollow. 23 min left", episode.resumeLabel)
         assertEquals(1_200f / 2_580f, episode.progressFraction)
+    }
+
+    @Test
+    fun playerSubtitleNamesEpisodeOrYear() {
+        val episode = testItem(type = MediaItemType.Episode, title = "Parents")
+            .copy(seriesName = "Abbott Elementary", seasonNumber = 6, episodeNumber = 8)
+
+        assertEquals("S6 E8, Parents", episode.playerSubtitle)
+        assertEquals("2024", testItem().playerSubtitle)
     }
 
     @Test

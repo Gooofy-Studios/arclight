@@ -3,20 +3,22 @@ import SwiftUI
 struct Scrubber: View {
     @Binding var value: Double
     let range: ClosedRange<Double>
+    var buffered: Double = 0
     let onEditingChanged: (Bool) -> Void
     @State private var isDragging = false
     @Environment(\.theme) private var theme
     @Environment(\.isEnabled) private var isEnabled
 
-    private static var trackHeight: CGFloat { 6 }
-    private static var thumbSize: CGFloat { 16 }
+    private static var trackHeight: CGFloat { 5 }
+    private static var thumbSize: CGFloat { 15 }
 
     var body: some View {
         GeometryReader { proxy in
             let width = proxy.size.width
             let position = width * fraction
             ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.28)).frame(height: Self.trackHeight)
+                Capsule().fill(.white.opacity(0.22)).frame(height: Self.trackHeight)
+                Capsule().fill(.white.opacity(0.42)).frame(width: width * fraction(of: buffered), height: Self.trackHeight)
                 Capsule().fill(theme.colors.accent).frame(width: position, height: Self.trackHeight)
                 Circle()
                     .fill(.white)
@@ -36,8 +38,12 @@ struct Scrubber: View {
     }
 
     private var fraction: CGFloat {
+        fraction(of: value)
+    }
+
+    private func fraction(of time: Double) -> CGFloat {
         let span = range.upperBound - range.lowerBound
-        return span > 0 ? CGFloat((value - range.lowerBound) / span).clamped : 0
+        return span > 0 ? CGFloat((time - range.lowerBound) / span).clamped : 0
     }
 
     private func drag(width: CGFloat) -> some Gesture {

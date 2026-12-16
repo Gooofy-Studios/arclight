@@ -87,6 +87,14 @@ final class Demuxer {
         return NetworkStats(downloadBitsPerSecond: downloadRate, fileBitsPerSecond: Double(source.size) * 8 / duration)
     }
 
+    var downloadedBytes: Int64 {
+        source.totalBytesReceived
+    }
+
+    var bufferedSeconds: Double {
+        source.size > 0 ? Double(source.bufferedEnd) / Double(source.size) * duration : 0
+    }
+
     func readPacket() -> MediaPacket? {
         guard let context, let packet else { return nil }
         while av_read_frame(context, packet) >= 0 {

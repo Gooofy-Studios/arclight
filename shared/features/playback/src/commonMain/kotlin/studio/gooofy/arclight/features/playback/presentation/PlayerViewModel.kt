@@ -35,6 +35,7 @@ import studio.gooofy.arclight.core.player.TrackSelection
 import studio.gooofy.arclight.features.playback.domain.PlaybackPlanner
 import studio.gooofy.arclight.features.playback.domain.prefersHdr10
 import studio.gooofy.arclight.features.playback.domain.PlaybackPreferences
+import studio.gooofy.arclight.features.playback.domain.PlayerControlSettings
 import studio.gooofy.arclight.features.playback.domain.PlaybackReporter
 import studio.gooofy.arclight.features.playback.domain.PlaybackRepository
 import studio.gooofy.arclight.features.playback.domain.ProgressTracker
@@ -56,6 +57,9 @@ sealed interface PlayerState {
         val trickplay: Trickplay? = null,
         val subtitleStyle: SubtitleStyle = SubtitleStyle(),
         val sync: SyncOffsets = SyncOffsets(),
+        val controls: PlayerControlSettings = PlayerControlSettings(),
+        val previousItem: MediaItem? = null,
+        val nextItem: MediaItem? = null,
     ) : PlayerState {
         val chapters: List<Chapter> get() = plan.item.details.chapters
 
@@ -85,6 +89,9 @@ sealed interface PlayerAction {
     data object PlayNext : PlayerAction
     data object DismissUpNext : PlayerAction
     data object Interacted : PlayerAction
+    data object PlayPreviousItem : PlayerAction
+    data object PlayNextItem : PlayerAction
+    data class UpdateControls(val controls: PlayerControlSettings) : PlayerAction
     data class AdjustSync(val target: SyncTarget, val steps: Int) : PlayerAction
     data class ResetSync(val target: SyncTarget) : PlayerAction
 }
@@ -104,7 +111,7 @@ class PlayerViewModel(
     private val _state = MutableStateFlow<PlayerState>(PlayerState.Preparing)
     private val _commands = MutableSharedFlow<PlayerCommand>(extraBufferCapacity = COMMAND_BUFFER)
     private val prompts = PlayerPrompts(viewModelScope, preferences, pro, ::showPrompt, { _commands.tryEmit(it) }, ::playItem)
-    private var nextItemLoad: Job? = null
+    private var neighboursLoad: Job? = null
     private var trickplayLoad: Job? = null
     private var playSessionId = newPlaySessionId()
     private var tracker: ProgressTracker? = null
@@ -135,6 +142,9 @@ class PlayerViewModel(
             PlayerAction.PlayNext -> prompts.playNow()
             PlayerAction.DismissUpNext -> prompts.dismissUpNext()
             PlayerAction.Interacted -> prompts.interacted()
+            PlayerAction.PlayPreviousItem -> (_state.value as? PlayerState.Ready)?.previousItem?.let(::playItem)
+            PlayerAction.PlayNextItem -> (_state.value as? PlayerState.Ready)?.nextItem?.let(::playItem)
+            is PlayerAction.UpdateControls -> updateControls(action.controls)
             is PlayerAction.AdjustSync -> updateSync { it.adjusted(action.target, action.steps) }
             is PlayerAction.ResetSync -> updateSync { it.reset(action.target) }
         }
@@ -173,16 +183,25 @@ class PlayerViewModel(
         val plan = selection?.let { planned.copy(audioStreamIndex = it.audioStreamIndex, subtitleStreamIndex = it.subtitleStreamIndex) } ?: planned
         val stream = stream(plan, plan.qualities.first(), positionSeconds, plan.audioStreamIndex, plan.subtitleStreamIndex)
         val sync = (_state.value as? PlayerState.Ready)?.sync?.forNewFile() ?: SyncOffsets()
-        return PlayerState.Ready(plan, stream, subtitleStyle = preferences.subtitleStyle.value, sync = sync)
+        return PlayerState.Ready(plan, stream, subtitleStyle = preferences.subtitleStyle.value, sync = sync, controls = preferences.controls.value)
     }
 
     private fun startItem() {
         val ready = _state.value as? PlayerState.Ready ?: return
         selectSubtitle(ready.plan.subtitleStreamIndex)
         prompts.startItem()
-        nextItemLoad?.cancel()
-        nextItemLoad = viewModelScope.launch { prompts.nextItem = loadNextItem(ready.plan.item) }
+        loadNeighbours(ready.plan.item)
         loadTrickplay(ready.plan)
+    }
+
+    private fun loadNeighbours(item: MediaItem) {
+        neighboursLoad?.cancel()
+        neighboursLoad = viewModelScope.launch {
+            val next = loadNextItem(item)
+            prompts.nextItem = next
+            val previous = loadPreviousItem(item)
+            _state.update { ready -> (ready as? PlayerState.Ready)?.takeIf { it.plan.item.id == item.id }?.copy(previousItem = previous, nextItem = next) ?: ready }
+        }
     }
 
     private fun loadTrickplay(plan: PlaybackPlan) {
@@ -206,6 +225,22 @@ class PlayerViewModel(
         }
     } catch (e: AppException) {
         null
+    }
+
+    private suspend fun loadPreviousItem(item: MediaItem): MediaItem? = try {
+        val playlistId = start.playlistId
+        when {
+            playlistId != null -> repository.playlistItems(sourceId, playlistId).asReversed().playableAfter(item.id)
+            item.type == MediaItemType.Episode -> repository.previousEpisode(sourceId, item)
+            else -> null
+        }
+    } catch (e: AppException) {
+        null
+    }
+
+    private fun updateControls(controls: PlayerControlSettings) {
+        preferences.setControls(controls)
+        _state.update { (it as? PlayerState.Ready)?.copy(controls = controls) ?: it }
     }
 
     private fun playItem(next: MediaItem) {
@@ -282,7 +317,7 @@ class PlayerViewModel(
                 if (ready.stream.isTranscoded) repository.stopTranscode(sourceId, playSessionId)
                 tracker?.stop()?.let(::report)
                 playSessionId = newPlaySessionId()
-                _state.value = ready(ready.plan.item, version).copy(prompt = ready.prompt)
+                _state.value = ready(ready.plan.item, version).copy(prompt = ready.prompt, previousItem = ready.previousItem, nextItem = ready.nextItem)
                 val switched = _state.value as PlayerState.Ready
                 selectSubtitle(switched.plan.subtitleStreamIndex)
                 loadTrickplay(switched.plan)

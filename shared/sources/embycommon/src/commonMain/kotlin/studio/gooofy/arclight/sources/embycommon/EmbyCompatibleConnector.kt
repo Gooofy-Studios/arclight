@@ -205,6 +205,17 @@ abstract class EmbyCompatibleConnector(
             .firstOrNull { episode.episodeNumber == null || it.episodeNumber != null }
     }
 
+    override suspend fun previousEpisode(session: SourceSession, episode: MediaItem): MediaItem? = safeCall {
+        val seriesId = episode.details.seriesId ?: return@safeCall null
+        get<ItemsResultDto>(session, "Shows/${seriesId.value}/Episodes") {
+            parameter("UserId", session.userId)
+            parameter("AdjacentTo", episode.id.value)
+            parameter("Fields", LIST_FIELDS)
+        }.items.map { it.toMediaItem(session) }
+            .takeWhile { it.id != episode.id }
+            .lastOrNull { episode.episodeNumber == null || it.episodeNumber != null }
+    }
+
     override suspend fun recentlyAdded(session: SourceSession, limit: Int, parentId: ItemId?): List<MediaItem> = safeCall {
         if (session.maxRating != null) return@safeCall ratedRecentlyAdded(session, limit, parentId)
         get<List<BaseItemDto>>(session, "Users/${session.userId}/Items/Latest") {

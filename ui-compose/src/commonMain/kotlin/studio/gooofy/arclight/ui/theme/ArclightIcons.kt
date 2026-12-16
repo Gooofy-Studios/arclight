@@ -38,6 +38,13 @@ object ArclightIcons {
             path("M6.5 4h11v16l-5.5-4-5.5 4z", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         }
     }
+    val Cast: ImageVector by lazy {
+        arclightIcon("cast") {
+            path("M3 8.5v-2A2.5 2.5 0 0 1 5.5 4h13A2.5 2.5 0 0 1 21 6.5v11a2.5 2.5 0 0 1-2.5 2.5H14", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            path("M3 12.5a7.5 7.5 0 0 1 7.5 7.5M3 16.5a3.5 3.5 0 0 1 3.5 3.5", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            path("M2.9000000000000004 19.4A0.7 0.7 0 1 0 4.3 19.4A0.7 0.7 0 1 0 2.9000000000000004 19.4Z", filled = true, strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        }
+    }
     val Cc: ImageVector by lazy {
         arclightIcon("cc") {
             path("M5.5 5H18.5A2.5 2.5 0 0 1 21 7.5V16.5A2.5 2.5 0 0 1 18.5 19H5.5A2.5 2.5 0 0 1 3 16.5V7.5A2.5 2.5 0 0 1 5.5 5Z", strokeWidth = 1.8f, cap = StrokeCap.Butt, join = StrokeJoin.Miter)
@@ -94,16 +101,16 @@ object ArclightIcons {
             path("M9 12A3 3 0 1 0 15 12A3 3 0 1 0 9 12Z", strokeWidth = 1.8f, cap = StrokeCap.Butt, join = StrokeJoin.Miter)
         }
     }
-    val F10: ImageVector by lazy {
-        arclightIcon("f10") {
-            path("M20 12a8 8 0 1 1-2.4-5.7M20 4v4.5h-4.5", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Miter)
-            path("M9.1 11.5 10.4 10.6V15.6M13.3 10.6C14.1 10.6 14.7 11.7 14.7 13.1S14.1 15.6 13.3 15.6 11.9 14.5 11.9 13.1 12.5 10.6 13.3 10.6Z", strokeWidth = 1.4f, cap = StrokeCap.Round, join = StrokeJoin.Miter)
-        }
-    }
     val Film: ImageVector by lazy {
         arclightIcon("film") {
             path("M5 5H19A2 2 0 0 1 21 7V17A2 2 0 0 1 19 19H5A2 2 0 0 1 3 17V7A2 2 0 0 1 5 5Z", strokeWidth = 1.8f, cap = StrokeCap.Butt, join = StrokeJoin.Miter)
             path("m10 9 5 3-5 3z", filled = true, strokeWidth = 1.8f, cap = StrokeCap.Butt, join = StrokeJoin.Miter)
+        }
+    }
+    val Fit: ImageVector by lazy {
+        arclightIcon("fit") {
+            path("M5 5H19A2.5 2.5 0 0 1 21.5 7.5V16.5A2.5 2.5 0 0 1 19 19H5A2.5 2.5 0 0 1 2.5 16.5V7.5A2.5 2.5 0 0 1 5 5Z", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            path("M6.5 11V9H9M17.5 13v2H15", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         }
     }
     val Folder: ImageVector by lazy {
@@ -196,6 +203,12 @@ object ArclightIcons {
             path("M10.2 19A1.8 1.8 0 1 0 13.8 19A1.8 1.8 0 1 0 10.2 19Z", filled = true)
         }
     }
+    val Next: ImageVector by lazy {
+        arclightIcon("next") {
+            path("M18 5.5v13", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            path("M6 6.6v10.8a1 1 0 0 0 1.6.8l7.6-5.4a1 1 0 0 0 0-1.6L7.6 5.8A1 1 0 0 0 6 6.6z", filled = true, strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        }
+    }
     val Palette: ImageVector by lazy {
         arclightIcon("palette") {
             path("M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1.2-1.6-1.2-2.8 0-1 .8-1.6 1.8-1.6h2.1a4 4 0 0 0 4-4c0-3.8-3.8-6.9-8.5-6.9z", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
@@ -231,15 +244,22 @@ object ArclightIcons {
             path("M12 5v14M5 12h14", strokeWidth = 2f, cap = StrokeCap.Round, join = StrokeJoin.Miter)
         }
     }
-    val R10: ImageVector by lazy {
-        arclightIcon("r10") {
-            path("M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Miter)
-            path("M10.1 11.5 11.4 10.6V15.6M14.3 10.6C15.1 10.6 15.7 11.7 15.7 13.1S15.1 15.6 14.3 15.6 12.9 14.5 12.9 13.1 13.5 10.6 14.3 10.6Z", strokeWidth = 1.4f, cap = StrokeCap.Round, join = StrokeJoin.Miter)
+    val Previous: ImageVector by lazy {
+        arclightIcon("previous") {
+            path("M6 5.5v13", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            path("M18 6.6v10.8a1 1 0 0 1-1.6.8l-7.6-5.4a1 1 0 0 1 0-1.6l7.6-5.4a1 1 0 0 1 1.6.8z", filled = true, strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         }
     }
     val Restart: ImageVector by lazy {
         arclightIcon("restart") {
             path("M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Miter)
+        }
+    }
+    val Rotate: ImageVector by lazy {
+        arclightIcon("rotate") {
+            path("M4.5 10H13.5A2 2 0 0 1 15.5 12V17A2 2 0 0 1 13.5 19H4.5A2 2 0 0 1 2.5 17V12A2 2 0 0 1 4.5 10Z", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            path("M10 4.5h2.5a6 6 0 0 1 6 6V12", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            path("M16 10 18.5 12.5 21 10", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         }
     }
     val Search: ImageVector by lazy {
@@ -265,6 +285,18 @@ object ArclightIcons {
             path("M5 5.5v13l9-6.5zM15 5.5v13l7-6.5z", filled = true)
         }
     }
+    val SkipAhead: ImageVector by lazy {
+        arclightIcon("skipAhead") {
+            path("M16.88 5.04A8.5 8.5 0 1 1 12 3.5", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            path("M11.6 1.2 14.4 3.5 11.6 5.8", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        }
+    }
+    val SkipBack: ImageVector by lazy {
+        arclightIcon("skipBack") {
+            path("M7.12 5.04A8.5 8.5 0 1 0 12 3.5", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            path("M12.4 1.2 9.6 3.5 12.4 5.8", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        }
+    }
     val Sort: ImageVector by lazy {
         arclightIcon("sort") {
             path("M7 4.5v15M3.5 16l3.5 3.5 3.5-3.5M17 19.5v-15M13.5 8 17 4.5 20.5 8", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
@@ -274,6 +306,12 @@ object ArclightIcons {
         arclightIcon("sparkle") {
             path("M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
             path("M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        }
+    }
+    val Sun: ImageVector by lazy {
+        arclightIcon("sun") {
+            path("M8 12A4 4 0 1 0 16 12A4 4 0 1 0 8 12Z", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            path("M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         }
     }
     val Sync: ImageVector by lazy {
@@ -291,6 +329,12 @@ object ArclightIcons {
     val Trash: ImageVector by lazy {
         arclightIcon("trash") {
             path("M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        }
+    }
+    val Unlock: ImageVector by lazy {
+        arclightIcon("unlock") {
+            path("M7.5 10.5H16.5A2.5 2.5 0 0 1 19 13V17.5A2.5 2.5 0 0 1 16.5 20H7.5A2.5 2.5 0 0 1 5 17.5V13A2.5 2.5 0 0 1 7.5 10.5Z", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            path("M8 10.5V8a4 4 0 0 1 7.6-1.7", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         }
     }
     val User: ImageVector by lazy {

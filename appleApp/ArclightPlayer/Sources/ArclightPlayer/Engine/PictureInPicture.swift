@@ -18,6 +18,10 @@ public final class PictureInPicture: NSObject, ObservableObject {
         controller.invalidatePlaybackState()
     }
 
+    public func toggle() {
+        if controller.isPictureInPictureActive { controller.stopPictureInPicture() } else { controller.startPictureInPicture() }
+    }
+
     public func stop() {
         controller.stopPictureInPicture()
     }

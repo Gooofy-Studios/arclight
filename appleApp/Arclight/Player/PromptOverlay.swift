@@ -9,34 +9,130 @@ struct PromptOverlay: View {
     var body: some View {
         switch onEnum(of: prompt) {
         case .skip(let skip):
-            SkipButton(label: skip.label, action: actions.skip)
+            SkipPromptButton(label: skip.label, action: actions.skip)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         case .upNext(let upNext):
             UpNextCard(upNext: upNext, onWatchCredits: actions.dismissUpNext, onPlayNow: actions.playNext)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         case .stillWatching(let stillWatching):
-            StillWatchingDialog(prompt: stillWatching, onStop: onStop, onKeepWatching: actions.playNext)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(.black.opacity(0.6))
-                .ignoresSafeArea()
+            PlayerDialog(title: stillWatching.question, detail: stillWatching.detail, isCentered: true) {
+                DialogButton(label: "Stop", kind: .secondary, action: onStop)
+                DialogButton(label: "Keep watching", kind: .primary, action: actions.playNext)
+            }
         }
     }
 }
 
-private struct SkipButton: View {
+struct PlaybackErrorDialog: View {
+    let context: PlayerContext
+    let message: String
+    let onShowVersions: () -> Void
+    let onClose: () -> Void
+
+    var body: some View {
+        PlayerDialog(title: title, detail: detail, why: why) {
+            if context.plan.versions.count > 1 {
+                DialogButton(label: "Other versions", kind: .secondary, action: onShowVersions)
+            }
+            if let converted {
+                DialogButton(label: "Convert and play", kind: .primary) { context.actions.selectQuality(converted) }
+            } else {
+                DialogButton(label: "Close", kind: .primary, action: onClose)
+            }
+        }
+    }
+
+    private var playsDirectly: Bool {
+        !context.stream.isTranscoded
+    }
+
+    private var converted: QualityOption? {
+        playsDirectly ? context.plan.qualities.first { !$0.isOriginal } : nil
+    }
+
+    private var title: String {
+        playsDirectly ? "This version can't play directly" : "This version can't play"
+    }
+
+    private var detail: String {
+        "\(context.plan.item.title), \(context.plan.selectedVersion.label)."
+    }
+
+    private var why: String {
+        converted == nil ? message : "\(message). Your server can convert it while you watch."
+    }
+}
+
+private struct PlayerDialog<Buttons: View>: View {
+    private static var width: CGFloat { 420 }
+
+    let title: String
+    let detail: String
+    var why: String?
+    var isCentered = false
+    @ViewBuilder let buttons: () -> Buttons
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        VStack(alignment: isCentered ? .center : .leading, spacing: Space.xs) {
+            Text(title).textStyle(.section)
+            Text(detail).textStyle(.secondary).foregroundStyle(theme.colors.muted)
+            if let why {
+                (Text("Why: ").foregroundStyle(theme.colors.accent).fontWeight(.bold) + Text(why))
+                    .textStyle(.secondary)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 11)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(theme.colors.accent.opacity(0.12), in: .rect(cornerRadius: 16))
+                    .padding(.top, Space.xs)
+            }
+            HStack(spacing: 10) { buttons() }.padding(.top, Space.s)
+        }
+        .multilineTextAlignment(isCentered ? .center : .leading)
+        .foregroundStyle(theme.colors.text)
+        .padding(Space.xl)
+        .frame(maxWidth: Self.width)
+        .panelSurface()
+        .padding(Space.m)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.black.opacity(0.5))
+        .ignoresSafeArea()
+    }
+}
+
+private struct DialogButton: View {
+    let label: String
+    let kind: ButtonKind
+    let action: () -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Button(action: action) {
+            Text(label)
+                .textStyle(.button)
+                .foregroundStyle(kind == .primary ? theme.colors.onAccent : theme.colors.text)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .background(kind == .primary ? theme.colors.accent : theme.colors.raised, in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct SkipPromptButton: View {
     let label: String
     let action: () -> Void
+    @Environment(\.theme) private var theme
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: Space.xs) {
-                IconImage(.skip, size: 16)
-                Text(label).textStyle(.bodyStrong)
+                IconImage(.skip, size: 18)
+                Text(label).textStyle(.button)
             }
-            .foregroundStyle(.black)
-            .padding(.horizontal, Space.m)
-            .frame(height: 40)
-            .background(.white, in: Capsule())
+            .foregroundStyle(theme.colors.bg)
+            .padding(.horizontal, Space.l)
+            .frame(height: 44)
+            .background(theme.colors.text, in: Capsule())
             .shadow(color: .black.opacity(0.4), radius: 10, y: 6)
         }
         .buttonStyle(.plain)
@@ -44,7 +140,8 @@ private struct SkipButton: View {
 }
 
 private struct UpNextCard: View {
-    private static var thumbnailWidth: CGFloat { 104 }
+    private static var thumbnailWidth: CGFloat { 132 }
+    private static var width: CGFloat { 330 }
 
     let upNext: PlayerPromptUpNext
     let onWatchCredits: () -> Void
@@ -52,53 +149,28 @@ private struct UpNextCard: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: Space.xs) {
-            HStack(spacing: Space.xs) {
+        VStack(alignment: .trailing, spacing: Space.s) {
+            HStack(spacing: 10) {
                 PromptButton(label: "Watch credits", kind: .secondary, action: onWatchCredits)
                 PromptButton(label: "Play now", icon: .play, kind: .primary, action: onPlayNow)
             }
-            HStack(spacing: Space.s) {
-                Artwork(imageUrl: upNext.item.thumbUrl, aspectRatio: 16 / 9, radius: Radius.s)
+            HStack(spacing: 14) {
+                Artwork(imageUrl: upNext.item.thumbUrl, aspectRatio: 16 / 9, radius: 14)
                     .frame(width: Self.thumbnailWidth)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(upNext.countdownLabel).textStyle(.caption).foregroundStyle(theme.colors.accent)
                     Text(upNext.item.numberedTitle).textStyle(.bodyStrong).lineLimit(1)
                     if let detail = upNext.item.upNextLabel {
-                        Text(detail).textStyle(.caption).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+                        Text(detail).textStyle(.caption).foregroundStyle(theme.colors.muted).lineLimit(1)
                     }
                 }
+                Spacer(minLength: 0)
             }
-            .padding(Space.xs)
-            .padding(.trailing, Space.s)
-            .background(theme.colors.glass, in: .rect(cornerRadius: Radius.m))
+            .foregroundStyle(theme.colors.text)
+            .padding(Space.s)
+            .frame(width: Self.width)
+            .panelSurface()
         }
-        .foregroundStyle(.white)
-    }
-}
-
-private struct StillWatchingDialog: View {
-    private static var width: CGFloat { 320 }
-
-    let prompt: PlayerPromptStillWatching
-    let onStop: () -> Void
-    let onKeepWatching: () -> Void
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        VStack(spacing: Space.s) {
-            Text(prompt.question).textStyle(.section).multilineTextAlignment(.center)
-            Text(prompt.detail).textStyle(.secondary).foregroundStyle(theme.colors.muted).multilineTextAlignment(.center)
-            HStack(spacing: Space.xs) {
-                Button("Stop", action: onStop).buttonStyle(ArclightButtonStyle(kind: .secondary))
-                Button("Keep watching", action: onKeepWatching).buttonStyle(ArclightButtonStyle())
-            }
-            .padding(.top, Space.xs)
-        }
-        .foregroundStyle(theme.colors.text)
-        .padding(Space.xl)
-        .frame(width: Self.width)
-        .background(theme.colors.surface, in: .rect(cornerRadius: Radius.xl))
-        .overlay(RoundedRectangle(cornerRadius: Radius.xl).stroke(theme.colors.line))
     }
 }
 
@@ -111,14 +183,14 @@ private struct PromptButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 6) {
-                if let icon { IconImage(icon, size: 14) }
-                Text(label).textStyle(.bodyStrong)
+            HStack(spacing: Space.xs) {
+                if let icon { IconImage(icon, size: 16) }
+                Text(label).textStyle(.button)
             }
             .foregroundStyle(kind == .primary ? theme.colors.onAccent : .white)
-            .padding(.horizontal, Space.m)
-            .frame(height: 38)
-            .background(kind == .primary ? AnyShapeStyle(theme.colors.accent) : AnyShapeStyle(theme.colors.glass), in: Capsule())
+            .padding(.horizontal, Space.l)
+            .frame(height: 44)
+            .background(kind == .primary ? AnyShapeStyle(theme.colors.accent) : AnyShapeStyle(.white.opacity(0.16)), in: Capsule())
         }
         .buttonStyle(.plain)
     }

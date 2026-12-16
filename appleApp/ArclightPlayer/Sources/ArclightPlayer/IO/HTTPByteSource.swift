@@ -10,7 +10,8 @@ final class HTTPByteSource: ByteSource {
     private let readAheadBlocks = 3
     private let lock = NSCondition()
     private var blocks: [Int64: Data] = [:]
-    private var inFlight: Set<Int64> = []
+    private var inFlight: [Int64: URLSessionDataTask] = [:]
+    private var readIndex: Int64 = 0
     private var failure: Error?
     private var bytesReceived: Int64 = 0
     private var firstRequestAt: Date?
@@ -36,9 +37,24 @@ final class HTTPByteSource: ByteSource {
         return Double(bytesReceived) * 8 / max(Date().timeIntervalSince(firstRequestAt), 0.001)
     }
 
+    var totalBytesReceived: Int64 {
+        lock.lock()
+        defer { lock.unlock() }
+        return bytesReceived + inFlight.values.reduce(0) { $0 + $1.countOfBytesReceived }
+    }
+
+    var bufferedEnd: Int64 {
+        lock.lock()
+        defer { lock.unlock() }
+        var index = readIndex
+        while blocks[index] != nil { index += 1 }
+        return min(index * blockSize, size)
+    }
+
     func read(into buffer: UnsafeMutablePointer<UInt8>, at offset: Int64, count: Int) throws -> Int {
         guard offset < size else { return 0 }
         let index = offset / blockSize
+        NSLog("ARCDBG read off %lld count %d", offset, count)
         let block = try waitForBlock(index)
         prefetch(after: index)
         let start = Int(offset - index * blockSize)
@@ -50,7 +66,8 @@ final class HTTPByteSource: ByteSource {
     private func waitForBlock(_ index: Int64) throws -> Data {
         lock.lock()
         defer { lock.unlock() }
-        if blocks[index] == nil, !inFlight.contains(index) { startFetch(index) }
+        readIndex = index
+        if blocks[index] == nil, inFlight[index] == nil { startFetch(index) }
         while blocks[index] == nil {
             if let failure { self.failure = nil; throw failure }
             lock.wait()
@@ -63,24 +80,27 @@ final class HTTPByteSource: ByteSource {
         lock.lock()
         defer { lock.unlock() }
         for next in index + 1...index + Int64(readAheadBlocks) where next * blockSize < size {
-            if blocks[next] == nil, !inFlight.contains(next) { startFetch(next) }
+            if blocks[next] == nil, inFlight[next] == nil { startFetch(next) }
         }
     }
 
     private func startFetch(_ index: Int64) {
-        inFlight.insert(index)
+        NSLog("ARCDBG fetch start %lld", index)
         if firstRequestAt == nil { firstRequestAt = Date() }
         let start = index * blockSize
         let end = min(start + blockSize, size) - 1
-        session.dataTask(with: request(range: start...end)) { [weak self] data, response, error in
+        let task = session.dataTask(with: request(range: start...end)) { [weak self] data, response, error in
             self?.finishFetch(index, data: data, response: response, error: error)
-        }.resume()
+        }
+        inFlight[index] = task
+        task.resume()
     }
 
     private func finishFetch(_ index: Int64, data: Data?, response: URLResponse?, error: Error?) {
         lock.lock()
         defer { lock.unlock(); lock.broadcast() }
-        inFlight.remove(index)
+        inFlight[index] = nil
+        NSLog("ARCDBG fetch done %lld", index)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         if let error {
             failure = ByteSourceError.transport(error)

@@ -22,7 +22,9 @@ import studio.gooofy.arclight.core.testing.testItem
 import studio.gooofy.arclight.core.testing.testSession
 import studio.gooofy.arclight.features.playback.data.DefaultPlaybackPreferences
 import studio.gooofy.arclight.features.playback.data.DefaultPlaybackRepository
+import studio.gooofy.arclight.features.playback.domain.HoldSpeed
 import studio.gooofy.arclight.features.playback.domain.PlaybackPlanner
+import studio.gooofy.arclight.features.playback.domain.PlayerControlSettings
 import studio.gooofy.arclight.features.playback.domain.PlaybackReporter
 import studio.gooofy.arclight.features.playback.domain.SkipMode
 import studio.gooofy.arclight.features.playback.presentation.PlayerAction
@@ -39,7 +41,9 @@ import kotlin.test.assertNull
 class PlayerPromptsTest {
     private val session = testSession()
     private val sources = TestSources(session)
-    private val preferences = DefaultPlaybackPreferences(InMemoryPreferenceStore(), ClientInfo("Arclight", "1", "Test", "en"))
+    private val store = InMemoryPreferenceStore()
+    private val client = ClientInfo("Arclight", "1", "Test", "en")
+    private val preferences = DefaultPlaybackPreferences(store, client)
     private var pro = ProAccess.Unlocked
 
     @Test
@@ -265,6 +269,40 @@ class PlayerPromptsTest {
 
         assertNull(viewModel.ready().prompt)
         assertEquals(ItemId("item"), viewModel.ready().plan.item.id)
+    }
+
+    @Test
+    fun episodeButtonsPlayTheNeighbouringEpisodes() = runViewModelTest {
+        withNextEpisode()
+        sources.connector.items[ItemId("previous")] = episode("previous")
+        sources.connector.previousEpisodes[ItemId("item")] = episode("previous")
+        val viewModel = playerViewModel()
+
+        assertEquals(ItemId("previous"), viewModel.ready().previousItem?.id)
+        assertEquals(ItemId("next"), viewModel.ready().nextItem?.id)
+
+        viewModel.onAction(PlayerAction.PlayPreviousItem)
+        testScheduler.advanceUntilIdle()
+        assertEquals(ItemId("previous"), viewModel.ready().plan.item.id)
+    }
+
+    @Test
+    fun aMovieHasNoNeighbours() = runViewModelTest {
+        val ready = playerViewModel().ready()
+
+        assertNull(ready.previousItem)
+        assertNull(ready.nextItem)
+    }
+
+    @Test
+    fun controlSettingsAreSaved() = runViewModelTest {
+        val viewModel = playerViewModel()
+        val controls = PlayerControlSettings(showsSkipButtons = false, skipSeconds = 30, holdSpeed = HoldSpeed.Triple)
+
+        viewModel.onAction(PlayerAction.UpdateControls(controls))
+
+        assertEquals(controls, viewModel.ready().controls)
+        assertEquals(controls, DefaultPlaybackPreferences(store, client).controls.value)
     }
 
     @Test

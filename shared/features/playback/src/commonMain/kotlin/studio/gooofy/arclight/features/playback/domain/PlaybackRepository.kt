@@ -11,6 +11,7 @@ import studio.gooofy.arclight.core.model.TranscodeRequest
 interface PlaybackRepository {
     suspend fun item(sourceId: SourceId, itemId: ItemId): MediaItem
     suspend fun nextEpisode(sourceId: SourceId, episode: MediaItem): MediaItem?
+    suspend fun previousEpisode(sourceId: SourceId, episode: MediaItem): MediaItem?
     suspend fun playlistItems(sourceId: SourceId, playlistId: ItemId): List<MediaItem>
     suspend fun streamEndpoint(sourceId: SourceId, item: MediaItem, version: MediaVersion): StreamEndpoint
     suspend fun transcodeEndpoint(sourceId: SourceId, item: MediaItem, version: MediaVersion, request: TranscodeRequest): StreamEndpoint

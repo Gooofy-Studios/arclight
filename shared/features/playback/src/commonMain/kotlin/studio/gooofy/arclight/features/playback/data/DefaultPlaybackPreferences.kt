@@ -11,7 +11,9 @@ import studio.gooofy.arclight.features.playback.domain.DolbyVisionChoice
 import studio.gooofy.arclight.core.storage.PreferenceStore
 import studio.gooofy.arclight.features.playback.domain.AudioLanguage
 import studio.gooofy.arclight.features.playback.domain.AudioLanguageSetting
+import studio.gooofy.arclight.features.playback.domain.HoldSpeed
 import studio.gooofy.arclight.features.playback.domain.PlaybackPreferences
+import studio.gooofy.arclight.features.playback.domain.PlayerControlSettings
 import studio.gooofy.arclight.features.playback.domain.SkipMode
 import studio.gooofy.arclight.features.playback.domain.SubtitleBackground
 import studio.gooofy.arclight.features.playback.domain.SubtitleColor
@@ -37,6 +39,9 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
 
     private val _prefersHdr10 = MutableStateFlow(storedPrefersHdr10())
     override val prefersHdr10: StateFlow<Boolean> = _prefersHdr10.asStateFlow()
+
+    private val _controls = MutableStateFlow(storedControls())
+    override val controls: StateFlow<PlayerControlSettings> = _controls.asStateFlow()
 
     override fun setAudioLanguage(language: AudioLanguage?) {
         store.putString(AUDIO_LANGUAGE_KEY, language?.code.orEmpty())
@@ -76,6 +81,17 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         _prefersHdr10.value = enabled
     }
 
+    override fun setControls(controls: PlayerControlSettings) {
+        store.putString(EPISODE_BUTTONS_KEY, controls.showsEpisodeButtons.toString())
+        store.putString(SKIP_BUTTONS_KEY, controls.showsSkipButtons.toString())
+        store.putString(SKIP_SECONDS_KEY, controls.skipSeconds.toString())
+        store.putString(DOUBLE_TAP_KEY, controls.doubleTapSkips.toString())
+        store.putString(SWIPE_KEY, controls.swipeAdjusts.toString())
+        store.putString(SWIPE_SEEK_KEY, controls.swipeSeeks.toString())
+        store.putString(HOLD_SPEED_KEY, controls.holdSpeed.name)
+        _controls.value = controls
+    }
+
     override fun dolbyVisionChoice(sourceId: SourceId, itemId: ItemId): DolbyVisionChoice =
         stored(dolbyVisionKey(sourceId, itemId)) ?: DolbyVisionChoice.Default
 
@@ -91,6 +107,7 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         _playsNextEpisode.value = storedPlaysNextEpisode()
         _subtitleStyle.value = storedSubtitleStyle()
         _prefersHdr10.value = storedPrefersHdr10()
+        _controls.value = storedControls()
     }
 
     private fun storedAudioLanguage() =
@@ -99,7 +116,7 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
     private fun storedWatchedThreshold() =
         WatchedThreshold.options.firstOrNull { it.percent.toString() == store.getString(WATCHED_PERCENT_KEY) } ?: WatchedThreshold.Default
 
-    private fun storedPlaysNextEpisode() = store.getString(PLAYS_NEXT_KEY) != false.toString()
+    private fun storedPlaysNextEpisode() = storedFlag(PLAYS_NEXT_KEY)
 
     private fun storedSubtitleStyle() = SubtitleStyle(
         size = stored(SUBTITLE_SIZE_KEY) ?: SubtitleSize.Medium,
@@ -109,6 +126,19 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
     )
 
     private fun storedPrefersHdr10() = store.getString(PREFERS_HDR10_KEY) == true.toString()
+
+    private fun storedControls() = PlayerControlSettings(
+        showsEpisodeButtons = storedFlag(EPISODE_BUTTONS_KEY),
+        showsSkipButtons = storedFlag(SKIP_BUTTONS_KEY),
+        skipSeconds = PlayerControlSettings.SKIP_OPTIONS.firstOrNull { it.toString() == store.getString(SKIP_SECONDS_KEY) }
+            ?: PlayerControlSettings.DEFAULT_SKIP_SECONDS,
+        doubleTapSkips = storedFlag(DOUBLE_TAP_KEY),
+        swipeAdjusts = storedFlag(SWIPE_KEY),
+        swipeSeeks = storedFlag(SWIPE_SEEK_KEY),
+        holdSpeed = stored(HOLD_SPEED_KEY) ?: HoldSpeed.Twice,
+    )
+
+    private fun storedFlag(key: String) = store.getString(key) != false.toString()
 
     private fun dolbyVisionKey(sourceId: SourceId, itemId: ItemId) = "$DOLBY_VISION_KEY_PREFIX${sourceId.value}_${itemId.value}"
 
@@ -127,11 +157,19 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         private const val SUBTITLE_BACKGROUND_KEY = "playback_subtitle_background"
         private const val SUBTITLE_POSITION_KEY = "playback_subtitle_position"
         private const val PREFERS_HDR10_KEY = "playback_prefers_hdr10"
+        private const val EPISODE_BUTTONS_KEY = "playback_controls_episode_buttons"
+        private const val SKIP_BUTTONS_KEY = "playback_controls_skip_buttons"
+        private const val SKIP_SECONDS_KEY = "playback_controls_skip_seconds"
+        private const val DOUBLE_TAP_KEY = "playback_controls_double_tap"
+        private const val SWIPE_KEY = "playback_controls_swipe"
+        private const val SWIPE_SEEK_KEY = "playback_controls_swipe_seek"
+        private const val HOLD_SPEED_KEY = "playback_controls_hold_speed"
         private const val DOLBY_VISION_KEY_PREFIX = "playback_dolby_vision_"
 
         val SYNCED_KEYS = setOf(
             AUDIO_LANGUAGE_KEY, WATCHED_PERCENT_KEY, INTRO_SKIP_KEY, CREDITS_SKIP_KEY, PLAYS_NEXT_KEY,
             SUBTITLE_SIZE_KEY, SUBTITLE_COLOR_KEY, SUBTITLE_BACKGROUND_KEY, SUBTITLE_POSITION_KEY, PREFERS_HDR10_KEY,
+            EPISODE_BUTTONS_KEY, SKIP_BUTTONS_KEY, SKIP_SECONDS_KEY, DOUBLE_TAP_KEY, SWIPE_KEY, SWIPE_SEEK_KEY, HOLD_SPEED_KEY,
         )
     }
 }

@@ -13,6 +13,8 @@ public final class ConvertedPlaybackEngine: PlaybackEngine {
     @Published public private(set) var isPlaying = false
     @Published public private(set) var isLoading = false
     @Published public private(set) var errorMessage: String?
+    @Published public private(set) var bufferedTime: Double = 0
+    @Published public private(set) var downloadBytesPerSecond: Double?
 
     private var timeObserver: Any?
     private var subscriptions: Set<AnyCancellable> = []
@@ -68,6 +70,15 @@ public final class ConvertedPlaybackEngine: PlaybackEngine {
         player.seek(to: CMTime(seconds: target, preferredTimescale: 600))
     }
 
+    public func setRate(_ rate: Double) {
+        player.defaultRate = Float(rate)
+        if isPlaying { player.rate = Float(rate) }
+    }
+
+    public func setVideoGravity(_ gravity: AVLayerVideoGravity) {
+        playerLayer.videoGravity = gravity
+    }
+
     public func close() {
         player.pause()
         timeObserver.map(player.removeTimeObserver)
@@ -99,8 +110,17 @@ public final class ConvertedPlaybackEngine: PlaybackEngine {
             }
             .store(in: &subscriptions)
         timeObserver = player.addPeriodicTimeObserver(forInterval: Self.timeUpdateInterval, queue: .main) { [weak self] time in
-            MainActor.assumeIsolated { self?.currentTime = time.seconds }
+            MainActor.assumeIsolated { self?.timeChanged(time.seconds) }
         }
+    }
+
+    private func timeChanged(_ seconds: Double) {
+        currentTime = seconds
+        guard let item = player.currentItem else { return }
+        bufferedTime = item.loadedTimeRanges.map(\.timeRangeValue)
+            .first { $0.containsTime(CMTime(seconds: seconds, preferredTimescale: 600)) }
+            .map { $0.end.seconds } ?? seconds
+        downloadBytesPerSecond = item.accessLog()?.events.last.map { $0.observedBitrate / 8 }.flatMap { $0 > 0 ? $0 : nil }
     }
 
     private func itemReady(_ item: AVPlayerItem, startAt seconds: Double) {

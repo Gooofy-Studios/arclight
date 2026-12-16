@@ -41,6 +41,15 @@ class PlaybackPreferencesTest {
     }
 
     @Test
+    fun skipsTenSecondsUntilAnotherLengthIsChosen() {
+        assertEquals(10, preferences().controls.value.skipSeconds)
+
+        preferences().setControls(preferences().controls.value.copy(skipSeconds = 5))
+
+        assertEquals(5, preferences().controls.value.skipSeconds)
+    }
+
+    @Test
     fun asksBeforeSkippingAndPlaysNextEpisodesByDefault() {
         val preferences = preferences()
 

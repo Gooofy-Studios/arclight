@@ -12,11 +12,15 @@ public protocol PlaybackEngine: ObservableObject {
     var diagnosticRows: [PlaybackDiagnostics.Row] { get }
     var pictureInPictureSource: AVPictureInPictureController.ContentSource { get }
     var supportsAudioOffset: Bool { get }
+    var bufferedTime: Double { get }
+    var downloadBytesPerSecond: Double? { get }
 
     func play()
     func pause()
     func seek(to seconds: Double)
     func setAudioOffset(_ seconds: Double)
+    func setRate(_ rate: Double)
+    func setVideoGravity(_ gravity: AVLayerVideoGravity)
     func close()
 }
 

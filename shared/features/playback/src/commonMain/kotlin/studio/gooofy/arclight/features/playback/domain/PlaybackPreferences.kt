@@ -23,6 +23,8 @@ interface PlaybackPreferences {
 
     val prefersHdr10: StateFlow<Boolean>
 
+    val controls: StateFlow<PlayerControlSettings>
+
     fun setAudioLanguage(language: AudioLanguage?)
     fun setWatchedThreshold(threshold: WatchedThreshold)
     fun setIntroSkip(mode: SkipMode)
@@ -30,6 +32,7 @@ interface PlaybackPreferences {
     fun setPlaysNextEpisode(enabled: Boolean)
     fun setSubtitleStyle(style: SubtitleStyle)
     fun setPrefersHdr10(enabled: Boolean)
+    fun setControls(controls: PlayerControlSettings)
     fun dolbyVisionChoice(sourceId: SourceId, itemId: ItemId): DolbyVisionChoice
     fun setDolbyVisionChoice(sourceId: SourceId, itemId: ItemId, choice: DolbyVisionChoice)
 }

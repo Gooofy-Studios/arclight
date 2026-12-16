@@ -2,39 +2,52 @@ import ArclightPlayer
 import Shared
 import SwiftUI
 
-struct PlayerControls<Engine: PlaybackEngine, Menus: View>: View {
-    private static var skipSeconds: Double { 10 }
+struct PlayerControlActions {
+    let close: () -> Void
+    let interact: () -> Void
+    let openPanel: (PlayerPanelKind) -> Void
+    let showChapters: () -> Void
+    let lock: () -> Void
+    let rotate: () -> Void
+    let cycleFit: () -> Void
+    let pictureInPicture: () -> Void
+    let skip: (Double) -> Void
+}
+
+struct PlayerControls<Engine: PlaybackEngine>: View {
     private static var previewLift: CGFloat { 72 }
+    private static var edgeInset: CGFloat { 16 }
 
     @ObservedObject var engine: Engine
-    let title: String
-    let subtitle: String?
-    let showsInfo: Bool
-    let chapters: [Chapter]
-    let trickplay: Trickplay?
-    let onClose: () -> Void
-    let onToggleInfo: () -> Void
-    let onInteract: () -> Void
-    @Binding var showsChapters: Bool
-    @ViewBuilder let menus: () -> Menus
+    let context: PlayerContext
+    let isPortrait: Bool
+    let speed: Double
+    let showsChapters: Bool
+    let actions: PlayerControlActions
     @State private var scrubTime: Double?
     @Environment(\.theme) private var theme
 
     var body: some View {
         ZStack {
             scrim.ignoresSafeArea().allowsHitTesting(false)
-            center
-            VStack {
-                titleBar
-                Spacer()
-                if showsChapters {
-                    ChapterStrip(chapters: chapters, currentIndex: currentChapterIndex, onSelect: selectChapter)
-                } else {
-                    bottomBar
-                }
+            if engine.isLoading {
+                ProgressView().controlSize(.large).tint(theme.colors.accent)
             }
-            .padding(.horizontal, Space.xl)
-            .padding(.vertical, Space.s)
+            Group {
+                sideButtons
+                VStack(spacing: Space.xs) {
+                    topBar
+                    Spacer()
+                    if showsChapters {
+                        ChapterStrip(chapters: context.chapters, currentIndex: currentChapterIndex, onSelect: selectChapter)
+                    } else {
+                        bottomBar
+                    }
+                }
+                .padding(.top, Space.xs)
+                .padding(.bottom, isPortrait ? Space.s : Space.xxs)
+            }
+            .padding(.horizontal, Self.edgeInset)
         }
         .foregroundStyle(.white)
     }
@@ -42,9 +55,9 @@ struct PlayerControls<Engine: PlaybackEngine, Menus: View>: View {
     private var scrim: some View {
         LinearGradient(
             stops: [
-                .init(color: .black.opacity(0.6), location: 0),
-                .init(color: .clear, location: 0.3),
-                .init(color: .clear, location: 0.55),
+                .init(color: .black.opacity(0.65), location: 0),
+                .init(color: .clear, location: 0.32),
+                .init(color: .clear, location: 0.52),
                 .init(color: .black.opacity(0.85), location: 1),
             ],
             startPoint: .top,
@@ -52,82 +65,143 @@ struct PlayerControls<Engine: PlaybackEngine, Menus: View>: View {
         )
     }
 
-    private var titleBar: some View {
-        HStack(spacing: Space.m) {
-            Button(action: onClose) { IconImage(.x, size: 24).frame(width: 44, height: 44) }
-                .accessibilityLabel("Close")
+    @ViewBuilder private var topBar: some View {
+        if isPortrait {
+            VStack(alignment: .trailing, spacing: Space.s) {
+                titleRow
+                topButtons
+            }
+        } else {
+            HStack(spacing: Space.s) {
+                titleRow
+                topButtons
+            }
+        }
+    }
+
+    private var titleRow: some View {
+        HStack(spacing: Space.s) {
+            RoundPlayerButton(icon: .x, label: "Close", action: actions.close)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).textStyle(.section)
-                if let subtitle {
-                    Text(subtitle).textStyle(.secondary).opacity(0.78)
+                Text(context.plan.item.headline).textStyle(.section).lineLimit(1)
+                if let subtitle = context.plan.item.playerSubtitle {
+                    Text(subtitle).textStyle(.secondary).opacity(0.8).lineLimit(1)
                 }
             }
-            Spacer()
+            Spacer(minLength: 0)
         }
     }
 
-    @ViewBuilder private var center: some View {
-        if engine.isLoading {
-            ProgressView().controlSize(.large).tint(theme.colors.accent)
-        } else {
-            HStack(spacing: 56) {
-                transportButton(.r10, label: "Back 10 seconds") { engine.seek(to: engine.currentTime - Self.skipSeconds) }
-                playPauseButton
-                transportButton(.f10, label: "Forward 10 seconds") { engine.seek(to: engine.currentTime + Self.skipSeconds) }
+    private var topButtons: some View {
+        HStack(spacing: 10) {
+            if let rate = engine.downloadBytesPerSecond {
+                Text(TransferRate.shared.label(bytesPerSecond: rate))
+                    .textStyle(.caption)
+                    .monospacedDigit()
+                    .opacity(0.75)
             }
+            RoutePickerButton()
+            RoundPlayerButton(icon: .pip, label: "Picture in picture", action: actions.pictureInPicture)
+            RoundPlayerButton(icon: .fit, label: "Picture fit", action: actions.cycleFit)
         }
     }
 
-    private var playPauseButton: some View {
-        Button {
-            engine.togglePlayback()
-            onInteract()
-        } label: {
-            IconImage(engine.isPlaying ? .pause : .play, size: 30)
-                .foregroundStyle(theme.colors.onAccent)
-                .frame(width: 76, height: 76)
-                .background(theme.colors.accent, in: Circle())
-                .shadow(color: .black.opacity(0.5), radius: 15, y: 10)
+    private var sideButtons: some View {
+        HStack {
+            RoundPlayerButton(icon: .lock, label: "Lock controls", action: actions.lock)
+            Spacer()
+            RoundPlayerButton(icon: .rotate, label: "Rotate", action: actions.rotate)
         }
-        .accessibilityLabel(engine.isPlaying ? "Pause" : "Play")
-    }
-
-    private func transportButton(_ icon: ArclightIcon, label: String, action: @escaping () -> Void) -> some View {
-        Button {
-            action()
-            onInteract()
-        } label: {
-            IconImage(icon, size: 34).frame(width: 52, height: 52)
-        }
-        .accessibilityLabel(label)
     }
 
     private var bottomBar: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            HStack(spacing: 14) {
-                timeLabel(playbackTimestamp(displayedTime))
-                Scrubber(value: scrubBinding, range: 0...max(engine.duration, 1), onEditingChanged: finishScrub)
-                    .disabled(engine.isLoading)
-                    .overlay { seekPreview }
-                timeLabel("-" + playbackTimestamp(max(engine.duration - displayedTime, 0)))
-            }
-            HStack(spacing: Space.xs) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: Space.xs) {
-                        menus()
-                        PlayerChip(icon: .info, label: "Info", isActive: showsInfo, action: onToggleInfo)
-                    }
+        VStack(spacing: isPortrait ? Space.s : Space.xxs) {
+            timeline
+            if isPortrait {
+                transport
+                HStack {
+                    leadingTools
+                    Spacer()
+                    trailingTools
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                if chapters.count > 1 {
-                    PlayerChip(icon: .chapters, label: "Chapters") { showsChapters = true }
+            } else {
+                ZStack {
+                    HStack {
+                        leadingTools
+                        Spacer()
+                        trailingTools
+                    }
+                    transport
                 }
             }
         }
     }
 
+    private var timeline: some View {
+        HStack(spacing: Space.s) {
+            timeLabel(playbackTimestamp(displayedTime))
+            Scrubber(
+                value: scrubBinding,
+                range: 0...max(engine.duration, 1),
+                buffered: engine.bufferedTime,
+                onEditingChanged: finishScrub
+            )
+            .disabled(engine.isLoading)
+            .overlay { seekPreview }
+            timeLabel("-" + playbackTimestamp(max(engine.duration - displayedTime, 0)))
+        }
+    }
+
+    private var transport: some View {
+        HStack(spacing: isPortrait ? 22 : 18) {
+            if showsEpisodeButtons, context.previousItem != nil {
+                BarPlayerButton(icon: .previous, label: "Previous episode", size: 26, action: context.actions.playPrevious)
+            }
+            if context.controls.showsSkipButtons {
+                SkipButton(seconds: skipSeconds, isForward: false) { actions.skip(-skipSeconds) }
+            }
+            PlayPauseButton(isPlaying: engine.isPlaying) {
+                engine.togglePlayback()
+                actions.interact()
+            }
+            if context.controls.showsSkipButtons {
+                SkipButton(seconds: skipSeconds, isForward: true) { actions.skip(skipSeconds) }
+            }
+            if showsEpisodeButtons, context.nextItem != nil {
+                BarPlayerButton(icon: .next, label: "Next episode", size: 26, action: context.actions.playFollowing)
+            }
+        }
+    }
+
+    private var leadingTools: some View {
+        HStack(spacing: Space.xs) {
+            if context.chapters.count > 1 {
+                BarPlayerButton(icon: .chapters, label: "Chapters", action: actions.showChapters)
+            }
+            SpeedButton(speed: speed) { actions.openPanel(.speed) }
+        }
+    }
+
+    private var trailingTools: some View {
+        HStack(spacing: Space.xs) {
+            if !context.plan.subtitleTracks.isEmpty {
+                BarPlayerButton(icon: .cc, label: "Subtitles", isActive: context.subtitles.streamIndex != nil) { actions.openPanel(.subtitles) }
+            }
+            BarPlayerButton(icon: .audio, label: "Audio") { actions.openPanel(.audio) }
+            BarPlayerButton(icon: .gear, label: "Settings") { actions.openPanel(.settings) }
+        }
+    }
+
+    private var showsEpisodeButtons: Bool {
+        context.controls.showsEpisodeButtons
+    }
+
+    private var skipSeconds: Double {
+        Double(context.controls.skipSeconds)
+    }
+
     @ViewBuilder private var seekPreview: some View {
-        if let trickplay, let scrubTime {
+        if let trickplay = context.trickplay, let scrubTime {
             GeometryReader { proxy in
                 let fraction = engine.duration > 0 ? scrubTime / engine.duration : 0
                 let half = SeekPreview.width / 2
@@ -138,12 +212,12 @@ struct PlayerControls<Engine: PlaybackEngine, Menus: View>: View {
     }
 
     private var currentChapterIndex: Int {
-        chapters.lastIndex { $0.startSeconds <= engine.currentTime } ?? 0
+        context.chapters.lastIndex { $0.startSeconds <= engine.currentTime } ?? 0
     }
 
     private func selectChapter(_ chapter: Chapter) {
         engine.seek(to: chapter.startSeconds)
-        showsChapters = false
+        actions.showChapters()
     }
 
     private func timeLabel(_ text: String) -> some View {
@@ -155,52 +229,39 @@ struct PlayerControls<Engine: PlaybackEngine, Menus: View>: View {
     }
 
     private var scrubBinding: Binding<Double> {
-        Binding(get: { displayedTime }, set: { scrubTime = $0; onInteract() })
+        Binding(get: { displayedTime }, set: { scrubTime = $0; actions.interact() })
     }
 
     private func finishScrub(_ isEditing: Bool) {
-        onInteract()
+        actions.interact()
         guard !isEditing, let scrubTime else { return }
         engine.seek(to: scrubTime)
         self.scrubTime = nil
     }
+}
 
+private struct SkipButton: View {
+    private static var numberSize: CGFloat { 9 }
+
+    let seconds: Double
+    let isForward: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            IconImage(isForward ? .skipAhead : .skipBack, size: 30)
+                .overlay {
+                    Text("\(Int(seconds))").font(.custom(TextToken.caption.fontFamily, fixedSize: Self.numberSize)).fontWeight(.bold).monospacedDigit()
+                }
+                .frame(width: PlayerButtonSize.bar + 4, height: PlayerButtonSize.bar + 4)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isForward ? "Forward \(Int(seconds)) seconds" : "Back \(Int(seconds)) seconds")
+    }
 }
 
 func playbackTimestamp(_ seconds: Double) -> String {
     let pattern: Duration.TimeFormatStyle.Pattern = seconds >= 3600 ? .hourMinuteSecond : .minuteSecond
     return Duration.seconds(seconds).formatted(.time(pattern: pattern))
-}
-
-struct PlayerChip: View {
-    let icon: ArclightIcon
-    let label: String
-    var isActive = false
-    var action: (() -> Void)?
-
-    var body: some View {
-        if let action {
-            Button(action: action) { ChipLabel(icon: icon, label: label, isActive: isActive) }.buttonStyle(.plain)
-        } else {
-            ChipLabel(icon: icon, label: label, isActive: isActive)
-        }
-    }
-}
-
-struct ChipLabel: View {
-    let icon: ArclightIcon
-    let label: String
-    let isActive: Bool
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        HStack(spacing: 7) {
-            IconImage(icon, size: 18)
-            Text(label).textStyle(.bodyStrong)
-        }
-        .foregroundStyle(isActive ? theme.colors.onAccent : .white)
-        .padding(.horizontal, 15)
-        .frame(height: 38)
-        .background(isActive ? AnyShapeStyle(theme.colors.accent) : AnyShapeStyle(.white.opacity(0.15)), in: Capsule())
-    }
 }

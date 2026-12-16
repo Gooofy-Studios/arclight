@@ -1,4 +1,6 @@
+import AVFoundation
 import Shared
+import UIKit
 
 struct PlayerContext {
     let plan: PlaybackPlan
@@ -10,6 +12,9 @@ struct PlayerContext {
     let prompt: PlayerPrompt?
     let chapters: [Chapter]
     let trickplay: Trickplay?
+    let controls: PlayerControlSettings
+    let previousItem: MediaItem?
+    let nextItem: MediaItem?
     let commands: SkieSwiftSharedFlow<PlayerCommand>
     let actions: PlayerActions
 }
@@ -37,6 +42,9 @@ struct PlayerActions {
     let interacted: () -> Void
     let adjustSync: (SyncTarget, Int) -> Void
     let resetSync: (SyncTarget) -> Void
+    let playPrevious: () -> Void
+    let playFollowing: () -> Void
+    let updateControls: (PlayerControlSettings) -> Void
 }
 
 extension PlayerActions {
@@ -54,7 +62,80 @@ extension PlayerActions {
             dismissUpNext: { viewModel.onAction(action: PlayerActionDismissUpNext.shared) },
             interacted: { viewModel.onAction(action: PlayerActionInteracted.shared) },
             adjustSync: { viewModel.onAction(action: PlayerActionAdjustSync(target: $0, steps: Int32($1))) },
-            resetSync: { viewModel.onAction(action: PlayerActionResetSync(target: $0)) }
+            resetSync: { viewModel.onAction(action: PlayerActionResetSync(target: $0)) },
+            playPrevious: { viewModel.onAction(action: PlayerActionPlayPreviousItem.shared) },
+            playFollowing: { viewModel.onAction(action: PlayerActionPlayNextItem.shared) },
+            updateControls: { viewModel.onAction(action: PlayerActionUpdateControls(controls: $0)) }
         )
+    }
+}
+
+struct SyncControl: Equatable {
+    let title: String
+    let seconds: Double
+    let onAdjust: (Int) -> Void
+    let onReset: () -> Void
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.title == rhs.title && lhs.seconds == rhs.seconds
+    }
+}
+
+extension PlayerControlSettings {
+    func with(
+        showsEpisodeButtons: Bool? = nil,
+        showsSkipButtons: Bool? = nil,
+        skipSeconds: Int32? = nil,
+        doubleTapSkips: Bool? = nil,
+        swipeAdjusts: Bool? = nil,
+        swipeSeeks: Bool? = nil,
+        holdSpeed: HoldSpeed? = nil
+    ) -> PlayerControlSettings {
+        doCopy(
+            showsEpisodeButtons: showsEpisodeButtons ?? self.showsEpisodeButtons,
+            showsSkipButtons: showsSkipButtons ?? self.showsSkipButtons,
+            skipSeconds: skipSeconds ?? self.skipSeconds,
+            doubleTapSkips: doubleTapSkips ?? self.doubleTapSkips,
+            swipeAdjusts: swipeAdjusts ?? self.swipeAdjusts,
+            swipeSeeks: swipeSeeks ?? self.swipeSeeks,
+            holdSpeed: holdSpeed ?? self.holdSpeed
+        )
+    }
+}
+
+@MainActor
+final class PlayerViewState: ObservableObject {
+    @Published var speed = PlaybackSpeed.shared.NORMAL
+    @Published var fit = VideoFit.fit
+    @Published var isPortrait = false
+    let levels = SystemLevels()
+    let seekHaptics = SteppedHaptics(step: 10)
+
+    func enter() {
+        PlayerOrientation.lock(orientations)
+    }
+
+    func rotate() {
+        isPortrait.toggle()
+        PlayerOrientation.lock(orientations)
+    }
+
+    func leave() {
+        levels.restoreBrightness()
+        PlayerOrientation.unlock()
+    }
+
+    private var orientations: UIInterfaceOrientationMask {
+        isPortrait ? .portrait : .landscape
+    }
+}
+
+extension VideoFit {
+    var gravity: AVLayerVideoGravity {
+        switch self {
+        case .fit: .resizeAspect
+        case .fill: .resizeAspectFill
+        case .stretch: .resize
+        }
     }
 }

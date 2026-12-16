@@ -6,6 +6,7 @@ struct PlayerView: View {
     let sourceId: String
     let itemId: String
     let start: PlaybackStart
+    @StateObject private var viewState = PlayerViewState()
 
     var body: some View {
         WithViewModel(make: {
@@ -25,27 +26,33 @@ struct PlayerView: View {
                     prompt: ready.prompt,
                     chapters: ready.chapters,
                     trickplay: ready.trickplay,
+                    controls: ready.controls,
+                    previousItem: ready.previousItem,
+                    nextItem: ready.nextItem,
                     commands: store.viewModel.commands,
                     actions: PlayerActions(viewModel: store.viewModel)
-                ))
+                ), viewState: viewState)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.black)
         .toolbar(.hidden, for: .navigationBar)
+        .onAppear(perform: viewState.enter)
+        .onDisappear(perform: viewState.leave)
     }
 }
 
 private struct StreamRouter: View {
     let context: PlayerContext
+    let viewState: PlayerViewState
 
     var body: some View {
         if let url = URL(string: context.stream.endpoint.url) {
             Group {
                 if context.stream.isTranscoded {
-                    ConvertedPlayerView(url: url, context: context)
+                    ConvertedPlayerView(url: url, context: context, viewState: viewState)
                 } else {
-                    DirectPlayerView(input: MediaInput(url: url, headers: context.stream.endpoint.headers), context: context)
+                    DirectPlayerView(input: MediaInput(url: url, headers: context.stream.endpoint.headers), context: context, viewState: viewState)
                 }
             }
             .id(context.stream.endpoint.url)
@@ -56,11 +63,12 @@ private struct StreamRouter: View {
 private struct DirectPlayerView: View {
     let input: MediaInput
     let context: PlayerContext
+    let viewState: PlayerViewState
 
     @StateObject private var engine = DirectPlaybackEngine()
 
     var body: some View {
-        PlayerScreen(engine: engine, context: context) {
+        PlayerScreen(engine: engine, context: context, viewState: viewState) {
             DirectVideoView(engine: engine).overlay {
                 ImageSubtitleOverlay(engine: engine, sync: context.sync, position: context.subtitleStyle.position)
             }
@@ -86,11 +94,12 @@ private struct DirectPlayerView: View {
 private struct ConvertedPlayerView: View {
     let url: URL
     let context: PlayerContext
+    let viewState: PlayerViewState
 
     @StateObject private var engine = ConvertedPlaybackEngine()
 
     var body: some View {
-        PlayerScreen(engine: engine, context: context) { ConvertedVideoView(engine: engine) }
+        PlayerScreen(engine: engine, context: context, viewState: viewState) { ConvertedVideoView(engine: engine) }
             .onAppear { engine.open(url, startAt: context.stream.startSeconds) }
     }
 }

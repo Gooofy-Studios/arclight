@@ -42,6 +42,10 @@ fun rememberPictureInPicture(engine: PlaybackEngine): Boolean {
     return isActive
 }
 
+fun enterPictureInPicture(activity: ComponentActivity, engine: PlaybackEngine) {
+    activity.enterPictureInPictureMode(pictureInPictureParams(engine, autoEnter = engine.isPlaying))
+}
+
 private fun pictureInPictureParams(engine: PlaybackEngine, autoEnter: Boolean): PictureInPictureParams {
     val builder = PictureInPictureParams.Builder()
     engine.videoAspect?.takeIf { it > MIN_ASPECT && it < MAX_ASPECT }?.let(builder::setAspectRatio)

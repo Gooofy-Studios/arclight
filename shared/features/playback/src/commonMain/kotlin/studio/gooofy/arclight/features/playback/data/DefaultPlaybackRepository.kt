@@ -18,6 +18,9 @@ internal class DefaultPlaybackRepository(private val sources: SourceAccess) : Pl
     override suspend fun nextEpisode(sourceId: SourceId, episode: MediaItem) =
         sources.withSource(sourceId) { nextEpisode(it, episode) }
 
+    override suspend fun previousEpisode(sourceId: SourceId, episode: MediaItem) =
+        sources.withSource(sourceId) { previousEpisode(it, episode) }
+
     override suspend fun playlistItems(sourceId: SourceId, playlistId: ItemId) =
         sources.withSource(sourceId) { playlistItems(it, playlistId) }
 
