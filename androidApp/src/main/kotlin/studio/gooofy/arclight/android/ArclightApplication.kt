@@ -3,6 +3,7 @@ package studio.gooofy.arclight.android
 import android.app.Application
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
+import studio.gooofy.arclight.features.account.data.AccountServer
 import studio.gooofy.arclight.umbrella.arclightAndroidModules
 
 class ArclightApplication : Application() {
@@ -15,6 +16,7 @@ class ArclightApplication : Application() {
                     this@ArclightApplication,
                     BuildConfig.VERSION_NAME,
                     RevenueCatBilling.make(this@ArclightApplication, BuildConfig.REVENUECAT_KEY),
+                    AccountServer.of(BuildConfig.SUPABASE_PROJECT, BuildConfig.SUPABASE_KEY),
                 ),
             )
         }

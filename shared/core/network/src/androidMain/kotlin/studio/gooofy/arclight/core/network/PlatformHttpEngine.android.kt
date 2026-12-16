@@ -3,4 +3,4 @@ package studio.gooofy.arclight.core.network
 import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.engine.okhttp.OkHttp
 
-internal actual fun platformHttpEngine(): HttpClientEngineFactory<*> = OkHttp
+actual fun platformHttpEngine(): HttpClientEngineFactory<*> = OkHttp

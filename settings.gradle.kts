@@ -31,6 +31,7 @@ include(
     ":shared:features:playback",
     ":shared:features:settings",
     ":shared:features:pro",
+    ":shared:features:account",
     ":shared:umbrella",
     ":ui-compose",
     ":androidApp",

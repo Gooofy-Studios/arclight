@@ -20,6 +20,10 @@ class KeystoreSecureStore(context: Context) : SecureStore {
         preferences.edit().putString(key, encrypt(value)).apply()
     }
 
+    override fun remove(key: String) {
+        preferences.edit().remove(key).apply()
+    }
+
     private fun encrypt(value: String): String {
         val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, secretKey()) }
         return Base64.encodeToString(cipher.iv + cipher.doFinal(value.encodeToByteArray()), Base64.NO_WRAP)

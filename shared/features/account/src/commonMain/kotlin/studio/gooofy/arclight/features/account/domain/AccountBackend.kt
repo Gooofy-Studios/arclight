@@ -1,0 +1,13 @@
+package studio.gooofy.arclight.features.account.domain
+
+interface AccountBackend {
+    suspend fun create(keys: AccountKeys): CreateResult
+    suspend fun signIn(keys: AccountKeys): String
+    suspend fun signOut()
+}
+
+enum class CreateResult { Created, AlreadyExists }
+
+enum class AccountError { NotFound, Network, Unavailable, Unknown }
+
+class AccountException(val error: AccountError, cause: Throwable? = null) : Exception(error.name, cause)

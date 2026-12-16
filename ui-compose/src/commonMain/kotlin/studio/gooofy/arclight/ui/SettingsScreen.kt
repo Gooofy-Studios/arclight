@@ -15,6 +15,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import studio.gooofy.arclight.features.account.presentation.AccountCopy
+import studio.gooofy.arclight.features.account.presentation.AccountState
+import studio.gooofy.arclight.features.account.presentation.settingsValue as accountSettingsValue
 import studio.gooofy.arclight.features.library.presentation.HomeAction
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
 import studio.gooofy.arclight.features.library.presentation.ServerSection
@@ -53,6 +56,8 @@ fun SettingsScreen(
     pro: ProState,
     onOpenPaywall: () -> Unit,
     onManageSubscription: () -> Unit,
+    account: AccountState,
+    onOpenAccount: () -> Unit,
     onOpenAppearance: () -> Unit,
     onOpenAudioLanguage: () -> Unit,
     onAddServer: () -> Unit,
@@ -72,6 +77,11 @@ fun SettingsScreen(
     ) {
         LargeTitle("Settings")
         if (pro.isAvailable) ProCard(pro, onOpenPaywall, onManageSubscription)
+        if (account.isAvailable) {
+            ListCard(Modifier.padding(horizontal = ArclightSpace.l)) {
+                ListRow(AccountCopy.TITLE, icon = ArclightIcons.User, value = account.accountSettingsValue, onClick = onOpenAccount)
+            }
+        }
         Column(Modifier.padding(horizontal = ArclightSpace.l)) {
             FieldLabel("Servers")
             ListCard {

@@ -9,6 +9,8 @@ import studio.gooofy.arclight.core.storage.PreferenceStore
 import studio.gooofy.arclight.core.storage.SecureStore
 import studio.gooofy.arclight.core.storage.SessionStore
 import studio.gooofy.arclight.core.storage.SourceAccess
+import studio.gooofy.arclight.features.account.accountFeatureModule
+import studio.gooofy.arclight.features.account.data.AccountServer
 import studio.gooofy.arclight.features.library.libraryFeatureModule
 import studio.gooofy.arclight.features.playback.playbackFeatureModule
 import studio.gooofy.arclight.features.pro.domain.StoreBilling
@@ -22,9 +24,11 @@ fun arclightModules(
     secureStore: () -> SecureStore,
     preferenceStore: () -> PreferenceStore,
     billing: StoreBilling?,
+    accountServer: AccountServer?,
 ): List<Module> = listOf(
     coreModule(client, secureStore, preferenceStore),
     proFeatureModule(billing),
+    accountFeatureModule(accountServer),
     sourcesFeatureModule,
     libraryFeatureModule,
     playbackFeatureModule,
@@ -34,8 +38,9 @@ fun arclightModules(
 private fun coreModule(client: ClientInfo, secureStore: () -> SecureStore, preferenceStore: () -> PreferenceStore) = module {
     single { client }
     single { preferenceStore() }
+    single { secureStore() }
     single { createHttpClient() }
-    single { SessionStore(secureStore()) }
+    single { SessionStore(get()) }
     single { SourceConnectors(listOf(EmbyConnector(get(), get()))) }
     single { SourceAccess(get(), get()) }
 }

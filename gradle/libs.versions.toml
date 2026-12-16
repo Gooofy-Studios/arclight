@@ -11,6 +11,8 @@ lifecycle = "2.11.0"
 settings = "1.3.0"
 media3 = "1.11.1"
 revenuecat = "11.10.0"
+supabase = "4.0.0-alpha-1"
+libsodium = "0.9.6"
 activityCompose = "1.13.0"
 navigationCompose = "2.10.2"
 coil = "3.6.3"
@@ -34,6 +36,10 @@ koin-core = { module = "io.insert-koin:koin-core", version.ref = "koin" }
 koin-core-viewmodel = { module = "io.insert-koin:koin-core-viewmodel", version.ref = "koin" }
 koin-android = { module = "io.insert-koin:koin-android", version.ref = "koin" }
 revenuecat = { module = "com.revenuecat.purchases:purchases", version.ref = "revenuecat" }
+supabase-bom = { module = "io.supabase:bom", version.ref = "supabase" }
+supabase-auth = { module = "io.supabase:auth-kt" }
+supabase-functions = { module = "io.supabase:functions-kt" }
+libsodium = { module = "com.ionspin.kotlin:multiplatform-crypto-libsodium-bindings", version.ref = "libsodium" }
 koin-compose-viewmodel = { module = "io.insert-koin:koin-compose-viewmodel", version.ref = "koin" }
 lifecycle-viewmodel = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel", version.ref = "lifecycle" }
 lifecycle-runtime-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }

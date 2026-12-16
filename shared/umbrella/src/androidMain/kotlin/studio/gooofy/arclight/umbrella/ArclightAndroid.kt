@@ -7,12 +7,14 @@ import java.util.Locale
 import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.storage.KeystoreSecureStore
 import studio.gooofy.arclight.core.storage.SharedPreferencesStore
+import studio.gooofy.arclight.features.account.data.AccountServer
 import studio.gooofy.arclight.features.pro.domain.StoreBilling
 
-fun arclightAndroidModules(context: Context, appVersion: String, billing: StoreBilling?): List<Module> =
+fun arclightAndroidModules(context: Context, appVersion: String, billing: StoreBilling?, accountServer: AccountServer?): List<Module> =
     arclightModules(
         ClientInfo("Arclight", appVersion, Build.MODEL, Locale.getDefault().language),
         secureStore = { KeystoreSecureStore(context) },
         preferenceStore = { SharedPreferencesStore(context) },
         billing = billing,
+        accountServer = accountServer,
     )

@@ -62,6 +62,15 @@ final class RevenueCatBilling: NSObject, StoreBilling {
         }
     }
 
+    func logIn(userId: String) {
+        Task { _ = try? await Purchases.shared.logIn(userId) }
+    }
+
+    func logOut() {
+        guard !Purchases.shared.isAnonymous else { return }
+        Task { _ = try? await Purchases.shared.logOut() }
+    }
+
     private func plan(for package: Package) async -> StorePlan? {
         guard let period = package.planPeriod else { return nil }
         let product = package.storeProduct

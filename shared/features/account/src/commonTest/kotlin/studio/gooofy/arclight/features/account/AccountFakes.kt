@@ -1,0 +1,38 @@
+package studio.gooofy.arclight.features.account
+
+import studio.gooofy.arclight.features.account.domain.AccountBackend
+import studio.gooofy.arclight.features.account.domain.AccountCrypto
+import studio.gooofy.arclight.features.account.domain.AccountError
+import studio.gooofy.arclight.features.account.domain.AccountException
+import studio.gooofy.arclight.features.account.domain.AccountKeys
+import studio.gooofy.arclight.features.account.domain.AccountNumber
+import studio.gooofy.arclight.features.account.domain.CreateResult
+
+class FakeAccountCrypto(private val numbers: MutableList<String>) : AccountCrypto {
+    override suspend fun randomNumber(): AccountNumber = AccountNumber.parse(numbers.removeFirst())!!
+
+    override suspend fun deriveKeys(number: AccountNumber) =
+        AccountKeys(email = "${number.digits}@test", loginKey = "login-${number.digits}", vaultKey = "vault-${number.digits}")
+}
+
+class FakeAccountBackend : AccountBackend {
+    val accounts = mutableMapOf<String, String>()
+    var error: AccountError? = null
+    var signedOut = false
+
+    override suspend fun create(keys: AccountKeys): CreateResult {
+        error?.let { throw AccountException(it) }
+        if (keys.email in accounts) return CreateResult.AlreadyExists
+        accounts[keys.email] = "user-${accounts.size + 1}"
+        return CreateResult.Created
+    }
+
+    override suspend fun signIn(keys: AccountKeys): String {
+        error?.let { throw AccountException(it) }
+        return accounts[keys.email] ?: throw AccountException(AccountError.NotFound)
+    }
+
+    override suspend fun signOut() {
+        signedOut = true
+    }
+}

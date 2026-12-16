@@ -19,6 +19,7 @@ class FakeStoreBilling : StoreBilling {
     var purchaseResult: PurchaseResult = PurchaseResult.Purchased(ProStatus(isActive = true, isLifetime = false))
     var restoreResult: RestoreResult = RestoreResult.Restored(ProStatus.Inactive)
     val purchased = mutableListOf<PlanPeriod>()
+    var userId: String? = null
     private var onStatusChanged: (ProStatus) -> Unit = {}
 
     fun report(status: ProStatus) = onStatusChanged(status)
@@ -35,4 +36,12 @@ class FakeStoreBilling : StoreBilling {
     }
 
     override fun restore(onResult: (RestoreResult) -> Unit) = onResult(restoreResult)
+
+    override fun logIn(userId: String) {
+        this.userId = userId
+    }
+
+    override fun logOut() {
+        userId = null
+    }
 }

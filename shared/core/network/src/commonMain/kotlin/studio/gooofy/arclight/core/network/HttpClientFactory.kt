@@ -24,4 +24,4 @@ fun createHttpClient(engine: HttpClientEngineFactory<*> = platformHttpEngine()):
     install(Logging) { level = LogLevel.INFO }
 }
 
-internal expect fun platformHttpEngine(): HttpClientEngineFactory<*>
+expect fun platformHttpEngine(): HttpClientEngineFactory<*>

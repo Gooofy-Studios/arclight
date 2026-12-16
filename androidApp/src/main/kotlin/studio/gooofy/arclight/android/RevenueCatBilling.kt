@@ -14,6 +14,8 @@ import com.revenuecat.purchases.PurchasesError
 import com.revenuecat.purchases.PurchasesErrorCode
 import com.revenuecat.purchases.getCustomerInfoWith
 import com.revenuecat.purchases.getOfferingsWith
+import com.revenuecat.purchases.logInWith
+import com.revenuecat.purchases.logOutWith
 import com.revenuecat.purchases.models.Period
 import com.revenuecat.purchases.models.StoreProduct
 import com.revenuecat.purchases.purchaseWith
@@ -68,6 +70,14 @@ class RevenueCatBilling private constructor(application: Application) : StoreBil
             onError = { onResult(RestoreResult.Failed(it.storeError)) },
             onSuccess = { onResult(RestoreResult.Restored(it.proStatus)) },
         )
+    }
+
+    override fun logIn(userId: String) {
+        Purchases.sharedInstance.logInWith(userId, onError = {}, onSuccess = { _, _ -> })
+    }
+
+    override fun logOut() {
+        if (!Purchases.sharedInstance.isAnonymous) Purchases.sharedInstance.logOutWith(onError = {}, onSuccess = {})
     }
 
     private fun purchaseFailure(error: PurchasesError, userCancelled: Boolean): PurchaseResult = when {

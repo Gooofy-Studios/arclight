@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.suspendCancellableCoroutine
+import studio.gooofy.arclight.core.common.AccountLink
 import studio.gooofy.arclight.core.common.PlaybackMilestones
 import studio.gooofy.arclight.core.common.ProAccess
 import studio.gooofy.arclight.core.common.ProFeature
@@ -23,7 +24,7 @@ import kotlin.coroutines.resume
 class DefaultProRepository(
     private val billing: StoreBilling?,
     private val store: PreferenceStore,
-) : ProRepository, ProAccess, PlaybackMilestones {
+) : ProRepository, ProAccess, PlaybackMilestones, AccountLink {
     private val _status = MutableStateFlow(loadStatus())
     private val _hasIntroOffer = MutableStateFlow(false)
 
@@ -40,6 +41,10 @@ class DefaultProRepository(
 
     override fun playbackStarted() {
         if (isAvailable && !_status.value.isActive && store.getString(INTRO_OFFER_KEY) == null) _hasIntroOffer.value = true
+    }
+
+    override fun accountChanged(userId: String?) {
+        if (userId != null) billing?.logIn(userId) else billing?.logOut()
     }
 
     override fun introOfferShown() {

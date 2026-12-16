@@ -10,4 +10,6 @@ class KeychainSecureStore : SecureStore {
     override fun getString(key: String): String? = keychain.getStringOrNull(key)
 
     override fun putString(key: String, value: String) = keychain.putString(key, value)
+
+    override fun remove(key: String) = keychain.remove(key)
 }

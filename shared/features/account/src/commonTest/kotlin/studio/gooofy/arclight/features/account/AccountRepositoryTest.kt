@@ -1,0 +1,86 @@
+package studio.gooofy.arclight.features.account
+
+import kotlinx.coroutines.test.runTest
+import studio.gooofy.arclight.core.common.AccountLink
+import studio.gooofy.arclight.core.testing.InMemorySecureStore
+import studio.gooofy.arclight.features.account.data.DefaultAccountRepository
+import studio.gooofy.arclight.features.account.domain.AccountError
+import studio.gooofy.arclight.features.account.domain.AccountException
+import studio.gooofy.arclight.features.account.domain.AccountNumber
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class AccountRepositoryTest {
+    private val backend = FakeAccountBackend()
+    private val store = InMemorySecureStore()
+    private val linked = mutableListOf<String?>()
+    private val numbers = mutableListOf("1111222233334444", "5555666677778888")
+
+    private fun repository(backend: FakeAccountBackend? = this.backend) =
+        DefaultAccountRepository(backend, FakeAccountCrypto(numbers), store, AccountLink { linked += it })
+
+    @Test
+    fun creatingSignsInAndLinksTheStore() = runTest {
+        val account = repository().create()
+
+        assertEquals("1111 2222 3333 4444", account.number.formatted)
+        assertEquals(listOf<String?>("user-1"), linked)
+        assertEquals("vault-1111222233334444", store.getString("account_vault_key"))
+    }
+
+    @Test
+    fun aTakenNumberIsReplacedWithANewOne() = runTest {
+        backend.accounts["1111222233334444@test"] = "someone-else"
+
+        val account = repository().create()
+
+        assertEquals("5555666677778888", account.number.digits)
+    }
+
+    @Test
+    fun theAccountIsRememberedAcrossLaunches() = runTest {
+        val created = repository().create()
+
+        assertEquals(created, repository().account.value)
+    }
+
+    @Test
+    fun signingInWithAnUnknownNumberFails() = runTest {
+        val error = assertFailsWith<AccountException> { repository().signIn(AccountNumber.parse("9999 9999 9999 9999")!!) }
+
+        assertEquals(AccountError.NotFound, error.error)
+        assertNull(store.getString("account_number"))
+    }
+
+    @Test
+    fun signingOutForgetsTheAccountAndUnlinksTheStore() = runTest {
+        val repository = repository()
+        repository.create()
+
+        repository.signOut()
+
+        assertNull(repository.account.value)
+        assertNull(store.getString("account_vault_key"))
+        assertTrue(backend.signedOut)
+        assertEquals(listOf("user-1", null), linked)
+    }
+
+    @Test
+    fun withoutABackendAccountsAreUnavailable() = runTest {
+        val repository = repository(backend = null)
+
+        assertFalse(repository.isAvailable)
+        assertEquals(AccountError.Unavailable, assertFailsWith<AccountException> { repository.create() }.error)
+    }
+
+    @Test
+    fun numbersAcceptSpacesAndDashesOnly() {
+        assertEquals("1234567812345678", AccountNumber.parse("1234-5678 1234 5678")?.digits)
+        assertNull(AccountNumber.parse("1234 5678 1234 567"))
+        assertNull(AccountNumber.parse("1234 5678 1234 567a"))
+    }
+}

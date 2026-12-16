@@ -1,3 +1,4 @@
+import com.android.build.api.dsl.VariantDimension
 import java.util.Properties
 
 plugins {
@@ -11,10 +12,19 @@ android {
         applicationId = "com.gooofystudios.arclight"
     }
     sourceSets.getByName("main").assets.srcDir(rootProject.file("design/fonts"))
-    val billing = Properties().apply { rootProject.file("Billing.xcconfig").reader().use(::load) }
+    val services = Properties().apply { rootProject.file("Services.xcconfig").reader().use(::load) }
+    fun VariantDimension.service(field: String, key: String) = buildConfigField("String", field, "\"${services.getProperty(key)}\"")
     buildTypes {
-        getByName("debug") { buildConfigField("String", "REVENUECAT_KEY", "\"${billing.getProperty("REVENUECAT_TEST_KEY")}\"") }
-        getByName("release") { buildConfigField("String", "REVENUECAT_KEY", "\"${billing.getProperty("REVENUECAT_GOOGLE_KEY")}\"") }
+        getByName("debug") {
+            service("REVENUECAT_KEY", "REVENUECAT_TEST_KEY")
+            service("SUPABASE_PROJECT", "SUPABASE_DEV_PROJECT")
+            service("SUPABASE_KEY", "SUPABASE_DEV_KEY")
+        }
+        getByName("release") {
+            service("REVENUECAT_KEY", "REVENUECAT_GOOGLE_KEY")
+            service("SUPABASE_PROJECT", "SUPABASE_PROD_PROJECT")
+            service("SUPABASE_KEY", "SUPABASE_PROD_KEY")
+        }
     }
 }
 

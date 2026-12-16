@@ -6,6 +6,7 @@ enum Route: Hashable {
     case playlist(sourceId: String, itemId: String, title: String)
     case player(sourceId: String, itemId: String, start: PlaybackStart)
     case appearance
+    case account
     case audioLanguage
 
     init(opening item: MediaItem) {

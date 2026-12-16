@@ -1,0 +1,84 @@
+package studio.gooofy.arclight.features.account.data
+
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
+import io.supabase.SupabaseClient
+import io.supabase.auth.Auth
+import io.supabase.auth.auth
+import io.supabase.auth.exception.AuthErrorCode
+import io.supabase.auth.exception.AuthRestException
+import io.supabase.auth.providers.builtin.Email
+import io.supabase.createSupabaseClient
+import io.supabase.exceptions.RestException
+import io.supabase.functions.Functions
+import io.supabase.functions.functions
+import kotlinx.coroutines.CancellationException
+import kotlinx.io.IOException
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import studio.gooofy.arclight.core.network.platformHttpEngine
+import studio.gooofy.arclight.core.storage.SecureStore
+import studio.gooofy.arclight.features.account.domain.AccountBackend
+import studio.gooofy.arclight.features.account.domain.AccountError
+import studio.gooofy.arclight.features.account.domain.AccountException
+import studio.gooofy.arclight.features.account.domain.AccountKeys
+import studio.gooofy.arclight.features.account.domain.CreateResult
+
+data class AccountServer(val url: String, val key: String) {
+    companion object {
+        fun of(project: String, key: String): AccountServer? =
+            AccountServer("https://$project.supabase.co", key).takeIf { project.isNotBlank() && key.isNotBlank() }
+    }
+}
+
+class SupabaseAccountBackend(server: AccountServer, store: SecureStore) : AccountBackend {
+    private val client: SupabaseClient = createSupabaseClient(server.url, server.key) {
+        httpEngine = platformHttpEngine().create()
+        install(Auth) { sessionManager = SecureSessionManager(store) }
+        install(Functions)
+    }
+
+    override suspend fun create(keys: AccountKeys): CreateResult = mapErrors {
+        try {
+            client.functions(CREATE_ACCOUNT) {
+                contentType(ContentType.Application.Json)
+                setBody(buildJsonObject { put("email", keys.email); put("password", keys.loginKey) }.toString())
+            }
+            CreateResult.Created
+        } catch (e: RestException) {
+            if (e.statusCode == HttpStatusCode.Conflict.value) CreateResult.AlreadyExists else throw e
+        }
+    }
+
+    override suspend fun signIn(keys: AccountKeys): String = mapErrors {
+        client.auth.signInWith(Email) {
+            email = keys.email
+            password = keys.loginKey
+        }
+        client.auth.currentUserOrNull()?.id ?: throw AccountException(AccountError.Unknown)
+    }
+
+    override suspend fun signOut() {
+        runCatching { client.auth.signOut() }.onFailure { if (it is CancellationException) throw it }
+    }
+
+    private suspend fun <T> mapErrors(block: suspend () -> T): T = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: AccountException) {
+        throw e
+    } catch (e: AuthRestException) {
+        throw AccountException(if (e.errorCode == AuthErrorCode.InvalidCredentials) AccountError.NotFound else AccountError.Unknown, e)
+    } catch (e: IOException) {
+        throw AccountException(AccountError.Network, e)
+    } catch (e: Exception) {
+        throw AccountException(AccountError.Unknown, e)
+    }
+
+    private companion object {
+        const val CREATE_ACCOUNT = "create-account"
+    }
+}

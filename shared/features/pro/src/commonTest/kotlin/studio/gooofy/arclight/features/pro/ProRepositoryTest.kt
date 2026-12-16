@@ -6,6 +6,8 @@ import studio.gooofy.arclight.features.pro.data.DefaultProRepository
 import studio.gooofy.arclight.features.pro.domain.ProStatus
 import studio.gooofy.arclight.features.pro.presentation.ProState
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -37,6 +39,17 @@ class ProRepositoryTest {
         billing.report(active)
 
         assertTrue(DefaultProRepository(FakeStoreBilling(), store).allows(ProFeature.MoreSources))
+    }
+
+    @Test
+    fun theStoreFollowsTheAccount() {
+        val repository = DefaultProRepository(billing, store)
+
+        repository.accountChanged("user-1")
+        assertEquals("user-1", billing.userId)
+
+        repository.accountChanged(null)
+        assertNull(billing.userId)
     }
 
     @Test

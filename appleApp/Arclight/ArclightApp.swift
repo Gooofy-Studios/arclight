@@ -6,7 +6,11 @@ struct ArclightApp: App {
     init() {
         ArclightShared.shared.start(
             appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0",
-            billing: RevenueCatBilling.make()
+            billing: RevenueCatBilling.make(),
+            accountServer: AccountServer.companion.of(
+                project: Bundle.main.object(forInfoDictionaryKey: "SupabaseProject") as? String ?? "",
+                key: Bundle.main.object(forInfoDictionaryKey: "SupabaseKey") as? String ?? ""
+            )
         )
     }
 

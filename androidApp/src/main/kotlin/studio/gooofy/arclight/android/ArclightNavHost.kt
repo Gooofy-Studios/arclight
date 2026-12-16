@@ -1,5 +1,8 @@
 package studio.gooofy.arclight.android
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -11,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -38,6 +42,7 @@ import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.VersionId
 import studio.gooofy.arclight.core.player.PlaybackStart
 import studio.gooofy.arclight.core.player.TrackSelection
+import studio.gooofy.arclight.features.account.presentation.AccountViewModel
 import studio.gooofy.arclight.features.library.domain.BrowseSource
 import studio.gooofy.arclight.features.library.domain.BrowseTarget
 import studio.gooofy.arclight.features.library.presentation.DetailAction
@@ -51,6 +56,7 @@ import studio.gooofy.arclight.features.playback.presentation.MediaInfoViewModel
 import studio.gooofy.arclight.features.pro.presentation.ProAction
 import studio.gooofy.arclight.features.pro.presentation.ProViewModel
 import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
+import studio.gooofy.arclight.ui.AccountScreen
 import studio.gooofy.arclight.ui.AddServerScreen
 import studio.gooofy.arclight.ui.AppearanceScreen
 import studio.gooofy.arclight.ui.AudioLanguageScreen
@@ -73,6 +79,7 @@ import java.time.LocalTime
 @Serializable private data object AudioLanguageRoute
 @Serializable private data class AddServerRoute(val isOnboarding: Boolean)
 @Serializable private data object PaywallRoute
+@Serializable private data object AccountRoute
 @Serializable
 private data class BrowseRoute(
     val sourceIds: List<String>,
@@ -141,6 +148,10 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                     SearchScreen(koinViewModel(), onOpenItem = { navController.open(it) }, contentPadding = layout.contentPadding())
                 }
                 composable<SettingsRoute> { SettingsDestination(navController, appearance, pro, layout) }
+                composable<AccountRoute> {
+                    val context = LocalContext.current
+                    AccountScreen(koinViewModel(), onBack = { navController.popBackStack() }, onCopy = { context.copyToClipboard(it) }, layout.contentPadding())
+                }
                 composable<PaywallRoute> {
                     PaywallScreen(koinViewModel(), onClose = { navController.popBackStack() }, contentPadding = layout.contentPadding())
                 }
@@ -229,6 +240,8 @@ private fun IntroOffer(pro: ProViewModel, isPlaying: Boolean, onShow: () -> Unit
 private fun SettingsDestination(navController: NavController, appearance: AppearanceViewModel, pro: ProViewModel, layout: ShellLayout) {
     val settings by appearance.state.collectAsStateWithLifecycle()
     val proState by pro.state.collectAsStateWithLifecycle()
+    val accountViewModel: AccountViewModel = koinViewModel()
+    val account by accountViewModel.state.collectAsStateWithLifecycle()
     val uriHandler = LocalUriHandler.current
     SettingsScreen(
         homeViewModel = koinViewModel(),
@@ -237,6 +250,8 @@ private fun SettingsDestination(navController: NavController, appearance: Appear
         pro = proState,
         onOpenPaywall = { navController.navigate(PaywallRoute) },
         onManageSubscription = { uriHandler.openUri(PLAY_SUBSCRIPTIONS_URL) },
+        account = account,
+        onOpenAccount = { navController.navigate(AccountRoute) },
         onOpenAppearance = { navController.navigate(AppearanceRoute) },
         onOpenAudioLanguage = { navController.navigate(AudioLanguageRoute) },
         onAddServer = { navController.navigate(AddServerRoute(isOnboarding = false)) },
@@ -347,4 +362,8 @@ private fun NavController.play(item: MediaItem, start: PlaybackStart = PlaybackS
             playlistId = start.playlistId?.value,
         ),
     )
+}
+
+private fun Context.copyToClipboard(text: String) {
+    getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, text))
 }

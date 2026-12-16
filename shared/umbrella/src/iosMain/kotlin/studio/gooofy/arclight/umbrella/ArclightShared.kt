@@ -15,6 +15,8 @@ import studio.gooofy.arclight.core.player.DeviceCapabilities
 import studio.gooofy.arclight.core.player.PlaybackStart
 import studio.gooofy.arclight.core.storage.KeychainSecureStore
 import studio.gooofy.arclight.core.storage.UserDefaultsStore
+import studio.gooofy.arclight.features.account.data.AccountServer
+import studio.gooofy.arclight.features.account.presentation.AccountViewModel
 import studio.gooofy.arclight.features.library.domain.BrowseTarget
 import studio.gooofy.arclight.features.library.presentation.BrowseViewModel
 import studio.gooofy.arclight.features.library.presentation.DetailViewModel
@@ -33,9 +35,9 @@ import studio.gooofy.arclight.features.sources.presentation.AddServerViewModel
 object ArclightShared {
     private lateinit var koin: Koin
 
-    fun start(appVersion: String, billing: StoreBilling?) {
+    fun start(appVersion: String, billing: StoreBilling?, accountServer: AccountServer?) {
         val client = ClientInfo("Arclight", appVersion, UIDevice.currentDevice.name, NSLocale.currentLocale.languageCode)
-        koin = startKoin { modules(arclightModules(client, ::KeychainSecureStore, ::UserDefaultsStore, billing)) }.koin
+        koin = startKoin { modules(arclightModules(client, ::KeychainSecureStore, ::UserDefaultsStore, billing, accountServer)) }.koin
     }
 
     fun addServerViewModel(): AddServerViewModel = koin.get()
@@ -47,6 +49,8 @@ object ArclightShared {
     fun appearanceViewModel(): AppearanceViewModel = koin.get()
 
     fun proViewModel(): ProViewModel = koin.get()
+
+    fun accountViewModel(): AccountViewModel = koin.get()
 
     fun paywallViewModel(): PaywallViewModel = koin.get()
 

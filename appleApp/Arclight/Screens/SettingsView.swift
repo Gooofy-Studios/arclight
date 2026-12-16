@@ -30,6 +30,7 @@ private struct SettingsList: View {
                 if pro.state.isAvailable {
                     ProCard(state: pro.state)
                 }
+                AccountCard()
                 VStack(alignment: .leading, spacing: Space.xs) {
                     FieldLabel(text: "Servers")
                     ListCard {
@@ -86,6 +87,21 @@ private struct ProCard: View {
             }
         }
         .manageSubscriptionsSheet(isPresented: $managesSubscription)
+    }
+}
+
+private struct AccountCard: View {
+    var body: some View {
+        WithViewModel(make: { ViewModelStore(ArclightShared.shared.accountViewModel(), state: \.state) }) { store in
+            if store.state.isAvailable {
+                ListCard {
+                    NavigationLink(value: Route.account) {
+                        ListRow(AccountCopy.shared.TITLE, icon: .user, value: store.state.settingsValue)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
     }
 }
 
