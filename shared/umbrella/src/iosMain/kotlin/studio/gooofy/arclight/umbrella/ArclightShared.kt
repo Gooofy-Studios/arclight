@@ -22,6 +22,8 @@ import studio.gooofy.arclight.features.library.domain.BrowseTarget
 import studio.gooofy.arclight.features.library.presentation.BrowseViewModel
 import studio.gooofy.arclight.features.library.presentation.DetailViewModel
 import studio.gooofy.arclight.features.library.presentation.PlaylistViewModel
+import studio.gooofy.arclight.features.library.presentation.AddHomeRowViewModel
+import studio.gooofy.arclight.features.library.presentation.HomeLayoutViewModel
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
 import studio.gooofy.arclight.features.library.presentation.SearchViewModel
 import studio.gooofy.arclight.features.playback.presentation.MediaInfoViewModel
@@ -49,6 +51,10 @@ object ArclightShared {
     fun homeViewModel(): HomeViewModel = koin.get()
 
     fun searchViewModel(): SearchViewModel = koin.get()
+
+    fun homeLayoutViewModel(): HomeLayoutViewModel = koin.get()
+
+    fun addHomeRowViewModel(): AddHomeRowViewModel = koin.get()
 
     fun appearanceViewModel(): AppearanceViewModel = koin.get()
 

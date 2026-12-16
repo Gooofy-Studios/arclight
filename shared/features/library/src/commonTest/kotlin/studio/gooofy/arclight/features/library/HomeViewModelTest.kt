@@ -2,6 +2,17 @@ package studio.gooofy.arclight.features.library
 
 import kotlinx.coroutines.test.TestScope
 import studio.gooofy.arclight.core.common.AppError
+import studio.gooofy.arclight.core.common.ProAccess
+import studio.gooofy.arclight.core.model.ItemFilters
+import studio.gooofy.arclight.core.model.MediaItem
+import studio.gooofy.arclight.core.model.VideoRange
+import studio.gooofy.arclight.core.testing.InMemoryPreferenceStore
+import studio.gooofy.arclight.features.library.data.DefaultHomeLayoutRepository
+import studio.gooofy.arclight.features.library.domain.HomeRow
+import studio.gooofy.arclight.features.library.domain.HomeRowSetting
+import studio.gooofy.arclight.features.library.domain.LibraryGroup
+import studio.gooofy.arclight.features.library.presentation.HomeSection
+import studio.gooofy.arclight.features.library.presentation.HomeState
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.LibraryType
 import studio.gooofy.arclight.core.model.MediaItemType
@@ -151,12 +162,92 @@ class HomeViewModelTest {
 
         val viewModel = homeViewModel()
 
-        val rows = viewModel.state.value.recentlyAdded
-        assertEquals(listOf("Movies"), rows.map { it.library.name })
+        val rows = viewModel.state.value.itemRows
+        assertEquals(listOf("Recently added in Movies"), rows.map { it.title })
         assertEquals(listOf("b", "b", "a", "a"), rows.single().items.map { it.id.value })
         viewModel.clear()
     }
 
+    @Test
+    fun savedLayoutOrdersAndHidesRows() = runViewModelTest {
+        sources.connector.continueWatching[living.sourceId] = listOf(testItem("resume"))
+        sources.connector.nextUp[living.sourceId] = listOf(testItem("next", type = MediaItemType.Episode))
+        layout.save(listOf(HomeRowSetting(HomeRow.NextUp), HomeRowSetting(HomeRow.MyLibrary), HomeRowSetting(HomeRow.ContinueWatching, shown = false)))
+
+        val viewModel = homeViewModel()
+
+        assertEquals(listOf(HomeSection.NextUp::class, HomeSection.Libraries::class), viewModel.state.value.sections.map { it::class })
+        viewModel.clear()
+    }
+
+    @Test
+    fun withoutProTheDefaultLayoutIsShown() = runViewModelTest {
+        sources.connector.continueWatching[living.sourceId] = listOf(testItem("resume"))
+        layout.save(listOf(HomeRowSetting(HomeRow.ContinueWatching, shown = false)))
+        pro = ProAccess.Locked
+
+        val viewModel = homeViewModel()
+
+        assertEquals(listOf("resume"), viewModel.state.value.continueWatching.map { it.id.value })
+        viewModel.clear()
+    }
+
+    @Test
+    fun filteredRowShowsNewestMatchingItems() = runViewModelTest {
+        sources.connector.childrenByParent[ItemId("Movies")] = listOf(
+            testItem("old", addedAt = Instant.parse("2026-12-01T00:00:00Z")),
+            testItem("new", addedAt = Instant.parse("2026-12-09T00:00:00Z")),
+        )
+        val filters = ItemFilters(range = VideoRange.DolbyVision)
+        layout.save(listOf(HomeRowSetting(HomeRow.Filtered("Movies", filters))))
+
+        val viewModel = homeViewModel()
+
+        val row = viewModel.state.value.itemRows.first()
+        assertEquals("Dolby Vision in Movies", row.title)
+        assertEquals(listOf("new", "old"), row.items.map { it.id.value })
+        assertEquals(filters, sources.connector.itemQueries.first { it.parentId == ItemId("Movies") }.filters)
+        viewModel.clear()
+    }
+
+    @Test
+    fun collectionRowShowsItsItems() = runViewModelTest {
+        sources.connector.childrenByParent[ItemId("marvel")] = listOf(testItem("iron-man"))
+        layout.save(listOf(HomeRowSetting(HomeRow.Folder(living.sourceId.value, "marvel", "Marvel", isPlaylist = false))))
+
+        val viewModel = homeViewModel()
+
+        val row = viewModel.state.value.itemRows.first()
+        assertEquals("Marvel", row.title)
+        assertEquals(listOf("iron-man"), row.items.map { it.id.value })
+        viewModel.clear()
+    }
+
+    @Test
+    fun rowsForRemovedServersAreSkipped() = runViewModelTest {
+        layout.save(listOf(HomeRowSetting(HomeRow.Folder("gone", "marvel", "Marvel", isPlaylist = false))))
+
+        val viewModel = homeViewModel()
+
+        assertTrue(viewModel.state.value.itemRows.none { it.title == "Marvel" })
+        viewModel.clear()
+    }
+
+    private val layout = DefaultHomeLayoutRepository(InMemoryPreferenceStore())
+    private var pro = ProAccess.Unlocked
+
     private fun TestScope.homeViewModel() =
-        HomeViewModel(DefaultLibraryRepository(sources.access, sources.sessionStore)).also { testScheduler.advanceUntilIdle() }
+        HomeViewModel(DefaultLibraryRepository(sources.access, sources.sessionStore), layout, pro).also { testScheduler.advanceUntilIdle() }
 }
+
+private val HomeState.continueWatching: List<MediaItem>
+    get() = sections.filterIsInstance<HomeSection.ContinueWatching>().singleOrNull()?.items.orEmpty()
+
+private val HomeState.nextUp: List<MediaItem>
+    get() = sections.filterIsInstance<HomeSection.NextUp>().singleOrNull()?.items.orEmpty()
+
+private val HomeState.libraries: List<LibraryGroup>
+    get() = sections.filterIsInstance<HomeSection.Libraries>().single().libraries
+
+private val HomeState.itemRows: List<HomeSection.Items>
+    get() = sections.filterIsInstance<HomeSection.Items>()

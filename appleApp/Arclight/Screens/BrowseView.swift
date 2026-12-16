@@ -119,7 +119,7 @@ private struct LibraryFilterBar: View {
             HStack(spacing: Space.xs) {
                 sortMenu
                 ForEach(state.filterChips, id: \.kind) { chip in
-                    filterMenu(chip)
+                    FilterMenu(chip: chip) { send(BrowseActionSelectFilter(kind: chip.kind, index: $0)) }
                 }
                 if !state.filters.isEmpty {
                     Button { send(BrowseActionClearFilters.shared) } label: {
@@ -136,12 +136,12 @@ private struct LibraryFilterBar: View {
         Menu {
             Section {
                 ForEach(state.sortFields, id: \.self) { field in
-                    option(field.label, isSelected: field == state.sort.field) { selectSort(ItemSort(field: field, descending: field.startsDescending)) }
+                    CheckedMenuButton(title: field.label, isSelected: field == state.sort.field) { selectSort(ItemSort(field: field, descending: field.startsDescending)) }
                 }
             }
             Section {
                 ForEach(state.sortDirections, id: \.self) { sort in
-                    option(sort.directionLabel, isSelected: sort == state.sort) { selectSort(sort) }
+                    CheckedMenuButton(title: sort.directionLabel, isSelected: sort == state.sort) { selectSort(sort) }
                 }
             }
         } label: {
@@ -150,33 +150,8 @@ private struct LibraryFilterBar: View {
         .menuActionDismissBehavior(.disabled)
     }
 
-    private func filterMenu(_ chip: FilterChip) -> some View {
-        Menu {
-            option("Any", isSelected: !chip.isActive) { select(chip, nil) }
-            ForEach(Array(chip.options.enumerated()), id: \.offset) { index, label in
-                option(label, isSelected: chip.selectedIndex?.intValue == index) { select(chip, index) }
-            }
-        } label: {
-            FilterChipLabel(text: chip.label, isSelected: chip.isActive, showsChevron: true)
-        }
-    }
-
-    private func option(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            if isSelected {
-                Label(title, systemImage: "checkmark")
-            } else {
-                Text(title)
-            }
-        }
-    }
-
     private func selectSort(_ sort: ItemSort) {
         send(BrowseActionSelectSort(sort: sort))
-    }
-
-    private func select(_ chip: FilterChip, _ index: Int?) {
-        send(BrowseActionSelectFilter(kind: chip.kind, index: index.map { KotlinInt(value: Int32($0)) }))
     }
 
     private func send(_ action: BrowseAction) {

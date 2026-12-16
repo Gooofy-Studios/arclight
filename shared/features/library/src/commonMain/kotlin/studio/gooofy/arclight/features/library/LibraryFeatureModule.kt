@@ -4,7 +4,13 @@ import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.bind
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
+import studio.gooofy.arclight.core.storage.SyncedSettings
+import studio.gooofy.arclight.features.library.data.DefaultHomeLayoutRepository
+import studio.gooofy.arclight.features.library.domain.HomeLayoutRepository
+import studio.gooofy.arclight.features.library.presentation.AddHomeRowViewModel
+import studio.gooofy.arclight.features.library.presentation.HomeLayoutViewModel
 import studio.gooofy.arclight.features.library.data.DefaultLibraryRepository
 import studio.gooofy.arclight.features.library.data.DefaultSearchHistory
 import studio.gooofy.arclight.features.library.domain.LibraryRepository
@@ -19,8 +25,12 @@ import studio.gooofy.arclight.features.library.presentation.SearchViewModel
 val libraryFeatureModule = module {
     singleOf(::DefaultLibraryRepository) bind LibraryRepository::class
     singleOf(::DefaultSearchHistory) bind SearchHistory::class
+    singleOf(::DefaultHomeLayoutRepository) bind HomeLayoutRepository::class
+    single(named<DefaultHomeLayoutRepository>()) { SyncedSettings(DefaultHomeLayoutRepository.SYNCED_KEYS) { get<DefaultHomeLayoutRepository>().reload() } }
     viewModelOf(::HomeViewModel)
     viewModelOf(::SearchViewModel)
+    viewModelOf(::HomeLayoutViewModel)
+    viewModelOf(::AddHomeRowViewModel)
     singleOf(::LibrarySorts)
     viewModel { params -> BrowseViewModel(params.get(), get(), get()) }
     viewModel { params -> DetailViewModel(params.get(), params.get(), params.get(), get(), get()) }

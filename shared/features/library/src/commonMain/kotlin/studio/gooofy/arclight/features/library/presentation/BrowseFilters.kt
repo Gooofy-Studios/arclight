@@ -35,7 +35,7 @@ val ItemSort.directionLabel: String
 internal class FilterChoices(private val genres: List<String>, private val includesMediaFilters: Boolean) {
     fun chips(filters: ItemFilters): List<FilterChip> = kinds.map { kind ->
         val values = values(kind)
-        FilterChip(kind, kind.title, values.map(::label), values.indexOf(filters[kind]).takeIf { it >= 0 })
+        FilterChip(kind, kind.title, values.map(::filterLabel), values.indexOf(filters[kind]).takeIf { it >= 0 })
     }
 
     fun select(filters: ItemFilters, kind: FilterKind, index: Int?): ItemFilters {
@@ -71,18 +71,21 @@ internal class FilterChoices(private val genres: List<String>, private val inclu
         FilterKind.Watched -> watched
     }
 
-    private fun label(value: Any): String = when (value) {
-        is Int -> "${value}s"
-        is Resolution -> value.label
-        is VideoRange -> value.label
-        is AudioFormat -> value.label
-        is WatchedFilter -> value.label
-        else -> value.toString()
-    }
-
     private companion object {
         val DECADES = (2020 downTo 1930 step 10).toList()
     }
+}
+
+val ItemFilters.labels: List<String>
+    get() = listOfNotNull(genre, range, resolution, audio, decade, watched).map(::filterLabel)
+
+private fun filterLabel(value: Any): String = when (value) {
+    is Int -> "${value}s"
+    is Resolution -> value.label
+    is VideoRange -> value.label
+    is AudioFormat -> value.label
+    is WatchedFilter -> value.label
+    else -> value.toString()
 }
 
 private val FilterKind.isMediaFilter: Boolean

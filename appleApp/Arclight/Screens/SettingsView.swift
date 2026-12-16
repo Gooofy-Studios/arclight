@@ -44,6 +44,8 @@ private struct SettingsList: View {
                     }
                 }
                 ListCard {
+                    homeScreenRow
+                    ListDivider()
                     NavigationLink(value: Route.appearance) {
                         ListRow("Appearance", icon: .palette, value: appearance.state.theme.name)
                     }
@@ -61,6 +63,14 @@ private struct SettingsList: View {
 }
 
 private extension SettingsList {
+    @ViewBuilder var homeScreenRow: some View {
+        if pro.state.isPro {
+            NavigationLink(value: Route.homeLayout) { ListRow("Home screen", icon: .layout) }.buttonStyle(.plain)
+        } else {
+            Button { openPaywall() } label: { ListRow("Home screen", icon: .layout) }.buttonStyle(.plain)
+        }
+    }
+
     func addServer() {
         if pro.state.canAddServer(serverCount: Int32(store.state.servers.count)) { onAddServer() } else { openPaywall() }
     }

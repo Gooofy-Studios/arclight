@@ -59,6 +59,7 @@ fun SettingsScreen(
     account: AccountState,
     onOpenAccount: () -> Unit,
     onOpenAppearance: () -> Unit,
+    onOpenHomeLayout: () -> Unit,
     onOpenAudioLanguage: () -> Unit,
     onAddServer: () -> Unit,
     contentPadding: PaddingValues,
@@ -97,6 +98,8 @@ fun SettingsScreen(
             }
         }
         ListCard(Modifier.padding(horizontal = ArclightSpace.l)) {
+            ListRow("Home screen", icon = ArclightIcons.Layout, onClick = onOpenHomeLayout)
+            ListDivider()
             ListRow("Appearance", icon = ArclightIcons.Palette, value = appearance.theme.name, onClick = onOpenAppearance)
         }
         Column(Modifier.padding(horizontal = ArclightSpace.l)) {

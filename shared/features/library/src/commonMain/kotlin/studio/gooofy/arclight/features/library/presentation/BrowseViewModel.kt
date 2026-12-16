@@ -166,6 +166,5 @@ class BrowseViewModel(
         emptyList()
     }
 
-    private val includesMediaFilters: Boolean
-        get() = target.itemTypes.any { it != MediaItemType.Series }
+    private val includesMediaFilters: Boolean get() = target.includesMediaFilters
 }

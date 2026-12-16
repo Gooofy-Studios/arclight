@@ -32,7 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.features.library.domain.LibraryGroup
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
-import studio.gooofy.arclight.features.library.presentation.RecentlyAddedRow
+import studio.gooofy.arclight.features.library.presentation.HomeSection
 import studio.gooofy.arclight.features.library.presentation.ServerSection
 import studio.gooofy.arclight.features.library.presentation.episodeLabel
 import studio.gooofy.arclight.features.library.presentation.headline
@@ -78,11 +78,17 @@ fun HomeScreen(
     LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
         if (showsWordmark) item { Wordmark(Modifier.padding(start = ArclightSpace.xl, top = ArclightSpace.xs)) }
         item { Greeting(greeting, state.servers.size) }
-        if (state.continueWatching.isNotEmpty()) item { ContinueWatching(state.continueWatching, onPlayItem) }
-        if (state.nextUp.isNotEmpty()) item { NextUp(state.nextUp, onPlayItem) }
         val failedServers = state.servers.filter { it.error != null }
-        if (state.libraries.isNotEmpty() || failedServers.isNotEmpty()) item { MyLibrary(state.libraries, failedServers, onOpenLibrary) }
-        items(state.recentlyAdded, key = { it.library.name }) { row -> RecentlyAdded(row, showsMediaBadges, onOpenItem) }
+        items(state.sections) { section ->
+            when (section) {
+                is HomeSection.ContinueWatching -> ContinueWatching(section.items, onPlayItem)
+                is HomeSection.NextUp -> NextUp(section.items, onPlayItem)
+                is HomeSection.Libraries -> if (section.libraries.isNotEmpty() || failedServers.isNotEmpty()) {
+                    MyLibrary(section.libraries, failedServers, onOpenLibrary)
+                }
+                is HomeSection.Items -> ItemsRow(section, showsMediaBadges, onOpenItem)
+            }
+        }
         item { Spacer(Modifier.height(ArclightSpace.xl)) }
     }
 }
@@ -190,9 +196,9 @@ private fun NextUp(items: List<MediaItem>, onPlayItem: (MediaItem) -> Unit) {
 }
 
 @Composable
-private fun RecentlyAdded(row: RecentlyAddedRow, showsMediaBadges: Boolean, onOpenItem: (MediaItem) -> Unit) {
+private fun ItemsRow(row: HomeSection.Items, showsMediaBadges: Boolean, onOpenItem: (MediaItem) -> Unit) {
     Column(Modifier.padding(top = ArclightSpace.xxl)) {
-        SectionHeader("Recently added in ${row.library.name}")
+        SectionHeader(row.title)
         LazyRow(
             contentPadding = PaddingValues(start = ArclightSpace.l, end = ArclightSpace.l, top = ArclightSpace.s),
             horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s),

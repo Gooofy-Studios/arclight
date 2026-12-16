@@ -1,5 +1,7 @@
 package studio.gooofy.arclight.core.model
 
+import kotlinx.serialization.Serializable
+
 enum class SortField(val startsDescending: Boolean) {
     Name(false),
     DateAdded(true),
@@ -29,6 +31,7 @@ enum class AudioFormat(val codecs: List<String>) {
 
 enum class WatchedFilter { Unwatched, Watched }
 
+@Serializable
 data class ItemFilters(
     val genre: String? = null,
     val decade: Int? = null,

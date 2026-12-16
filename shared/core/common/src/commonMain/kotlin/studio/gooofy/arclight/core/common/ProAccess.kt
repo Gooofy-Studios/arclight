@@ -3,7 +3,7 @@ package studio.gooofy.arclight.core.common
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
-enum class ProFeature { AutoSkip, MoreSources }
+enum class ProFeature { AutoSkip, MoreSources, CustomHome }
 
 interface ProAccess {
     val isPro: Flow<Boolean>

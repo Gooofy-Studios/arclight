@@ -58,7 +58,9 @@ import studio.gooofy.arclight.features.pro.presentation.ProViewModel
 import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
 import studio.gooofy.arclight.ui.AccountScreen
 import studio.gooofy.arclight.ui.AddServerScreen
+import studio.gooofy.arclight.ui.AddHomeRowScreen
 import studio.gooofy.arclight.ui.AppearanceScreen
+import studio.gooofy.arclight.ui.HomeLayoutScreen
 import studio.gooofy.arclight.ui.AudioLanguageScreen
 import studio.gooofy.arclight.ui.BrowseScreen
 import studio.gooofy.arclight.ui.DetailScreen
@@ -76,6 +78,8 @@ import java.time.LocalTime
 @Serializable private data object SearchRoute
 @Serializable private data object SettingsRoute
 @Serializable private data object AppearanceRoute
+@Serializable private data object HomeLayoutRoute
+@Serializable private data object AddHomeRowRoute
 @Serializable private data object AudioLanguageRoute
 @Serializable private data class AddServerRoute(val isOnboarding: Boolean)
 @Serializable private data object PaywallRoute
@@ -156,6 +160,10 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                     PaywallScreen(koinViewModel(), onClose = { navController.popBackStack() }, contentPadding = layout.contentPadding())
                 }
                 composable<AppearanceRoute> { AppearanceScreen(appearance, onBack = { navController.popBackStack() }, layout.contentPadding()) }
+                composable<HomeLayoutRoute> {
+                    HomeLayoutScreen(koinViewModel(), onBack = { navController.popBackStack() }, onAddRow = { navController.navigate(AddHomeRowRoute) }, layout.contentPadding())
+                }
+                composable<AddHomeRowRoute> { AddHomeRowScreen(koinViewModel(), onFinished = { navController.popBackStack() }, layout.contentPadding()) }
                 composable<AudioLanguageRoute> { AudioLanguageScreen(koinViewModel(), onBack = { navController.popBackStack() }, layout.contentPadding()) }
                 composable<AddServerRoute> { entry ->
                     val route = entry.toRoute<AddServerRoute>()
@@ -253,6 +261,7 @@ private fun SettingsDestination(navController: NavController, appearance: Appear
         account = account,
         onOpenAccount = { navController.navigate(AccountRoute) },
         onOpenAppearance = { navController.navigate(AppearanceRoute) },
+        onOpenHomeLayout = { navController.navigate(if (proState.isPro) HomeLayoutRoute else PaywallRoute) },
         onOpenAudioLanguage = { navController.navigate(AudioLanguageRoute) },
         onAddServer = { navController.navigate(AddServerRoute(isOnboarding = false)) },
         contentPadding = layout.contentPadding(),

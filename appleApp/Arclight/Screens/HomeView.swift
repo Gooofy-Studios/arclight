@@ -33,17 +33,8 @@ private struct HomeContent: View {
                     greeting
                 }
                 .padding(.horizontal, inset)
-                if !state.continueWatching.isEmpty {
-                    ContinueWatching(items: state.continueWatching, isWide: isWide).padding(.horizontal, inset - Space.xxs)
-                }
-                if !state.nextUp.isEmpty {
-                    NextUp(items: state.nextUp, inset: inset)
-                }
-                if !state.libraries.isEmpty || !failedServers.isEmpty {
-                    MyLibrary(libraries: state.libraries, failedServers: failedServers, inset: inset)
-                }
-                ForEach(state.recentlyAdded, id: \.library.name) { row in
-                    RecentlyAdded(row: row, inset: inset, showsMediaBadges: showsMediaBadges)
+                ForEach(Array(state.sections.enumerated()), id: \.offset) { _, section in
+                    sectionView(section)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -60,6 +51,21 @@ private struct HomeContent: View {
     }
 
     private var failedServers: [ServerSection] { state.servers.filter { $0.error != nil } }
+
+    @ViewBuilder private func sectionView(_ section: HomeSection) -> some View {
+        switch onEnum(of: section) {
+        case .continueWatching(let section):
+            ContinueWatching(items: section.items, isWide: isWide).padding(.horizontal, inset - Space.xxs)
+        case .nextUp(let section):
+            NextUp(items: section.items, inset: inset)
+        case .libraries(let section):
+            if !section.libraries.isEmpty || !failedServers.isEmpty {
+                MyLibrary(libraries: section.libraries, failedServers: failedServers, inset: inset)
+            }
+        case .items(let section):
+            ItemsRow(section: section, inset: inset, showsMediaBadges: showsMediaBadges)
+        }
+    }
 
     private func refresh() {
         store.viewModel.onAction(action: HomeActionRefresh.shared)
@@ -218,17 +224,17 @@ private struct NextUp: View {
     }
 }
 
-private struct RecentlyAdded: View {
-    let row: RecentlyAddedRow
+private struct ItemsRow: View {
+    let section: HomeSectionItems
     let inset: CGFloat
     let showsMediaBadges: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            SectionHeader(text: "Recently added in \(row.library.name)").padding(.horizontal, inset)
+            SectionHeader(text: section.title).padding(.horizontal, inset)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: Space.s) {
-                    ForEach(row.items, id: \.listId) { item in
+                    ForEach(section.items, id: \.listId) { item in
                         NavigationLink(value: Route(opening: item)) {
                             PosterCard(
                                 title: item.headline,

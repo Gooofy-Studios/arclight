@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,6 +60,7 @@ fun ListRow(
     onClick: (() -> Unit)? = null,
     leading: (@Composable () -> Unit)? = icon?.let { { IconTile(it) } },
     trailing: (@Composable RowScope.() -> Unit)? = null,
+    titleColor: Color = Color.Unspecified,
 ) {
     val colors = ArclightTheme.colors
     Row(
@@ -71,7 +73,7 @@ fun ListRow(
     ) {
         leading?.invoke()
         Column(Modifier.weight(1f)) {
-            Text(title, style = ArclightTheme.typography.bodyStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = ArclightTheme.typography.bodyStrong, color = titleColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
             subtitle?.let { Text(it, style = ArclightTheme.typography.secondary, color = colors.muted, maxLines = 2) }
         }
         value?.let { Text(it, style = ArclightTheme.typography.body, color = colors.muted) }

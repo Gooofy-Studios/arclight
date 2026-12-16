@@ -101,6 +101,10 @@ struct RootView: View {
             DarkThemed { PlayerView(sourceId: sourceId, itemId: itemId, start: start) }
         case .appearance:
             AppearanceView(appearance: appearance)
+        case .homeLayout:
+            HomeLayoutView()
+        case .addHomeRow:
+            AddHomeRowView()
         case .account:
             AccountView()
         case .audioLanguage:

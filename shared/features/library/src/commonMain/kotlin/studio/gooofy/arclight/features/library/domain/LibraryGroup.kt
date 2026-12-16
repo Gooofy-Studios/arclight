@@ -9,7 +9,7 @@ data class LibraryGroup(val name: String, val type: LibraryType, val libraries: 
     val imageUrl: String? get() = libraries.firstNotNullOfOrNull { it.imageUrl }
 
     val browseTarget: BrowseTarget
-        get() = BrowseTarget(libraries.map { BrowseSource(it.sourceId, ItemId(it.id.value)) }, type.titleTypes)
+        get() = BrowseTarget(libraries.map { BrowseSource(it.sourceId, it.itemId) }, type.titleTypes)
 
     companion object {
         fun group(libraries: List<Library>): List<LibraryGroup> =
@@ -31,3 +31,5 @@ private val LibraryType.titleTypes: Set<MediaItemType>
         LibraryType.Playlists -> emptySet()
         LibraryType.Mixed -> setOf(MediaItemType.Movie, MediaItemType.Series, MediaItemType.Video)
     }
+
+val Library.itemId: ItemId get() = ItemId(id.value)

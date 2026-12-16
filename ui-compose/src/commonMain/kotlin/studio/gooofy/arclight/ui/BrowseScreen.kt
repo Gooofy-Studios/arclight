@@ -129,7 +129,7 @@ fun BrowseScreen(
 private fun LibraryFilterBar(state: BrowseState, onAction: (BrowseAction) -> Unit) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
         SortMenu(state, onAction)
-        state.filterChips.forEach { chip -> FilterMenu(chip, onAction) }
+        state.filterChips.forEach { chip -> FilterMenu(chip) { onAction(BrowseAction.SelectFilter(chip.kind, it)) } }
         if (!state.filters.isEmpty) {
             FilterChipLabel("Clear", isSelected = false, icon = ArclightIcons.X) { onAction(BrowseAction.ClearFilters) }
         }
@@ -158,9 +158,9 @@ private fun SortMenu(state: BrowseState, onAction: (BrowseAction) -> Unit) {
 }
 
 @Composable
-private fun FilterMenu(chip: FilterChip, onAction: (BrowseAction) -> Unit) {
+internal fun FilterMenu(chip: FilterChip, onSelect: (Int?) -> Unit) {
     val options = listOf(MenuOption<Int?>(null, "Any")) + chip.options.mapIndexed { index, label -> MenuOption<Int?>(index, label) }
-    OptionMenu(options, chip.selectedIndex, { onAction(BrowseAction.SelectFilter(chip.kind, it)) }) { open ->
+    OptionMenu(options, chip.selectedIndex, onSelect) { open ->
         FilterChipLabel(chip.label, isSelected = chip.isActive, showsChevron = true, onClick = open)
     }
 }
