@@ -7,6 +7,7 @@ import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.YearMonth
 import kotlin.math.roundToInt
 
+private const val SDR_LABEL = "SDR"
 private const val UHD_MIN_WIDTH = 3200
 private const val SURROUND_7_1_CHANNELS = 8
 private const val SURROUND_5_1_CHANNELS = 6
@@ -31,7 +32,7 @@ val DetailState.badges: List<String>
         val audio = version.audio.firstOrNull { it.index == selection.audioStreamIndex }
         return listOfNotNull(
             "4K".takeIf { (video?.width ?: 0) >= UHD_MIN_WIDTH },
-            video?.let { if (it.dvProfile != null) "Dolby Vision" else it.hdrFormat?.label },
+            video?.let { if (it.dvProfile != null) "Dolby Vision" else it.hdrFormat?.label ?: SDR_LABEL },
             "Atmos".takeIf { audio?.isAtmos == true },
             audio?.channels?.let(::channelLabel),
         )

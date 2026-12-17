@@ -439,7 +439,7 @@ private fun UnlockButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun PlayerOrientation(isPortrait: Boolean) {
+internal fun PlayerOrientation(isPortrait: Boolean) {
     val activity = LocalActivity.current ?: return
     val original = remember(activity) { activity.requestedOrientation }
     SideEffect {

@@ -72,7 +72,7 @@ private fun videoRows(video: MediaStream): List<InfoRow> {
         details.aspectRatio?.let { InfoRow("Aspect ratio", it) },
         details.frameRate?.let { InfoRow("Frame rate", "${frameRateLabel(it)} fps") },
         details.bitrate?.let { InfoRow("Bitrate", bitrateLabel(it)) },
-        video.rangeLabel?.let { InfoRow("Range", video.dvProfile?.let { dv -> "$it profile ${dv.profile}" } ?: it) },
+        InfoRow("Range", video.rangeLabel?.let { range -> video.dvProfile?.let { "$range profile ${it.profile}" } ?: range } ?: SDR_LABEL),
         video.bitDepth?.let { InfoRow("Bit depth", "$it-bit") },
         colourLabel(details)?.let { InfoRow("Colour", it) },
         InfoRow("Scan", if (details.isInterlaced) "Interlaced" else "Progressive"),
@@ -145,6 +145,7 @@ private fun tenths(value: Double): String {
     return "${tenths / 10}.${tenths % 10}"
 }
 
+private const val SDR_LABEL = "SDR"
 private const val BYTES_PER_GB = 1_000_000_000L
 private const val BYTES_PER_MB = 1_000_000L
 private const val BITS_PER_MEGABIT = 1_000_000.0

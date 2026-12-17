@@ -2,16 +2,17 @@ package studio.gooofy.arclight.android
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.view.View
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
@@ -21,7 +22,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.viewinterop.AndroidView
+import studio.gooofy.arclight.android.player.PlayerOrientation
 import studio.gooofy.arclight.ui.components.CircleButton
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
@@ -29,16 +32,23 @@ import studio.gooofy.arclight.ui.theme.ArclightSpace
 @Composable
 fun TrailerScreen(videoId: String, onClose: () -> Unit) {
     var fullscreenView by remember { mutableStateOf<View?>(null) }
+    val isPhone = LocalConfiguration.current.isPhone
+    val activity = LocalActivity.current
+    val close = {
+        if (isPhone) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        onClose()
+    }
+    if (isPhone) PlayerOrientation(isPortrait = false)
     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
         AndroidView(
             factory = { context -> youTubeWebView(context, videoId, onFullscreen = { fullscreenView = it }) },
             onRelease = { it.destroy() },
-            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).align(Alignment.Center),
+            modifier = Modifier.align(Alignment.Center).aspectRatio(16f / 9f, matchHeightConstraintsFirst = true),
         )
-        CircleButton(ArclightIcons.X, "Close", onClose, Modifier.safeDrawingPadding().padding(ArclightSpace.l))
+        CircleButton(ArclightIcons.X, "Close", close, Modifier.safeDrawingPadding().padding(ArclightSpace.l))
         fullscreenView?.let { view -> AndroidView(factory = { view }, modifier = Modifier.fillMaxSize()) }
     }
-    BackHandler(enabled = fullscreenView != null) { fullscreenView = null }
+    BackHandler { if (fullscreenView != null) fullscreenView = null else close() }
 }
 
 @SuppressLint("SetJavaScriptEnabled")

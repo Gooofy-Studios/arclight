@@ -1,6 +1,8 @@
 import SwiftUI
 import WebKit
 
+private let rotationDuration = Duration.milliseconds(400)
+
 struct TrailerVideo: Identifiable {
     let id: String
 }
@@ -15,7 +17,20 @@ struct TrailerView: View {
             YouTubePlayer(videoId: video.id)
                 .aspectRatio(16 / 9, contentMode: .fit)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            CircleButton(icon: .x, label: "Close", action: { dismiss() }).padding(Space.l)
+            CircleButton(icon: .x, label: "Close", action: close).padding(Space.l)
+        }
+        .onAppear { if isPhone { PlayerOrientation.lock(.landscape) } }
+        .onDisappear { if isPhone { PlayerOrientation.unlock() } }
+    }
+
+    private var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+
+    private func close() {
+        guard isPhone else { return dismiss() }
+        PlayerOrientation.unlock()
+        Task {
+            try? await Task.sleep(for: rotationDuration)
+            dismiss()
         }
     }
 }

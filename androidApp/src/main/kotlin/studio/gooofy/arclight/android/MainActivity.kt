@@ -1,6 +1,7 @@
 package studio.gooofy.arclight.android
 
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -35,7 +36,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun lockPhonesToPortrait() {
-        if (resources.configuration.smallestScreenWidthDp < TABLET_MIN_WIDTH_DP) {
+        if (resources.configuration.isPhone) {
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
     }
@@ -65,3 +66,5 @@ class MainActivity : ComponentActivity() {
 }
 
 private const val TABLET_MIN_WIDTH_DP = 600
+
+internal val Configuration.isPhone: Boolean get() = smallestScreenWidthDp < TABLET_MIN_WIDTH_DP
