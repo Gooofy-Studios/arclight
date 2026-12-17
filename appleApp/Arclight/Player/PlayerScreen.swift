@@ -108,6 +108,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
                 showsChapters: showsChapters,
                 actions: controlActions
             )
+            .simultaneousGesture(DragGesture(minimumDistance: 0).onEnded { _ in lastInteraction = .now })
             .transition(.opacity)
         }
         if engine.isLoading {

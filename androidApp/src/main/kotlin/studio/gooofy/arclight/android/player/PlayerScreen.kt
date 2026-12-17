@@ -76,6 +76,10 @@ import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 
 private val CONTROLS_TIMEOUT = 3.seconds
 private val FEEDBACK_TIMEOUT = 800.milliseconds
@@ -308,7 +312,7 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
             CastingControls(engine, ready, castingLabel, showsChapters, onAction, controlActions)
         } else {
             ImageSubtitleOverlay(engine, ready.subtitleStyle.position)
-            AnimatedVisibility(showsChrome, enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(showsChrome, Modifier.onEveryTouch { interactions++ }, enter = fadeIn(), exit = fadeOut()) {
                 PlayerControls(
                     engine = engine,
                     ready = ready,
@@ -468,3 +472,10 @@ private val VideoFit.contentScale: ContentScale
         VideoFit.Fill -> ContentScale.Crop
         VideoFit.Stretch -> ContentScale.FillBounds
     }
+
+private fun Modifier.onEveryTouch(onTouch: () -> Unit): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        onTouch()
+    }
+}
