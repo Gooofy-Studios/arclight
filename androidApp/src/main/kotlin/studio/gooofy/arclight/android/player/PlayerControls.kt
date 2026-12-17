@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import studio.gooofy.arclight.features.library.presentation.headline
 import studio.gooofy.arclight.features.library.presentation.playerSubtitle
@@ -79,10 +80,7 @@ fun PlayerControls(
             TopBar(engine, ready, isPortrait, actions, Modifier.align(Alignment.TopCenter))
             Box(Modifier.align(Alignment.BottomCenter)) {
                 if (showsChapters) {
-                    ChapterStrip(ready.chapters, ready.chapterIndexAt(engine.currentTime)) {
-                        engine.seek(it.startSeconds)
-                        actions.showChapters(false)
-                    }
+                    PlayerChapterStrip(engine, ready, actions)
                 } else {
                     BottomBar(engine, ready, isPortrait, speed, onAction, actions)
                 }
@@ -96,18 +94,18 @@ private fun TopBar(engine: PlaybackEngine, ready: PlayerState.Ready, isPortrait:
     if (isPortrait) {
         Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
             TitleRow(ready, actions)
-            TopButtons(engine, actions)
+            TopButtons(engine, ready.canCast, actions)
         }
     } else {
         Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { TitleRow(ready, actions) }
-            TopButtons(engine, actions)
+            TopButtons(engine, ready.canCast, actions)
         }
     }
 }
 
 @Composable
-private fun TitleRow(ready: PlayerState.Ready, actions: PlayerControlActions) {
+fun TitleRow(ready: PlayerState.Ready, actions: PlayerControlActions) {
     val item = ready.plan.item
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s), verticalAlignment = Alignment.CenterVertically) {
         RoundPlayerButton(ArclightIcons.X, "Close", actions.close)
@@ -121,7 +119,7 @@ private fun TitleRow(ready: PlayerState.Ready, actions: PlayerControlActions) {
 }
 
 @Composable
-private fun TopButtons(engine: PlaybackEngine, actions: PlayerControlActions) {
+private fun TopButtons(engine: PlaybackEngine, canCast: Boolean, actions: PlayerControlActions) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         engine.downloadBytesPerSecond?.let {
             Text(
@@ -130,7 +128,7 @@ private fun TopButtons(engine: PlaybackEngine, actions: PlayerControlActions) {
                 modifier = Modifier.alpha(0.75f),
             )
         }
-        RoundPlayerButton(ArclightIcons.Cast, "Cast", actions.cast)
+        if (canCast) RoundPlayerButton(ArclightIcons.Cast, "Cast", actions.cast)
         RoundPlayerButton(ArclightIcons.Pip, "Picture in picture", actions.pictureInPicture)
         RoundPlayerButton(ArclightIcons.Fit, "Picture fit", actions.cycleFit)
     }
@@ -157,44 +155,58 @@ private fun BottomBar(
     Column(verticalArrangement = Arrangement.spacedBy(if (isPortrait) ArclightSpace.s else ArclightSpace.xxs)) {
         Timeline(engine, ready.trickplay, actions.interact)
         if (isPortrait) {
-            Transport(engine, ready, isPortrait = true, onAction, actions, Modifier.align(Alignment.CenterHorizontally))
+            Transport(engine, ready, onAction, actions, Modifier.align(Alignment.CenterHorizontally), ready.controls.showsSkipButtons, spacing = 22.dp)
             ToolRow(ready, speed, actions)
         } else {
             Box(Modifier.fillMaxWidth()) {
                 ToolRow(ready, speed, actions)
-                Transport(engine, ready, isPortrait = false, onAction, actions, Modifier.align(Alignment.Center))
+                Transport(engine, ready, onAction, actions, Modifier.align(Alignment.Center), ready.controls.showsSkipButtons, spacing = 18.dp)
             }
         }
     }
 }
 
 @Composable
-private fun Transport(
+fun Transport(
     engine: PlaybackEngine,
     ready: PlayerState.Ready,
-    isPortrait: Boolean,
     onAction: (PlayerAction) -> Unit,
     actions: PlayerControlActions,
     modifier: Modifier,
+    showsSkipButtons: Boolean,
+    spacing: Dp,
+    scale: Float = 1f,
 ) {
     val controls = ready.controls
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (isPortrait) 22.dp else 18.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(spacing), verticalAlignment = Alignment.CenterVertically) {
         if (controls.showsEpisodeButtons && ready.previousItem != null) {
-            BarPlayerButton(ArclightIcons.Previous, "Previous episode", { onAction(PlayerAction.PlayPreviousItem) }, size = 26.dp)
+            BarPlayerButton(ArclightIcons.Previous, "Previous episode", { onAction(PlayerAction.PlayPreviousItem) }, size = 26.dp * scale)
         }
-        if (controls.showsSkipButtons) {
-            SkipButton(controls.skipSeconds, isForward = false) { actions.skip(-controls.skipSeconds.toDouble()) }
+        if (showsSkipButtons) {
+            SkipButton(controls.skipSeconds, isForward = false, { actions.skip(-controls.skipSeconds.toDouble()) }, scale)
         }
-        PlayPauseButton(engine.isPlaying) {
-            engine.togglePlayback()
-            actions.interact()
-        }
-        if (controls.showsSkipButtons) {
-            SkipButton(controls.skipSeconds, isForward = true) { actions.skip(controls.skipSeconds.toDouble()) }
+        PlayPauseButton(
+            engine.isPlaying,
+            {
+                engine.togglePlayback()
+                actions.interact()
+            },
+            scale,
+        )
+        if (showsSkipButtons) {
+            SkipButton(controls.skipSeconds, isForward = true, { actions.skip(controls.skipSeconds.toDouble()) }, scale)
         }
         if (controls.showsEpisodeButtons && ready.nextItem != null) {
-            BarPlayerButton(ArclightIcons.Next, "Next episode", { onAction(PlayerAction.PlayNextItem) }, size = 26.dp)
+            BarPlayerButton(ArclightIcons.Next, "Next episode", { onAction(PlayerAction.PlayNextItem) }, size = 26.dp * scale)
         }
+    }
+}
+
+@Composable
+fun PlayerChapterStrip(engine: PlaybackEngine, ready: PlayerState.Ready, actions: PlayerControlActions) {
+    ChapterStrip(ready.chapters, ready.chapterIndexAt(engine.currentTime)) {
+        engine.seek(it.startSeconds)
+        actions.showChapters(false)
     }
 }
 
@@ -215,7 +227,7 @@ private fun ToolRow(ready: PlayerState.Ready, speed: Double, actions: PlayerCont
 }
 
 @Composable
-private fun Timeline(engine: PlaybackEngine, trickplay: Trickplay?, onInteract: () -> Unit) {
+fun Timeline(engine: PlaybackEngine, trickplay: Trickplay?, onInteract: () -> Unit) {
     var scrubTime by remember { mutableStateOf<Double?>(null) }
     val displayedTime = scrubTime ?: engine.currentTime
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s), verticalAlignment = Alignment.CenterVertically) {

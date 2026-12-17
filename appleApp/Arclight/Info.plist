@@ -10,6 +10,10 @@
 	<string>$(SUPABASE_KEY)</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Arclight finds media servers on your network and plays from them.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_arclight._tcp</string>
+	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>

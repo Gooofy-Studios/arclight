@@ -3,7 +3,7 @@ import Shared
 import SwiftUI
 
 enum PlayerPanelKind: Hashable {
-    case audio, subtitles, speed, settings, quality, version, info
+    case audio, subtitles, speed, settings, quality, version, info, cast
 }
 
 struct PlayerPanelView<Engine: PlaybackEngine>: View {
@@ -23,6 +23,7 @@ struct PlayerPanelView<Engine: PlaybackEngine>: View {
         case .quality: quality
         case .version: version
         case .info: PlaybackInfoCard(rows: engine.diagnosticRows, context: context, onClose: close)
+        case .cast: CastPanel(context: context, isSheet: isSheet, onClose: close)
         }
     }
 
@@ -52,7 +53,9 @@ struct PlayerPanelView<Engine: PlaybackEngine>: View {
                 }
             }
         } footer: {
-            PanelSyncFooter(sync: context.syncControl(.subtitles, title: "Subtitle delay"))
+            if context.device == nil {
+                PanelSyncFooter(sync: context.syncControl(.subtitles, title: "Subtitle delay"))
+            }
         }
     }
 

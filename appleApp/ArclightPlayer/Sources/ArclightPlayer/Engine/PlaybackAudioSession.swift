@@ -7,4 +7,8 @@ enum PlaybackAudioSession {
         try? session.setSupportsMultichannelContent(true)
         try? session.setActive(true)
     }
+
+    static func deactivate() {
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
 }

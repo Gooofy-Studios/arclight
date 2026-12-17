@@ -19,7 +19,7 @@ fun playbackExplanation(plan: PlaybackPlan, stream: PlaybackStream? = null): Pla
     if (quality.isOriginal) return PlaybackExplanation(plan.directHeadline, plan.reasons.map { it.label })
     val audioStreamIndex = stream?.audioStreamIndex ?: plan.audioStreamIndex
     val burnedSubtitleIndex = stream?.burnedSubtitleIndex
-    val conversion = conversion(plan, quality, audioStreamIndex, burnedSubtitleIndex)
+    val conversion = stream?.conversion ?: conversion(plan, quality, audioStreamIndex, burnedSubtitleIndex)
     val headline = if (conversion.copiesVideo) "Repackaged by the server" else "Converted by the server"
     return PlaybackExplanation(headline, conversionReasons(plan, quality, conversion, burnedSubtitleIndex))
 }

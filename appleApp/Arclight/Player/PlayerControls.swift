@@ -11,12 +11,10 @@ struct PlayerControlActions {
     let rotate: () -> Void
     let cycleFit: () -> Void
     let pictureInPicture: () -> Void
-    let choosingRoute: (Bool) -> Void
     let skip: (Double) -> Void
 }
 
 struct PlayerControls<Engine: PlaybackEngine>: View {
-    private static var previewLift: CGFloat { 72 }
     private static var edgeInset: CGFloat { 16 }
 
     @ObservedObject var engine: Engine
@@ -25,7 +23,6 @@ struct PlayerControls<Engine: PlaybackEngine>: View {
     let speed: Double
     let showsChapters: Bool
     let actions: PlayerControlActions
-    @State private var scrubTime: Double?
 
     var body: some View {
         ZStack {
@@ -36,7 +33,7 @@ struct PlayerControls<Engine: PlaybackEngine>: View {
                     topBar
                     Spacer()
                     if showsChapters {
-                        ChapterStrip(chapters: context.chapters, currentIndex: currentChapterIndex, onSelect: selectChapter)
+                        PlayerChapterStrip(engine: engine, context: context, onSelect: actions.showChapters)
                     } else {
                         bottomBar
                     }
@@ -77,16 +74,7 @@ struct PlayerControls<Engine: PlaybackEngine>: View {
     }
 
     private var titleRow: some View {
-        HStack(spacing: Space.s) {
-            RoundPlayerButton(icon: .x, label: "Close", action: actions.close)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(context.plan.item.headline).textStyle(.section).lineLimit(1)
-                if let subtitle = context.plan.item.playerSubtitle {
-                    Text(subtitle).textStyle(.secondary).opacity(0.8).lineLimit(1)
-                }
-            }
-            Spacer(minLength: 0)
-        }
+        PlayerTitleRow(item: context.plan.item, onClose: actions.close)
     }
 
     private var topButtons: some View {
@@ -97,7 +85,9 @@ struct PlayerControls<Engine: PlaybackEngine>: View {
                     .monospacedDigit()
                     .opacity(0.75)
             }
-            RoutePickerButton(onPresentingChange: actions.choosingRoute)
+            if context.canCast {
+                RoundPlayerButton(icon: .cast, label: "Cast") { actions.openPanel(.cast) }
+            }
             RoundPlayerButton(icon: .pip, label: "Picture in picture", action: actions.pictureInPicture)
             RoundPlayerButton(icon: .fit, label: "Picture fit", action: actions.cycleFit)
         }
@@ -135,39 +125,17 @@ struct PlayerControls<Engine: PlaybackEngine>: View {
     }
 
     private var timeline: some View {
-        HStack(spacing: Space.s) {
-            timeLabel(playbackTimestamp(displayedTime))
-            Scrubber(
-                value: scrubBinding,
-                range: 0...max(engine.duration, 1),
-                buffered: engine.bufferedTime,
-                onEditingChanged: finishScrub
-            )
-            .disabled(engine.isLoading)
-            .overlay { seekPreview }
-            timeLabel("-" + playbackTimestamp(max(engine.duration - displayedTime, 0)))
-        }
+        PlayerTimeline(engine: engine, trickplay: context.trickplay, onInteract: actions.interact)
     }
 
     private var transport: some View {
-        HStack(spacing: isPortrait ? 22 : 18) {
-            if showsEpisodeButtons, context.previousItem != nil {
-                BarPlayerButton(icon: .previous, label: "Previous episode", size: 26, action: context.actions.playPrevious)
-            }
-            if context.controls.showsSkipButtons {
-                SkipButton(seconds: skipSeconds, isForward: false) { actions.skip(-skipSeconds) }
-            }
-            PlayPauseButton(isPlaying: engine.isPlaying) {
-                engine.togglePlayback()
-                actions.interact()
-            }
-            if context.controls.showsSkipButtons {
-                SkipButton(seconds: skipSeconds, isForward: true) { actions.skip(skipSeconds) }
-            }
-            if showsEpisodeButtons, context.nextItem != nil {
-                BarPlayerButton(icon: .next, label: "Next episode", size: 26, action: context.actions.playFollowing)
-            }
-        }
+        PlayerTransport(
+            engine: engine,
+            context: context,
+            showsSkipButtons: context.controls.showsSkipButtons,
+            spacing: isPortrait ? 22 : 18,
+            actions: actions
+        )
     }
 
     private var leadingTools: some View {
@@ -189,6 +157,55 @@ struct PlayerControls<Engine: PlaybackEngine>: View {
         }
     }
 
+}
+
+struct PlayerTitleRow: View {
+    let item: MediaItem
+    let onClose: () -> Void
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            RoundPlayerButton(icon: .x, label: "Close", action: onClose)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.headline).textStyle(.section).lineLimit(1)
+                if let subtitle = item.playerSubtitle {
+                    Text(subtitle).textStyle(.secondary).opacity(0.8).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+struct PlayerTransport<Engine: PlaybackEngine>: View {
+    @ObservedObject var engine: Engine
+    let context: PlayerContext
+    let showsSkipButtons: Bool
+    let spacing: CGFloat
+    var scale: CGFloat = 1
+    let actions: PlayerControlActions
+
+    var body: some View {
+        HStack(spacing: spacing) {
+            if showsEpisodeButtons, context.previousItem != nil {
+                BarPlayerButton(icon: .previous, label: "Previous episode", size: 26 * scale, action: context.actions.playPrevious)
+            }
+            if showsSkipButtons {
+                SkipButton(seconds: skipSeconds, isForward: false, scale: scale) { actions.skip(-skipSeconds) }
+            }
+            PlayPauseButton(isPlaying: engine.isPlaying, scale: scale) {
+                engine.togglePlayback()
+                actions.interact()
+            }
+            if showsSkipButtons {
+                SkipButton(seconds: skipSeconds, isForward: true, scale: scale) { actions.skip(skipSeconds) }
+            }
+            if showsEpisodeButtons, context.nextItem != nil {
+                BarPlayerButton(icon: .next, label: "Next episode", size: 26 * scale, action: context.actions.playFollowing)
+            }
+        }
+    }
+
     private var showsEpisodeButtons: Bool {
         context.controls.showsEpisodeButtons
     }
@@ -196,9 +213,33 @@ struct PlayerControls<Engine: PlaybackEngine>: View {
     private var skipSeconds: Double {
         Double(context.controls.skipSeconds)
     }
+}
+
+struct PlayerTimeline<Engine: PlaybackEngine>: View {
+    private static var previewLift: CGFloat { 72 }
+
+    @ObservedObject var engine: Engine
+    let trickplay: Trickplay?
+    let onInteract: () -> Void
+    @State private var scrubTime: Double?
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            timeLabel(playbackTimestamp(displayedTime))
+            Scrubber(
+                value: scrubBinding,
+                range: 0...max(engine.duration, 1),
+                buffered: engine.bufferedTime,
+                onEditingChanged: finishScrub
+            )
+            .disabled(engine.isLoading)
+            .overlay { seekPreview }
+            timeLabel("-" + playbackTimestamp(max(engine.duration - displayedTime, 0)))
+        }
+    }
 
     @ViewBuilder private var seekPreview: some View {
-        if let trickplay = context.trickplay, let scrubTime {
+        if let trickplay, let scrubTime {
             GeometryReader { proxy in
                 let fraction = engine.duration > 0 ? scrubTime / engine.duration : 0
                 let half = SeekPreview.width / 2
@@ -206,15 +247,6 @@ struct PlayerControls<Engine: PlaybackEngine>: View {
                     .position(x: min(max(proxy.size.width * fraction, half), proxy.size.width - half), y: -Self.previewLift)
             }
         }
-    }
-
-    private var currentChapterIndex: Int {
-        context.chapters.lastIndex { $0.startSeconds <= engine.currentTime } ?? 0
-    }
-
-    private func selectChapter(_ chapter: Chapter) {
-        engine.seek(to: chapter.startSeconds)
-        actions.showChapters()
     }
 
     private func timeLabel(_ text: String) -> some View {
@@ -226,14 +258,31 @@ struct PlayerControls<Engine: PlaybackEngine>: View {
     }
 
     private var scrubBinding: Binding<Double> {
-        Binding(get: { displayedTime }, set: { scrubTime = $0; actions.interact() })
+        Binding(get: { displayedTime }, set: { scrubTime = $0; onInteract() })
     }
 
     private func finishScrub(_ isEditing: Bool) {
-        actions.interact()
+        onInteract()
         guard !isEditing, let scrubTime else { return }
         engine.seek(to: scrubTime)
         self.scrubTime = nil
+    }
+}
+
+struct PlayerChapterStrip<Engine: PlaybackEngine>: View {
+    @ObservedObject var engine: Engine
+    let context: PlayerContext
+    let onSelect: () -> Void
+
+    var body: some View {
+        ChapterStrip(chapters: context.chapters, currentIndex: currentIndex) { chapter in
+            engine.seek(to: chapter.startSeconds)
+            onSelect()
+        }
+    }
+
+    private var currentIndex: Int {
+        context.chapters.lastIndex { $0.startSeconds <= engine.currentTime } ?? 0
     }
 }
 
@@ -242,15 +291,16 @@ private struct SkipButton: View {
 
     let seconds: Double
     let isForward: Bool
+    let scale: CGFloat
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            IconImage(isForward ? .skipAhead : .skipBack, size: 30)
+            IconImage(isForward ? .skipAhead : .skipBack, size: 30 * scale)
                 .overlay {
-                    Text("\(Int(seconds))").font(.custom(TextToken.caption.fontFamily, fixedSize: Self.numberSize)).fontWeight(.bold).monospacedDigit()
+                    Text("\(Int(seconds))").font(.custom(TextToken.caption.fontFamily, fixedSize: Self.numberSize * scale)).fontWeight(.bold).monospacedDigit()
                 }
-                .frame(width: PlayerButtonSize.bar + 4, height: PlayerButtonSize.bar + 4)
+                .frame(width: (PlayerButtonSize.bar + 4) * scale, height: (PlayerButtonSize.bar + 4) * scale)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)

@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import org.koin.compose.koinInject
+import studio.gooofy.arclight.features.cast.data.CastReceiverHost
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -137,6 +139,9 @@ private data class PlayerRoute(
     val fromBeginning: Boolean = false,
     val isExtra: Boolean = false,
     val playlistId: String? = null,
+    val positionSeconds: Double? = null,
+    val isCast: Boolean = false,
+    val savesHistory: Boolean = true,
 ) {
     val start: PlaybackStart
         get() = PlaybackStart(
@@ -144,7 +149,26 @@ private data class PlayerRoute(
             fromBeginning = fromBeginning,
             isExtra = isExtra,
             playlistId = playlistId?.let(::ItemId),
+            positionSeconds = positionSeconds,
+            isCast = isCast,
+            savesHistory = savesHistory,
         )
+
+    companion object {
+        fun of(sourceId: String, itemId: String, start: PlaybackStart) = PlayerRoute(
+            sourceId,
+            itemId,
+            versionId = start.selection?.versionId?.value,
+            audioStreamIndex = start.selection?.audioStreamIndex,
+            subtitleStreamIndex = start.selection?.subtitleStreamIndex,
+            fromBeginning = start.fromBeginning,
+            isExtra = start.isExtra,
+            playlistId = start.playlistId?.value,
+            positionSeconds = start.positionSeconds,
+            isCast = start.isCast,
+            savesHistory = start.savesHistory,
+        )
+    }
 }
 
 private val WideLayoutMinWidth = 600.dp
@@ -160,6 +184,7 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
     val profilesState by profiles.state.collectAsStateWithLifecycle()
     IntroOffer(pro, isPlaying = entry?.destination?.hasRoute<PlayerRoute>() == true) { navController.navigate(PaywallRoute) }
     ProfileNavigation(profiles, navController)
+    CastRequests(navController)
     BoxWithConstraints {
         val layout = ShellLayout(isWide = maxWidth >= WideLayoutMinWidth, hasTabBar = currentTab != null)
         DenBackground {
@@ -235,6 +260,19 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                 }
             }
             currentTab?.let { tab -> ShellTabBar(tab, layout.isWide, showsSettings = !profilesState.isKid) { navController.selectTab(it) } }
+            CastSignInOverlay()
+        }
+    }
+}
+
+@Composable
+private fun CastRequests(navController: NavController) {
+    val receiver: CastReceiverHost = koinInject()
+    LaunchedEffect(receiver) {
+        receiver.requests.collect { request ->
+            navController.navigate(PlayerRoute.of(request.sourceId, request.itemId, request.start)) {
+                popUpTo<PlayerRoute> { inclusive = true }
+            }
         }
     }
 }
@@ -445,19 +483,7 @@ private fun NavController.open(item: MediaItem) {
 }
 
 private fun NavController.play(item: MediaItem, start: PlaybackStart = PlaybackStart()) {
-    val selection = start.selection
-    navigate(
-        PlayerRoute(
-            item.sourceId.value,
-            item.id.value,
-            versionId = selection?.versionId?.value,
-            audioStreamIndex = selection?.audioStreamIndex,
-            subtitleStreamIndex = selection?.subtitleStreamIndex,
-            fromBeginning = start.fromBeginning,
-            isExtra = start.isExtra,
-            playlistId = start.playlistId?.value,
-        ),
-    )
+    navigate(PlayerRoute.of(item.sourceId.value, item.id.value, start))
 }
 
 private fun Context.copyToClipboard(text: String) {

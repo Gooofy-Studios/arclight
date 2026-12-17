@@ -23,7 +23,6 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     @State private var lastInteraction = Date.now
     @State private var panel: PlayerPanelKind?
     @State private var showsChapters = false
-    @State private var isChoosingRoute = false
     @State private var isLocked = false
     @State private var feedback: PlayerFeedback?
     @State private var feedbackShown = Date.now
@@ -38,42 +37,27 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
             let isPortrait = proxy.size.height > proxy.size.width
             ZStack {
                 video().ignoresSafeArea().allowsHitTesting(false)
-                VolumeHost(levels: viewState.levels).frame(width: 0, height: 0)
-                PlayerGestureSurface(options: gestureOptions, handlers: gestureHandlers).ignoresSafeArea()
-                if showsControls, !isLocked {
-                    PlayerControls(
-                        engine: engine,
-                        context: context,
-                        isPortrait: isPortrait,
-                        speed: viewState.speed,
-                        showsChapters: showsChapters,
-                        actions: controlActions
-                    )
-                    .transition(.opacity)
+                if let castingLabel = context.castingLabel {
+                    CastingBackdrop(item: context.plan.item).ignoresSafeArea()
+                    CastingControls(engine: engine, context: context, label: castingLabel, showsChapters: showsChapters, actions: controlActions)
+                } else {
+                    localPlayback(isPortrait: isPortrait)
                 }
-                if engine.isLoading {
-                    PlayerLoadingView(isConverted: context.stream.isTranscoded, hasStarted: hasPlayed).allowsHitTesting(false)
-                }
-                if isLocked, showsControls {
-                    UnlockButton { setLocked(false) }.transition(.opacity)
-                }
-                if let feedback {
-                    PlayerFeedbackView(feedback: feedback, onSetLevel: setLevel)
-                }
-                SubtitleOverlay(
-                    subtitles: context.subtitles,
-                    style: context.subtitleStyle,
-                    sync: context.sync,
-                    engine: engine,
-                    topInset: showsControls ? Self.subtitleTopInsetWithControls : Self.subtitleInset,
-                    bottomInset: showsControls ? Self.subtitleInsetWithControls : Self.subtitleInset
-                )
                 if let prompt = context.prompt {
                     PromptOverlay(prompt: prompt, actions: context.actions, onStop: { dismiss() })
                         .padding(.horizontal, Space.xl)
-                        .padding(.bottom, showsControls ? Self.promptInsetWithControls : Self.subtitleInset)
+                        .padding(.bottom, showsControls || isCasting ? Self.promptInsetWithControls : Self.subtitleInset)
+                }
+                if let notice = context.castNotice {
+                    CastNotice(text: notice)
                 }
                 panelLayer(isSheet: isPortrait)
+                if let choice = context.accountChoice {
+                    CastAccountDialog(choice: choice, onChoose: context.actions.chooseCastAccount)
+                }
+                if let invitation = context.castInvitation {
+                    CastInvitationDialog(invitation: invitation, onAnswer: context.actions.answerCast)
+                }
                 if let message = engine.errorMessage {
                     PlaybackErrorDialog(context: context, message: message, onShowVersions: { openPanel(.version) }, onClose: { dismiss() })
                 }
@@ -83,8 +67,8 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         }
         .background(.black)
         .toolbar(.hidden, for: .navigationBar)
-        .statusBarHidden(!showsControls || isLocked)
-        .persistentSystemOverlays(showsControls ? .automatic : .hidden)
+        .statusBarHidden(!isCasting && (!showsControls || isLocked))
+        .persistentSystemOverlays(isCasting || showsControls ? .automatic : .hidden)
         .task(id: lastInteraction) { await hideControlsWhenIdle() }
         .task(id: feedbackShown) { await hideFeedback() }
         .onChange(of: engine.isLoading) { if !engine.isLoading { hasPlayed = true } }
@@ -106,10 +90,43 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
             Task { await pauseUnlessInPictureInPicture() }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
-            engine.pause()
+            if !isCasting { engine.pause() }
         }
         .onAppear(perform: startSystemPlayback)
         .onDisappear(perform: stopPlayback)
+    }
+
+    @ViewBuilder private func localPlayback(isPortrait: Bool) -> some View {
+        VolumeHost(levels: viewState.levels).frame(width: 0, height: 0)
+        PlayerGestureSurface(options: gestureOptions, handlers: gestureHandlers).ignoresSafeArea()
+        if showsControls, !isLocked {
+            PlayerControls(
+                engine: engine,
+                context: context,
+                isPortrait: isPortrait,
+                speed: viewState.speed,
+                showsChapters: showsChapters,
+                actions: controlActions
+            )
+            .transition(.opacity)
+        }
+        if engine.isLoading {
+            PlayerLoadingView(isConverted: context.stream.isTranscoded, hasStarted: hasPlayed).allowsHitTesting(false)
+        }
+        if isLocked, showsControls {
+            UnlockButton { setLocked(false) }.transition(.opacity)
+        }
+        if let feedback {
+            PlayerFeedbackView(feedback: feedback, onSetLevel: setLevel)
+        }
+        SubtitleOverlay(
+            subtitles: context.subtitles,
+            style: context.subtitleStyle,
+            sync: context.sync,
+            engine: engine,
+            topInset: showsControls ? Self.subtitleTopInsetWithControls : Self.subtitleInset,
+            bottomInset: showsControls ? Self.subtitleInsetWithControls : Self.subtitleInset
+        )
     }
 
     @ViewBuilder private func panelLayer(isSheet: Bool) -> some View {
@@ -129,6 +146,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         }
     }
 
+    private var isCasting: Bool { context.castingLabel != nil }
     private var controlActions: PlayerControlActions {
         PlayerControlActions(
             close: { dismiss() },
@@ -145,10 +163,6 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
             },
             cycleFit: { setFit(viewState.fit.next) },
             pictureInPicture: { pictureInPicture?.toggle(onStarting: Self.goToHomeScreen) },
-            choosingRoute: {
-                isChoosingRoute = $0
-                lastInteraction = .now
-            },
             skip: skip
         )
     }
@@ -284,7 +298,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
 
     private func pauseUnlessInPictureInPicture() async {
         try? await Task.sleep(for: Self.pictureInPictureStartGrace)
-        if pictureInPicture?.isActive != true { engine.pause() }
+        if pictureInPicture?.isActive != true, !isCasting { engine.pause() }
     }
 
     private func applyAudioOffset() async {
@@ -308,19 +322,38 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         for await command in context.commands {
             switch onEnum(of: command) {
             case .seek(let seek): engine.seek(to: seek.seconds)
+            case .play: engine.play()
             case .pause: engine.pause()
+            case .close: dismiss()
             }
         }
     }
 
     private func hideControlsWhenIdle() async {
         try? await Task.sleep(for: Self.controlsTimeout)
-        guard !Task.isCancelled, engine.isPlaying || isLocked, panel == nil, !showsChapters, !isChoosingRoute else { return }
+        guard !Task.isCancelled, engine.isPlaying || isLocked, panel == nil, !showsChapters else { return }
         showsControls = false
     }
 
     private func reportProgress() {
         context.actions.progress(engine.currentTime, engine.isPlaying)
+    }
+}
+
+private struct CastNotice: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .textStyle(.bodyStrong)
+            .foregroundStyle(.white)
+            .padding(.horizontal, Space.m)
+            .padding(.vertical, Space.xs)
+            .background(.ultraThinMaterial, in: Capsule())
+            .frame(maxHeight: .infinity, alignment: .top)
+            .padding(.top, Space.xl)
+            .transition(.opacity)
+            .allowsHitTesting(false)
     }
 }
 

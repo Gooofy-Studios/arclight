@@ -19,6 +19,8 @@ import studio.gooofy.arclight.core.storage.SourceAccess
 import studio.gooofy.arclight.core.storage.SyncedPreferenceStore
 import studio.gooofy.arclight.core.storage.SyncedSettings
 import studio.gooofy.arclight.features.account.accountFeatureModule
+import studio.gooofy.arclight.features.cast.castFeatureModule
+import studio.gooofy.arclight.features.cast.domain.NearbyNetwork
 import studio.gooofy.arclight.features.account.data.AccountServer
 import studio.gooofy.arclight.features.library.libraryFeatureModule
 import studio.gooofy.arclight.features.playback.playbackFeatureModule
@@ -36,6 +38,7 @@ fun arclightModules(
     preferenceStore: () -> PreferenceStore,
     billing: StoreBilling?,
     accountServer: AccountServer?,
+    nearbyNetwork: () -> NearbyNetwork,
 ): List<Module> = listOf(
     coreModule(client, secureStore, preferenceStore),
     proFeatureModule(billing),
@@ -45,6 +48,7 @@ fun arclightModules(
     playbackFeatureModule,
     settingsFeatureModule,
     profilesFeatureModule,
+    castFeatureModule(nearbyNetwork),
 )
 
 private fun coreModule(client: ClientInfo, secureStore: () -> SecureStore, preferenceStore: () -> PreferenceStore) = module {
@@ -68,5 +72,5 @@ private fun coreModule(client: ClientInfo, secureStore: () -> SecureStore, prefe
     single { ConnectionResolver(get(), get()) }
     single { SourceAccess(get(), get()) }
     single { ServerNetwork(get(), ::currentLocalSubnet) }
-    single { AppResume(get(), get()) }
+    single { AppResume(get(), get(), get()) }
 }

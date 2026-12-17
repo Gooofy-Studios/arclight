@@ -20,7 +20,9 @@ sealed interface PlayerPrompt {
 
 sealed interface PlayerCommand {
     data class Seek(val seconds: Double) : PlayerCommand
+    data object Play : PlayerCommand
     data object Pause : PlayerCommand
+    data object Close : PlayerCommand
 }
 
 internal const val STILL_WATCHING_AFTER = 3

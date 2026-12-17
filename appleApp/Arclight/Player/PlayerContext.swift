@@ -15,6 +15,14 @@ struct PlayerContext {
     let controls: PlayerControlSettings
     let downloadsWholeVideo: Bool
     let networkLabel: String
+    let castingLabel: String?
+    let castingTo: String?
+    let canCast: Bool
+    let device: DevicePlayback?
+    let allowsSubtitles: Bool
+    let castNotice: String?
+    let castInvitation: CastInvitation?
+    let accountChoice: CastAccountChoice?
     let previousItem: MediaItem?
     let nextItem: MediaItem?
     let commands: SkieSwiftSharedFlow<PlayerCommand>
@@ -47,6 +55,10 @@ struct PlayerActions {
     let playPrevious: () -> Void
     let playFollowing: () -> Void
     let updateControls: (PlayerControlSettings) -> Void
+    let castToDevice: (NearbyDevice?) -> Void
+    let controlDevice: (DeviceControl) -> Void
+    let answerCast: (Bool) -> Void
+    let chooseCastAccount: (CastAccount?) -> Void
 }
 
 extension PlayerActions {
@@ -67,7 +79,11 @@ extension PlayerActions {
             resetSync: { viewModel.onAction(action: PlayerActionResetSync(target: $0)) },
             playPrevious: { viewModel.onAction(action: PlayerActionPlayPreviousItem.shared) },
             playFollowing: { viewModel.onAction(action: PlayerActionPlayNextItem.shared) },
-            updateControls: { viewModel.onAction(action: PlayerActionUpdateControls(controls: $0)) }
+            updateControls: { viewModel.onAction(action: PlayerActionUpdateControls(controls: $0)) },
+            castToDevice: { viewModel.onAction(action: PlayerActionCastToDevice(device: $0)) },
+            controlDevice: { viewModel.onAction(action: PlayerActionControlDevice(control: $0)) },
+            answerCast: { viewModel.onAction(action: PlayerActionAnswerCast(accepts: $0)) },
+            chooseCastAccount: { viewModel.onAction(action: PlayerActionChooseCastAccount(account: $0)) }
         )
     }
 }

@@ -43,7 +43,12 @@ import androidx.compose.ui.unit.dp
 import studio.gooofy.arclight.core.player.QualityOption
 import studio.gooofy.arclight.features.library.presentation.numberedTitle
 import studio.gooofy.arclight.features.library.presentation.upNextLabel
+import studio.gooofy.arclight.features.cast.domain.CastAccount
+import studio.gooofy.arclight.features.cast.domain.CastInvitation
 import studio.gooofy.arclight.features.playback.presentation.AwayFromServerCopy
+import studio.gooofy.arclight.features.playback.presentation.CastAccountChoice
+import studio.gooofy.arclight.features.playback.presentation.CastAccountCopy
+import studio.gooofy.arclight.features.playback.presentation.CastInvitationCopy
 import studio.gooofy.arclight.features.playback.presentation.PlayerAction
 import studio.gooofy.arclight.features.playback.presentation.PlayerPrompt
 import studio.gooofy.arclight.features.playback.presentation.PlayerState
@@ -110,6 +115,25 @@ fun AwayFromServerDialog(onPlay: (remindsAgain: Boolean) -> Unit, onCancel: () -
     ) {
         ArclightButton(AwayFromServerCopy.CANCEL, onCancel, Modifier.weight(1f), style = ButtonStyle.Secondary)
         ArclightButton(AwayFromServerCopy.PLAY, { onPlay(remindsAgain) }, Modifier.weight(1f))
+    }
+}
+
+@Composable
+fun CastInvitationDialog(invitation: CastInvitation, onAnswer: (accepts: Boolean) -> Unit) {
+    PlayerDialog(CastInvitationCopy.title(invitation), CastInvitationCopy.detail(invitation), isCentered = true) {
+        ArclightButton(CastInvitationCopy.DECLINE, { onAnswer(false) }, Modifier.weight(1f), style = ButtonStyle.Secondary)
+        ArclightButton(CastInvitationCopy.ACCEPT, { onAnswer(true) }, Modifier.weight(1f))
+    }
+}
+
+@Composable
+fun CastAccountDialog(choice: CastAccountChoice, onChoose: (CastAccount?) -> Unit) {
+    PlayerDialog(CastAccountCopy.title(choice), CastAccountCopy.detail(choice), isCentered = true) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            ArclightButton(CastAccountCopy.signIn(choice), { onChoose(CastAccount.SignIn) }, Modifier.fillMaxWidth())
+            ArclightButton(CastAccountCopy.PLAY_UNSAVED, { onChoose(CastAccount.Unsaved) }, Modifier.fillMaxWidth(), style = ButtonStyle.Secondary)
+            ArclightButton(CastAccountCopy.CANCEL, { onChoose(null) }, Modifier.fillMaxWidth(), style = ButtonStyle.Secondary)
+        }
     }
 }
 

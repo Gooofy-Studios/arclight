@@ -19,6 +19,7 @@ class SessionStore(
     private val serializer = ListSerializer(SourceSession.serializer())
     private var stored = load()
     private val _sessions = MutableStateFlow(visible())
+    private var guests = emptyMap<SourceId, SourceSession>()
 
     val sessions: StateFlow<List<SourceSession>> = _sessions.asStateFlow()
 
@@ -36,7 +37,16 @@ class SessionStore(
     fun deviceId(profileId: String): String = if (profileId == MAIN_PROFILE_ID) deviceId else "$deviceId-$profileId"
 
     fun session(id: SourceId): SourceSession =
-        _sessions.value.first { it.sourceId == id }
+        _sessions.value.firstOrNull { it.sourceId == id } ?: guests.getValue(id)
+
+    fun guest(session: SourceSession): SourceId {
+        val id = SourceId("$GUEST_PREFIX${session.serverId ?: session.sourceId.value}/${session.userId}")
+        guests = guests + (id to session.copy(sourceId = id, maxRating = null))
+        return id
+    }
+
+    fun guestOf(serverId: String, userId: String): SourceId? =
+        guests.values.firstOrNull { it.serverId == serverId && it.userId == userId }?.sourceId
 
     fun save(session: SourceSession) {
         saveSynced(session)
@@ -53,9 +63,15 @@ class SessionStore(
         edits.edited(COLLECTION, syncKey(session))
     }
 
-    fun saveSynced(session: SourceSession) = persist { sessions ->
-        if (sessions.none { it.matches(session) }) sessions + session
-        else sessions.map { if (it.matches(session)) session else it }
+    fun saveSynced(session: SourceSession) {
+        if (session.sourceId in guests) {
+            guests = guests + (session.sourceId to session)
+            return
+        }
+        persist { sessions ->
+            if (sessions.none { it.matches(session) }) sessions + session
+            else sessions.map { if (it.matches(session)) session else it }
+        }
     }
 
     fun removeSynced(key: String) = persist { sessions -> sessions.filterNot { syncKey(it) == key } }
@@ -85,6 +101,7 @@ class SessionStore(
         const val COLLECTION = "sources"
         private const val SESSIONS_KEY = "source_sessions"
         private const val DEVICE_ID_KEY = "device_id"
+        private const val GUEST_PREFIX = "guest/"
 
         fun syncKey(session: SourceSession): String =
             if (session.profileId == MAIN_PROFILE_ID) session.sourceId.value

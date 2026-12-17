@@ -40,6 +40,8 @@ dependencies {
     implementation(libs.media3.ui.compose)
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.session)
+    implementation(libs.media3.cast)
+    implementation(libs.mediarouter)
     implementation(libs.revenuecat)
     implementation(files("ffmpeg/libs/media3-decoder-ffmpeg.aar"))
 }

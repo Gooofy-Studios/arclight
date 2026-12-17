@@ -3,6 +3,7 @@ package studio.gooofy.arclight.features.playback.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -32,6 +33,14 @@ import studio.gooofy.arclight.core.player.PlaybackStream
 import studio.gooofy.arclight.core.player.QualityOption
 import studio.gooofy.arclight.core.player.SubtitleDelivery
 import studio.gooofy.arclight.core.player.TrackSelection
+import studio.gooofy.arclight.features.cast.domain.CastAccount
+import studio.gooofy.arclight.features.cast.domain.CastIdentity
+import studio.gooofy.arclight.features.cast.domain.CastInvitation
+import studio.gooofy.arclight.features.cast.domain.CastMessage
+import studio.gooofy.arclight.features.cast.domain.CastRemote
+import studio.gooofy.arclight.features.cast.domain.DeviceCasting
+import studio.gooofy.arclight.features.cast.domain.NearbyDevice
+import studio.gooofy.arclight.features.playback.domain.CastReceiver
 import studio.gooofy.arclight.features.playback.domain.PlaybackPlanner
 import studio.gooofy.arclight.features.playback.domain.prefersHdr10
 import studio.gooofy.arclight.features.playback.domain.PlaybackPreferences
@@ -43,8 +52,11 @@ import studio.gooofy.arclight.features.playback.domain.SubtitleStyle
 import studio.gooofy.arclight.features.playback.domain.SyncOffsets
 import studio.gooofy.arclight.features.playback.domain.SyncTarget
 import studio.gooofy.arclight.features.playback.domain.Trickplay
+import studio.gooofy.arclight.features.playback.domain.castQuality
+import studio.gooofy.arclight.features.playback.domain.forReceiver
 import studio.gooofy.arclight.features.playback.domain.conversion
 import studio.gooofy.arclight.features.playback.domain.subtitles.SubtitleParser
+import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 sealed interface PlayerState {
@@ -62,11 +74,20 @@ sealed interface PlayerState {
         val isAwayFromServer: Boolean = false,
         val previousItem: MediaItem? = null,
         val nextItem: MediaItem? = null,
+        val castingTo: String? = null,
+        val device: DevicePlayback? = null,
+        val castNotice: String? = null,
+        val castInvitation: CastInvitation? = null,
+        val accountChoice: CastAccountChoice? = null,
+        val canCast: Boolean = true,
     ) : PlayerState {
         val chapters: List<Chapter> get() = plan.item.details.chapters
 
         val networkLabel: String get() = if (isAwayFromServer) "Away from your server" else "On your server's network"
 
+        val castingLabel: String? get() = castingTo?.let { "Playing on $it" }
+
+        val allowsSubtitles: Boolean get() = castingTo == null || device != null
 
         val imageSubtitleStreamIndex: Int?
             get() = subtitles.streamIndex.takeIf { !stream.isTranscoded && plan.subtitleTrack(it)?.isImage == true }
@@ -77,6 +98,16 @@ sealed interface PlayerState {
     }
     data class AwayFromServer(val ready: Ready) : PlayerState
     data class Failed(val error: AppError) : PlayerState
+}
+
+data class CastAccountChoice(val deviceName: String, val signedInAs: String, val userName: String)
+
+data class DevicePlayback(val positionSeconds: Double, val durationSeconds: Double, val isPlaying: Boolean)
+
+sealed interface DeviceControl {
+    data object Play : DeviceControl
+    data object Pause : DeviceControl
+    data class Seek(val seconds: Double) : DeviceControl
 }
 
 data class SubtitleState(val streamIndex: Int? = null, val cues: List<SubtitleCue> = emptyList()) {
@@ -101,6 +132,11 @@ sealed interface PlayerAction {
     data class AdjustSync(val target: SyncTarget, val steps: Int) : PlayerAction
     data class ResetSync(val target: SyncTarget) : PlayerAction
     data class PlayAwayFromServer(val remindsAgain: Boolean) : PlayerAction
+    data class CastTo(val receiver: CastReceiver?) : PlayerAction
+    data class CastToDevice(val device: NearbyDevice?) : PlayerAction
+    data class ControlDevice(val control: DeviceControl) : PlayerAction
+    data class AnswerCast(val accepts: Boolean) : PlayerAction
+    data class ChooseCastAccount(val account: CastAccount?) : PlayerAction
 }
 
 class PlayerViewModel(
@@ -115,6 +151,8 @@ class PlayerViewModel(
     private val preferences: PlaybackPreferences,
     pro: ProAccess,
     private val milestones: PlaybackMilestones = PlaybackMilestones.None,
+    private val casting: DeviceCasting = DeviceCasting.None,
+    private val remote: CastRemote = CastRemote.None,
 ) : ViewModel() {
     private val _state = MutableStateFlow<PlayerState>(PlayerState.Preparing)
     private val _commands = MutableSharedFlow<PlayerCommand>(extraBufferCapacity = COMMAND_BUFFER)
@@ -128,6 +166,14 @@ class PlayerViewModel(
     private var streamSwitch: Job? = null
     private var isMarkedWatched = false
     private var hasStartedPlaying = false
+    private var receiver: CastReceiver? = null
+    private val deviceLink = DeviceCastLink(viewModelScope, casting, ::deviceMessage, ::deviceLost)
+    private var awaitedItemId: String? = null
+    private var subtitlesBeforeCasting: Int? = null
+    private var isPlaying = false
+    private var resumesAfterInvitation = false
+    private var castAccount = CastAccount.Match
+    private var lastPlay: CastMessage.Play? = null
 
     val state: StateFlow<PlayerState> = _state.asStateFlow()
     val commands: SharedFlow<PlayerCommand> = _commands.asSharedFlow()
@@ -136,6 +182,8 @@ class PlayerViewModel(
         viewModelScope.launch {
             show(prepare())
         }
+        if (start.isCast) followSender()
+        viewModelScope.launch { remote.invitation.collect(::invited) }
     }
 
     fun onAction(action: PlayerAction) {
@@ -155,10 +203,19 @@ class PlayerViewModel(
             is PlayerAction.AdjustSync -> updateSync { it.adjusted(action.target, action.steps) }
             is PlayerAction.ResetSync -> updateSync { it.reset(action.target) }
             is PlayerAction.PlayAwayFromServer -> playAwayFromServer(action.remindsAgain)
+            is PlayerAction.CastTo -> castTo(action.receiver)
+            is PlayerAction.CastToDevice -> castToDevice(action.device)
+            is PlayerAction.ControlDevice -> controlDevice(action.control)
+            is PlayerAction.AnswerCast -> answerCast(action.accepts)
+            is PlayerAction.ChooseCastAccount -> chooseCastAccount(action.account)
         }
     }
 
-    override fun onCleared() = finishItem()
+    override fun onCleared() {
+        finishItem()
+        deviceLink.stop(stopsReceiver = false)
+        if (start.isCast) remote.report(CastMessage.Stopped(itemId.value))
+    }
 
     private fun finishItem() {
         tracker?.stop()?.let(::report)
@@ -168,14 +225,16 @@ class PlayerViewModel(
     private suspend fun prepare(): PlayerState = try {
         val item = repository.item(sourceId, itemId)
         val version = startVersion(item) ?: throw AppException(AppError.Unexpected("No playable version"))
-        positionSeconds = if (start.fromBeginning || start.isExtra) 0.0 else item.userData.positionSeconds
+        positionSeconds = start.positionSeconds ?: if (start.fromBeginning || start.isExtra) 0.0 else item.userData.positionSeconds
         ready(item, version, start.selection?.takeIf { it.versionId == version.id })
     } catch (e: AppException) {
         PlayerState.Failed(e.error)
     }
 
     private fun startVersion(item: MediaItem): MediaVersion? =
-        item.versions.firstOrNull { it.id == start.selection?.versionId } ?: planner.bestVersion(item, capabilities)
+        item.versions.firstOrNull { it.id == start.selection?.versionId } ?: planner.bestVersion(item, activeCapabilities)
+
+    private val activeCapabilities: DeviceCapabilities get() = receiver?.type?.capabilities ?: capabilities
 
     private suspend fun ready(item: MediaItem, version: MediaVersion, selection: TrackSelection? = null): PlayerState.Ready {
         tracker = ProgressTracker(item.id, version.id, playSessionId)
@@ -184,12 +243,14 @@ class PlayerViewModel(
             item,
             version,
             subtitleEndpoints,
-            capabilities,
+            activeCapabilities,
             preferences.audioLanguage.value.effective,
             prefersHdr10 = preferences.prefersHdr10(sourceId, item.id),
-        )
-        val plan = selection?.let { planned.copy(audioStreamIndex = it.audioStreamIndex, subtitleStreamIndex = it.subtitleStreamIndex) } ?: planned
-        val stream = stream(plan, plan.qualities.first(), positionSeconds, plan.audioStreamIndex, plan.subtitleStreamIndex)
+        ).let { plan -> receiver?.let { plan.forReceiver(it.type) } ?: plan }
+        val selected = selection?.let { planned.copy(audioStreamIndex = it.audioStreamIndex, subtitleStreamIndex = it.subtitleStreamIndex) } ?: planned
+        val plan = if (receiver == null) selected else selected.copy(subtitleStreamIndex = null)
+        val quality = qualityFor(plan, plan.qualities.first(), plan.audioStreamIndex)
+        val stream = stream(plan, quality, positionSeconds, plan.audioStreamIndex, plan.subtitleStreamIndex)
         val sync = (_state.value as? PlayerState.Ready)?.sync?.forNewFile() ?: SyncOffsets()
         val isAway = isAwayFromServer()
         return PlayerState.Ready(
@@ -200,6 +261,8 @@ class PlayerViewModel(
             controls = preferences.controls.value,
             downloadsWholeVideo = preferences.downloadsWholeVideo.value && !isAway,
             isAwayFromServer = isAway,
+            canCast = !start.isCast,
+            castingTo = receiver?.name,
         )
     }
 
@@ -210,7 +273,7 @@ class PlayerViewModel(
     }
 
     private fun show(state: PlayerState) {
-        val warns = state is PlayerState.Ready && state.isAwayFromServer && preferences.warnsAwayFromServer.value
+        val warns = state is PlayerState.Ready && state.isAwayFromServer && preferences.warnsAwayFromServer.value && !start.isCast
         _state.value = if (warns) PlayerState.AwayFromServer(state as PlayerState.Ready) else state
         startItem()
     }
@@ -281,13 +344,14 @@ class PlayerViewModel(
 
     private fun playItem(next: MediaItem) {
         val ready = _state.value as? PlayerState.Ready ?: return
+        if (deviceLink.device != null) return showOnDevice(next.id, sendsPlay = true)
         streamSwitch?.cancel()
         streamSwitch = viewModelScope.launch {
             try {
                 if (ready.stream.isTranscoded) repository.stopTranscode(sourceId, playSessionId)
                 finishItem()
                 val item = repository.item(sourceId, next.id)
-                val version = planner.bestVersion(item, capabilities) ?: return@launch
+                val version = planner.bestVersion(item, activeCapabilities) ?: return@launch
                 itemId = item.id
                 isMarkedWatched = false
                 playSessionId = newPlaySessionId()
@@ -300,7 +364,10 @@ class PlayerViewModel(
     }
 
     private fun progressed(positionSeconds: Double, isPlaying: Boolean) {
+        this.isPlaying = isPlaying
+        if (deviceLink.device != null) return
         this.positionSeconds = positionSeconds
+        if (start.isCast) reportToSender(isPlaying)
         if (isPlaying) noteStartedPlaying()
         tracker?.update(positionSeconds, isPlaying)?.let(::report)
         markWatchedAtThreshold(positionSeconds)
@@ -323,21 +390,27 @@ class PlayerViewModel(
 
     private fun markWatchedAtThreshold(positionSeconds: Double) {
         val item = (_state.value as? PlayerState.Ready)?.plan?.item ?: return
-        if (start.isExtra || isMarkedWatched || !preferences.watchedThreshold.value.isReached(item, positionSeconds)) return
+        if (!savesHistory || isMarkedWatched || !preferences.watchedThreshold.value.isReached(item, positionSeconds)) return
         isMarkedWatched = true
         reporter.markPlayed(sourceId, itemId)
     }
 
     private fun selectQuality(quality: QualityOption) {
         val ready = _state.value as? PlayerState.Ready ?: return
+        if (deviceLink.device != null) return
         if (quality != ready.stream.quality) switchStream(ready, quality, ready.stream.audioStreamIndex, ready.subtitles.streamIndex)
     }
 
     private fun selectAudio(streamIndex: Int) {
         val ready = _state.value as? PlayerState.Ready ?: return
+        if (deviceLink.device != null) {
+            _state.value = ready.copy(stream = ready.stream.copy(audioStreamIndex = streamIndex))
+            return deviceLink.send(CastMessage.SelectAudio(streamIndex))
+        }
+        val quality = qualityFor(ready.plan, ready.stream.quality, streamIndex)
         when {
             streamIndex == ready.stream.audioStreamIndex -> Unit
-            ready.stream.isTranscoded -> switchStream(ready, ready.stream.quality, streamIndex, ready.subtitles.streamIndex)
+            ready.stream.isTranscoded || quality != ready.stream.quality -> switchStream(ready, quality, streamIndex, ready.subtitles.streamIndex)
             else -> _state.value = ready.copy(stream = ready.stream.copy(audioStreamIndex = streamIndex))
         }
     }
@@ -346,13 +419,232 @@ class PlayerViewModel(
         val ready = _state.value as? PlayerState.Ready ?: return
         val version = ready.plan.item.versions.firstOrNull { it.id == versionId } ?: return
         if (version == ready.plan.version) return
+        if (deviceLink.device != null) showOnDevice(ready.plan.item.id, sendsPlay = true, versionId = version.id) else restart(ready, version)
+    }
+
+    private fun castTo(receiver: CastReceiver?) {
+        if (receiver == this.receiver || deviceLink.device != null) return
+        this.receiver = receiver
+        val ready = _state.value as? PlayerState.Ready ?: return
+        val subtitleStreamIndex = if (receiver == null) subtitlesBeforeCasting else null
+        if (receiver != null && ready.castingTo == null) subtitlesBeforeCasting = ready.subtitles.streamIndex
+        restart(ready, ready.plan.version, TrackSelection(ready.plan.version.id, ready.stream.audioStreamIndex, subtitleStreamIndex))
+    }
+
+    private fun castToDevice(device: NearbyDevice?) {
+        val ready = _state.value as? PlayerState.Ready ?: return
+        if (device == null) return leaveDevice(stopsReceiver = true)
+        val identity = casting.identity(sourceId) ?: return
+        streamSwitch?.cancel()
+        subtitleLoad?.cancel()
+        stopLocalStream(ready)
+        awaitedItemId = itemId.value
+        castAccount = CastAccount.Match
+        deviceLink.start(device, playMessage(identity, ready))
+        _state.value = ready.copy(
+            castingTo = device.name,
+            device = DevicePlayback(positionSeconds, ready.plan.item.runtimeSeconds ?: 0.0, isPlaying = true),
+            subtitles = SubtitleState(ready.subtitles.streamIndex),
+            castNotice = null,
+        )
+    }
+
+    private fun stopLocalStream(ready: PlayerState.Ready) {
+        tracker?.stop()?.let(::report)
+        tracker = null
+        if (!ready.stream.isTranscoded) return
+        viewModelScope.launch {
+            try {
+                repository.stopTranscode(sourceId, playSessionId)
+            } catch (e: AppException) {
+                return@launch
+            }
+        }
+    }
+
+    private fun playMessage(identity: CastIdentity, ready: PlayerState.Ready) = CastMessage.Play(
+        serverId = identity.serverId,
+        itemId = ready.plan.item.id.value,
+        versionId = ready.plan.version.id.value,
+        positionSeconds = positionSeconds,
+        audioStreamIndex = ready.stream.audioStreamIndex,
+        subtitleStreamIndex = ready.subtitles.streamIndex,
+        playlistId = start.playlistId?.value,
+        senderName = casting.deviceName,
+        title = ready.plan.item.castTitle,
+        userId = identity.userId,
+        userName = identity.userName,
+        account = castAccount,
+    ).also { lastPlay = it }
+
+    private val MediaItem.castTitle: String get() = listOfNotNull(seriesName, title).joinToString(": ")
+
+    private fun askForCastAccount(signedInAs: String) {
+        val identity = casting.identity(sourceId) ?: return
+        _state.update { (it as? PlayerState.Ready)?.copy(accountChoice = CastAccountChoice(deviceName, signedInAs, identity.userName)) ?: it }
+    }
+
+    private fun chooseCastAccount(account: CastAccount?) {
+        _state.update { (it as? PlayerState.Ready)?.copy(accountChoice = null) ?: it }
+        if (account == null) return leaveDevice()
+        castAccount = account
+        val play = lastPlay?.copy(account = account) ?: return
+        lastPlay = play
+        deviceLink.send(play)
+    }
+
+    private fun invited(invitation: CastInvitation?) {
+        val ready = _state.value as? PlayerState.Ready
+        if (ready == null) {
+            invitation?.let(remote::accept)
+            return
+        }
+        if (invitation != null && ready.castInvitation == null) {
+            resumesAfterInvitation = isPlaying
+            _commands.tryEmit(PlayerCommand.Pause)
+        }
+        if (invitation == null && resumesAfterInvitation) _commands.tryEmit(PlayerCommand.Play)
+        _state.value = ready.copy(castInvitation = invitation)
+    }
+
+    private fun answerCast(accepts: Boolean) {
+        val invitation = (_state.value as? PlayerState.Ready)?.castInvitation ?: return
+        if (accepts) {
+            resumesAfterInvitation = false
+            remote.accept(invitation)
+        } else {
+            remote.decline(invitation)
+        }
+    }
+
+    private fun controlDevice(control: DeviceControl) {
+        val ready = _state.value as? PlayerState.Ready ?: return
+        val playback = ready.device ?: return
+        val (message, shown) = when (control) {
+            DeviceControl.Play -> CastMessage.Resume to playback.copy(isPlaying = true)
+            DeviceControl.Pause -> CastMessage.Pause to playback.copy(isPlaying = false)
+            is DeviceControl.Seek -> CastMessage.Seek(control.seconds) to playback.copy(positionSeconds = control.seconds)
+        }
+        deviceLink.send(message)
+        _state.value = ready.copy(device = shown)
+    }
+
+    private fun deviceMessage(message: CastMessage) {
+        when (message) {
+            is CastMessage.Status -> deviceStatus(message)
+            is CastMessage.Stopped -> if (awaitedItemId == null && message.itemId == itemId.value) deviceStopped()
+            CastMessage.Unavailable -> leaveDevice(notice = "$deviceName isn't signed in to this server")
+            CastMessage.Declined -> leaveDevice(notice = "$deviceName declined")
+            CastMessage.SignInCancelled -> leaveDevice(notice = "Sign-in on $deviceName was cancelled")
+            is CastMessage.AccountDiffers -> askForCastAccount(message.userName)
+            else -> Unit
+        }
+    }
+
+    private fun deviceStatus(status: CastMessage.Status) {
+        if (awaitedItemId?.let { it != status.itemId } == true) return
+        awaitedItemId = null
+        positionSeconds = status.positionSeconds
+        if (status.itemId != itemId.value) return showOnDevice(ItemId(status.itemId), sendsPlay = false)
+        _state.update { state ->
+            (state as? PlayerState.Ready)?.copy(
+                device = DevicePlayback(status.positionSeconds, status.durationSeconds, status.isPlaying),
+                subtitles = SubtitleState(status.subtitleStreamIndex),
+                stream = state.stream.copy(audioStreamIndex = status.audioStreamIndex),
+            ) ?: state
+        }
+    }
+
+    private fun deviceStopped() {
+        deviceLink.stop(stopsReceiver = false)
+        _commands.tryEmit(PlayerCommand.Close)
+    }
+
+    private fun deviceLost() {
+        leaveDevice(notice = "Lost connection to $deviceName")
+    }
+
+    private val deviceName: String get() = deviceLink.device?.name ?: "the other device"
+
+    private fun leaveDevice(notice: String? = null, stopsReceiver: Boolean = false) {
+        val ready = _state.value as? PlayerState.Ready ?: return
+        if (ready.device == null) return
+        deviceLink.stop(stopsReceiver)
+        awaitedItemId = null
+        val selection = TrackSelection(ready.plan.version.id, ready.stream.audioStreamIndex, ready.subtitles.streamIndex)
+        restart(ready.copy(castingTo = null, device = null, castNotice = notice), ready.plan.version, selection)
+        if (notice != null) clearNoticeLater()
+    }
+
+    private fun clearNoticeLater() {
+        viewModelScope.launch {
+            delay(CAST_NOTICE_DURATION)
+            _state.update { (it as? PlayerState.Ready)?.copy(castNotice = null) ?: it }
+        }
+    }
+
+    private fun showOnDevice(id: ItemId, sendsPlay: Boolean, versionId: VersionId? = null) {
+        val device = deviceLink.device ?: return
+        val identity = casting.identity(sourceId) ?: return
+        if (sendsPlay) awaitedItemId = id.value
+        streamSwitch?.cancel()
+        streamSwitch = viewModelScope.launch {
+            try {
+                val current = _state.value as? PlayerState.Ready ?: return@launch
+                val isSameItem = id == current.plan.item.id
+                val item = if (isSameItem) current.plan.item else repository.item(sourceId, id)
+                val version = item.versions.firstOrNull { it.id == versionId } ?: planner.bestVersion(item, capabilities) ?: return@launch
+                itemId = item.id
+                if (sendsPlay && !isSameItem) positionSeconds = item.userData.positionSeconds.takeUnless { item.userData.played } ?: 0.0
+                val shown = ready(item, version).copy(castingTo = device.name, device = DevicePlayback(positionSeconds, item.runtimeSeconds ?: 0.0, isPlaying = true))
+                tracker = null
+                _state.value = shown
+                loadNeighbours(item)
+                if (sendsPlay) deviceLink.send(playMessage(identity, shown))
+            } catch (e: AppException) {
+                return@launch
+            }
+        }
+    }
+
+    private fun followSender() {
+        viewModelScope.launch { remote.commands.collect(::senderCommand) }
+    }
+
+    private fun senderCommand(command: CastMessage) {
+        when (command) {
+            CastMessage.Resume -> _commands.tryEmit(PlayerCommand.Play)
+            CastMessage.Pause -> _commands.tryEmit(PlayerCommand.Pause)
+            is CastMessage.Seek -> _commands.tryEmit(PlayerCommand.Seek(command.seconds))
+            is CastMessage.SelectAudio -> selectAudio(command.streamIndex)
+            is CastMessage.SelectSubtitle -> selectSubtitle(command.streamIndex)
+            CastMessage.Stop -> _commands.tryEmit(PlayerCommand.Close)
+            else -> Unit
+        }
+    }
+
+    private fun reportToSender(isPlaying: Boolean) {
+        val ready = _state.value as? PlayerState.Ready ?: return
+        val status = CastMessage.Status(
+            itemId = itemId.value,
+            positionSeconds = positionSeconds,
+            durationSeconds = ready.plan.item.runtimeSeconds ?: 0.0,
+            isPlaying = isPlaying,
+            audioStreamIndex = ready.stream.audioStreamIndex,
+            subtitleStreamIndex = ready.subtitles.streamIndex,
+        )
+        remote.report(status)
+    }
+
+    private fun restart(ready: PlayerState.Ready, version: MediaVersion, selection: TrackSelection? = null) {
         streamSwitch?.cancel()
         streamSwitch = viewModelScope.launch {
             try {
                 if (ready.stream.isTranscoded) repository.stopTranscode(sourceId, playSessionId)
                 tracker?.stop()?.let(::report)
                 playSessionId = newPlaySessionId()
-                _state.value = ready(ready.plan.item, version).copy(prompt = ready.prompt, previousItem = ready.previousItem, nextItem = ready.nextItem)
+                _state.value = ready(ready.plan.item, version, selection)
+                    .copy(prompt = ready.prompt, previousItem = ready.previousItem, nextItem = ready.nextItem, castNotice = ready.castNotice)
                 val switched = _state.value as PlayerState.Ready
                 selectSubtitle(switched.plan.subtitleStreamIndex)
                 loadTrickplay(switched.plan)
@@ -389,26 +681,33 @@ class PlayerViewModel(
         subtitleStreamIndex: Int?,
     ): PlaybackStream {
         val burnedSubtitleIndex = burnedSubtitleIndex(plan, quality, subtitleStreamIndex)
-        val endpoint = if (quality.isOriginal) {
+        val conversion = conversion(plan, quality, audioStreamIndex, burnedSubtitleIndex).takeUnless { quality.isOriginal }
+        val endpoint = if (conversion == null) {
             repository.streamEndpoint(sourceId, plan.item, plan.version)
         } else {
-            val request = TranscodeRequest(playSessionId, conversion(plan, quality, audioStreamIndex, burnedSubtitleIndex), audioStreamIndex, burnedSubtitleIndex)
-            repository.transcodeEndpoint(sourceId, plan.item, plan.version, request)
+            repository.transcodeEndpoint(sourceId, plan.item, plan.version, TranscodeRequest(playSessionId, conversion, audioStreamIndex, burnedSubtitleIndex))
         }
-        tracker?.isTranscoded = !quality.isOriginal
-        return PlaybackStream(endpoint, quality, startSeconds, audioStreamIndex, burnedSubtitleIndex)
+        tracker?.isTranscoded = conversion != null
+        return PlaybackStream(endpoint, quality, startSeconds, audioStreamIndex, burnedSubtitleIndex, conversion)
     }
 
     private fun burnedSubtitleIndex(plan: PlaybackPlan, quality: QualityOption, subtitleStreamIndex: Int?): Int? =
         subtitleStreamIndex.takeIf { !quality.isOriginal && plan.subtitleTrack(it)?.isImage == true }
 
+    private fun qualityFor(plan: PlaybackPlan, requested: QualityOption, audioStreamIndex: Int?): QualityOption =
+        if (receiver == null) requested else castQuality(plan, requested, audioStreamIndex)
+
     private fun selectSubtitle(streamIndex: Int?) {
         val ready = _state.value as? PlayerState.Ready ?: return
+        if (!ready.allowsSubtitles) return
         subtitleLoad?.cancel()
         updateSubtitles(SubtitleState(streamIndex))
-        if (burnedSubtitleIndex(ready.plan, ready.stream.quality, streamIndex) != ready.stream.burnedSubtitleIndex) {
+        if (deviceLink.device != null) return deviceLink.send(CastMessage.SelectSubtitle(streamIndex))
+        val burnedIndex = burnedSubtitleIndex(ready.plan, ready.stream.quality, streamIndex)
+        if (burnedIndex != ready.stream.burnedSubtitleIndex) {
             switchStream(ready, ready.stream.quality, ready.stream.audioStreamIndex, streamIndex)
         }
+        if (burnedIndex != null) return
         val delivery = ready.plan.subtitleTrack(streamIndex)?.delivery as? SubtitleDelivery.Text ?: return
         subtitleLoad = viewModelScope.launch { updateSubtitles(SubtitleState(streamIndex, loadCues(delivery))) }
     }
@@ -424,8 +723,10 @@ class PlayerViewModel(
     }
 
     private fun report(report: PlaybackReport) {
-        if (!start.isExtra) reporter.report(sourceId, report)
+        if (savesHistory) reporter.report(sourceId, report)
     }
+
+    private val savesHistory: Boolean get() = !start.isExtra && start.savesHistory
 }
 
 private fun newPlaySessionId(): String = Uuid.random().toString()
@@ -434,3 +735,4 @@ private fun List<MediaItem>.playableAfter(id: ItemId): MediaItem? =
     dropWhile { it.id != id }.drop(1).firstOrNull { it.isPlayable }
 
 private const val COMMAND_BUFFER = 4
+private val CAST_NOTICE_DURATION = 4.seconds

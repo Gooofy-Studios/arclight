@@ -3,6 +3,7 @@ package studio.gooofy.arclight.android.player
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,7 +31,7 @@ import studio.gooofy.arclight.features.playback.presentation.playbackExplanation
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
-enum class PlayerPanelKind { Audio, Subtitles, Speed, Settings, Quality, Version, Info }
+enum class PlayerPanelKind { Audio, Subtitles, Speed, Settings, Quality, Version, Info, Cast }
 
 private const val WHY_ROW = "Why"
 private val InfoCardWidth = 470.dp
@@ -56,6 +57,7 @@ fun PlayerPanelContent(
         PlayerPanelKind.Quality -> QualityPanel(ready, isSheet, onAction, close)
         PlayerPanelKind.Version -> VersionPanel(ready, isSheet, onAction, close)
         PlayerPanelKind.Info -> PlaybackInfoCard(engine.diagnosticRows, ready, close)
+        PlayerPanelKind.Cast -> CastPanel(ready, isSheet, onAction, close)
     }
 }
 
@@ -76,7 +78,8 @@ private fun AudioPanel(ready: PlayerState.Ready, isSheet: Boolean, onAction: (Pl
 
 @Composable
 private fun SubtitlePanel(ready: PlayerState.Ready, isSheet: Boolean, onAction: (PlayerAction) -> Unit, close: () -> Unit) {
-    PlayerPanel("Subtitles", isSheet, close, footer = { PanelSyncFooter(ready.syncControl(SyncTarget.Subtitles, "Subtitle delay", onAction)) }) {
+    val footer: @Composable ColumnScope.() -> Unit = { if (ready.device == null) PanelSyncFooter(ready.syncControl(SyncTarget.Subtitles, "Subtitle delay", onAction)) }
+    PlayerPanel("Subtitles", isSheet, close, footer = footer) {
         PanelOptionRow("Off", ready.subtitles.streamIndex == null, onClick = { onAction(PlayerAction.SelectSubtitle(null)) })
         ready.plan.subtitleTracks.forEach { track ->
             PanelOptionRow(track.label, track.streamIndex == ready.subtitles.streamIndex, onClick = { onAction(PlayerAction.SelectSubtitle(track.streamIndex)) })

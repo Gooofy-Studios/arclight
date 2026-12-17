@@ -12,6 +12,10 @@ enum Route: Hashable {
     case audioLanguage
     case profile(ProfileRoute)
 
+    var isPlayer: Bool {
+        if case .player = self { true } else { false }
+    }
+
     init(opening item: MediaItem) {
         switch item.type {
         case .movie, .episode, .series, .video: self = .detail(sourceId: item.sourceIdValue, itemId: item.idValue)
@@ -24,7 +28,7 @@ enum Route: Hashable {
         self = .browse(target: library.browseTarget, title: library.name)
     }
 
-    init(playing item: MediaItem, start: PlaybackStart = PlaybackStart(selection: nil, fromBeginning: false, isExtra: false, playlistId: nil)) {
+    init(playing item: MediaItem, start: PlaybackStart = PlaybackStart(selection: nil, fromBeginning: false, isExtra: false, playlistId: nil, positionSeconds: nil, isCast: false, savesHistory: true)) {
         self = .player(sourceId: item.sourceIdValue, itemId: item.idValue, start: start)
     }
 }

@@ -142,10 +142,27 @@ class EmbyConnectorTest {
         assertEquals("720", parameters["MaxHeight"])
     }
 
-    private suspend fun transcodeParameters(conversion: Conversion): Parameters {
+    @Test
+    fun burningSubtitlesInUsesLongerSegments() = runTest {
+        val parameters = transcodeParameters(Conversion(maxBitrate = 20_000_000, maxHeight = 1080), burnedSubtitleIndex = 3)
+
+        assertEquals("3", parameters["SubtitleStreamIndex"])
+        assertEquals("Encode", parameters["SubtitleMethod"])
+        assertEquals("10", parameters["SegmentLength"])
+    }
+
+    @Test
+    fun plainConversionKeepsTheServerSegmentLength() = runTest {
+        val parameters = transcodeParameters(Conversion(maxBitrate = 4_000_000, maxHeight = 720))
+
+        assertEquals(null, parameters["SegmentLength"])
+    }
+
+    private suspend fun transcodeParameters(conversion: Conversion, burnedSubtitleIndex: Int? = null): Parameters {
         val item = testEpisode("movie", number = null)
         val version = MediaVersion(VersionId("v"), name = null, container = "mkv", sizeBytes = null, bitrate = null, streams = emptyList())
-        val endpoint = connector().transcodeEndpoint(session, item, version, TranscodeRequest("play", conversion, audioStreamIndex = 1))
+        val request = TranscodeRequest("play", conversion, audioStreamIndex = 1, burnedSubtitleIndex = burnedSubtitleIndex)
+        val endpoint = connector().transcodeEndpoint(session, item, version, request)
         return Url(endpoint.url).parameters
     }
 

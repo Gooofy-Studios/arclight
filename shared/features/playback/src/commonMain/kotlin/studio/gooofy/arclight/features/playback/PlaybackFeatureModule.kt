@@ -26,7 +26,9 @@ val playbackFeatureModule = module {
     single(named<DefaultPlaybackPreferences>()) { SyncedSettings(DefaultPlaybackPreferences.SYNCED_KEYS, isPerProfile = true) { get<DefaultPlaybackPreferences>().reload() } }
     singleOf(::PlannerTrackChoices) bind TrackChoiceProvider::class
     single { PlaybackReporter(get()) }
-    viewModel { params -> PlayerViewModel(params.get(), params.get(), params.get(), params.get(), params.get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { params ->
+        PlayerViewModel(params.get(), params.get(), params.get(), params.get(), params.get(), get(), get(), get(), get(), get(), get(), get(), get())
+    }
     viewModelOf(::PlaybackSettingsViewModel)
     viewModel { params -> MediaInfoViewModel(params.get(), params.get(), params.getOrNull(), params.get(), get(), get(), get()) }
 }

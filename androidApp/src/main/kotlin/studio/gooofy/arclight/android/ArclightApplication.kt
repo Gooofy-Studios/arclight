@@ -1,6 +1,7 @@
 package studio.gooofy.arclight.android
 
 import android.app.Application
+import androidx.media3.cast.Cast
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 import studio.gooofy.arclight.features.account.data.AccountServer
@@ -10,6 +11,7 @@ import studio.gooofy.arclight.umbrella.arclightAndroidModules
 class ArclightApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        Cast.getSingletonInstance(this).initialize()
         startKoin {
             androidContext(this@ArclightApplication)
             modules(

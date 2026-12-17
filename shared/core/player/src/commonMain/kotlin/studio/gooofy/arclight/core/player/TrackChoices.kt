@@ -31,6 +31,9 @@ data class PlaybackStart(
     val fromBeginning: Boolean = false,
     val isExtra: Boolean = false,
     val playlistId: ItemId? = null,
+    val positionSeconds: Double? = null,
+    val isCast: Boolean = false,
+    val savesHistory: Boolean = true,
 )
 
 interface TrackChoiceProvider {

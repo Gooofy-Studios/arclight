@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.media3.cast.RemoteCastPlayer
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -41,21 +42,39 @@ import studio.gooofy.arclight.features.playback.domain.SyncOffsets
 import studio.gooofy.arclight.core.player.PlaybackStream
 import studio.gooofy.arclight.core.player.VideoPath
 import studio.gooofy.arclight.features.library.presentation.playingLabel
+import studio.gooofy.arclight.features.playback.presentation.DeviceControl
+import studio.gooofy.arclight.features.playback.presentation.DevicePlayback
 import kotlin.time.Duration.Companion.milliseconds
 
 private val TIME_UPDATE_INTERVAL = 500.milliseconds
 
+enum class PlaybackOutput { Local, GoogleCast, Device }
+
 @Composable
-fun rememberPlaybackEngine(plan: PlaybackPlan, stream: PlaybackStream, downloadsWholeVideo: Boolean): PlaybackEngine {
+fun rememberPlaybackEngine(
+    plan: PlaybackPlan,
+    stream: PlaybackStream,
+    downloadsWholeVideo: Boolean,
+    output: PlaybackOutput,
+    onDeviceControl: (DeviceControl) -> Unit,
+): PlaybackEngine {
     val context = LocalContext.current
-    val engine = remember(stream.endpoint.url) { PlaybackEngine(context, plan, stream, downloadsWholeVideo) }
+    val engine = remember(stream.endpoint.url, output) { PlaybackEngine(context, plan, stream, downloadsWholeVideo, output, onDeviceControl) }
     DisposableEffect(engine) { onDispose(engine::close) }
     LaunchedEffect(engine) { engine.observeTime() }
     return engine
 }
 
 @Stable
-class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private val stream: PlaybackStream, downloadsWholeVideo: Boolean) {
+class PlaybackEngine(
+    context: Context,
+    private val plan: PlaybackPlan,
+    private val stream: PlaybackStream,
+    downloadsWholeVideo: Boolean,
+    private val output: PlaybackOutput,
+    onDeviceControl: (DeviceControl) -> Unit,
+) {
+    private val isLocal = output == PlaybackOutput.Local
     private val bandwidthMeter = DefaultBandwidthMeter.getSingletonInstance(context)
     private val diagnostics = PlaybackDiagnostics(plan, stream, bandwidthMeter)
     private var audioTrackOrdinal: Int? = null
@@ -64,10 +83,16 @@ class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private v
     private val transfer = TransferCounter()
     private var lastTransferredBytes = 0L
     private val network = DefaultHttpDataSource.Factory().setDefaultRequestProperties(stream.endpoint.headers).setTransferListener(transfer)
-    private val download = if (downloadsWholeVideo && !stream.isTranscoded) PlaybackDownload(context, stream.endpoint.url, network) else null
+    private val download = if (downloadsWholeVideo && !stream.isTranscoded && isLocal) PlaybackDownload(context, stream.endpoint.url, network) else null
+    private val selectsTracks = !stream.isTranscoded && isLocal
 
-    val player: ExoPlayer = createExoPlayer(context, plan, stream, bandwidthMeter, syncClock, download?.dataSourceFactory ?: network)
-    private val session = MediaSession.Builder(context, player).setId(stream.endpoint.url).build()
+    val player: Player = when (output) {
+        PlaybackOutput.Local -> createExoPlayer(context, plan, stream, bandwidthMeter, syncClock, download?.dataSourceFactory ?: network).apply { addAnalyticsListener(diagnostics) }
+        PlaybackOutput.GoogleCast -> createCastPlayer(context, stream)
+        PlaybackOutput.Device -> DevicePlayer(onDeviceControl)
+    }
+    private val device = player as? DevicePlayer
+    private val session = MediaSession.Builder(context, player).setId("${stream.endpoint.url}#$output").build()
 
     var currentTime by mutableDoubleStateOf(stream.startSeconds)
         private set
@@ -100,7 +125,13 @@ class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private v
                 imageCues = cueGroup.cues.filter { it.bitmap != null }
             }
         })
-        player.addAnalyticsListener(diagnostics)
+        if (device == null) player.start(plan, stream, output) else player.setMediaItem(mediaItem(plan, stream, output))
+    }
+
+    fun play() = player.play()
+
+    fun updateDevice(playback: DevicePlayback) {
+        device?.update(playback)
     }
 
     fun togglePlayback() {
@@ -117,13 +148,13 @@ class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private v
     }
 
     fun selectAudioTrack(streamIndex: Int) {
-        if (stream.isTranscoded) return
+        if (!selectsTracks) return
         audioTrackOrdinal = plan.audioTracks.indexOfFirst { it.streamIndex == streamIndex }.takeIf { it >= 0 }
         applyAudioSelection()
     }
 
     fun selectImageSubtitle(streamIndex: Int?) {
-        if (stream.isTranscoded) return
+        if (!selectsTracks) return
         imageSubtitleOrdinal = streamIndex?.let { embeddedSubtitleIndices.indexOf(it).takeIf { ordinal -> ordinal >= 0 } }
         applySubtitleSelection()
     }
@@ -133,6 +164,7 @@ class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private v
     fun setSpeed(speed: Double) = player.setPlaybackSpeed(speed.toFloat())
 
     fun close() {
+        if (output == PlaybackOutput.GoogleCast) player.stop()
         session.release()
         player.release()
         download?.close()
@@ -140,13 +172,15 @@ class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private v
 
     suspend fun observeTime() {
         while (true) {
-            currentTime = playbackTime
+            if (hasPosition) currentTime = playbackTime
             bufferedTime = maxOf(player.bufferedPosition.toSeconds(), downloadedTime())
-            diagnosticRows = diagnostics.rows(player)
+            diagnosticRows = (player as? ExoPlayer)?.let(diagnostics::rows).orEmpty()
             updateDownloadRate()
             delay(TIME_UPDATE_INTERVAL)
         }
     }
+
+    private val hasPosition: Boolean get() = output != PlaybackOutput.GoogleCast || player.playbackState != Player.STATE_IDLE
 
     private fun downloadFrom(seconds: Double) {
         if (duration > 0) download?.downloadFrom(seconds / duration)
@@ -186,7 +220,8 @@ class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private v
     }
 
     private fun applySubtitleSelection() {
-        val group = imageSubtitleOrdinal?.let(groups(C.TRACK_TYPE_TEXT)::getOrNull)
+        val textGroups = groups(C.TRACK_TYPE_TEXT)
+        val group = imageSubtitleOrdinal?.let(textGroups::getOrNull)
         if (group == null) imageCues = emptyList()
         val parameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, group == null)
         group?.takeUnless { it.isSelected }?.let { parameters.setOverrideForType(TrackSelectionOverride(it.mediaTrackGroup, 0)) }
@@ -218,12 +253,16 @@ private fun createExoPlayer(
         .setBandwidthMeter(bandwidthMeter)
         .setAudioAttributes(movieAudioAttributes, true)
         .build()
-        .apply {
-            trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
-            setMediaItem(mediaItem(plan, stream), (stream.startSeconds * 1000).toLong())
-            prepare()
-            playWhenReady = true
-        }
+        .apply { trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build() }
+}
+
+private fun createCastPlayer(context: Context, stream: PlaybackStream): Player =
+    RemoteCastPlayer.Builder(context).setMediaItemConverter(CastMediaItemConverter(stream)).build()
+
+private fun Player.start(plan: PlaybackPlan, stream: PlaybackStream, output: PlaybackOutput) {
+    setMediaItem(mediaItem(plan, stream, output), (stream.startSeconds * 1000).toLong())
+    prepare()
+    playWhenReady = true
 }
 
 private val movieAudioAttributes = AudioAttributes.Builder()
@@ -231,11 +270,17 @@ private val movieAudioAttributes = AudioAttributes.Builder()
     .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
     .build()
 
-private fun mediaItem(plan: PlaybackPlan, stream: PlaybackStream): MediaItem = MediaItem.Builder()
+private fun mediaItem(plan: PlaybackPlan, stream: PlaybackStream, output: PlaybackOutput): MediaItem = MediaItem.Builder()
     .setUri(stream.endpoint.url)
-    .setMimeType(if (stream.isTranscoded) MimeTypes.APPLICATION_M3U8 else null)
+    .setMimeType(mimeType(stream, output))
     .setMediaMetadata(metadata(plan.item))
     .build()
+
+private fun mimeType(stream: PlaybackStream, output: PlaybackOutput): String? = when {
+    stream.isTranscoded -> MimeTypes.APPLICATION_M3U8
+    output == PlaybackOutput.GoogleCast -> MimeTypes.VIDEO_MP4
+    else -> null
+}
 
 private fun metadata(item: studio.gooofy.arclight.core.model.MediaItem): MediaMetadata = MediaMetadata.Builder()
     .setTitle(item.title)

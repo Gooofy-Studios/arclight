@@ -25,7 +25,11 @@ import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.testing.InMemoryPreferenceStore
 import studio.gooofy.arclight.features.playback.data.DefaultPlaybackPreferences
 import studio.gooofy.arclight.features.playback.data.DefaultPlaybackRepository
+import studio.gooofy.arclight.features.cast.domain.CastRemote
+import studio.gooofy.arclight.features.cast.domain.DeviceCasting
 import studio.gooofy.arclight.features.playback.domain.AudioLanguage
+import studio.gooofy.arclight.features.playback.domain.CastProtocol
+import studio.gooofy.arclight.features.playback.domain.CastReceiver
 import studio.gooofy.arclight.features.playback.domain.PlaybackPlanner
 import studio.gooofy.arclight.features.playback.domain.PlaybackReporter
 import studio.gooofy.arclight.features.playback.domain.SubtitleSize
@@ -42,6 +46,24 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+
+internal fun TestScope.playerViewModel(
+    sources: TestSources,
+    preferences: DefaultPlaybackPreferences,
+    start: PlaybackStart = PlaybackStart(),
+    milestones: PlaybackMilestones = PlaybackMilestones.None,
+    isOnMobileData: Boolean = false,
+    casting: DeviceCasting = DeviceCasting.None,
+    remote: CastRemote = CastRemote.None,
+): PlayerViewModel {
+    val repository = DefaultPlaybackRepository(sources.access, sources.serverNetwork)
+    val reporter = PlaybackReporter(repository, backgroundScope)
+    val sourceId = sources.sessionStore.sessions.value.first().sourceId
+    return PlayerViewModel(sourceId, ItemId("item"), start, appleCapabilities, isOnMobileData, repository, PlaybackPlanner(), reporter, preferences, ProAccess.Unlocked, milestones, casting, remote)
+        .also { testScheduler.advanceUntilIdle() }
+}
+
+internal fun PlayerViewModel.ready() = assertIs<PlayerState.Ready>(state.value)
 
 class PlayerViewModelTest {
     private val session = testSession()
@@ -443,21 +465,112 @@ class PlayerViewModelTest {
         assertTrue(playerViewModel().ready().downloadsWholeVideo)
     }
 
+    @Test
+    fun castingTurnsSubtitlesOffAndContinuesFromTheCurrentPosition() = runViewModelTest {
+        val viewModel = playerViewModel()
+
+        viewModel.onAction(PlayerAction.Progressed(30.0, isPlaying = true))
+        viewModel.onAction(PlayerAction.CastTo(livingRoom))
+        testScheduler.advanceUntilIdle()
+
+        val ready = viewModel.ready()
+        assertEquals("Living Room", ready.castingTo)
+        assertEquals(30.0, ready.stream.startSeconds)
+        assertEquals(null, ready.subtitles.streamIndex)
+        assertFalse(ready.allowsSubtitles)
+        assertEquals(null, sources.connector.transcodeRequests.single().burnedSubtitleIndex)
+    }
+
+    @Test
+    fun subtitlesCannotBeChosenWhileCasting() = runViewModelTest {
+        val viewModel = playerViewModel()
+        viewModel.onAction(PlayerAction.CastTo(livingRoom))
+        testScheduler.advanceUntilIdle()
+
+        viewModel.onAction(PlayerAction.SelectSubtitle(4))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(null, viewModel.ready().subtitles.streamIndex)
+        assertEquals(1, sources.connector.transcodeRequests.size)
+    }
+
+    @Test
+    fun castingPlaysCompatibleFilesDirectly() = runViewModelTest {
+        sources.connector.item = testItem(versions = listOf(castableVersion))
+        val viewModel = playerViewModel()
+
+        viewModel.onAction(PlayerAction.CastTo(livingRoom))
+        testScheduler.advanceUntilIdle()
+
+        assertTrue(viewModel.ready().stream.quality.isOriginal)
+        assertTrue(sources.connector.transcodeRequests.isEmpty())
+    }
+
+    @Test
+    fun choosingAnotherAudioTrackWhileCastingConverts() = runViewModelTest {
+        sources.connector.item = testItem(versions = listOf(castableVersion))
+        val viewModel = playerViewModel()
+        viewModel.onAction(PlayerAction.CastTo(livingRoom))
+        testScheduler.advanceUntilIdle()
+
+        viewModel.onAction(PlayerAction.SelectAudio(2))
+        testScheduler.advanceUntilIdle()
+
+        assertFalse(viewModel.ready().stream.quality.isOriginal)
+        assertEquals(2, sources.connector.transcodeRequests.single().audioStreamIndex)
+    }
+
+    @Test
+    fun airPlayKeepsTheOriginalVideoThroughTheServer() = runViewModelTest {
+        sources.connector.item = testItem(versions = listOf(castableVersion))
+        val viewModel = playerViewModel()
+
+        viewModel.onAction(PlayerAction.CastTo(CastReceiver("Apple TV", CastProtocol.AirPlay)))
+        testScheduler.advanceUntilIdle()
+
+        assertTrue(sources.connector.transcodeRequests.single().conversion.copiesVideo)
+        assertTrue(viewModel.ready().stream.copiesVideo)
+    }
+
+    @Test
+    fun stoppingCastingReturnsToThisDevice() = runViewModelTest {
+        val viewModel = playerViewModel()
+        viewModel.onAction(PlayerAction.CastTo(livingRoom))
+        testScheduler.advanceUntilIdle()
+        viewModel.onAction(PlayerAction.Progressed(50.0, isPlaying = true))
+
+        viewModel.onAction(PlayerAction.CastTo(null))
+        testScheduler.advanceUntilIdle()
+
+        val ready = viewModel.ready()
+        assertEquals(null, ready.castingTo)
+        assertTrue(ready.stream.quality.isOriginal)
+        assertEquals(50.0, ready.stream.startSeconds)
+        assertEquals("Hello", ready.subtitles.textAt(1.5))
+        assertEquals(listOf(sources.connector.transcodeRequests.single().playSessionId), sources.connector.stoppedTranscodes)
+    }
+
     private fun leaveTheServersNetwork() {
         sources.sessionStore.saveSynced(session.copy(serverId = "server-1"))
         sources.localSubnet = LocalSubnet("10.0.0.7", 24)
     }
 
+    private val livingRoom = CastReceiver("Living Room", CastProtocol.GoogleCast)
+
+    private val castableVersion = testVersion(
+        container = "mp4",
+        streams = listOf(
+            testStream(0, StreamType.Video, "h264", width = 1920, height = 1080),
+            testStream(1, StreamType.Audio, "aac"),
+            testStream(2, StreamType.Audio, "aac", isDefault = false),
+            testStream(3, StreamType.Subtitle, "srt", isTextSubtitle = true),
+        ),
+    )
+
     private fun TestScope.playerViewModel(
         start: PlaybackStart = PlaybackStart(),
         milestones: PlaybackMilestones = PlaybackMilestones.None,
         isOnMobileData: Boolean = false,
-    ): PlayerViewModel {
-        val repository = DefaultPlaybackRepository(sources.access, sources.serverNetwork)
-        val reporter = PlaybackReporter(repository, backgroundScope)
-        return PlayerViewModel(session.sourceId, ItemId("item"), start, appleCapabilities, isOnMobileData, repository, PlaybackPlanner(), reporter, preferences, ProAccess.Unlocked, milestones)
-            .also { testScheduler.advanceUntilIdle() }
-    }
+    ): PlayerViewModel = playerViewModel(sources, preferences, start, milestones, isOnMobileData)
 
-    private fun PlayerViewModel.ready() = assertIs<PlayerState.Ready>(state.value)
 }

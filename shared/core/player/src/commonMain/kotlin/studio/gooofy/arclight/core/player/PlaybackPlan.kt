@@ -1,5 +1,6 @@
 package studio.gooofy.arclight.core.player
 
+import studio.gooofy.arclight.core.model.Conversion
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaVersion
 import studio.gooofy.arclight.core.model.StreamEndpoint
@@ -68,8 +69,10 @@ data class PlaybackStream(
     val startSeconds: Double,
     val audioStreamIndex: Int?,
     val burnedSubtitleIndex: Int? = null,
+    val conversion: Conversion? = null,
 ) {
     val isTranscoded: Boolean get() = !quality.isOriginal
+    val copiesVideo: Boolean get() = conversion?.copiesVideo == true
 }
 
 data class PlaybackPlan(

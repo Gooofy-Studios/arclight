@@ -31,7 +31,11 @@ struct ArclightApp: App {
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { ArclightShared.shared.appResumed() }
+            switch phase {
+            case .active: ArclightShared.shared.appResumed()
+            case .background: ArclightShared.shared.appPaused()
+            default: break
+            }
         }
     }
 }

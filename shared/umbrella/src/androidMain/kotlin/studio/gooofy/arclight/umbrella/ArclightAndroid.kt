@@ -8,6 +8,7 @@ import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.storage.KeystoreSecureStore
 import studio.gooofy.arclight.core.storage.SharedPreferencesStore
 import studio.gooofy.arclight.features.account.data.AccountServer
+import studio.gooofy.arclight.features.cast.data.AndroidNearbyNetwork
 import studio.gooofy.arclight.features.pro.domain.StoreBilling
 
 fun arclightAndroidModules(context: Context, appVersion: String, billing: StoreBilling?, accountServer: AccountServer?): List<Module> =
@@ -17,4 +18,5 @@ fun arclightAndroidModules(context: Context, appVersion: String, billing: StoreB
         preferenceStore = { SharedPreferencesStore(context) },
         billing = billing,
         accountServer = accountServer,
+        nearbyNetwork = { AndroidNearbyNetwork(context) },
     )

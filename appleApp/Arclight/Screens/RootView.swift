@@ -27,7 +27,7 @@ struct RootView: View {
     private var isWide: Bool { sizeClass == .regular }
     private var tabs: [TabItem<AppTab>] { profiles.state.isKid ? allTabs.filter { $0.value != .settings } : allTabs }
     private var isPlaying: Bool {
-        [homePath, searchPath, settingsPath].joined().contains { if case .player = $0 { true } else { false } }
+        [homePath, searchPath, settingsPath].joined().contains(where: \.isPlayer)
     }
     private var isIntroOfferDue: Bool { pro.state.hasIntroOffer && !isPlaying }
     private var showsTabBar: Bool {
@@ -59,6 +59,7 @@ struct RootView: View {
         .overlay(alignment: isWide ? .top : .bottom) {
             if showsTabBar { tabBar }
         }
+        .overlay { CastSignInOverlay() }
         .sheet(item: $addServer) { sheet in
             AddServerView(isOnboarding: sheet == .onboarding) { addServer = nil }
                 .interactiveDismissDisabled(sheet == .onboarding)
@@ -70,11 +71,29 @@ struct RootView: View {
             ProfilePickerView(profiles: profiles)
         }
         .onChange(of: profiles.state.active?.id) { resetNavigation() }
+        .task { await playCasts() }
         .environment(\.openPaywall, OpenPaywallAction { showsPaywall = true })
         .onChange(of: isIntroOfferDue, initial: true) { _, isDue in
             guard isDue else { return }
             pro.viewModel.onAction(action: ProActionIntroOfferShown.shared)
             showsPaywall = true
+        }
+    }
+
+    private func playCasts() async {
+        for await request in ArclightShared.shared.castReceiver().requests {
+            play(.player(sourceId: request.sourceId, itemId: request.itemId, start: request.start))
+        }
+    }
+
+    private func play(_ route: Route) {
+        homePath.removeAll(where: \.isPlayer)
+        searchPath.removeAll(where: \.isPlayer)
+        settingsPath.removeAll(where: \.isPlayer)
+        switch tab {
+        case .home: homePath.append(route)
+        case .search: searchPath.append(route)
+        case .settings: settingsPath.append(route)
         }
     }
 
@@ -117,7 +136,7 @@ struct RootView: View {
         case .playlist(let sourceId, let itemId, let title):
             PlaylistView(sourceId: sourceId, itemId: itemId, title: title)
         case .player(let sourceId, let itemId, let start):
-            DarkThemed { PlayerView(sourceId: sourceId, itemId: itemId, start: start) }
+            DarkThemed { PlayerView(sourceId: sourceId, itemId: itemId, start: start) }.id(route)
         case .appearance:
             AppearanceView(appearance: appearance)
         case .homeLayout:

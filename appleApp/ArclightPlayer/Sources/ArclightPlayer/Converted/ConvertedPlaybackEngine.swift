@@ -49,7 +49,9 @@ public final class ConvertedPlaybackEngine: PlaybackEngine {
     }
 
     public func open(_ url: URL, startAt seconds: Double) {
+        stopObserving()
         isLoading = true
+        duration = 0
         let item = AVPlayerItem(url: url)
         observe(item, startAt: seconds)
         player.replaceCurrentItem(with: item)
@@ -81,10 +83,16 @@ public final class ConvertedPlaybackEngine: PlaybackEngine {
 
     public func close() {
         player.pause()
+        player.allowsExternalPlayback = false
+        stopObserving()
+        player.replaceCurrentItem(with: nil)
+        PlaybackAudioSession.deactivate()
+    }
+
+    private func stopObserving() {
         timeObserver.map(player.removeTimeObserver)
         timeObserver = nil
         subscriptions.removeAll()
-        player.replaceCurrentItem(with: nil)
     }
 
     private func observe(_ item: AVPlayerItem, startAt seconds: Double) {

@@ -248,7 +248,7 @@ abstract class EmbyCompatibleConnector(
     }
 
     override suspend fun streamEndpoint(session: SourceSession, item: MediaItem, version: MediaVersion) = StreamEndpoint(
-        url = "${session.baseUrl}/Videos/${item.id.value}/stream.${version.container}?Static=true&MediaSourceId=${version.id.value}",
+        url = "${session.baseUrl}/Videos/${item.id.value}/stream.${version.container}?Static=true&MediaSourceId=${version.id.value}&api_key=${session.accessToken}",
         headers = mapOf(tokenHeader to session.accessToken),
     )
 
@@ -329,6 +329,7 @@ abstract class EmbyCompatibleConnector(
         request.burnedSubtitleIndex?.let {
             put("SubtitleStreamIndex", it.toString())
             put("SubtitleMethod", "Encode")
+            put("SegmentLength", BURN_IN_SEGMENT_SECONDS.toString())
         }
     }
 
@@ -387,6 +388,7 @@ abstract class EmbyCompatibleConnector(
 }
 
 private const val TRANSCODE_AUDIO_BITRATE_PER_CHANNEL = 96_000L
+private const val BURN_IN_SEGMENT_SECONDS = 10
 private const val TRICKPLAY_WIDTH = 320
 private const val PROBE_TIMEOUT = 2_000L
 private const val LOCAL_PROBE_TIMEOUT = 700L

@@ -37,6 +37,11 @@ class MainActivity : ComponentActivity() {
         get<AppResume>().resumed()
     }
 
+    override fun onStop() {
+        get<AppResume>().paused()
+        super.onStop()
+    }
+
     @Composable
     private fun SystemBarsFollowTheme(isDark: Boolean) {
         DisposableEffect(isDark) {

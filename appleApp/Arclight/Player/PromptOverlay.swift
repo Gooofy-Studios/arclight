@@ -78,6 +78,33 @@ struct AwayFromServerDialog: View {
     }
 }
 
+struct CastInvitationDialog: View {
+    let invitation: CastInvitation
+    let onAnswer: (_ accepts: Bool) -> Void
+
+    var body: some View {
+        PlayerDialog(title: CastInvitationCopy.shared.title(invitation: invitation), detail: CastInvitationCopy.shared.detail(invitation: invitation), isCentered: true) {
+            DialogButton(label: CastInvitationCopy.shared.DECLINE, kind: .secondary) { onAnswer(false) }
+            DialogButton(label: CastInvitationCopy.shared.ACCEPT, kind: .primary) { onAnswer(true) }
+        }
+    }
+}
+
+struct CastAccountDialog: View {
+    let choice: CastAccountChoice
+    let onChoose: (CastAccount?) -> Void
+
+    var body: some View {
+        PlayerDialog(title: CastAccountCopy.shared.title(choice: choice), detail: CastAccountCopy.shared.detail(choice: choice), isCentered: true) {
+            VStack(spacing: 10) {
+                DialogButton(label: CastAccountCopy.shared.signIn(choice: choice), kind: .primary) { onChoose(.signIn) }
+                DialogButton(label: CastAccountCopy.shared.PLAY_UNSAVED, kind: .secondary) { onChoose(.unsaved) }
+                DialogButton(label: CastAccountCopy.shared.CANCEL, kind: .secondary) { onChoose(nil) }
+            }
+        }
+    }
+}
+
 private struct DialogCheck: View {
     private static var size: CGFloat { 22 }
 
