@@ -101,42 +101,37 @@ enum FanShape {
 private struct RemoteImage: View {
     let url: String?
     @State private var loaded: UIImage?
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
-        Color.clear
-            .overlay {
-                if let image = loaded ?? cached {
-                    Image(uiImage: image).resizable().scaledToFill()
+        GeometryReader { proxy in
+            let maxPixelSize = pixelSize(for: proxy.size)
+            Color.clear
+                .overlay {
+                    if let image = loaded ?? cached(maxPixelSize) {
+                        Image(uiImage: image).resizable().scaledToFill()
+                    }
                 }
-            }
-            .task(id: url) { await load() }
+                .task(id: "\(url ?? "")#\(maxPixelSize)") { await load(maxPixelSize) }
+        }
     }
 
-    private var cached: UIImage? { url.flatMap(ImageMemoryCache.shared.image(for:)) }
+    private func cached(_ maxPixelSize: Int) -> UIImage? {
+        url.flatMap { ImageStore.shared.cached($0, maxPixelSize: maxPixelSize) }
+    }
 
-    private func load() async {
-        guard cached == nil, let url, let address = URL(string: url),
-              let (data, _) = try? await URLSession.shared.data(from: address),
-              let image = UIImage(data: data) else { return }
-        let prepared = await image.byPreparingForDisplay() ?? image
-        ImageMemoryCache.shared.store(prepared, for: url)
-        loaded = prepared
+    private func load(_ maxPixelSize: Int) async {
+        guard let url, maxPixelSize > 0, cached(maxPixelSize) == nil else { return }
+        loaded = await ImageStore.shared.image(url, maxPixelSize: maxPixelSize)
+    }
+
+    private func pixelSize(for size: CGSize) -> Int {
+        let longest = max(size.width, size.height) * displayScale
+        return Int((longest / pixelStep).rounded(.up) * pixelStep)
     }
 }
 
-private final class ImageMemoryCache {
-    static let shared = ImageMemoryCache()
-
-    private let cache: NSCache<NSString, UIImage> = {
-        let cache = NSCache<NSString, UIImage>()
-        cache.countLimit = 400
-        return cache
-    }()
-
-    func image(for url: String) -> UIImage? { cache.object(forKey: url as NSString) }
-
-    func store(_ image: UIImage, for url: String) { cache.setObject(image, forKey: url as NSString) }
-}
+private let pixelStep: CGFloat = 200
 
 struct WatchedTick: View {
     @Environment(\.theme) private var theme
