@@ -66,6 +66,24 @@ class ServerNetworkTest {
     }
 
     @Test
+    fun aRememberedAddressThatMissesOnceIsStillHome() = runTest {
+        sources.connector.localProbes["https://192.168.1.222/emby"] = ServerProbe("emby-1", emptyList())
+        isOnServerNetwork()
+        sources.connector.localProbes.clear()
+        sources.connector.localProbes["https://192.168.1.222/emby"] = ServerProbe("emby-1", emptyList())
+        sources.connector.localProbeMisses = 1
+
+        assertEquals(true, isOnServerNetwork())
+    }
+
+    @Test
+    fun scansTheServersOwnAddressShapeOnEveryHostFirst() {
+        val candidates = scanCandidates("https://media.example.com/emby", LocalSubnet("192.168.1.5", 24))
+
+        assertTrue(candidates.take(253).all { it.endsWith("/emby") })
+    }
+
+    @Test
     fun scansTheServersOwnPortAndPathPlusEmbyDefaults() {
         val candidates = scanCandidates("https://media.example.com/emby", LocalSubnet("192.168.1.5", 24))
 

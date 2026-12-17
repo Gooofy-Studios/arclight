@@ -53,6 +53,7 @@ class FakeSourceConnector : SourceConnector {
     val probes = mutableMapOf<String, ServerProbe>()
     val localProbes = mutableMapOf<String, ServerProbe>()
     var localProbesHang = false
+    var localProbeMisses = 0
     val publicUsers = mutableMapOf<String, List<ServerUser>>()
     val passwords = mutableMapOf<String, String>()
     val ratingsSeen = mutableListOf<ContentRating?>()
@@ -160,6 +161,10 @@ class FakeSourceConnector : SourceConnector {
 
     override suspend fun probeOnLocalNetwork(baseUrl: String, certificateHost: String): ServerProbe? {
         if (localProbesHang) awaitCancellation()
+        if (localProbeMisses > 0) {
+            localProbeMisses--
+            return null
+        }
         return localProbes[baseUrl]
     }
 

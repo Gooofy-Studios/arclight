@@ -22,7 +22,8 @@ import kotlin.time.TimeSource
 
 private const val PARALLEL_PROBES = 256
 private val SEARCH_TIMEOUT = 5.seconds
-private val NOT_FOUND_EXPIRY = 10.minutes
+private val NOT_FOUND_EXPIRY = 1.minutes
+private const val REMEMBERED_ADDRESS_ATTEMPTS = 2
 private val NATIVE_PORTS = listOf("http" to 8096, "https" to 8920)
 
 class ServerNetwork(
@@ -37,7 +38,7 @@ class ServerNetwork(
         val serverId = session.serverId ?: return null
         val subnet = localSubnet() ?: return false
         val target = LocalTarget(connector, serverId, hostOf(session.baseUrl))
-        localAddresses[serverId]?.let { if (target.answersAt(it)) return true }
+        localAddresses[serverId]?.let { if (target.stillAnswersAt(it)) return true }
         if (notFound[serverId to subnet]?.let { it.elapsedNow() < NOT_FOUND_EXPIRY } == true) return false
         val found = withTimeoutOrNull(SEARCH_TIMEOUT) { search(target, session, subnet) }
         if (found == null) {
@@ -68,6 +69,9 @@ class ServerNetwork(
     private class LocalTarget(val connector: SourceConnector, val serverId: String, val certificateHost: String) {
         private val limit = Semaphore(PARALLEL_PROBES)
 
+        suspend fun stillAnswersAt(address: String): Boolean =
+            (1..REMEMBERED_ADDRESS_ATTEMPTS).any { answersAt(address) }
+
         suspend fun answersAt(address: String): Boolean =
             limit.withPermit { connector.probeOnLocalNetwork(address, certificateHost) }?.serverId == serverId
 
@@ -88,9 +92,10 @@ internal fun scanCandidates(baseUrl: String, subnet: LocalSubnet): List<String> 
     val authority = baseUrl.substringAfter("://").substringBefore('/')
     val path = baseUrl.substringAfter("://").substringAfter('/', "").let { if (it.isEmpty()) "" else "/$it" }
     val port = authority.substringAfter(':', "").takeIf { it.isNotEmpty() }?.let { ":$it" } ?: ""
-    return subnet.neighbours.flatMap { host ->
-        listOf("$scheme://$host$port$path") + NATIVE_PORTS.map { (nativeScheme, nativePort) -> "$nativeScheme://$host:$nativePort" }
-    }
+    val hosts = subnet.neighbours
+    val ownShape = hosts.map { host -> "$scheme://$host$port$path" }
+    val nativePorts = NATIVE_PORTS.flatMap { (nativeScheme, nativePort) -> hosts.map { host -> "$nativeScheme://$host:$nativePort" } }
+    return ownShape + nativePorts
 }
 
 private fun hostOf(url: String): String = url.substringAfter("://").substringBefore('/').substringBefore(':')
