@@ -5,7 +5,7 @@ enum PlayerOrientation {
     private(set) static var supported = appDefault
 
     static var appDefault: UIInterfaceOrientationMask {
-        UIDevice.current.userInterfaceIdiom == .pad ? .all : .allButUpsideDown
+        UIDevice.current.userInterfaceIdiom == .pad ? .all : .portrait
     }
 
     static func lock(_ orientations: UIInterfaceOrientationMask) {

@@ -64,6 +64,9 @@ class FakeSourceConnector : SourceConnector {
     val stoppedTranscodes = mutableListOf<String>()
     val reports = mutableListOf<Pair<SourceId, PlaybackReport>>()
     val playedChanges = mutableListOf<Pair<ItemId, Boolean>>()
+    val favoriteChanges = mutableListOf<Pair<ItemId, Boolean>>()
+    val collectionAdds = mutableListOf<Pair<ItemId, ItemId>>()
+    val createdCollections = mutableListOf<Pair<String, ItemId?>>()
 
     override suspend fun authenticate(request: AuthRequest): SourceSession {
         failure?.let { throw AppException(it) }
@@ -170,6 +173,21 @@ class FakeSourceConnector : SourceConnector {
 
     override suspend fun setPlayed(session: SourceSession, id: ItemId, played: Boolean) = answer(session) {
         playedChanges += id to played
+        Unit
+    }
+
+    override suspend fun setFavorite(session: SourceSession, id: ItemId, favorite: Boolean) = answer(session) {
+        favoriteChanges += id to favorite
+        Unit
+    }
+
+    override suspend fun addToCollection(session: SourceSession, collectionId: ItemId, id: ItemId) = answer(session) {
+        collectionAdds += collectionId to id
+        Unit
+    }
+
+    override suspend fun createCollection(session: SourceSession, name: String, id: ItemId?) = answer(session) {
+        createdCollections += name to id
         Unit
     }
 

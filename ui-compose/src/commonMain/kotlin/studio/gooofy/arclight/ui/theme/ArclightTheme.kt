@@ -29,6 +29,9 @@ object ArclightTheme {
 
     val isDark: Boolean
         @Composable @ReadOnlyComposable get() = LocalIsDark.current
+
+    val inverted: ArclightColors
+        @Composable @ReadOnlyComposable get() = ArclightPalettes.of(LocalSettings.current.theme, !LocalIsDark.current)
 }
 
 @Composable

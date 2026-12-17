@@ -106,6 +106,7 @@ internal data class UserDataDto(
     @SerialName("Played") val played: Boolean = false,
     @SerialName("PlaybackPositionTicks") val playbackPositionTicks: Long = 0,
     @SerialName("LastPlayedDate") val lastPlayedDate: String? = null,
+    @SerialName("IsFavorite") val isFavorite: Boolean = false,
 )
 
 @Serializable

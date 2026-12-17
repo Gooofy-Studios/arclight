@@ -1,0 +1,143 @@
+import Shared
+import SwiftUI
+
+struct LibraryView: View {
+    let showsMediaBadges: Bool
+
+    var body: some View {
+        WithViewModel(make: { ViewModelStore(ArclightShared.shared.libraryTabViewModel(), state: \.state) }) { store in
+            LibraryContent(store: store, showsMediaBadges: showsMediaBadges)
+        }
+        .denScreen()
+    }
+}
+
+nonisolated private let pagerSpace = "pager"
+
+private struct LibraryContent: View {
+    let store: ViewModelStore<LibraryTabViewModel, LibraryTabState>
+    let showsMediaBadges: Bool
+    @State private var showsMore = false
+    @Environment(\.navigate) private var navigate
+    @State private var page: Int?
+    @State private var pagerPosition: CGFloat?
+
+    private var state: LibraryTabState { store.state }
+    private var currentPage: Int { page ?? Int(state.selected) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.l) {
+            HStack {
+                LargeTitle(text: "Library")
+                Spacer()
+                CircleButton(icon: .heart, label: "Favorites") { navigate(.favorites) }
+            }
+            .padding(.horizontal, Space.xl)
+            if state.segments.count > 1 {
+                segments
+            }
+            if state.segments.isEmpty {
+                if state.isLoading {
+                    ProgressView().frame(maxWidth: .infinity)
+                }
+                Spacer()
+            } else if state.isMoreSelected {
+                segmentPage(Int(state.selected)).transition(.move(edge: .trailing))
+            } else {
+                pager.transition(.move(edge: .leading))
+            }
+        }
+        .clipped()
+        .animation(.snappy, value: state.isMoreSelected)
+        .padding(.top, Space.xs)
+        .onAppear { page = Int(state.selected) }
+        .onChange(of: state.selected) { _, selected in page = Int(selected) }
+        .onChange(of: page) { _, index in
+            if let index, pages.contains(index), index != Int(state.selected) { select(index) }
+        }
+    }
+
+    private var pager: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                HStack(spacing: 0) {
+                    ForEach(pages, id: \.self) { index in
+                        segmentPage(index)
+                            .containerRelativeFrame(.horizontal)
+                            .id(index)
+                    }
+                }
+                .scrollTargetLayout()
+                .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(pagerSpace)) }, action: trackPosition)
+            }
+            .coordinateSpace(.named(pagerSpace))
+            .scrollTargetBehavior(.paging)
+            .scrollIndicators(.hidden)
+            .scrollPosition(id: $page)
+            .onAppear { proxy.scrollTo(currentPage) }
+        }
+    }
+
+    private func segmentPage(_ index: Int) -> some View {
+        ScrollView {
+            SegmentContent(segment: state.segments[index], showsMediaBadges: showsMediaBadges)
+                .padding(.bottom, Space.xl)
+        }
+    }
+
+    private func trackPosition(_ content: CGRect) {
+        guard !pages.isEmpty, content.width > 0 else { return }
+        pagerPosition = -content.minX / (content.width / CGFloat(pages.count))
+    }
+
+    private var pages: [Int] {
+        state.pinned.map { Int($0.index) }
+    }
+
+    private var segments: some View {
+        var options = state.pinned.map { (value: Int($0.index), label: $0.segment.title) }
+        if !state.more.isEmpty {
+            options.append((value: moreValue, label: state.moreLabel))
+        }
+        return SegmentedControl(options: options, selection: selection, position: state.isMoreSelected ? nil : pagerPosition)
+            .padding(.horizontal, Space.l)
+            .sheet(isPresented: $showsMore) {
+                PickerSheet(title: "More libraries", options: state.more.map(pickerOption)) { select(Int(state.more[$0].index)) }
+            }
+    }
+
+    private var selection: Binding<Int> {
+        Binding(
+            get: { state.isMoreSelected ? moreValue : currentPage },
+            set: { $0 == moreValue ? (showsMore = true) : select($0) }
+        )
+    }
+
+    private func select(_ index: Int) {
+        showsMore = false
+        page = index
+        store.viewModel.onAction(action: LibraryTabActionSelect(index: Int32(index)))
+    }
+
+    private func pickerOption(_ option: SegmentOption) -> PickerOption {
+        PickerOption(
+            title: option.segment.title,
+            icon: option.segment.emptyState.canCreateCollection ? .layout : .lib,
+            isSelected: option.index == state.selected
+        )
+    }
+
+    private let moreValue = -1
+}
+
+private struct SegmentContent: View {
+    let segment: LibrarySegment
+    let showsMediaBadges: Bool
+
+    var body: some View {
+        WithViewModel(make: { BrowseStore(ArclightShared.shared.browseViewModel(target: segment.target), state: \.state) }) { store in
+            BrowseContent(store: store, showsMediaBadges: showsMediaBadges, emptyState: segment.emptyState)
+                .filterSheet(store)
+        }
+    }
+}

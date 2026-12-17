@@ -1,5 +1,6 @@
 package studio.gooofy.arclight.features.library.domain
 
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import studio.gooofy.arclight.core.model.ItemFilters
 import studio.gooofy.arclight.core.model.ItemId
@@ -13,6 +14,7 @@ import studio.gooofy.arclight.core.model.SourceSession
 
 interface LibraryRepository {
     val sessions: StateFlow<List<SourceSession>>
+    val changes: SharedFlow<ItemId>
 
     suspend fun libraries(sourceId: SourceId): List<Library>
     suspend fun items(
@@ -23,6 +25,7 @@ interface LibraryRepository {
         sort: ItemSort? = null,
         filters: ItemFilters = ItemFilters(),
     ): ItemPage
+    suspend fun count(sourceId: SourceId, parentId: ItemId, itemTypes: Set<MediaItemType>, filters: ItemFilters): Int
     suspend fun genres(sourceId: SourceId, parentId: ItemId, itemTypes: Set<MediaItemType>): List<String>
     suspend fun item(sourceId: SourceId, itemId: ItemId): MediaItem
     suspend fun extras(sourceId: SourceId, itemId: ItemId): List<MediaItem>
@@ -31,8 +34,13 @@ interface LibraryRepository {
     suspend fun episodes(sourceId: SourceId, seriesId: ItemId, seasonId: ItemId): List<MediaItem>
     suspend fun nextEpisode(sourceId: SourceId, seriesId: ItemId): MediaItem?
     suspend fun setPlayed(sourceId: SourceId, itemId: ItemId, played: Boolean)
+    suspend fun setFavorite(sourceId: SourceId, itemId: ItemId, favorite: Boolean)
+    suspend fun collections(sourceId: SourceId): List<MediaItem>
+    suspend fun favorites(sourceId: SourceId): List<MediaItem>
+    suspend fun addToCollection(sourceId: SourceId, collectionId: ItemId, itemId: ItemId)
+    suspend fun createCollection(sourceId: SourceId, name: String, itemId: ItemId?)
     suspend fun continueWatching(sourceId: SourceId): List<MediaItem>
-    suspend fun nextUp(sourceId: SourceId): List<MediaItem>
+    suspend fun nextUp(sourceId: SourceId, limit: Int): List<MediaItem>
     suspend fun recentlyAdded(sourceId: SourceId, parentId: ItemId): List<MediaItem>
     suspend fun search(sourceId: SourceId, term: String): List<MediaItem>
     fun removeServer(sourceId: SourceId)

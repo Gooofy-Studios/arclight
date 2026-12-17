@@ -49,21 +49,23 @@ fun MediaRow(
     modifier: Modifier = Modifier,
     isCard: Boolean = false,
     titleColor: Color = ArclightTheme.colors.text,
+    onLongClick: ((PressAnchor) -> Unit)? = null,
     trailing: @Composable () -> Unit = {},
 ) {
     val colors = ArclightTheme.colors
+    val anchor = rememberPressAnchor()
     val shape = RoundedCornerShape(ArclightRadius.l)
     Row(
         modifier
             .fillMaxWidth()
             .clip(shape)
             .then(if (isCard) Modifier.background(colors.surface).border(1.dp, colors.line, shape) else Modifier)
-            .clickable(onClick = onClick)
+            .pressable(anchor, onClick, onLongClick)
             .padding(if (isCard) 9.dp else 0.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(imageUrl, title, Modifier.size(imageWidth, imageWidth / imageRatio), radius = 15.dp)
+        Artwork(imageUrl, title, Modifier.size(imageWidth, imageWidth / imageRatio), radius = 15.dp, anchor = anchor)
         Column(Modifier.weight(1f)) {
             Text(title, style = ArclightTheme.typography.bodyStrong, color = titleColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
             subtitle?.let { Text(it, style = ArclightTheme.typography.secondary, color = colors.muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
@@ -99,7 +101,14 @@ fun PlayButton(onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = Ar
 }
 
 @Composable
-fun EmptyState(icon: ImageVector, title: String, message: String, modifier: Modifier = Modifier) {
+fun EmptyState(
+    icon: ImageVector,
+    title: String,
+    message: String?,
+    modifier: Modifier = Modifier,
+    actionTitle: String? = null,
+    onAction: () -> Unit = {},
+) {
     val colors = ArclightTheme.colors
     Column(modifier.fillMaxWidth().padding(horizontal = ArclightSpace.xxl), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
@@ -108,7 +117,10 @@ fun EmptyState(icon: ImageVector, title: String, message: String, modifier: Modi
         ) {
             Icon(icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(32.dp))
         }
-        Text(title, style = ArclightTheme.typography.title, modifier = Modifier.padding(top = ArclightSpace.xl))
-        Text(message, style = ArclightTheme.typography.body, color = colors.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = ArclightSpace.s))
+        Text(title, style = ArclightTheme.typography.title, textAlign = TextAlign.Center, modifier = Modifier.padding(top = ArclightSpace.xl))
+        message?.let {
+            Text(it, style = ArclightTheme.typography.body, color = colors.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = ArclightSpace.s))
+        }
+        actionTitle?.let { ArclightButton(it, onClick = onAction, modifier = Modifier.padding(top = ArclightSpace.xl)) }
     }
 }

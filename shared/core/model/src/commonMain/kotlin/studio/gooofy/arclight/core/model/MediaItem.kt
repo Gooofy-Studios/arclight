@@ -60,6 +60,7 @@ data class UserData(
     val played: Boolean,
     val positionSeconds: Double,
     val lastPlayedAt: Instant? = null,
+    val isFavorite: Boolean = false,
 )
 
 data class MediaVersion(

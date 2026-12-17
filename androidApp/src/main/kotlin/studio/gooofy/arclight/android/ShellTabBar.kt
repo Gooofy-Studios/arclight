@@ -17,10 +17,11 @@ import studio.gooofy.arclight.ui.components.Wordmark
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 
-enum class ShellTab { Home, Search, Settings }
+enum class ShellTab { Home, Library, Search, Settings }
 
 private val allTabs = listOf(
     TabItem(ShellTab.Home, "Home", ArclightIcons.Home),
+    TabItem(ShellTab.Library, "Library", ArclightIcons.Lib),
     TabItem(ShellTab.Search, "Search", ArclightIcons.Search),
     TabItem(ShellTab.Settings, "Settings", ArclightIcons.Gear),
 )

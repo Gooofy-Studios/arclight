@@ -1,0 +1,148 @@
+package studio.gooofy.arclight.features.library
+
+import kotlinx.coroutines.test.TestScope
+import studio.gooofy.arclight.core.common.AppError
+import studio.gooofy.arclight.core.model.ItemId
+import studio.gooofy.arclight.core.model.MediaItemType
+import studio.gooofy.arclight.core.testing.InMemoryPreferenceStore
+import studio.gooofy.arclight.core.testing.TestSources
+import studio.gooofy.arclight.core.testing.clear
+import studio.gooofy.arclight.core.testing.runViewModelTest
+import studio.gooofy.arclight.core.testing.testItem
+import studio.gooofy.arclight.core.testing.testSession
+import studio.gooofy.arclight.features.library.data.DefaultHomeLayoutRepository
+import studio.gooofy.arclight.features.library.data.DefaultLibraryRepository
+import studio.gooofy.arclight.features.library.domain.HiddenItem
+import studio.gooofy.arclight.features.library.domain.HomeRow
+import studio.gooofy.arclight.features.library.presentation.ItemMenu
+import studio.gooofy.arclight.features.library.presentation.ItemMenuAction
+import studio.gooofy.arclight.features.library.presentation.ItemMenuEntry
+import studio.gooofy.arclight.features.library.presentation.ItemMenuViewModel
+import studio.gooofy.arclight.features.library.presentation.ItemNotice
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class ItemMenuViewModelTest {
+    private val session = testSession()
+    private val sources = TestSources(session)
+    private val layout = DefaultHomeLayoutRepository(InMemoryPreferenceStore())
+    private val movie = testItem("dune", sourceId = session.sourceId, title = "Dune")
+    private val marvel = HomeRow.Folder(session.sourceId.value, "marvel", "Marvel", isPlaylist = false)
+
+    @Test
+    fun movieMenuMatchesTheDesign() {
+        val menu = ItemMenu(movie, marvel)
+
+        assertEquals(
+            listOf("Play", "Mark as watched", "Add to collection", "Add to favorites", "Show details", "Remove from Marvel"),
+            menu.entries.map(menu::label),
+        )
+    }
+
+    @Test
+    fun onlyAddedRowsOfferRemoval() {
+        assertTrue(ItemMenuEntry.RemoveFromRow !in ItemMenu(movie, HomeRow.RecentlyAdded("Movies")).entries)
+        assertTrue(ItemMenuEntry.RemoveFromRow !in ItemMenu(movie, HomeRow.ContinueWatching).entries)
+    }
+
+    @Test
+    fun menuReflectsWatchedAndFavoriteStateAndSkipsRowOutsideHome() {
+        val watched = movie.copy(userData = movie.userData.copy(played = true, isFavorite = true))
+        val series = testItem("show", type = MediaItemType.Series)
+
+        assertEquals(
+            listOf(ItemMenuEntry.Play, ItemMenuEntry.MarkUnwatched, ItemMenuEntry.AddToCollection, ItemMenuEntry.RemoveFromFavorites, ItemMenuEntry.ShowDetails),
+            ItemMenu(watched).entries,
+        )
+        assertEquals(listOf(ItemMenuEntry.MarkWatched, ItemMenuEntry.AddToFavorites, ItemMenuEntry.ShowDetails), ItemMenu(series).entries)
+    }
+
+    @Test
+    fun markingWatchedShowsANoticeThatCanBeUndone() = runViewModelTest {
+        val viewModel = itemMenu()
+
+        viewModel.onAction(ItemMenuAction.Select(ItemMenu(movie), ItemMenuEntry.MarkWatched))
+        testScheduler.runCurrent()
+        assertEquals(ItemNotice("Marked as watched", canUndo = true), viewModel.state.value.notice)
+
+        viewModel.onAction(ItemMenuAction.Undo)
+        testScheduler.runCurrent()
+        assertEquals(listOf(ItemId("dune") to true, ItemId("dune") to false), sources.connector.playedChanges)
+        assertNull(viewModel.state.value.notice)
+        viewModel.clear()
+    }
+
+    @Test
+    fun noticesGoAwayOnTheirOwn() = runViewModelTest {
+        val viewModel = itemMenu()
+
+        viewModel.onAction(ItemMenuAction.Select(ItemMenu(movie), ItemMenuEntry.AddToFavorites))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf(ItemId("dune") to true), sources.connector.favoriteChanges)
+        assertNull(viewModel.state.value.notice)
+        viewModel.clear()
+    }
+
+    @Test
+    fun removingFromARowHidesItThere() = runViewModelTest {
+        val viewModel = itemMenu()
+        viewModel.onAction(ItemMenuAction.Select(ItemMenu(movie, marvel), ItemMenuEntry.RemoveFromRow))
+        testScheduler.runCurrent()
+
+        assertEquals(setOf(HiddenItem(marvel, session.sourceId.value, "dune")), layout.hidden.value)
+        assertEquals("Removed from Marvel", viewModel.state.value.notice?.text)
+        viewModel.onAction(ItemMenuAction.Undo)
+        testScheduler.runCurrent()
+        assertTrue(layout.hidden.value.isEmpty())
+        viewModel.clear()
+    }
+
+    @Test
+    fun addingToACollectionListsTheServersCollections() = runViewModelTest {
+        sources.connector.children = listOf(testItem("saga", type = MediaItemType.Collection, title = "Villeneuve"))
+        val viewModel = itemMenu()
+
+        viewModel.onAction(ItemMenuAction.Select(ItemMenu(movie), ItemMenuEntry.AddToCollection))
+        testScheduler.runCurrent()
+        val picker = viewModel.state.value.picker!!
+        assertEquals(listOf("Villeneuve"), picker.collections.map { it.title })
+        assertEquals(setOf(MediaItemType.Collection), sources.connector.itemQueries.last().itemTypes)
+
+        viewModel.onAction(ItemMenuAction.PickCollection(picker.collections.single()))
+        testScheduler.runCurrent()
+        assertEquals(listOf(ItemId("saga") to ItemId("dune")), sources.connector.collectionAdds)
+        assertEquals(ItemNotice("Added to Villeneuve"), viewModel.state.value.notice)
+        assertNull(viewModel.state.value.picker)
+        viewModel.clear()
+    }
+
+    @Test
+    fun newCollectionsNeedAName() = runViewModelTest {
+        val viewModel = itemMenu()
+        viewModel.onAction(ItemMenuAction.Select(ItemMenu(movie), ItemMenuEntry.AddToCollection))
+
+        viewModel.onAction(ItemMenuAction.CreateCollection("  "))
+        viewModel.onAction(ItemMenuAction.CreateCollection(" Dune saga "))
+        testScheduler.runCurrent()
+
+        assertEquals(listOf<Pair<String, ItemId?>>("Dune saga" to ItemId("dune")), sources.connector.createdCollections)
+        viewModel.clear()
+    }
+
+    @Test
+    fun failuresShowTheServerMessage() = runViewModelTest {
+        sources.connector.failure = AppError.Unreachable
+        val viewModel = itemMenu()
+
+        viewModel.onAction(ItemMenuAction.Select(ItemMenu(movie), ItemMenuEntry.MarkWatched))
+        testScheduler.runCurrent()
+
+        assertEquals(ItemNotice(AppError.Unreachable.userMessage), viewModel.state.value.notice)
+        viewModel.clear()
+    }
+
+    private fun TestScope.itemMenu() = ItemMenuViewModel(DefaultLibraryRepository(sources.access, sources.sessionStore), layout)
+}

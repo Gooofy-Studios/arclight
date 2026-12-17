@@ -1,75 +1,103 @@
 import Shared
 import SwiftUI
 
+typealias BrowseStore = ViewModelStore<BrowseViewModel, BrowseState>
+
 struct BrowseView: View {
     let target: BrowseTarget
     let title: String
     let showsMediaBadges: Bool
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        WithViewModel(make: { ViewModelStore(ArclightShared.shared.browseViewModel(target: target), state: \.state) }) { store in
-            BrowseGrid(store: store, title: title, showsMediaBadges: showsMediaBadges)
+        WithViewModel(make: { BrowseStore(ArclightShared.shared.browseViewModel(target: target), state: \.state) }) { store in
+            ScrollView {
+                LargeTitle(text: title, detail: store.state.isFilterable ? nil : store.state.countLabel, onBack: { dismiss() })
+                    .padding(.horizontal, Space.xl)
+                    .padding(.bottom, Space.xs)
+                BrowseContent(store: store, showsMediaBadges: showsMediaBadges)
+            }
+            .filterSheet(store)
         }
         .denScreen()
     }
 }
 
-private struct BrowseGrid: View {
-    let store: ViewModelStore<BrowseViewModel, BrowseState>
-    let title: String
+struct BrowseContent: View {
+    let store: BrowseStore
     let showsMediaBadges: Bool
-    @Environment(\.dismiss) private var dismiss
+    var emptyState: SegmentEmptyState?
+    @State private var isNamingCollection = false
     @Environment(\.theme) private var theme
 
-    private var items: [MediaItem] { store.state.items }
+    private var state: BrowseState { store.state }
+    private var items: [MediaItem] { state.items }
     private var isEpisodeList: Bool { !items.isEmpty && items.allSatisfy { $0.type == .episode } }
+    private var isCollectionList: Bool { !items.isEmpty && items.allSatisfy { $0.isCollection } }
 
     var body: some View {
-        ScrollView {
-            LargeTitle(text: title, detail: countLabel, onBack: { dismiss() })
-                .padding(.horizontal, Space.xl)
-                .padding(.bottom, Space.xs)
-            if !store.state.modes.isEmpty {
-                FilterChips(options: store.state.modes.map { (value: $0, label: $0 == .titles ? title : "Collections") }, selection: modeBinding)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: Space.s) {
+            if state.isFilterable {
+                LibraryToolbar(state: state, send: send)
                     .padding(.horizontal, Space.l)
-                    .padding(.bottom, Space.xs)
             }
-            if store.state.isFilterable {
-                LibraryFilterBar(store: store).padding(.bottom, Space.s)
-            }
-            if let error = store.state.error {
+            if let error = state.error {
                 VStack(alignment: .leading, spacing: Space.s) {
                     Text(error.userMessage).textStyle(.body).foregroundStyle(theme.colors.muted)
-                    Button("Try again") { store.viewModel.onAction(action: BrowseActionRetry.shared) }
+                    Button("Try again") { send(BrowseActionRetry.shared) }
                         .buttonStyle(ArclightButtonStyle(kind: .secondary))
                 }
                 .padding(.horizontal, Space.xl)
             }
             LazyVGrid(columns: columns, spacing: isEpisodeList ? Space.s : Space.xl) {
-                ForEach(items, id: \.idValue) { item in
-                    NavigationLink(value: Route(opening: item)) { cell(item) }
-                        .buttonStyle(.plain)
+                ForEach(items, id: \.listId) { item in
+                    ItemButton(item: item, route: Route(opening: item)) { cell(item) }
                         .onAppear { loadMoreIfLast(item) }
                 }
             }
             .padding(.horizontal, Space.l)
-            if store.state.items.isEmpty && !store.state.isLoading && !store.state.filters.isEmpty {
-                Text("Nothing here matches these filters.")
-                    .textStyle(.body)
-                    .foregroundStyle(theme.colors.muted)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, Space.xl)
+            .padding(.top, Space.xs)
+            if isEmpty {
+                emptyView
             }
+        }
+        .sheet(isPresented: $isNamingCollection) {
+            NewCollectionSheet { name in
+                isNamingCollection = false
+                send(BrowseActionCreateCollection(name: name))
+            }
+            .presentationDetents([.medium])
         }
     }
 
-    private var modeBinding: Binding<BrowseMode> {
-        Binding(get: { store.state.mode }, set: { store.viewModel.onAction(action: BrowseActionSelectMode(mode: $0)) })
+    private var isEmpty: Bool {
+        items.isEmpty && !state.isLoading && state.error == nil
+    }
+
+    @ViewBuilder private var emptyView: some View {
+        if !state.filters.isEmpty {
+            Text("Nothing here matches these filters.")
+                .textStyle(.body)
+                .foregroundStyle(theme.colors.muted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Space.xl)
+        } else if let emptyState {
+            EmptyState(
+                icon: emptyState.canCreateCollection ? .layout : .lib,
+                title: emptyState.title,
+                message: emptyState.message,
+                actionTitle: emptyState.canCreateCollection ? "New collection" : nil
+            ) { isNamingCollection = true }
+            .padding(.top, 72)
+        }
     }
 
     private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: isEpisodeList ? 340 : 150), spacing: 14, alignment: .top)]
+        [GridItem(.adaptive(minimum: minimumColumnWidth), spacing: 12, alignment: .top)]
+    }
+
+    private var minimumColumnWidth: CGFloat {
+        if isEpisodeList { 340 } else if isCollectionList { 150 } else { 104 }
     }
 
     @ViewBuilder private func cell(_ item: MediaItem) -> some View {
@@ -78,6 +106,7 @@ private struct BrowseGrid: View {
         } else {
             PosterCard(
                 title: item.title,
+                isCollection: item.isCollection,
                 imageUrl: item.posterUrl,
                 collageUrls: item.collageUrls,
                 subtitle: item.year.map { "\($0)" },
@@ -87,74 +116,131 @@ private struct BrowseGrid: View {
         }
     }
 
-    private var countLabel: String? {
-        guard let total = store.state.totalCount else { return nil }
-        let types = Set(items.map(\.type))
-        let (singular, plural) = switch types.count == 1 ? types.first : nil {
-        case .movie: ("movie", "movies")
-        case .series: ("show", "shows")
-        case .season: ("season", "seasons")
-        case .episode: ("episode", "episodes")
-        case .collection: ("collection", "collections")
-        case .playlist: ("playlist", "playlists")
-        default: ("item", "items")
-        }
-        return "\(total) \(total == 1 ? singular : plural)"
-    }
-
     private func loadMoreIfLast(_ item: MediaItem) {
-        if item.idValue == items.last?.idValue {
-            store.viewModel.onAction(action: BrowseActionLoadMore.shared)
+        if item.listId == items.last?.listId {
+            send(BrowseActionLoadMore.shared)
         }
-    }
-}
-
-private struct LibraryFilterBar: View {
-    let store: ViewModelStore<BrowseViewModel, BrowseState>
-
-    private var state: BrowseState { store.state }
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: Space.xs) {
-                sortMenu
-                ForEach(state.filterChips, id: \.kind) { chip in
-                    FilterMenu(chip: chip) { send(BrowseActionSelectFilter(kind: chip.kind, index: $0)) }
-                }
-                if !state.filters.isEmpty {
-                    Button { send(BrowseActionClearFilters.shared) } label: {
-                        FilterChipLabel(text: "Clear", isSelected: false, icon: .x)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, Space.l)
-        }
-    }
-
-    private var sortMenu: some View {
-        Menu {
-            Section {
-                ForEach(state.sortFields, id: \.self) { field in
-                    CheckedMenuButton(title: field.label, isSelected: field == state.sort.field) { selectSort(ItemSort(field: field, descending: field.startsDescending)) }
-                }
-            }
-            Section {
-                ForEach(state.sortDirections, id: \.self) { sort in
-                    CheckedMenuButton(title: sort.directionLabel, isSelected: sort == state.sort) { selectSort(sort) }
-                }
-            }
-        } label: {
-            FilterChipLabel(text: state.sort.field.label, isSelected: false, icon: .sort, showsChevron: true)
-        }
-        .menuActionDismissBehavior(.disabled)
-    }
-
-    private func selectSort(_ sort: ItemSort) {
-        send(BrowseActionSelectSort(sort: sort))
     }
 
     private func send(_ action: BrowseAction) {
         store.viewModel.onAction(action: action)
+    }
+}
+
+private struct LibraryToolbar: View {
+    let state: BrowseState
+    let send: (BrowseAction) -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(spacing: Space.xs) {
+            if let count = state.countLabel {
+                Text(count).textStyle(.body).foregroundStyle(theme.colors.muted).lineLimit(1)
+            }
+            Spacer(minLength: Space.xs)
+            Button { send(BrowseActionOpenSort.shared) } label: { ToolbarPill(icon: .sort, text: state.sort.field.label) }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Sort by \(state.sort.field.label), \(state.sort.directionLabel)")
+            Button { send(BrowseActionOpenFilters.shared) } label: { ToolbarPill(icon: .hq, text: "Filter", count: Int(state.filters.count)) }
+                .buttonStyle(.plain)
+        }
+    }
+}
+
+private struct ToolbarPill: View {
+    let icon: ArclightIcon
+    let text: String
+    var count = 0
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(spacing: 6) {
+            IconImage(icon, size: 16)
+            Text(text).textStyle(.bodyStrong).lineLimit(1)
+            if count > 0 {
+                Text("\(count)")
+                    .textStyle(.caption)
+                    .foregroundStyle(theme.colors.onAccent)
+                    .frame(minWidth: 19, minHeight: 19)
+                    .background(theme.colors.accent, in: Circle())
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 36)
+        .background(theme.colors.surface, in: Capsule())
+        .overlay(Capsule().stroke(theme.colors.line))
+    }
+}
+
+extension View {
+    func filterSheet(_ store: BrowseStore) -> some View {
+        sheet(isPresented: Binding(get: { store.state.sheet != nil }, set: { if !$0 { store.viewModel.onAction(action: BrowseActionCloseFilters.shared) } })) {
+            if let sheet = store.state.sheet {
+                FilterSheetView(sheet: sheet) { store.viewModel.onAction(action: $0) }
+                    .presentationDetents([.large])
+            }
+        }
+        .sheet(isPresented: Binding(get: { store.state.isSortOpen }, set: { if !$0 { store.viewModel.onAction(action: BrowseActionCloseSort.shared) } })) {
+            let options = store.state.sortOptions
+            PickerSheet(title: "Sort by", options: options.map(\.pickerOption)) { index in
+                store.viewModel.onAction(action: BrowseActionSort(field: options[index].sort.field))
+            }
+        }
+    }
+}
+
+private struct FilterSheetView: View {
+    let sheet: FilterSheet
+    let send: (BrowseAction) -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Filter").textStyle(.title)
+                Spacer()
+                CircleButton(icon: .x, label: "Close") { send(BrowseActionCloseFilters.shared) }
+            }
+            .padding([.horizontal, .top], Space.l)
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.xl) {
+                    FilterGroupsView(groups: sheet.groups) { send(BrowseActionToggleFilter(kind: $0, index: Int32($1))) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(Space.l)
+            }
+            HStack(spacing: Space.s) {
+                Button("Reset") { send(BrowseActionResetFilters.shared) }
+                    .buttonStyle(ArclightButtonStyle(kind: .secondary))
+                    .disabled(!sheet.canReset)
+                Button(sheet.showLabel) { send(BrowseActionApplyFilters.shared) }
+                    .buttonStyle(ArclightButtonStyle())
+            }
+            .padding(Space.l)
+        }
+        .denScreen()
+    }
+}
+
+private extension SortOption {
+    var pickerOption: PickerOption {
+        PickerOption(title: label, subtitle: isSelected ? sort.directionLabel : nil, isSelected: isSelected)
+    }
+}
+
+private struct NewCollectionSheet: View {
+    let onCreate: (String) -> Void
+    @State private var name = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.xl) {
+            Text("New collection").textStyle(.title)
+            ArclightTextField(label: "Name", text: $name, placeholder: "Name")
+            Button("Create") { onCreate(name) }
+                .buttonStyle(ArclightButtonStyle())
+                .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+            Spacer()
+        }
+        .padding(Space.l)
+        .denScreen()
     }
 }

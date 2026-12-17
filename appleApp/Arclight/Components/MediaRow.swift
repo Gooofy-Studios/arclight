@@ -85,7 +85,9 @@ struct ProgressBar: View {
 struct EmptyState: View {
     let icon: ArclightIcon
     let title: String
-    let message: String
+    let message: String?
+    var actionTitle: String?
+    var action: () -> Void = {}
     @Environment(\.theme) private var theme
 
     var body: some View {
@@ -95,8 +97,16 @@ struct EmptyState: View {
                 .frame(width: 84, height: 84)
                 .background(theme.colors.surface, in: .rect(cornerRadius: Radius.xl))
                 .overlay(RoundedRectangle(cornerRadius: Radius.xl).stroke(theme.colors.line))
-            Text(title).textStyle(.title).padding(.top, Space.xl)
-            Text(message).textStyle(.body).foregroundStyle(theme.colors.muted).multilineTextAlignment(.center).padding(.top, Space.s)
+            Text(title).textStyle(.title).multilineTextAlignment(.center).padding(.top, Space.xl)
+            if let message {
+                Text(message).textStyle(.body).foregroundStyle(theme.colors.muted).multilineTextAlignment(.center).padding(.top, Space.s)
+            }
+            if let actionTitle {
+                Button(actionTitle, action: action)
+                    .buttonStyle(ArclightButtonStyle())
+                    .fixedSize()
+                    .padding(.top, Space.xl)
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, Space.xxl)

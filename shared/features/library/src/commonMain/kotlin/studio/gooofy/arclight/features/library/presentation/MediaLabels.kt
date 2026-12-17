@@ -28,6 +28,9 @@ val MediaItem.episodeCode: String?
 val MediaItem.headline: String
     get() = if (type == MediaItemType.Episode) seriesName ?: title else title
 
+val MediaItem.isCollection: Boolean
+    get() = type == MediaItemType.Collection
+
 val MediaItem.episodeLabel: String?
     get() = episodeCode?.let { "$it, $title" }
 

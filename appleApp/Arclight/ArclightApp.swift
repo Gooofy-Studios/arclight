@@ -23,8 +23,10 @@ struct ArclightApp: App {
             WithViewModel(make: { ViewModelStore(ArclightShared.shared.appearanceViewModel(), state: \.state) }) { appearance in
                 WithViewModel(make: { ViewModelStore(ArclightShared.shared.proViewModel(), state: \.state) }) { pro in
                     WithViewModel(make: { ViewModelStore(ArclightShared.shared.profilesViewModel(), state: \.state) }) { profiles in
-                        ThemedRoot(settings: appearance.state) {
-                            RootView(appearance: appearance, pro: pro, profiles: profiles)
+                        WithViewModel(make: { ViewModelStore(ArclightShared.shared.itemMenuViewModel(), state: \.state) }) { itemMenu in
+                            ThemedRoot(settings: appearance.state) {
+                                RootView(appearance: appearance, pro: pro, profiles: profiles, itemMenu: itemMenu)
+                            }
                         }
                     }
                 }

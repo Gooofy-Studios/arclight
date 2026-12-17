@@ -38,6 +38,7 @@ internal fun BaseItemDto.toLibrary(session: SourceSession) = Library(
     type = when (collectionType) {
         "movies" -> LibraryType.Movies
         "tvshows" -> LibraryType.Shows
+        "boxsets" -> LibraryType.Collections
         "playlists" -> LibraryType.Playlists
         else -> LibraryType.Mixed
     },
@@ -57,6 +58,7 @@ internal fun BaseItemDto.toMediaItem(session: SourceSession) = MediaItem(
         played = userData?.played ?: false,
         positionSeconds = (userData?.playbackPositionTicks ?: 0) / TICKS_PER_SECOND,
         lastPlayedAt = userData?.lastPlayedDate?.let(Instant::parseOrNull),
+        isFavorite = userData?.isFavorite ?: false,
     ),
     versions = mediaSources.map { it.toMediaVersion() },
     thumbUrl = thumbUrl(session),

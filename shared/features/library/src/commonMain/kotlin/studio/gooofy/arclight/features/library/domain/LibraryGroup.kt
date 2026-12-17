@@ -28,6 +28,7 @@ private val LibraryType.titleTypes: Set<MediaItemType>
     get() = when (this) {
         LibraryType.Movies -> setOf(MediaItemType.Movie)
         LibraryType.Shows -> setOf(MediaItemType.Series)
+        LibraryType.Collections -> setOf(MediaItemType.Collection)
         LibraryType.Playlists -> emptySet()
         LibraryType.Mixed -> setOf(MediaItemType.Movie, MediaItemType.Series, MediaItemType.Video)
     }

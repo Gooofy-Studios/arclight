@@ -19,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -37,6 +36,7 @@ fun <T> FloatingTabBar(
     showsAllLabels: Boolean = false,
 ) {
     val colors = ArclightTheme.colors
+    val pills = rememberPillTracker()
     Row(
         modifier
             .shadow(24.dp, CircleShape, spotColor = colors.shadow)
@@ -44,26 +44,26 @@ fun <T> FloatingTabBar(
             .background(colors.glass)
             .border(1.dp, colors.line, CircleShape)
             .padding(7.dp)
+            .slidingPill(pills, selected, colors.accent)
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         tabs.forEach { tab ->
             val isSelected = tab.value == selected
-            Tab(tab, isSelected, showsLabel = isSelected || showsAllLabels) { onSelect(tab.value) }
+            Tab(tab, isSelected, showsLabel = isSelected || showsAllLabels, Modifier.pillSlot(pills, tab.value)) { onSelect(tab.value) }
         }
     }
 }
 
 @Composable
-private fun <T> Tab(tab: TabItem<T>, isSelected: Boolean, showsLabel: Boolean, onClick: () -> Unit) {
+private fun <T> Tab(tab: TabItem<T>, isSelected: Boolean, showsLabel: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val colors = ArclightTheme.colors
     val content = if (isSelected) colors.onAccent else colors.muted
     Row(
-        Modifier
+        modifier
             .height(ArclightControl.tab)
             .defaultMinSize(minWidth = ArclightControl.tab)
             .clip(CircleShape)
-            .background(if (isSelected) colors.accent else Color.Transparent)
             .selectable(selected = isSelected, role = Role.Tab, onClick = onClick)
             .padding(horizontal = if (showsLabel) 17.dp else 13.dp)
             .animateContentSize(),

@@ -33,6 +33,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import kotlinx.serialization.Serializable
+import studio.gooofy.arclight.features.library.presentation.HomeSeeAll
+import studio.gooofy.arclight.core.model.ItemFilters
+import kotlinx.serialization.json.Json
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import studio.gooofy.arclight.android.player.PlayerScreen
@@ -54,6 +57,8 @@ import studio.gooofy.arclight.features.library.presentation.DetailViewModel
 import studio.gooofy.arclight.features.library.presentation.HomeAction
 import studio.gooofy.arclight.features.library.presentation.HomeGreeting
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
+import studio.gooofy.arclight.features.library.presentation.CollectionAction
+import studio.gooofy.arclight.features.library.presentation.CollectionViewModel
 import studio.gooofy.arclight.features.library.presentation.PlaylistAction
 import studio.gooofy.arclight.features.library.presentation.PlaylistViewModel
 import studio.gooofy.arclight.features.playback.presentation.MediaInfoViewModel
@@ -71,6 +76,10 @@ import studio.gooofy.arclight.ui.AppearanceScreen
 import studio.gooofy.arclight.ui.HomeLayoutScreen
 import studio.gooofy.arclight.ui.AudioLanguageScreen
 import studio.gooofy.arclight.ui.BrowseScreen
+import studio.gooofy.arclight.ui.CollectionScreen
+import studio.gooofy.arclight.ui.FavoritesScreen
+import studio.gooofy.arclight.ui.ItemMenuHost
+import studio.gooofy.arclight.ui.LibraryScreen
 import studio.gooofy.arclight.ui.DetailScreen
 import studio.gooofy.arclight.ui.EditProfileScreen
 import studio.gooofy.arclight.ui.ManageProfilesScreen
@@ -87,6 +96,7 @@ import studio.gooofy.arclight.ui.theme.ArclightDarkTheme
 import java.time.LocalTime
 
 @Serializable private data object HomeRoute
+@Serializable private data object LibraryRoute
 @Serializable private data object SearchRoute
 @Serializable private data object SettingsRoute
 @Serializable private data object AppearanceRoute
@@ -108,6 +118,7 @@ private data class BrowseRoute(
     val title: String,
     val sortField: String? = null,
     val sortsDescending: Boolean = false,
+    val filters: String? = null,
 ) {
     constructor(target: BrowseTarget, title: String) : this(
         target.sources.map { it.sourceId.value },
@@ -116,6 +127,7 @@ private data class BrowseRoute(
         title,
         target.defaultSort?.field?.name,
         target.defaultSort?.descending ?: false,
+        target.filters.takeUnless { it.isEmpty }?.let(Json::encodeToString),
     )
 
     val target: BrowseTarget
@@ -123,9 +135,12 @@ private data class BrowseRoute(
             sourceIds.zip(parentIds) { sourceId, parentId -> BrowseSource(SourceId(sourceId), ItemId(parentId)) },
             itemTypes.mapTo(mutableSetOf(), MediaItemType::valueOf),
             sortField?.let { ItemSort(SortField.valueOf(it), sortsDescending) },
+            filters?.let { Json.decodeFromString<ItemFilters>(it) } ?: ItemFilters(),
         )
 }
 @Serializable private data class DetailRoute(val sourceId: String, val itemId: String)
+@Serializable private data class CollectionRoute(val sourceId: String, val itemId: String)
+@Serializable private data object FavoritesRoute
 @Serializable private data class PlaylistRoute(val sourceId: String, val itemId: String, val title: String)
 @Serializable private data class MediaInfoRoute(val sourceId: String, val itemId: String, val versionId: String?)
 
@@ -188,78 +203,88 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
     BoxWithConstraints {
         val layout = ShellLayout(isWide = maxWidth >= WideLayoutMinWidth, hasTabBar = currentTab != null)
         DenBackground {
-            NavHost(navController, startDestination = HomeRoute) {
-                composable<HomeRoute> { HomeDestination(navController, appearance, profiles, layout) }
-                composable<SearchRoute> {
-                    SearchScreen(koinViewModel(), onOpenItem = { navController.open(it) }, contentPadding = layout.contentPadding())
-                }
-                composable<SettingsRoute> { SettingsDestination(navController, appearance, pro, profilesState, layout) }
-                composable<ProfilePickerRoute> {
-                    val activity = LocalActivity.current
-                    BackHandler { activity?.finish() }
-                    ProfilePickerScreen(
-                        profilesState,
-                        onChoose = { profiles.onAction(ProfilesAction.Choose(it)) },
-                        onAdd = { navController.navigate(EditProfileRoute(null)) },
-                        onManage = { navController.navigate(ManageProfilesRoute) },
-                        contentPadding = layout.contentPadding(),
-                    )
-                }
-                composable<ManageProfilesRoute> {
-                    ManageProfilesScreen(
-                        profilesState,
-                        onOpen = { tile ->
-                            val isLocked = tile.hasPin && tile.id != profilesState.active?.id
-                            navController.navigate(if (isLocked) PinRoute(tile.id, opensEditor = true) else EditProfileRoute(tile.id))
-                        },
-                        onAdd = { navController.navigate(EditProfileRoute(null)) },
-                        onBack = { navController.popBackStack() },
-                        contentPadding = layout.contentPadding(),
-                    )
-                }
-                composable<EditProfileRoute> { entry ->
-                    val route = entry.toRoute<EditProfileRoute>()
-                    EditProfileScreen(
-                        koinViewModel(key = route.profileId ?: "new") { parametersOf(route.profileId) },
-                        onFinished = { navController.popBackStack() },
-                        contentPadding = layout.contentPadding(),
-                    )
-                }
-                composable<PinRoute> { entry -> PinDestination(entry.toRoute(), navController, profiles, layout) }
-                composable<AccountRoute> {
-                    val context = LocalContext.current
-                    AccountScreen(koinViewModel(), onBack = { navController.popBackStack() }, onCopy = { context.copyToClipboard(it) }, layout.contentPadding())
-                }
-                composable<PaywallRoute> {
-                    PaywallScreen(koinViewModel(), onClose = { navController.popBackStack() }, contentPadding = layout.contentPadding())
-                }
-                composable<AppearanceRoute> { AppearanceScreen(appearance, onBack = { navController.popBackStack() }, layout.contentPadding()) }
-                composable<HomeLayoutRoute> {
-                    HomeLayoutScreen(koinViewModel(), onBack = { navController.popBackStack() }, onAddRow = { navController.navigate(AddHomeRowRoute) }, layout.contentPadding())
-                }
-                composable<AddHomeRowRoute> { AddHomeRowScreen(koinViewModel(), onFinished = { navController.popBackStack() }, layout.contentPadding()) }
-                composable<AudioLanguageRoute> { AudioLanguageScreen(koinViewModel(), onBack = { navController.popBackStack() }, layout.contentPadding()) }
-                composable<AddServerRoute> { entry ->
-                    val route = entry.toRoute<AddServerRoute>()
-                    AddServerScreen(
-                        koinViewModel(),
-                        onServerAdded = { navController.popBackStack() },
-                        onBack = if (route.isOnboarding) null else ({ navController.popBackStack() }),
-                        contentPadding = layout.contentPadding(),
-                    )
-                }
-                composable<BrowseRoute> { entry -> BrowseDestination(entry.toRoute(), navController, appearance, layout) }
-                composable<DetailRoute> { entry -> DetailDestination(entry.toRoute(), navController, layout) }
-                composable<PlaylistRoute> { entry -> PlaylistDestination(entry.toRoute(), navController, layout) }
-                composable<MediaInfoRoute> { entry -> MediaInfoDestination(entry.toRoute(), navController, layout) }
-                composable<PlayerRoute> { entry ->
-                    val route = entry.toRoute<PlayerRoute>()
-                    ArclightDarkTheme {
-                        PlayerScreen(SourceId(route.sourceId), ItemId(route.itemId), route.start, onBack = { navController.popBackStack() })
+            ItemMenuHost(
+                koinViewModel(),
+                onPlay = { navController.play(it) },
+                onOpen = { navController.open(it) },
+                contentPadding = PaddingValues(bottom = layout.contentPadding().calculateBottomPadding()),
+            ) {
+                NavHost(navController, startDestination = HomeRoute) {
+                    composable<HomeRoute> { HomeDestination(navController, appearance, pro, profiles, layout) }
+                    composable<LibraryRoute> { LibraryDestination(navController, appearance, layout) }
+                    composable<SearchRoute> {
+                        SearchScreen(koinViewModel(), onOpenItem = { navController.open(it) }, contentPadding = layout.contentPadding())
+                    }
+                    composable<SettingsRoute> { SettingsDestination(navController, appearance, pro, profilesState, layout) }
+                    composable<ProfilePickerRoute> {
+                        val activity = LocalActivity.current
+                        BackHandler { activity?.finish() }
+                        ProfilePickerScreen(
+                            profilesState,
+                            onChoose = { profiles.onAction(ProfilesAction.Choose(it)) },
+                            onAdd = { navController.navigate(EditProfileRoute(null)) },
+                            onManage = { navController.navigate(ManageProfilesRoute) },
+                            contentPadding = layout.contentPadding(),
+                        )
+                    }
+                    composable<ManageProfilesRoute> {
+                        ManageProfilesScreen(
+                            profilesState,
+                            onOpen = { tile ->
+                                val isLocked = tile.hasPin && tile.id != profilesState.active?.id
+                                navController.navigate(if (isLocked) PinRoute(tile.id, opensEditor = true) else EditProfileRoute(tile.id))
+                            },
+                            onAdd = { navController.navigate(EditProfileRoute(null)) },
+                            onBack = { navController.popBackStack() },
+                            contentPadding = layout.contentPadding(),
+                        )
+                    }
+                    composable<EditProfileRoute> { entry ->
+                        val route = entry.toRoute<EditProfileRoute>()
+                        EditProfileScreen(
+                            koinViewModel(key = route.profileId ?: "new") { parametersOf(route.profileId) },
+                            onFinished = { navController.popBackStack() },
+                            contentPadding = layout.contentPadding(),
+                        )
+                    }
+                    composable<PinRoute> { entry -> PinDestination(entry.toRoute(), navController, profiles, layout) }
+                    composable<AccountRoute> {
+                        val context = LocalContext.current
+                        AccountScreen(koinViewModel(), onBack = { navController.popBackStack() }, onCopy = { context.copyToClipboard(it) }, layout.contentPadding())
+                    }
+                    composable<PaywallRoute> {
+                        PaywallScreen(koinViewModel(), onClose = { navController.popBackStack() }, contentPadding = layout.contentPadding())
+                    }
+                    composable<AppearanceRoute> { AppearanceScreen(appearance, onBack = { navController.popBackStack() }, layout.contentPadding()) }
+                    composable<HomeLayoutRoute> {
+                        HomeLayoutScreen(koinViewModel(), onBack = { navController.popBackStack() }, onAddRow = { navController.navigate(AddHomeRowRoute) }, layout.contentPadding())
+                    }
+                    composable<AddHomeRowRoute> { AddHomeRowScreen(koinViewModel(), onFinished = { navController.popBackStack() }, layout.contentPadding()) }
+                    composable<AudioLanguageRoute> { AudioLanguageScreen(koinViewModel(), onBack = { navController.popBackStack() }, layout.contentPadding()) }
+                    composable<AddServerRoute> { entry ->
+                        val route = entry.toRoute<AddServerRoute>()
+                        AddServerScreen(
+                            koinViewModel(),
+                            onServerAdded = { navController.popBackStack() },
+                            onBack = if (route.isOnboarding) null else ({ navController.popBackStack() }),
+                            contentPadding = layout.contentPadding(),
+                        )
+                    }
+                    composable<BrowseRoute> { entry -> BrowseDestination(entry.toRoute(), navController, appearance, layout) }
+                    composable<DetailRoute> { entry -> DetailDestination(entry.toRoute(), navController, layout) }
+                    composable<PlaylistRoute> { entry -> PlaylistDestination(entry.toRoute(), navController, layout) }
+                    composable<CollectionRoute> { entry -> CollectionDestination(entry.toRoute(), navController, appearance, layout) }
+                    composable<FavoritesRoute> { FavoritesDestination(navController, appearance, layout) }
+                    composable<MediaInfoRoute> { entry -> MediaInfoDestination(entry.toRoute(), navController, layout) }
+                    composable<PlayerRoute> { entry ->
+                        val route = entry.toRoute<PlayerRoute>()
+                        ArclightDarkTheme {
+                            PlayerScreen(SourceId(route.sourceId), ItemId(route.itemId), route.start, onBack = { navController.popBackStack() })
+                        }
                     }
                 }
+                currentTab?.let { tab -> ShellTabBar(tab, layout.isWide, showsSettings = !profilesState.isKid) { navController.selectTab(it) } }
             }
-            currentTab?.let { tab -> ShellTabBar(tab, layout.isWide, showsSettings = !profilesState.isKid) { navController.selectTab(it) } }
             CastSignInOverlay()
         }
     }
@@ -295,8 +320,9 @@ data class ShellLayout(val isWide: Boolean, val hasTabBar: Boolean) {
 }
 
 @Composable
-private fun HomeDestination(navController: NavController, appearance: AppearanceViewModel, profiles: ProfilesViewModel, layout: ShellLayout) {
+private fun HomeDestination(navController: NavController, appearance: AppearanceViewModel, pro: ProViewModel, profiles: ProfilesViewModel, layout: ShellLayout) {
     val viewModel: HomeViewModel = koinViewModel()
+    val proState by pro.state.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val settings by appearance.state.collectAsStateWithLifecycle()
     val profilesState by profiles.state.collectAsStateWithLifecycle()
@@ -313,13 +339,39 @@ private fun HomeDestination(navController: NavController, appearance: Appearance
         viewModel,
         greeting = HomeGreeting.forHour(LocalTime.now().hour),
         showsMediaBadges = settings.showsMediaBadges,
-        onOpenLibrary = { navController.navigate(BrowseRoute(it.browseTarget, it.name)) },
         onOpenItem = { navController.open(it) },
         onPlayItem = { navController.play(it) },
         contentPadding = layout.contentPadding(),
         showsWordmark = !layout.isWide,
         profile = profilesState.active.takeIf { profilesState.hasProfiles },
         onProfiles = { profiles.onAction(ProfilesAction.ShowPicker) },
+        onEditHome = { navController.navigate(if (proState.isPro) HomeLayoutRoute else PaywallRoute) },
+        onSeeAll = { navController.seeAll(it) },
+    )
+}
+
+@Composable
+private fun LibraryDestination(navController: NavController, appearance: AppearanceViewModel, layout: ShellLayout) {
+    val settings by appearance.state.collectAsStateWithLifecycle()
+    LibraryScreen(
+        koinViewModel(),
+        browseViewModel = { segment -> koinViewModel(key = segment.title) { parametersOf(segment.target) } },
+        showsMediaBadges = settings.showsMediaBadges,
+        onOpenItem = { navController.open(it) },
+        contentPadding = layout.contentPadding(),
+        onOpenFavorites = { navController.navigate(FavoritesRoute) },
+    )
+}
+
+@Composable
+private fun FavoritesDestination(navController: NavController, appearance: AppearanceViewModel, layout: ShellLayout) {
+    val settings by appearance.state.collectAsStateWithLifecycle()
+    FavoritesScreen(
+        koinViewModel(),
+        showsMediaBadges = settings.showsMediaBadges,
+        onOpenItem = { navController.open(it) },
+        onBack = { navController.popBackStack() },
+        contentPadding = layout.contentPadding(),
     )
 }
 
@@ -445,6 +497,26 @@ private fun PlaylistDestination(route: PlaylistRoute, navController: NavControll
 }
 
 @Composable
+private fun CollectionDestination(route: CollectionRoute, navController: NavController, appearance: AppearanceViewModel, layout: ShellLayout) {
+    val settings by appearance.state.collectAsStateWithLifecycle()
+    val viewModel: CollectionViewModel = koinViewModel(key = route.itemId) { parametersOf(SourceId(route.sourceId), ItemId(route.itemId)) }
+    var hasResumed by rememberSaveable { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        if (hasResumed) viewModel.onAction(CollectionAction.Refresh)
+        hasResumed = true
+        onPauseOrDispose {}
+    }
+    CollectionScreen(
+        viewModel,
+        showsMediaBadges = settings.showsMediaBadges,
+        onOpenItem = { navController.open(it) },
+        onPlay = { navController.play(it) },
+        onBack = { navController.popBackStack() },
+        contentPadding = layout.contentPadding(),
+    )
+}
+
+@Composable
 private fun MediaInfoDestination(route: MediaInfoRoute, navController: NavController, layout: ShellLayout) {
     val capabilities = rememberDeviceCapabilities()
     val viewModel: MediaInfoViewModel = koinViewModel {
@@ -455,6 +527,7 @@ private fun MediaInfoDestination(route: MediaInfoRoute, navController: NavContro
 
 private fun NavDestination.tab(): ShellTab? = when {
     hasRoute<HomeRoute>() -> ShellTab.Home
+    hasRoute<LibraryRoute>() -> ShellTab.Library
     hasRoute<SearchRoute>() -> ShellTab.Search
     hasRoute<SettingsRoute>() -> ShellTab.Settings
     else -> null
@@ -463,6 +536,7 @@ private fun NavDestination.tab(): ShellTab? = when {
 private fun NavController.selectTab(tab: ShellTab) {
     val route: Any = when (tab) {
         ShellTab.Home -> HomeRoute
+        ShellTab.Library -> LibraryRoute
         ShellTab.Search -> SearchRoute
         ShellTab.Settings -> SettingsRoute
     }
@@ -478,7 +552,17 @@ private fun NavController.open(item: MediaItem) {
         MediaItemType.Movie, MediaItemType.Episode, MediaItemType.Series, MediaItemType.Video ->
             navigate(DetailRoute(item.sourceId.value, item.id.value))
         MediaItemType.Playlist -> navigate(PlaylistRoute(item.sourceId.value, item.id.value, item.title))
+        MediaItemType.Collection -> navigate(CollectionRoute(item.sourceId.value, item.id.value))
         else -> navigate(BrowseRoute(BrowseTarget.folder(item), item.title))
+    }
+}
+
+private fun NavController.seeAll(seeAll: HomeSeeAll) {
+    when (seeAll) {
+        is HomeSeeAll.Browse -> navigate(BrowseRoute(seeAll.target, seeAll.title))
+        is HomeSeeAll.Folder -> with(seeAll.row) {
+            navigate(if (isPlaylist) PlaylistRoute(sourceId, itemId, name) else CollectionRoute(sourceId, itemId))
+        }
     }
 }
 

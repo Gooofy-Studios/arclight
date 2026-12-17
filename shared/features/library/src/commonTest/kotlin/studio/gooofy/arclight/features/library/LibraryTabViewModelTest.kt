@@ -1,0 +1,74 @@
+package studio.gooofy.arclight.features.library
+
+import kotlinx.coroutines.test.TestScope
+import studio.gooofy.arclight.core.model.LibraryType
+import studio.gooofy.arclight.core.model.MediaItemType
+import studio.gooofy.arclight.core.testing.TestSources
+import studio.gooofy.arclight.core.testing.clear
+import studio.gooofy.arclight.core.testing.runViewModelTest
+import studio.gooofy.arclight.core.testing.testLibrary
+import studio.gooofy.arclight.core.testing.testSession
+import studio.gooofy.arclight.features.library.data.DefaultLibraryRepository
+import studio.gooofy.arclight.features.library.presentation.LibraryTabAction
+import studio.gooofy.arclight.features.library.presentation.LibraryTabViewModel
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class LibraryTabViewModelTest {
+    private val living = testSession("living", "Living room")
+    private val office = testSession("office", "Office")
+    private val sources = TestSources(living, office).apply {
+        connector.libraries[living.sourceId] = listOf(
+            testLibrary(living.sourceId, "Movies"),
+            testLibrary(living.sourceId, "Shorts"),
+            testLibrary(living.sourceId, "Kids").copy(type = LibraryType.Mixed),
+            testLibrary(living.sourceId, "Collections").copy(type = LibraryType.Collections),
+            testLibrary(living.sourceId, "Playlists").copy(type = LibraryType.Playlists),
+        )
+        connector.libraries[office.sourceId] = listOf(
+            testLibrary(office.sourceId, "Films"),
+            testLibrary(office.sourceId, "TV").copy(type = LibraryType.Shows),
+        )
+    }
+
+    @Test
+    fun segmentsFollowTheDesignThenOtherLibraries() = runViewModelTest {
+        val viewModel = libraryTab()
+
+        val segments = viewModel.state.value.segments
+        assertEquals(listOf("Movies", "Shows", "Collections", "Shorts", "Kids", "Playlists"), segments.map { it.title })
+        assertEquals(listOf(living.sourceId, office.sourceId), segments.first().target.sources.map { it.sourceId })
+        assertEquals(setOf(MediaItemType.Collection), segments[2].target.itemTypes)
+        viewModel.clear()
+    }
+
+    @Test
+    fun otherLibrariesSitBehindMore() = runViewModelTest {
+        val viewModel = libraryTab()
+        val state = viewModel.state.value
+        assertEquals(listOf("Movies", "Shows"), state.pinned.map { it.segment.title })
+        assertEquals(listOf("Collections", "Shorts", "Kids", "Playlists"), state.more.map { it.segment.title })
+        assertEquals("More", state.moreLabel)
+
+        viewModel.onAction(LibraryTabAction.Select(5))
+        assertEquals("Playlists", viewModel.state.value.moreLabel)
+        assertTrue(viewModel.state.value.isMoreSelected)
+        viewModel.clear()
+    }
+
+    @Test
+    fun selectionSurvivesAServerChange() = runViewModelTest {
+        val viewModel = libraryTab()
+        viewModel.onAction(LibraryTabAction.Select(4))
+
+        sources.sessionStore.remove(office.sourceId)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals("Kids", viewModel.state.value.segment?.title)
+        viewModel.clear()
+    }
+
+    private fun TestScope.libraryTab() =
+        LibraryTabViewModel(DefaultLibraryRepository(sources.access, sources.sessionStore)).also { testScheduler.advanceUntilIdle() }
+}

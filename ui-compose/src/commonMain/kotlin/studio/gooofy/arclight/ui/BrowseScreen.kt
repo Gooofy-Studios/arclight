@@ -1,57 +1,76 @@
 package studio.gooofy.arclight.ui
 
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import studio.gooofy.arclight.core.model.ItemSort
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.features.library.presentation.BrowseAction
-import studio.gooofy.arclight.features.library.presentation.BrowseMode
 import studio.gooofy.arclight.features.library.presentation.BrowseState
 import studio.gooofy.arclight.features.library.presentation.BrowseViewModel
-import studio.gooofy.arclight.features.library.presentation.FilterChip
+import studio.gooofy.arclight.features.library.presentation.FilterGroup
+import studio.gooofy.arclight.features.library.presentation.FilterGroupKind
+import studio.gooofy.arclight.features.library.presentation.FilterSheet
+import studio.gooofy.arclight.features.library.presentation.SegmentEmptyState
 import studio.gooofy.arclight.features.library.presentation.directionLabel
 import studio.gooofy.arclight.features.library.presentation.label
 import studio.gooofy.arclight.features.library.presentation.qualityBadge
-import studio.gooofy.arclight.ui.components.ButtonStyle
+import studio.gooofy.arclight.features.library.presentation.isCollection
 import studio.gooofy.arclight.ui.components.ArclightButton
+import studio.gooofy.arclight.ui.components.ArclightTextField
+import studio.gooofy.arclight.ui.components.ButtonStyle
+import studio.gooofy.arclight.ui.components.Chip
+import studio.gooofy.arclight.ui.components.ChipGroup
+import studio.gooofy.arclight.ui.components.CircleButton
+import studio.gooofy.arclight.ui.components.EmptyState
 import studio.gooofy.arclight.ui.components.EpisodeRow
-import studio.gooofy.arclight.ui.components.FilterChipLabel
-import studio.gooofy.arclight.ui.components.FilterChips
 import studio.gooofy.arclight.ui.components.LargeTitle
-import studio.gooofy.arclight.ui.components.MenuOption
-import studio.gooofy.arclight.ui.components.OptionMenu
+import studio.gooofy.arclight.ui.components.PickerOption
+import studio.gooofy.arclight.ui.components.PickerSheet
 import studio.gooofy.arclight.ui.components.PosterCard
-import studio.gooofy.arclight.ui.components.SelectableMenuItem
 import studio.gooofy.arclight.ui.components.withHorizontal
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
-private val PosterMinWidth = 150.dp
+private val PosterMinWidth = 104.dp
+private val CollectionMinWidth = 150.dp
 private val EpisodeMinWidth = 340.dp
 private val TitleInset = ArclightSpace.xl - ArclightSpace.l
 
@@ -65,116 +84,190 @@ fun BrowseScreen(
     contentPadding: PaddingValues,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    BrowseGrid(state, viewModel::onAction, showsMediaBadges, onOpenItem, contentPadding) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            LargeTitle(
+                title,
+                Modifier.padding(bottom = ArclightSpace.xs),
+                detail = state.countLabel.takeUnless { state.isFilterable },
+                onBack = onBack,
+                inset = TitleInset,
+            )
+        }
+    }
+}
+
+@Composable
+fun BrowseGrid(
+    state: BrowseState,
+    onAction: (BrowseAction) -> Unit,
+    showsMediaBadges: Boolean,
+    onOpenItem: (MediaItem) -> Unit,
+    contentPadding: PaddingValues,
+    emptyState: SegmentEmptyState? = null,
+    header: LazyGridScope.() -> Unit,
+) {
+    var isNamingCollection by remember { mutableStateOf(false) }
     val isEpisodeList = state.items.isNotEmpty() && state.items.all { it.type == MediaItemType.Episode }
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(if (isEpisodeList) EpisodeMinWidth else PosterMinWidth),
+        columns = GridCells.Adaptive(minimumColumnWidth(state.items, isEpisodeList)),
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding.withHorizontal(ArclightSpace.l),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(if (isEpisodeList) ArclightSpace.s else ArclightSpace.xl),
     ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            LargeTitle(title, Modifier.padding(bottom = ArclightSpace.xs), detail = state.countLabel(), onBack = onBack, inset = TitleInset)
-        }
-        if (state.modes.isNotEmpty()) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                FilterChips(
-                    state.modes.map { it to if (it == BrowseMode.Titles) title else "Collections" },
-                    state.mode,
-                    { viewModel.onAction(BrowseAction.SelectMode(it)) },
-                )
-            }
-        }
+        header()
         if (state.isFilterable) {
-            item(span = { GridItemSpan(maxLineSpan) }) { LibraryFilterBar(state, viewModel::onAction) }
+            item(span = { GridItemSpan(maxLineSpan) }) { LibraryToolbar(state, onAction) }
         }
         state.error?.let { error ->
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(Modifier.padding(horizontal = TitleInset), verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
                     Text(error.userMessage, style = ArclightTheme.typography.body, color = ArclightTheme.colors.muted)
-                    ArclightButton("Try again", onClick = { viewModel.onAction(BrowseAction.Retry) }, style = ButtonStyle.Secondary)
+                    ArclightButton("Try again", onClick = { onAction(BrowseAction.Retry) }, style = ButtonStyle.Secondary)
                 }
             }
         }
-        itemsIndexed(state.items, key = { _, item -> item.id.value }) { index, item ->
-            if (index == state.items.lastIndex) LaunchedEffect(index) { viewModel.onAction(BrowseAction.LoadMore) }
-            if (isEpisodeList) {
-                EpisodeRow(item, onClick = { onOpenItem(item) })
-            } else {
-                PosterCard(
-                    title = item.title,
-                    imageUrl = item.posterUrl,
-                    onClick = { onOpenItem(item) },
-                    subtitle = item.year?.toString(),
-                    badge = item.qualityBadge.takeIf { showsMediaBadges },
-                    isWatched = item.userData.played,
-                    collageUrls = item.collageUrls,
-                )
-            }
+        itemsIndexed(state.items, key = { _, item -> "${item.sourceId.value}/${item.id.value}" }) { index, item ->
+            if (index == state.items.lastIndex) LaunchedEffect(index) { onAction(BrowseAction.LoadMore) }
+            BrowseCell(item, isEpisodeList, showsMediaBadges) { onOpenItem(item) }
         }
-        if (state.items.isEmpty() && !state.isLoading && !state.filters.isEmpty) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Text(
-                    "Nothing here matches these filters.",
-                    style = ArclightTheme.typography.body,
-                    color = ArclightTheme.colors.muted,
-                    modifier = Modifier.padding(horizontal = TitleInset),
-                )
-            }
+        if (state.isEmpty) {
+            item(span = { GridItemSpan(maxLineSpan) }) { EmptyBrowse(state, emptyState) { isNamingCollection = true } }
+        }
+    }
+    state.sheet?.let { FilterSheetView(it, onAction) }
+    if (state.isSortOpen) {
+        PickerSheet("Sort by", state.sortOptions.map { PickerOption(it.label, it.isSelected, subtitle = it.sort.directionLabel.takeIf { _ -> it.isSelected }) }, onDismiss = { onAction(BrowseAction.CloseSort) }) {
+            onAction(BrowseAction.Sort(state.sortOptions[it].sort.field))
+        }
+    }
+    if (isNamingCollection) {
+        NewCollectionSheet(onDismiss = { isNamingCollection = false }) {
+            isNamingCollection = false
+            onAction(BrowseAction.CreateCollection(it))
         }
     }
 }
 
 @Composable
-private fun LibraryFilterBar(state: BrowseState, onAction: (BrowseAction) -> Unit) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
-        SortMenu(state, onAction)
-        state.filterChips.forEach { chip -> FilterMenu(chip) { onAction(BrowseAction.SelectFilter(chip.kind, it)) } }
-        if (!state.filters.isEmpty) {
-            FilterChipLabel("Clear", isSelected = false, icon = ArclightIcons.X) { onAction(BrowseAction.ClearFilters) }
+private fun EmptyBrowse(state: BrowseState, emptyState: SegmentEmptyState?, onNewCollection: () -> Unit) {
+    when {
+        !state.filters.isEmpty ->
+            Text("Nothing here matches these filters.", style = ArclightTheme.typography.body, color = ArclightTheme.colors.muted, modifier = Modifier.padding(horizontal = TitleInset))
+        emptyState != null -> EmptyState(
+            if (emptyState.canCreateCollection) ArclightIcons.Layout else ArclightIcons.Lib,
+            emptyState.title,
+            emptyState.message,
+            Modifier.padding(top = 72.dp),
+            actionTitle = "New collection".takeIf { emptyState.canCreateCollection },
+            onAction = onNewCollection,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NewCollectionSheet(onDismiss: () -> Unit, onCreate: (String) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = ArclightTheme.colors.bgRaised) {
+        Column(Modifier.padding(ArclightSpace.l), verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl)) {
+            Text("New collection", style = ArclightTheme.typography.title)
+            ArclightTextField(name, { name = it }, label = "Name", placeholder = "Name")
+            ArclightButton("Create", onClick = { onCreate(name) }, modifier = Modifier.fillMaxWidth(), enabled = name.isNotBlank())
+        }
+    }
+}
+
+private fun minimumColumnWidth(items: List<MediaItem>, isEpisodeList: Boolean): Dp = when {
+    isEpisodeList -> EpisodeMinWidth
+    items.isNotEmpty() && items.all { it.isCollection } -> CollectionMinWidth
+    else -> PosterMinWidth
+}
+
+@Composable
+private fun BrowseCell(item: MediaItem, isEpisodeList: Boolean, showsMediaBadges: Boolean, onClick: () -> Unit) {
+    if (isEpisodeList) {
+        EpisodeRow(item, onClick = onClick)
+    } else {
+        PosterCard(
+            title = item.title,
+            imageUrl = item.posterUrl,
+            onClick = onClick,
+            subtitle = item.year?.toString(),
+            badge = item.qualityBadge.takeIf { showsMediaBadges },
+            isWatched = item.userData.played,
+            collageUrls = item.collageUrls,
+            isCollection = item.isCollection,
+            onLongClick = itemMenuOpener(item),
+        )
+    }
+}
+
+private val BrowseState.isEmpty: Boolean get() = items.isEmpty() && !isLoading && error == null
+
+@Composable
+private fun LibraryToolbar(state: BrowseState, onAction: (BrowseAction) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xs), verticalAlignment = Alignment.CenterVertically) {
+        Text(state.countLabel.orEmpty(), style = ArclightTheme.typography.body, color = ArclightTheme.colors.muted, maxLines = 1, modifier = Modifier.weight(1f))
+        ToolbarPill(ArclightIcons.Sort, state.sort.field.label, onClick = { onAction(BrowseAction.OpenSort) })
+        ToolbarPill(ArclightIcons.Hq, "Filter", count = state.filters.count, onClick = { onAction(BrowseAction.OpenFilters) })
+    }
+}
+
+@Composable
+private fun ToolbarPill(icon: ImageVector, text: String, count: Int = 0, onClick: () -> Unit) {
+    val colors = ArclightTheme.colors
+    Row(
+        Modifier
+            .height(36.dp)
+            .background(colors.surface, CircleShape)
+            .border(1.dp, colors.line, CircleShape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+        Text(text, style = ArclightTheme.typography.bodyStrong, maxLines = 1)
+        if (count > 0) {
+            Box(Modifier.defaultMinSize(19.dp, 19.dp).background(colors.accent, CircleShape), contentAlignment = Alignment.Center) {
+                Text("$count", style = ArclightTheme.typography.caption, color = colors.onAccent)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FilterSheetView(sheet: FilterSheet, onAction: (BrowseAction) -> Unit) {
+    ModalBottomSheet(
+        onDismissRequest = { onAction(BrowseAction.CloseFilters) },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = ArclightTheme.colors.bgRaised,
+    ) {
+        Row(Modifier.padding(horizontal = ArclightSpace.l), verticalAlignment = Alignment.CenterVertically) {
+            Text("Filter", style = ArclightTheme.typography.title, modifier = Modifier.weight(1f))
+            CircleButton(ArclightIcons.X, "Close", { onAction(BrowseAction.CloseFilters) })
+        }
+        Column(
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(ArclightSpace.l),
+            verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl),
+        ) {
+            FilterGroups(sheet.groups) { kind, index -> onAction(BrowseAction.ToggleFilter(kind, index)) }
+        }
+        Row(Modifier.padding(ArclightSpace.l), horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
+            ArclightButton("Reset", { onAction(BrowseAction.ResetFilters) }, Modifier.weight(1f), style = ButtonStyle.Secondary, enabled = sheet.canReset)
+            ArclightButton(sheet.showLabel, { onAction(BrowseAction.ApplyFilters) }, Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun SortMenu(state: BrowseState, onAction: (BrowseAction) -> Unit) {
-    var isExpanded by remember { mutableStateOf(false) }
-    val select = { sort: ItemSort ->
-        isExpanded = false
-        onAction(BrowseAction.SelectSort(sort))
-    }
-    Box {
-        FilterChipLabel(state.sort.field.label, isSelected = false, icon = ArclightIcons.Sort, showsChevron = true) { isExpanded = true }
-        DropdownMenu(expanded = isExpanded, onDismissRequest = { isExpanded = false }, containerColor = ArclightTheme.colors.surface) {
-            state.sortFields.forEach { field ->
-                SelectableMenuItem(field.label, isSelected = field == state.sort.field) { select(ItemSort(field)) }
-            }
-            HorizontalDivider(color = ArclightTheme.colors.line)
-            state.sortDirections.forEach { sort ->
-                SelectableMenuItem(sort.directionLabel, isSelected = sort == state.sort) { select(sort) }
-            }
+fun FilterGroups(groups: List<FilterGroup>, onToggle: (FilterGroupKind, Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl)) {
+        groups.forEach { group ->
+            ChipGroup(group.title, group.options.map { Chip(it.label, it.isSelected) }, onToggle = { onToggle(group.kind, it) })
         }
     }
-}
-
-@Composable
-internal fun FilterMenu(chip: FilterChip, onSelect: (Int?) -> Unit) {
-    val options = listOf(MenuOption<Int?>(null, "Any")) + chip.options.mapIndexed { index, label -> MenuOption<Int?>(index, label) }
-    OptionMenu(options, chip.selectedIndex, onSelect) { open ->
-        FilterChipLabel(chip.label, isSelected = chip.isActive, showsChevron = true, onClick = open)
-    }
-}
-
-private fun BrowseState.countLabel(): String? {
-    val count = totalCount ?: return null
-    val (singular, plural) = when (items.map { it.type }.distinct().singleOrNull()) {
-        MediaItemType.Movie -> "movie" to "movies"
-        MediaItemType.Series -> "show" to "shows"
-        MediaItemType.Season -> "season" to "seasons"
-        MediaItemType.Episode -> "episode" to "episodes"
-        MediaItemType.Collection -> "collection" to "collections"
-        MediaItemType.Playlist -> "playlist" to "playlists"
-        else -> "item" to "items"
-    }
-    return "$count ${if (count == 1) singular else plural}"
 }

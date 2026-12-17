@@ -89,13 +89,7 @@ private struct FilteredRowForm: View {
                 Text("Pick what this row shows. New additions come first.").textStyle(.body).foregroundStyle(theme.colors.muted)
             }
             .padding(.horizontal, Space.xl - Space.l)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: Space.xs) {
-                    ForEach(draft.filterChips, id: \.kind) { chip in
-                        FilterMenu(chip: chip) { send(AddHomeRowActionSelectFilter(kind: chip.kind, index: $0)) }
-                    }
-                }
-            }
+            FilterGroupsView(groups: draft.groups) { send(AddHomeRowActionToggleFilter(kind: $0, index: Int32($1))) }
             ListCard {
                 ListRow(
                     title: draft.canAdd ? draft.title : "No filters yet",

@@ -28,7 +28,7 @@ import studio.gooofy.arclight.features.library.domain.HomeRowSetting
 import studio.gooofy.arclight.features.library.domain.LibraryGroup
 import studio.gooofy.arclight.features.library.domain.LibraryRepository
 
-data class FilteredRowDraft(val library: LibraryGroup, val filters: ItemFilters, val filterChips: List<FilterChip>) {
+data class FilteredRowDraft(val library: LibraryGroup, val filters: ItemFilters, val groups: List<FilterGroup>) {
     val canAdd: Boolean get() = !filters.isEmpty
     val title: String get() = if (canAdd) HomeRow.Filtered(library.name, filters).title else library.name
 }
@@ -44,7 +44,7 @@ data class AddHomeRowState(
 sealed interface AddHomeRowAction {
     data class ChooseLibrary(val library: LibraryGroup) : AddHomeRowAction
     data object CloseLibrary : AddHomeRowAction
-    data class SelectFilter(val kind: FilterKind, val index: Int?) : AddHomeRowAction
+    data class ToggleFilter(val kind: FilterGroupKind, val index: Int) : AddHomeRowAction
     data object AddFiltered : AddHomeRowAction
     data class AddFolder(val item: MediaItem) : AddHomeRowAction
 }
@@ -73,9 +73,9 @@ class AddHomeRowViewModel(
         when (action) {
             is AddHomeRowAction.ChooseLibrary -> chooseLibrary(action.library)
             AddHomeRowAction.CloseLibrary -> _state.update { it.copy(draft = null) }
-            is AddHomeRowAction.SelectFilter -> _state.value.draft?.let { draft ->
-                val filters = choices.select(draft.filters, action.kind, action.index)
-                _state.update { it.copy(draft = draft.copy(filters = filters, filterChips = choices.chips(filters))) }
+            is AddHomeRowAction.ToggleFilter -> _state.value.draft?.let { draft ->
+                val filters = choices.toggle(draft.filters, action.kind, action.index)
+                _state.update { it.copy(draft = draft.copy(filters = filters, groups = choices.groups(filters))) }
             }
             AddHomeRowAction.AddFiltered -> _state.value.draft?.takeIf { it.canAdd }?.let { add(HomeRow.Filtered(it.library.name, it.filters)) }
             is AddHomeRowAction.AddFolder -> add(action.item.folderRow)
@@ -110,11 +110,11 @@ class AddHomeRowViewModel(
     private fun chooseLibrary(library: LibraryGroup) {
         val target = library.browseTarget
         choices = FilterChoices(emptyList(), target.includesMediaFilters)
-        _state.update { it.copy(draft = FilteredRowDraft(library, ItemFilters(), choices.chips(ItemFilters()))) }
+        _state.update { it.copy(draft = FilteredRowDraft(library, ItemFilters(), choices.groups(ItemFilters()))) }
         viewModelScope.launch {
             choices = FilterChoices(genres(target), target.includesMediaFilters)
             _state.update { state ->
-                state.copy(draft = state.draft?.takeIf { it.library == library }?.let { it.copy(filterChips = choices.chips(it.filters)) } ?: state.draft)
+                state.copy(draft = state.draft?.takeIf { it.library == library }?.let { it.copy(groups = choices.groups(it.filters)) } ?: state.draft)
             }
         }
     }

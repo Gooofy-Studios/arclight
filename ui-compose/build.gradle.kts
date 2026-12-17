@@ -16,6 +16,7 @@ kotlin {
         implementation(compose.runtime)
         implementation(compose.foundation)
         api(compose.material3)
+        implementation(libs.compose.ui.backhandler)
         implementation(libs.lifecycle.runtime.compose)
         implementation(libs.coil.compose)
         implementation(libs.coil.network.ktor)

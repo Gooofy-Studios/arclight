@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,9 +14,9 @@ import kotlinx.coroutines.launch
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.AppException
 import studio.gooofy.arclight.core.model.ItemFilters
+import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.ItemSort
 import studio.gooofy.arclight.core.model.MediaItem
-import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.SortField
 import studio.gooofy.arclight.features.library.domain.BrowseSource
 import studio.gooofy.arclight.features.library.domain.BrowseTarget
@@ -24,7 +25,15 @@ import studio.gooofy.arclight.features.library.domain.LibrarySorts
 import studio.gooofy.arclight.features.library.domain.MergedPager
 import studio.gooofy.arclight.features.library.domain.order
 
-enum class BrowseMode { Titles, Collections }
+data class FilterSheet(
+    val filters: ItemFilters,
+    val groups: List<FilterGroup>,
+    val matchCount: Int? = null,
+    val noun: CountNoun = CountNoun.Item,
+) {
+    val canReset: Boolean get() = !filters.isEmpty
+    val showLabel: String get() = matchCount?.let { "Show ${noun.label(it)}" } ?: "Show results"
+}
 
 data class BrowseState(
     val items: List<MediaItem> = emptyList(),
@@ -34,22 +43,26 @@ data class BrowseState(
     val isFilterable: Boolean = false,
     val sort: ItemSort = ItemSort(),
     val filters: ItemFilters = ItemFilters(),
-    val filterChips: List<FilterChip> = emptyList(),
-    val modes: List<BrowseMode> = emptyList(),
-    val mode: BrowseMode = BrowseMode.Titles,
+    val sheet: FilterSheet? = null,
+    val isSortOpen: Boolean = false,
 ) {
+    val sortOptions: List<SortOption> get() = sortOptions(sort)
     val canLoadMore: Boolean get() = !isLoading && error == null && totalCount?.let { items.size < it } ?: true
-    val sortFields: List<SortField> get() = SortField.entries
-    val sortDirections: List<ItemSort> get() = listOf(false, true).map { sort.copy(descending = it) }.sortedBy { it.descending != sort.field.startsDescending }
+    val countLabel: String? get() = totalCount?.let { CountNoun.of(items).label(it) }
 }
 
 sealed interface BrowseAction {
     data object LoadMore : BrowseAction
     data object Retry : BrowseAction
-    data class SelectSort(val sort: ItemSort) : BrowseAction
-    data class SelectFilter(val kind: FilterKind, val index: Int?) : BrowseAction
-    data object ClearFilters : BrowseAction
-    data class SelectMode(val mode: BrowseMode) : BrowseAction
+    data object OpenFilters : BrowseAction
+    data object CloseFilters : BrowseAction
+    data object OpenSort : BrowseAction
+    data object CloseSort : BrowseAction
+    data class Sort(val field: SortField) : BrowseAction
+    data class ToggleFilter(val kind: FilterGroupKind, val index: Int) : BrowseAction
+    data object ResetFilters : BrowseAction
+    data object ApplyFilters : BrowseAction
+    data class CreateCollection(val name: String) : BrowseAction
 }
 
 class BrowseViewModel(
@@ -57,21 +70,19 @@ class BrowseViewModel(
     private val repository: LibraryRepository,
     private val sorts: LibrarySorts,
 ) : ViewModel() {
-    private val isFilterable: Boolean get() = target.itemTypes.isNotEmpty() && _state.value.mode == BrowseMode.Titles
-    private val activeTarget: BrowseTarget get() = if (_state.value.mode == BrowseMode.Collections) target.collections else target
-    private var choices = FilterChoices(emptyList(), includesMediaFilters)
-    private val _state = MutableStateFlow(BrowseState())
-    private lateinit var pager: MergedPager
+    private val isFilterable: Boolean = target.itemTypes.isNotEmpty() && target.defaultSort == null
+    private var choices = FilterChoices(emptyList(), target.includesMediaFilters)
+    private val _state = MutableStateFlow(BrowseState(isFilterable = isFilterable, sort = if (isFilterable) sorts.sort(target) else ItemSort(), filters = target.filters))
+    private var pager = pager()
     private var load: Job? = null
+    private var count: Job? = null
 
     val state: StateFlow<BrowseState> = _state.asStateFlow()
 
     init {
-        _state.value = initialState()
-        pager = pager()
         loadMore()
         if (isFilterable) loadGenres()
-        if (target.offersCollections) loadCollectionsMode()
+        viewModelScope.launch { repository.changes.collect(::refreshItem) }
     }
 
     fun onAction(action: BrowseAction) {
@@ -81,56 +92,76 @@ class BrowseViewModel(
                 _state.update { it.copy(error = null) }
                 loadMore()
             }
-            is BrowseAction.SelectSort -> selectSort(action.sort)
-            is BrowseAction.SelectFilter -> applyFilters(choices.select(_state.value.filters, action.kind, action.index))
-            BrowseAction.ClearFilters -> applyFilters(ItemFilters())
-            is BrowseAction.SelectMode -> if (action.mode != _state.value.mode) restart { it.copy(mode = action.mode) }
+            BrowseAction.OpenFilters -> _state.update { it.copy(sheet = sheet(it.filters, it.totalCount)) }
+            BrowseAction.CloseFilters -> _state.update { it.copy(sheet = null) }
+            BrowseAction.OpenSort -> _state.update { it.copy(isSortOpen = true) }
+            BrowseAction.CloseSort -> _state.update { it.copy(isSortOpen = false) }
+            is BrowseAction.Sort -> sort(action.field)
+            is BrowseAction.ToggleFilter -> editSheet { it.copy(filters = choices.toggle(it.filters, action.kind, action.index)) }
+            BrowseAction.ResetFilters -> editSheet { it.copy(filters = ItemFilters()) }
+            BrowseAction.ApplyFilters -> applySheet()
+            is BrowseAction.CreateCollection -> createCollection(action.name.trim())
         }
     }
 
-    private fun initialState(): BrowseState {
-        val sort = if (isFilterable) sorts.sort(target) else ItemSort()
-        return BrowseState(isFilterable = isFilterable, sort = sort, filterChips = choices.chips(ItemFilters()))
+    private fun sheet(filters: ItemFilters, matchCount: Int?) =
+        FilterSheet(filters, choices.groups(filters), matchCount, CountNoun.of(_state.value.items))
+
+    private fun editSheet(change: (FilterSheet) -> FilterSheet) {
+        val current = _state.value.sheet ?: return
+        val edited = change(current)
+        _state.update { it.copy(sheet = sheet(edited.filters, current.matchCount.takeIf { edited.filters == current.filters })) }
+        if (edited.filters != current.filters) countMatches(edited.filters)
     }
 
-    private fun selectSort(sort: ItemSort) {
-        if (sort == _state.value.sort) return
+    private fun countMatches(filters: ItemFilters) {
+        count?.cancel()
+        count = viewModelScope.launch {
+            val total = try {
+                coroutineScope { target.sources.map { async { repository.count(it.sourceId, it.parentId, target.itemTypes, filters) } }.awaitAll().sum() }
+            } catch (_: AppException) {
+                null
+            }
+            _state.update { state -> state.copy(sheet = state.sheet?.takeIf { it.filters == filters }?.copy(matchCount = total)) }
+        }
+    }
+
+    private fun sort(field: SortField) {
+        val sort = _state.value.sort.next(field)
         sorts.setSort(target, sort)
-        restart { it.copy(sort = sort) }
+        reload { it.copy(sort = sort, isSortOpen = false) }
     }
 
-    private fun applyFilters(filters: ItemFilters) {
-        restart { it.copy(filters = filters, filterChips = choices.chips(filters)) }
+    private fun applySheet() {
+        val sheet = _state.value.sheet ?: return
+        reload { it.copy(filters = sheet.filters, sheet = null) }
     }
 
-    private fun restart(change: (BrowseState) -> BrowseState) {
+    private fun createCollection(name: String) {
+        val source = target.sources.firstOrNull() ?: return
+        if (name.isEmpty()) return
+        viewModelScope.launch {
+            try {
+                repository.createCollection(source.sourceId, name, itemId = null)
+                reload { it }
+            } catch (e: AppException) {
+                _state.update { it.copy(error = e.error) }
+            }
+        }
+    }
+
+    private fun reload(change: (BrowseState) -> BrowseState) {
         load?.cancel()
         _state.update { change(it).copy(items = emptyList(), totalCount = null, error = null) }
-        _state.update { it.copy(isFilterable = isFilterable) }
         pager = pager()
         loadMore()
     }
 
     private fun pager(): MergedPager {
-        val active = activeTarget
-        val filters = if (isFilterable) _state.value.filters else ItemFilters()
-        val sort = if (isFilterable) _state.value.sort else active.defaultSort
-        return MergedPager(active.sources, (sort ?: ItemSort()).order) { source, startIndex ->
-            repository.items(source.sourceId, source.parentId, startIndex, active.itemTypes, sort, filters)
-        }
-    }
-
-    private fun loadCollectionsMode() {
-        viewModelScope.launch {
-            val collections = target.collections
-            val hasCollections = collections.sources.any { source ->
-                try {
-                    repository.items(source.sourceId, source.parentId, 0, collections.itemTypes, collections.defaultSort).totalCount > 0
-                } catch (e: AppException) {
-                    false
-                }
-            }
-            if (hasCollections) _state.update { it.copy(modes = BrowseMode.entries) }
+        val state = _state.value
+        val sort = if (isFilterable) state.sort else target.defaultSort
+        return MergedPager(target.sources, (sort ?: ItemSort()).order) { source, startIndex ->
+            repository.items(source.sourceId, source.parentId, startIndex, target.itemTypes, sort, state.filters)
         }
     }
 
@@ -147,6 +178,16 @@ class BrowseViewModel(
         }
     }
 
+    private suspend fun refreshItem(id: ItemId) {
+        val stale = _state.value.items.firstOrNull { it.id == id } ?: return
+        val fresh = try {
+            repository.item(stale.sourceId, id)
+        } catch (_: AppException) {
+            return
+        }
+        _state.update { state -> state.copy(items = state.items.map { if (it.id == id && it.sourceId == stale.sourceId) fresh else it }) }
+    }
+
     private fun loadGenres() {
         viewModelScope.launch {
             val genres = target.sources
@@ -155,16 +196,14 @@ class BrowseViewModel(
                 .flatten()
                 .distinctBy { it.lowercase() }
                 .sortedBy { it.lowercase() }
-            choices = FilterChoices(genres, includesMediaFilters)
-            _state.update { it.copy(filterChips = choices.chips(it.filters)) }
+            choices = FilterChoices(genres, target.includesMediaFilters)
+            _state.update { state -> state.copy(sheet = state.sheet?.let { sheet(it.filters, it.matchCount) }) }
         }
     }
 
     private suspend fun genres(source: BrowseSource): List<String> = try {
         repository.genres(source.sourceId, source.parentId, target.itemTypes)
-    } catch (e: AppException) {
+    } catch (_: AppException) {
         emptyList()
     }
-
-    private val includesMediaFilters: Boolean get() = target.includesMediaFilters
 }

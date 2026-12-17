@@ -12,13 +12,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
@@ -33,35 +30,34 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import studio.gooofy.arclight.core.model.MediaItem
-import studio.gooofy.arclight.features.library.domain.LibraryGroup
+import studio.gooofy.arclight.features.library.domain.HomeRow
+import studio.gooofy.arclight.features.library.presentation.HomeAction
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
 import studio.gooofy.arclight.features.library.presentation.HomeSection
-import studio.gooofy.arclight.features.library.presentation.ServerSection
-import studio.gooofy.arclight.features.library.presentation.episodeLabel
+import studio.gooofy.arclight.features.library.presentation.HomeSeeAll
 import studio.gooofy.arclight.features.library.presentation.headline
 import studio.gooofy.arclight.features.library.presentation.progressFraction
-import studio.gooofy.arclight.features.library.presentation.qualityBadge
 import studio.gooofy.arclight.features.library.presentation.resumeLabel
 import studio.gooofy.arclight.features.library.presentation.timeLeftLabel
 import studio.gooofy.arclight.features.profiles.presentation.ProfileTile
 import studio.gooofy.arclight.ui.components.Artwork
-import studio.gooofy.arclight.ui.components.MediaRow
+import studio.gooofy.arclight.ui.components.ListCard
+import studio.gooofy.arclight.ui.components.ListRow
 import studio.gooofy.arclight.ui.components.PageDots
 import studio.gooofy.arclight.ui.components.PlayButton
-import studio.gooofy.arclight.ui.components.PosterCard
 import studio.gooofy.arclight.ui.components.ProfileFace
 import studio.gooofy.arclight.ui.components.ProgressBar
 import studio.gooofy.arclight.ui.components.SectionHeader
+import studio.gooofy.arclight.ui.components.SeeAllLink
+import studio.gooofy.arclight.ui.components.Toast
 import studio.gooofy.arclight.ui.components.WIDE_RATIO
 import studio.gooofy.arclight.ui.components.Wordmark
+import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightRadius
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 private const val HERO_WIDE_RATIO = 21f / 9f
-private val LibraryCardWidth = 168.dp
-private val PosterWidth = 132.dp
-private val NextUpThumbWidth = 136.dp
 private val ResumeSpacing = 14.dp
 private const val RESUME_COLUMNS = 2
 private const val WIDE_RESUME_COLUMNS = 4
@@ -73,30 +69,43 @@ fun HomeScreen(
     viewModel: HomeViewModel,
     greeting: String,
     showsMediaBadges: Boolean,
-    onOpenLibrary: (LibraryGroup) -> Unit,
     onOpenItem: (MediaItem) -> Unit,
     onPlayItem: (MediaItem) -> Unit,
     contentPadding: PaddingValues,
     showsWordmark: Boolean,
     profile: ProfileTile?,
     onProfiles: () -> Unit,
+    onEditHome: () -> Unit,
+    onSeeAll: (HomeSeeAll) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
-        if (showsWordmark || profile != null) item { HomeHeader(showsWordmark, profile, onProfiles) }
-        item { Greeting(greeting, state.servers.size) }
-        val failedServers = state.servers.filter { it.error != null }
-        items(state.sections) { section ->
-            when (section) {
-                is HomeSection.ContinueWatching -> ContinueWatching(section.items, onPlayItem)
-                is HomeSection.NextUp -> NextUp(section.items, onPlayItem)
-                is HomeSection.Libraries -> if (section.libraries.isNotEmpty() || failedServers.isNotEmpty()) {
-                    MyLibrary(section.libraries, failedServers, onOpenLibrary)
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
+            if (showsWordmark || profile != null) item { HomeHeader(showsWordmark, profile, onProfiles) }
+            item { Greeting(greeting, state.servers.size) }
+            items(state.sections) { section ->
+                when (section) {
+                    is HomeSection.ContinueWatching -> ContinueWatching(section.items, section.row, onPlayItem)
+                    is HomeSection.Items -> ItemsRow(section, showsMediaBadges, onOpenItem, onSeeAll)
                 }
-                is HomeSection.Items -> ItemsRow(section, showsMediaBadges, onOpenItem)
             }
+            item { EditHomeButton(onEditHome) }
         }
-        item { Spacer(Modifier.height(ArclightSpace.xl)) }
+        state.unreachableNotice?.let { notice ->
+            Toast(
+                ArclightIcons.WifiOff,
+                notice,
+                Modifier.align(Alignment.BottomCenter).padding(contentPadding),
+                actionLabel = "Retry",
+            ) { viewModel.onAction(HomeAction.Refresh) }
+        }
+    }
+}
+
+@Composable
+private fun EditHomeButton(onClick: () -> Unit) {
+    ListCard(Modifier.padding(start = ArclightSpace.l, end = ArclightSpace.l, top = ArclightSpace.xxl, bottom = ArclightSpace.xl)) {
+        ListRow("Edit home screen", subtitle = "Reorder, hide or add rows", icon = ArclightIcons.Layout, onClick = onClick)
     }
 }
 
@@ -130,7 +139,7 @@ private fun Greeting(greeting: String, serverCount: Int) {
 }
 
 @Composable
-private fun ContinueWatching(items: List<MediaItem>, onPlayItem: (MediaItem) -> Unit) {
+private fun ContinueWatching(items: List<MediaItem>, row: HomeRow, onPlayItem: (MediaItem) -> Unit) {
     BoxWithConstraints(Modifier.padding(top = ArclightSpace.xxl)) {
         val isWide = maxWidth >= WideHeroMinWidth
         val visibleColumns = if (isWide) WIDE_RESUME_COLUMNS else RESUME_COLUMNS
@@ -140,7 +149,7 @@ private fun ContinueWatching(items: List<MediaItem>, onPlayItem: (MediaItem) -> 
         val pagerState = rememberPagerState { pages.size }
         Column(verticalArrangement = Arrangement.spacedBy(ResumeSpacing), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.padding(horizontal = ArclightSpace.l)) {
-                ResumeHero(items.first(), if (isWide) HERO_WIDE_RATIO else WIDE_RATIO) { onPlayItem(items.first()) }
+                ResumeHero(items.first(), row, if (isWide) HERO_WIDE_RATIO else WIDE_RATIO) { onPlayItem(items.first()) }
             }
             HorizontalPager(
                 pagerState,
@@ -148,7 +157,7 @@ private fun ContinueWatching(items: List<MediaItem>, onPlayItem: (MediaItem) -> 
                 pageSpacing = ResumeSpacing,
                 verticalAlignment = Alignment.Top,
             ) { page ->
-                ResumePage(pages[page], visibleColumns, onPlayItem)
+                ResumePage(pages[page], row, visibleColumns, onPlayItem)
             }
             if (pages.size > 1) PageDots(pages.size, pagerState.currentPage)
         }
@@ -156,19 +165,26 @@ private fun ContinueWatching(items: List<MediaItem>, onPlayItem: (MediaItem) -> 
 }
 
 @Composable
-private fun ResumePage(columns: List<List<MediaItem>>, visibleColumns: Int, onPlayItem: (MediaItem) -> Unit) {
+private fun ResumePage(columns: List<List<MediaItem>>, row: HomeRow, visibleColumns: Int, onPlayItem: (MediaItem) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(ResumeSpacing)) {
         repeat(visibleColumns) { index ->
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ResumeSpacing)) {
-                columns.getOrNull(index)?.forEach { item -> ResumeCard(item, Modifier.fillMaxWidth()) { onPlayItem(item) } }
+                columns.getOrNull(index)?.forEach { item -> ResumeCard(item, row, Modifier.fillMaxWidth()) { onPlayItem(item) } }
             }
         }
     }
 }
 
 @Composable
-private fun ResumeHero(item: MediaItem, ratio: Float, onClick: () -> Unit) {
-    Artwork(item.thumbUrl, item.headline, Modifier.fillMaxWidth().aspectRatio(ratio), radius = ArclightRadius.xl, onClick = onClick) {
+private fun ResumeHero(item: MediaItem, row: HomeRow, ratio: Float, onClick: () -> Unit) {
+    Artwork(
+        item.thumbUrl,
+        item.headline,
+        Modifier.fillMaxWidth().aspectRatio(ratio),
+        radius = ArclightRadius.xl,
+        onClick = onClick,
+        onLongClick = itemMenuOpener(item, row),
+    ) {
         Box(Modifier.fillMaxSize().background(ArtShade))
         Row(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(ArclightSpace.l),
@@ -184,8 +200,15 @@ private fun ResumeHero(item: MediaItem, ratio: Float, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ResumeCard(item: MediaItem, modifier: Modifier, onClick: () -> Unit) {
-    Artwork(item.thumbUrl, item.headline, modifier.aspectRatio(WIDE_RATIO), radius = ArclightRadius.l, onClick = onClick) {
+private fun ResumeCard(item: MediaItem, row: HomeRow, modifier: Modifier, onClick: () -> Unit) {
+    Artwork(
+        item.thumbUrl,
+        item.headline,
+        modifier.aspectRatio(WIDE_RATIO),
+        radius = ArclightRadius.l,
+        onClick = onClick,
+        onLongClick = itemMenuOpener(item, row),
+    ) {
         Box(Modifier.fillMaxSize().background(ArtShade))
         Column(Modifier.align(Alignment.BottomStart).padding(start = ArclightSpace.s, end = ArclightSpace.s, bottom = ArclightSpace.s)) {
             Text(item.headline, style = ArclightTheme.typography.bodyStrong, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -196,85 +219,9 @@ private fun ResumeCard(item: MediaItem, modifier: Modifier, onClick: () -> Unit)
 }
 
 @Composable
-private fun NextUp(items: List<MediaItem>, onPlayItem: (MediaItem) -> Unit) {
-    Column(Modifier.padding(top = ArclightSpace.xxl), verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
-        SectionHeader("Next up")
-        items.forEach { item ->
-            MediaRow(
-                title = item.headline,
-                subtitle = item.episodeLabel,
-                imageUrl = item.thumbUrl,
-                imageWidth = NextUpThumbWidth,
-                imageRatio = WIDE_RATIO,
-                onClick = { onPlayItem(item) },
-                modifier = Modifier.padding(horizontal = ArclightSpace.l),
-                isCard = true,
-            ) {
-                PlayButton({ onPlayItem(item) }, Modifier.padding(end = ArclightSpace.xs))
-            }
-        }
-    }
-}
-
-@Composable
-private fun ItemsRow(row: HomeSection.Items, showsMediaBadges: Boolean, onOpenItem: (MediaItem) -> Unit) {
+private fun ItemsRow(row: HomeSection.Items, showsMediaBadges: Boolean, onOpenItem: (MediaItem) -> Unit, onSeeAll: (HomeSeeAll) -> Unit) {
     Column(Modifier.padding(top = ArclightSpace.xxl)) {
-        SectionHeader(row.title)
-        LazyRow(
-            contentPadding = PaddingValues(start = ArclightSpace.l, end = ArclightSpace.l, top = ArclightSpace.s),
-            horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s),
-        ) {
-            items(row.items, key = { "${it.sourceId.value}/${it.id.value}" }) { item ->
-                PosterCard(
-                    title = item.headline,
-                    imageUrl = item.posterUrl,
-                    onClick = { onOpenItem(item) },
-                    modifier = Modifier.width(PosterWidth),
-                    subtitle = item.year?.toString(),
-                    badge = item.qualityBadge.takeIf { showsMediaBadges },
-                    isWatched = item.userData.played,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun MyLibrary(libraries: List<LibraryGroup>, failedServers: List<ServerSection>, onOpenLibrary: (LibraryGroup) -> Unit) {
-    Column(Modifier.padding(top = ArclightSpace.xxl)) {
-        SectionHeader("My Library")
-        failedServers.forEach { server ->
-            Text(
-                "${server.name}: ${server.error?.userMessage.orEmpty()}",
-                style = ArclightTheme.typography.secondary,
-                color = ArclightTheme.colors.accent,
-                modifier = Modifier.padding(horizontal = ArclightSpace.xl, vertical = ArclightSpace.xs),
-            )
-        }
-        LazyRow(
-            contentPadding = PaddingValues(start = ArclightSpace.l, end = ArclightSpace.l, top = ArclightSpace.s),
-            horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s),
-        ) {
-            items(libraries, key = { it.name }) { library -> LibraryCard(library) { onOpenLibrary(library) } }
-        }
-    }
-}
-
-@Composable
-private fun LibraryCard(library: LibraryGroup, onClick: () -> Unit) {
-    Artwork(
-        library.imageUrl,
-        library.name,
-        Modifier.width(LibraryCardWidth).aspectRatio(WIDE_RATIO),
-        radius = ArclightRadius.l,
-        onClick = onClick,
-    ) {
-        Box(Modifier.fillMaxSize().background(ArtShade))
-        Text(
-            library.name,
-            style = ArclightTheme.typography.bodyStrong,
-            color = Color.White,
-            modifier = Modifier.align(Alignment.BottomStart).padding(ArclightSpace.s),
-        )
+        SectionHeader(row.title) { SeeAllLink { onSeeAll(row.seeAll) } }
+        PosterStrip(row.items, showsMediaBadges, onOpenItem, row.row)
     }
 }

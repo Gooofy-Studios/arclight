@@ -1,10 +1,9 @@
 package studio.gooofy.arclight.ui
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -81,11 +80,8 @@ private fun FilteredRowForm(draft: FilteredRowDraft, onAction: (AddHomeRowAction
             color = ArclightTheme.colors.muted,
         )
     }
-    Row(
-        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = ArclightSpace.l),
-        horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xs),
-    ) {
-        draft.filterChips.forEach { chip -> FilterMenu(chip) { onAction(AddHomeRowAction.SelectFilter(chip.kind, it)) } }
+    Box(Modifier.padding(horizontal = ArclightSpace.l)) {
+        FilterGroups(draft.groups) { kind, index -> onAction(AddHomeRowAction.ToggleFilter(kind, index)) }
     }
     ListCard(Modifier.padding(horizontal = ArclightSpace.l)) {
         ListRow(

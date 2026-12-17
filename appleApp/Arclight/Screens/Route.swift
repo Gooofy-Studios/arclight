@@ -4,6 +4,8 @@ enum Route: Hashable {
     case browse(target: BrowseTarget, title: String)
     case detail(sourceId: String, itemId: String)
     case playlist(sourceId: String, itemId: String, title: String)
+    case collection(sourceId: String, itemId: String)
+    case favorites
     case player(sourceId: String, itemId: String, start: PlaybackStart)
     case appearance
     case homeLayout
@@ -20,12 +22,18 @@ enum Route: Hashable {
         switch item.type {
         case .movie, .episode, .series, .video: self = .detail(sourceId: item.sourceIdValue, itemId: item.idValue)
         case .playlist: self = .playlist(sourceId: item.sourceIdValue, itemId: item.idValue, title: item.title)
+        case .collection: self = .collection(sourceId: item.sourceIdValue, itemId: item.idValue)
         default: self = .browse(target: item.folderTarget, title: item.title)
         }
     }
 
-    init(library: LibraryGroup) {
-        self = .browse(target: library.browseTarget, title: library.name)
+    init(seeAll: HomeSeeAll) {
+        switch onEnum(of: seeAll) {
+        case .browse(let browse): self = .browse(target: browse.target, title: browse.title)
+        case .folder(let folder):
+            let row = folder.row
+            self = row.isPlaylist ? .playlist(sourceId: row.sourceId, itemId: row.itemId, title: row.name) : .collection(sourceId: row.sourceId, itemId: row.itemId)
+        }
     }
 
     init(playing item: MediaItem, start: PlaybackStart = PlaybackStart(selection: nil, fromBeginning: false, isExtra: false, playlistId: nil, positionSeconds: nil, isCast: false, savesHistory: true)) {

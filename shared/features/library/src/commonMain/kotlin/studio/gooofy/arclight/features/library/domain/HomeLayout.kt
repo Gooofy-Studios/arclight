@@ -4,20 +4,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import studio.gooofy.arclight.core.model.ItemFilters
+import studio.gooofy.arclight.core.model.MediaItem
 
 @Serializable
 sealed interface HomeRow {
     @Serializable
     @SerialName("continue_watching")
     data object ContinueWatching : HomeRow
-
-    @Serializable
-    @SerialName("next_up")
-    data object NextUp : HomeRow
-
-    @Serializable
-    @SerialName("my_library")
-    data object MyLibrary : HomeRow
 
     @Serializable
     @SerialName("recently_added")
@@ -39,8 +32,18 @@ data class HomeRowSetting(val row: HomeRow, val shown: Boolean = true)
 
 interface HomeLayoutRepository {
     val saved: StateFlow<List<HomeRowSetting>?>
+    val hidden: StateFlow<Set<HiddenItem>>
 
     fun save(rows: List<HomeRowSetting>)
+    fun setHidden(item: HiddenItem, isHidden: Boolean)
+}
+
+@Serializable
+data class HiddenItem(val row: HomeRow, val sourceId: String, val itemId: String)
+
+fun List<MediaItem>.withoutHidden(row: HomeRow, hidden: Collection<HiddenItem>): List<MediaItem> {
+    val keys = hidden.filter { it.row == row }.mapTo(mutableSetOf()) { it.sourceId to it.itemId }
+    return if (keys.isEmpty()) this else filterNot { (it.sourceId.value to it.id.value) in keys }
 }
 
 object HomeLayout {
@@ -52,6 +55,6 @@ object HomeLayout {
     }
 
     private fun defaults(libraries: List<LibraryGroup>): List<HomeRowSetting> =
-        (listOf(HomeRow.ContinueWatching, HomeRow.NextUp, HomeRow.MyLibrary) + libraries.map { HomeRow.RecentlyAdded(it.name) })
+        (listOf(HomeRow.ContinueWatching) + libraries.map { HomeRow.RecentlyAdded(it.name) })
             .map(::HomeRowSetting)
 }

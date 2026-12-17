@@ -1,5 +1,6 @@
 package studio.gooofy.arclight.android
 
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -20,6 +21,7 @@ import studio.gooofy.arclight.umbrella.AppResume
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lockPhonesToPortrait()
         enableEdgeToEdge()
         setContent {
             val appearance: AppearanceViewModel = koinViewModel()
@@ -29,6 +31,12 @@ class MainActivity : ComponentActivity() {
                 SystemBarsFollowTheme(ArclightTheme.isDark)
                 ArclightNavHost(appearance)
             }
+        }
+    }
+
+    private fun lockPhonesToPortrait() {
+        if (resources.configuration.smallestScreenWidthDp < TABLET_MIN_WIDTH_DP) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
     }
 
@@ -55,3 +63,5 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+private const val TABLET_MIN_WIDTH_DP = 600

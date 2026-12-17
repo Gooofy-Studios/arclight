@@ -5,12 +5,13 @@ struct HomeView: View {
     let isWide: Bool
     let showsMediaBadges: Bool
     let profile: ProfileTile?
+    let isPro: Bool
     let onProfiles: () -> Void
     let onNeedsServer: () -> Void
 
     var body: some View {
         WithViewModel(make: { ViewModelStore(ArclightShared.shared.homeViewModel(), state: \.state) }) { store in
-            HomeContent(store: store, isWide: isWide, showsMediaBadges: showsMediaBadges, profile: profile, onProfiles: onProfiles, onNeedsServer: onNeedsServer)
+            HomeContent(store: store, isWide: isWide, showsMediaBadges: showsMediaBadges, profile: profile, isPro: isPro, onProfiles: onProfiles, onNeedsServer: onNeedsServer)
         }
         .denScreen()
     }
@@ -21,10 +22,13 @@ private struct HomeContent: View {
     let isWide: Bool
     let showsMediaBadges: Bool
     let profile: ProfileTile?
+    let isPro: Bool
     let onProfiles: () -> Void
     let onNeedsServer: () -> Void
     @State private var hasAppeared = false
     @Environment(\.theme) private var theme
+    @Environment(\.navigate) private var navigate
+    @Environment(\.openPaywall) private var openPaywall
 
     private var inset: CGFloat { isWide ? 40 : Space.xl }
     private var state: HomeState { store.state }
@@ -50,12 +54,20 @@ private struct HomeContent: View {
                 ForEach(Array(state.sections.enumerated()), id: \.offset) { _, section in
                     sectionView(section)
                 }
+                editHomeButton.padding(.horizontal, inset - Space.xxs)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, Space.xs)
             .padding(.bottom, Space.xl)
         }
         .refreshable { refresh() }
+        .overlay(alignment: .bottom) {
+            if let notice = state.unreachableNotice {
+                Toast(icon: .wifiOff, text: notice, actionLabel: "Retry", action: refresh)
+                    .padding(.bottom, Space.xs)
+            }
+        }
+        .animation(.snappy, value: state.unreachableNotice)
         .onAppear {
             if hasAppeared { refresh() }
             hasAppeared = true
@@ -64,21 +76,20 @@ private struct HomeContent: View {
         .onChange(of: state.hasServers) { _, hasServers in if !hasServers { onNeedsServer() } }
     }
 
-    private var failedServers: [ServerSection] { state.servers.filter { $0.error != nil } }
-
     @ViewBuilder private func sectionView(_ section: HomeSection) -> some View {
         switch onEnum(of: section) {
         case .continueWatching(let section):
-            ContinueWatching(items: section.items, isWide: isWide).padding(.horizontal, inset - Space.xxs)
-        case .nextUp(let section):
-            NextUp(items: section.items, inset: inset)
-        case .libraries(let section):
-            if !section.libraries.isEmpty || !failedServers.isEmpty {
-                MyLibrary(libraries: section.libraries, failedServers: failedServers, inset: inset)
-            }
+            ContinueWatching(items: section.items, row: section.row, isWide: isWide).padding(.horizontal, inset - Space.xxs)
         case .items(let section):
             ItemsRow(section: section, inset: inset, showsMediaBadges: showsMediaBadges)
         }
+    }
+
+    private var editHomeButton: some View {
+        Button { isPro ? navigate(.homeLayout) : openPaywall() } label: {
+            ListCard { ListRow("Edit home screen", icon: .layout, subtitle: "Reorder, hide or add rows") }
+        }
+        .buttonStyle(.plain)
     }
 
     private func refresh() {
@@ -106,6 +117,7 @@ private struct HomeContent: View {
 
 private struct ContinueWatching: View {
     let items: [MediaItem]
+    let row: HomeRow
     let isWide: Bool
     @State private var page: Int? = 0
 
@@ -121,15 +133,14 @@ private struct ContinueWatching: View {
     var body: some View {
         VStack(spacing: resumeSpacing) {
             if let hero = items.first {
-                NavigationLink(value: Route(playing: hero)) {
+                ItemButton(item: hero, row: row, route: Route(playing: hero)) {
                     ResumeHero(item: hero, ratio: isWide ? 21 / 9 : wideRatio)
                 }
-                .buttonStyle(.plain)
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: resumeSpacing) {
                     ForEach(Array(pages.enumerated()), id: \.offset) { index, columns in
-                        ResumePage(columns: columns, visibleColumns: visibleColumns)
+                        ResumePage(columns: columns, row: row, visibleColumns: visibleColumns)
                             .containerRelativeFrame(.horizontal)
                             .id(index)
                     }
@@ -148,6 +159,7 @@ private struct ContinueWatching: View {
 
 private struct ResumePage: View {
     let columns: [[MediaItem]]
+    let row: HomeRow
     let visibleColumns: Int
 
     var body: some View {
@@ -155,8 +167,7 @@ private struct ResumePage: View {
             ForEach(0..<visibleColumns, id: \.self) { index in
                 VStack(spacing: resumeSpacing) {
                     ForEach(index < columns.count ? columns[index] : [], id: \.listId) { item in
-                        NavigationLink(value: Route(playing: item)) { ResumeCard(item: item) }
-                            .buttonStyle(.plain)
+                        ItemButton(item: item, row: row, route: Route(playing: item)) { ResumeCard(item: item) }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .top)
@@ -218,26 +229,6 @@ private struct ResumeCard: View {
     }
 }
 
-private struct NextUp: View {
-    let items: [MediaItem]
-    let inset: CGFloat
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            SectionHeader(text: "Next up").padding(.horizontal, inset)
-            ForEach(items, id: \.listId) { item in
-                NavigationLink(value: Route(playing: item)) {
-                    MediaRow(title: item.headline, subtitle: item.episodeLabel, imageUrl: item.thumbUrl, imageWidth: 136, imageRatio: wideRatio, isCard: true) {
-                        PlayButton {}.allowsHitTesting(false).padding(.trailing, Space.xs)
-                    }
-                }
-                .buttonStyle(.plain)
-                .padding(.horizontal, inset - Space.xxs)
-            }
-        }
-    }
-}
-
 private struct ItemsRow: View {
     let section: HomeSectionItems
     let inset: CGFloat
@@ -245,72 +236,9 @@ private struct ItemsRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            SectionHeader(text: section.title).padding(.horizontal, inset)
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: Space.s) {
-                    ForEach(section.items, id: \.listId) { item in
-                        NavigationLink(value: Route(opening: item)) {
-                            PosterCard(
-                                title: item.headline,
-                                imageUrl: item.posterUrl,
-                                subtitle: item.year.map { "\($0)" },
-                                badge: showsMediaBadges ? item.qualityBadge : nil,
-                                isWatched: item.userData.played
-                            )
-                            .frame(width: 132)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, inset - Space.xxs)
-                .padding(.vertical, Space.xs)
-            }
+            SectionHeader(text: section.title, seeAll: Route(seeAll: section.seeAll)).padding(.horizontal, inset)
+            PosterStrip(items: section.items, row: section.row, inset: inset, showsMediaBadges: showsMediaBadges)
         }
-    }
-}
-
-private struct MyLibrary: View {
-    let libraries: [LibraryGroup]
-    let failedServers: [ServerSection]
-    let inset: CGFloat
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            SectionHeader(text: "My Library").padding(.horizontal, inset)
-            ForEach(failedServers, id: \.sourceIdValue) { server in
-                Text("\(server.name): \(server.error?.userMessage ?? "")")
-                    .textStyle(.secondary)
-                    .foregroundStyle(theme.colors.accent)
-                    .padding(.horizontal, inset)
-            }
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: Space.s) {
-                    ForEach(libraries, id: \.name) { library in
-                        NavigationLink(value: Route(library: library)) { LibraryCard(library: library) }
-                            .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, inset - Space.xxs)
-                .padding(.vertical, Space.xs)
-            }
-        }
-    }
-}
-
-private struct LibraryCard: View {
-    let library: LibraryGroup
-
-    var body: some View {
-        Artwork(imageUrl: library.imageUrl, aspectRatio: wideRatio, radius: Radius.l)
-            .frame(width: 168)
-            .overlay(alignment: .bottomLeading) {
-                ZStack(alignment: .bottomLeading) {
-                    artShade
-                    Text(library.name).textStyle(.bodyStrong).foregroundStyle(.white).padding(Space.s)
-                }
-                .clipShape(.rect(cornerRadius: Radius.l))
-            }
     }
 }
 

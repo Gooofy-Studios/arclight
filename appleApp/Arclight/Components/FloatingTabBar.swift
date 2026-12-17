@@ -12,6 +12,7 @@ struct FloatingTabBar<Value: Hashable>: View {
     let tabs: [TabItem<Value>]
     @Binding var selection: Value
     var showsAllLabels = false
+    @Namespace private var pill
     @Environment(\.theme) private var theme
 
     var body: some View {
@@ -40,7 +41,11 @@ struct FloatingTabBar<Value: Hashable>: View {
             .foregroundStyle(isSelected ? theme.colors.onAccent : theme.colors.muted)
             .padding(.horizontal, showsLabel ? 17 : 13)
             .frame(minWidth: Control.tab, minHeight: Control.tab)
-            .background(isSelected ? theme.colors.accent : .clear, in: Capsule())
+            .background {
+                if isSelected {
+                    Capsule().fill(theme.colors.accent).matchedGeometryEffect(id: "pill", in: pill)
+                }
+            }
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

@@ -23,12 +23,16 @@ import studio.gooofy.arclight.features.cast.data.IosNearbyNetwork
 import studio.gooofy.arclight.features.cast.presentation.CastDevicesViewModel
 import studio.gooofy.arclight.features.cast.presentation.CastSignInViewModel
 import studio.gooofy.arclight.features.library.domain.BrowseTarget
-import studio.gooofy.arclight.features.library.presentation.BrowseViewModel
-import studio.gooofy.arclight.features.library.presentation.DetailViewModel
-import studio.gooofy.arclight.features.library.presentation.PlaylistViewModel
 import studio.gooofy.arclight.features.library.presentation.AddHomeRowViewModel
+import studio.gooofy.arclight.features.library.presentation.BrowseViewModel
+import studio.gooofy.arclight.features.library.presentation.CollectionViewModel
+import studio.gooofy.arclight.features.library.presentation.DetailViewModel
+import studio.gooofy.arclight.features.library.presentation.FavoritesViewModel
 import studio.gooofy.arclight.features.library.presentation.HomeLayoutViewModel
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
+import studio.gooofy.arclight.features.library.presentation.ItemMenuViewModel
+import studio.gooofy.arclight.features.library.presentation.LibraryTabViewModel
+import studio.gooofy.arclight.features.library.presentation.PlaylistViewModel
 import studio.gooofy.arclight.features.library.presentation.SearchViewModel
 import studio.gooofy.arclight.features.playback.presentation.MediaInfoViewModel
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsViewModel
@@ -66,6 +70,7 @@ object ArclightShared {
     fun homeViewModel(): HomeViewModel = koin.get()
 
     fun searchViewModel(): SearchViewModel = koin.get()
+    fun favoritesViewModel(): FavoritesViewModel = koin.get()
 
     fun homeLayoutViewModel(): HomeLayoutViewModel = koin.get()
 
@@ -94,6 +99,14 @@ object ArclightShared {
 
     fun playlistViewModel(sourceId: String, itemId: String): PlaylistViewModel =
         koin.get { parametersOf(SourceId(sourceId), ItemId(itemId)) }
+
+    fun collectionViewModel(sourceId: String, itemId: String): CollectionViewModel =
+        koin.get { parametersOf(SourceId(sourceId), ItemId(itemId)) }
+
+    fun itemMenuViewModel(): ItemMenuViewModel = koin.get()
+
+
+    fun libraryTabViewModel(): LibraryTabViewModel = koin.get()
 
     fun mediaInfoViewModel(sourceId: String, itemId: String, versionId: String?, capabilities: DeviceCapabilities): MediaInfoViewModel =
         koin.get { parametersOf(SourceId(sourceId), ItemId(itemId), versionId?.let(::VersionId), capabilities) }

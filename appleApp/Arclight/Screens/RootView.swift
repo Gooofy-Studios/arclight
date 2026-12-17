@@ -3,10 +3,11 @@ import SwiftUI
 
 typealias AppearanceStore = ViewModelStore<AppearanceViewModel, AppearanceSettings>
 
-enum AppTab: Hashable { case home, search, settings }
+enum AppTab: Hashable { case home, library, search, settings }
 
 private let allTabs = [
     TabItem(value: AppTab.home, label: "Home", icon: .home),
+    TabItem(value: AppTab.library, label: "Library", icon: .lib),
     TabItem(value: AppTab.search, label: "Search", icon: .search),
     TabItem(value: AppTab.settings, label: "Settings", icon: .gear),
 ]
@@ -16,8 +17,10 @@ struct RootView: View {
     let appearance: AppearanceStore
     let pro: ProStore
     let profiles: ProfilesStore
+    let itemMenu: ItemMenuStore
     @State private var tab = AppTab.home
     @State private var homePath: [Route] = []
+    @State private var libraryPath: [Route] = []
     @State private var searchPath: [Route] = []
     @State private var settingsPath: [Route] = []
     @State private var addServer: AddServerSheet?
@@ -27,12 +30,13 @@ struct RootView: View {
     private var isWide: Bool { sizeClass == .regular }
     private var tabs: [TabItem<AppTab>] { profiles.state.isKid ? allTabs.filter { $0.value != .settings } : allTabs }
     private var isPlaying: Bool {
-        [homePath, searchPath, settingsPath].joined().contains(where: \.isPlayer)
+        [homePath, libraryPath, searchPath, settingsPath].joined().contains(where: \.isPlayer)
     }
     private var isIntroOfferDue: Bool { pro.state.hasIntroOffer && !isPlaying }
     private var showsTabBar: Bool {
         switch tab {
         case .home: homePath.isEmpty
+        case .library: libraryPath.isEmpty
         case .search: searchPath.isEmpty
         case .settings: settingsPath.isEmpty
         }
@@ -45,9 +49,13 @@ struct RootView: View {
                     isWide: isWide,
                     showsMediaBadges: appearance.state.showsMediaBadges,
                     profile: profiles.state.hasProfiles ? profiles.state.active : nil,
+                    isPro: pro.state.isPro,
                     onProfiles: { profiles.viewModel.onAction(action: ProfilesActionShowPicker.shared) },
                     onNeedsServer: { if profiles.state.isMainActive { addServer = .onboarding } }
                 )
+            }
+            stack(.library, path: $libraryPath) {
+                LibraryView(showsMediaBadges: appearance.state.showsMediaBadges)
             }
             stack(.search, path: $searchPath) {
                 SearchView()
@@ -59,6 +67,8 @@ struct RootView: View {
         .overlay(alignment: isWide ? .top : .bottom) {
             if showsTabBar { tabBar }
         }
+        .itemMenuHost(itemMenu, bottomInset: showsTabBar && !isWide ? tabBarClearance : Space.l)
+        .environment(\.navigate, NavigateAction { append($0) })
         .overlay { CastSignInOverlay() }
         .sheet(item: $addServer) { sheet in
             AddServerView(isOnboarding: sheet == .onboarding) { addServer = nil }
@@ -88,10 +98,16 @@ struct RootView: View {
 
     private func play(_ route: Route) {
         homePath.removeAll(where: \.isPlayer)
+        libraryPath.removeAll(where: \.isPlayer)
         searchPath.removeAll(where: \.isPlayer)
         settingsPath.removeAll(where: \.isPlayer)
+        append(route)
+    }
+
+    private func append(_ route: Route) {
         switch tab {
         case .home: homePath.append(route)
+        case .library: libraryPath.append(route)
         case .search: searchPath.append(route)
         case .settings: settingsPath.append(route)
         }
@@ -99,6 +115,7 @@ struct RootView: View {
 
     private func resetNavigation() {
         homePath = []
+        libraryPath = []
         searchPath = []
         settingsPath = []
         tab = .home
@@ -135,6 +152,10 @@ struct RootView: View {
             DetailView(sourceId: sourceId, itemId: itemId)
         case .playlist(let sourceId, let itemId, let title):
             PlaylistView(sourceId: sourceId, itemId: itemId, title: title)
+        case .collection(let sourceId, let itemId):
+            CollectionView(sourceId: sourceId, itemId: itemId, showsMediaBadges: appearance.state.showsMediaBadges)
+        case .favorites:
+            FavoritesView(showsMediaBadges: appearance.state.showsMediaBadges)
         case .player(let sourceId, let itemId, let start):
             DarkThemed { PlayerView(sourceId: sourceId, itemId: itemId, start: start) }.id(route)
         case .appearance:

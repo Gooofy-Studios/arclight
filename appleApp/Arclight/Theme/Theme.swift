@@ -6,6 +6,7 @@ struct Theme: Equatable {
     let isDark: Bool
 
     var colors: ThemeColors { .of(name, isDark: isDark) }
+    var inverted: ThemeColors { .of(name, isDark: !isDark) }
 }
 
 extension EnvironmentValues {

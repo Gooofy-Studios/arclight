@@ -43,9 +43,19 @@ struct LargeTitle: View {
 
 struct SectionHeader: View {
     let text: String
+    var seeAll: Route?
+    @Environment(\.theme) private var theme
 
     var body: some View {
-        Text(text).textStyle(.section).frame(maxWidth: .infinity, alignment: .leading)
+        HStack(alignment: .firstTextBaseline) {
+            Text(text).textStyle(.section)
+            Spacer()
+            if let seeAll {
+                NavigationLink("See all", value: seeAll)
+                    .textStyle(.bodyStrong)
+                    .foregroundStyle(theme.colors.accent)
+            }
+        }
     }
 }
 

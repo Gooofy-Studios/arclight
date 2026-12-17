@@ -1,25 +1,26 @@
 package studio.gooofy.arclight.features.library.presentation
 
-import studio.gooofy.arclight.core.model.AudioFormat
 import studio.gooofy.arclight.core.model.ItemFilters
 import studio.gooofy.arclight.core.model.ItemSort
 import studio.gooofy.arclight.core.model.Resolution
 import studio.gooofy.arclight.core.model.SortField
+import studio.gooofy.arclight.core.model.SoundFeature
 import studio.gooofy.arclight.core.model.VideoRange
-import studio.gooofy.arclight.core.model.WatchedFilter
+import studio.gooofy.arclight.core.model.WatchState
 
-enum class FilterKind { Genre, Decade, Resolution, Range, Audio, Watched }
+enum class FilterGroupKind { Picture, Sound, Activity, Genre }
 
-data class FilterChip(val kind: FilterKind, val title: String, val options: List<String>, val selectedIndex: Int?) {
-    val isActive: Boolean get() = selectedIndex != null
-    val label: String get() = selectedIndex?.let(options::get) ?: title
-}
+data class FilterOption(val label: String, val isSelected: Boolean)
+
+data class FilterGroup(val kind: FilterGroupKind, val title: String, val options: List<FilterOption>)
+
+data class SortOption(val sort: ItemSort, val label: String, val isSelected: Boolean)
 
 val SortField.label: String
     get() = when (this) {
-        SortField.Name -> "Name"
-        SortField.DateAdded -> "Date added"
-        SortField.ReleaseDate -> "Release date"
+        SortField.DateAdded -> "Recently added"
+        SortField.Name -> "Title"
+        SortField.ReleaseDate -> "Year"
         SortField.Rating -> "Rating"
         SortField.Runtime -> "Runtime"
     }
@@ -32,102 +33,81 @@ val ItemSort.directionLabel: String
         SortField.Runtime -> if (descending) "Longest first" else "Shortest first"
     }
 
+internal fun sortOptions(current: ItemSort): List<SortOption> = SORT_ORDER.map { field ->
+    val isSelected = field == current.field
+    SortOption(if (isSelected) current else ItemSort(field), field.label, isSelected)
+}
+
+internal fun ItemSort.next(field: SortField): ItemSort = if (field == this.field) copy(descending = !descending) else ItemSort(field)
+
 internal class FilterChoices(private val genres: List<String>, private val includesMediaFilters: Boolean) {
-    fun chips(filters: ItemFilters): List<FilterChip> = kinds.map { kind ->
-        val values = values(kind)
-        FilterChip(kind, kind.title, values.map(::filterLabel), values.indexOf(filters[kind]).takeIf { it >= 0 })
+    fun groups(filters: ItemFilters): List<FilterGroup> = kinds.map { kind ->
+        FilterGroup(kind, kind.title, values(kind).map { FilterOption(filterLabel(it), filters.has(it)) })
     }
 
-    fun select(filters: ItemFilters, kind: FilterKind, index: Int?): ItemFilters {
-        val value = index?.let { values(kind).getOrNull(it) }
-        return when (kind) {
-            FilterKind.Genre -> filters.copy(genre = value as String?)
-            FilterKind.Decade -> filters.copy(decade = value as Int?)
-            FilterKind.Resolution -> filters.copy(resolution = value as Resolution?)
-            FilterKind.Range -> filters.copy(range = value as VideoRange?)
-            FilterKind.Audio -> filters.copy(audio = value as AudioFormat?)
-            FilterKind.Watched -> filters.copy(watched = value as WatchedFilter?)
+    fun toggle(filters: ItemFilters, kind: FilterGroupKind, index: Int): ItemFilters {
+        val value = values(kind).getOrNull(index) ?: return filters
+        return when (value) {
+            is Resolution -> filters.copy(resolutions = filters.resolutions.toggled(value))
+            is VideoRange -> filters.copy(ranges = filters.ranges.toggled(value))
+            is SoundFeature -> filters.copy(sounds = filters.sounds.toggled(value))
+            is WatchState -> filters.copy(watchState = value.takeIf { it != filters.watchState })
+            Favorites -> filters.copy(isFavorite = !filters.isFavorite)
+            else -> filters.copy(genres = filters.genres.toggled(value as String))
         }
     }
 
-    private val kinds: List<FilterKind>
-        get() = FilterKind.entries.filter { (it != FilterKind.Genre || genres.isNotEmpty()) && (includesMediaFilters || !it.isMediaFilter) }
+    private val kinds: List<FilterGroupKind>
+        get() = FilterGroupKind.entries.filter { (it != FilterGroupKind.Genre || genres.isNotEmpty()) && (includesMediaFilters || !it.isMediaFilter) }
 
-    private fun values(kind: FilterKind): List<Any> = when (kind) {
-        FilterKind.Genre -> genres
-        FilterKind.Decade -> DECADES
-        FilterKind.Resolution -> Resolution.entries
-        FilterKind.Range -> VideoRange.entries
-        FilterKind.Audio -> AudioFormat.entries
-        FilterKind.Watched -> WatchedFilter.entries
+    private fun values(kind: FilterGroupKind): List<Any> = when (kind) {
+        FilterGroupKind.Picture -> Resolution.entries + VideoRange.entries
+        FilterGroupKind.Sound -> SoundFeature.entries
+        FilterGroupKind.Activity -> WatchState.entries + Favorites
+        FilterGroupKind.Genre -> genres
     }
 
-    private operator fun ItemFilters.get(kind: FilterKind): Any? = when (kind) {
-        FilterKind.Genre -> genre
-        FilterKind.Decade -> decade
-        FilterKind.Resolution -> resolution
-        FilterKind.Range -> range
-        FilterKind.Audio -> audio
-        FilterKind.Watched -> watched
-    }
-
-    private companion object {
-        val DECADES = (2020 downTo 1930 step 10).toList()
+    private fun ItemFilters.has(value: Any): Boolean = when (value) {
+        is Resolution -> value in resolutions
+        is VideoRange -> value in ranges
+        is SoundFeature -> value in sounds
+        is WatchState -> value == watchState
+        Favorites -> isFavorite
+        else -> value in genres
     }
 }
 
 val ItemFilters.labels: List<String>
-    get() = listOfNotNull(genre, range, resolution, audio, decade, watched).map(::filterLabel)
+    get() = (resolutions + ranges + sounds + listOfNotNull(watchState, Favorites.takeIf { isFavorite }) + genres).map(::filterLabel)
+
+private data object Favorites
+
+private fun <T> Set<T>.toggled(value: T): Set<T> = if (value in this) this - value else this + value
 
 private fun filterLabel(value: Any): String = when (value) {
-    is Int -> "${value}s"
-    is Resolution -> value.label
-    is VideoRange -> value.label
-    is AudioFormat -> value.label
-    is WatchedFilter -> value.label
+    Resolution.UHD -> "4K"
+    Resolution.FullHD -> "1080p"
+    VideoRange.DolbyVision -> "Dolby Vision"
+    VideoRange.HDR10 -> "HDR10"
+    VideoRange.HDR10Plus -> "HDR10+"
+    SoundFeature.TrueHD -> "TrueHD"
+    SoundFeature.Surround -> "5.1 or more"
+    WatchState.Unwatched -> "Unwatched"
+    WatchState.InProgress -> "In progress"
+    WatchState.Watched -> "Watched"
+    Favorites -> "Favorites"
     else -> value.toString()
 }
 
-private val FilterKind.isMediaFilter: Boolean
-    get() = this in setOf(FilterKind.Resolution, FilterKind.Range, FilterKind.Audio)
+private val SORT_ORDER = listOf(SortField.DateAdded, SortField.Name, SortField.ReleaseDate, SortField.Rating, SortField.Runtime)
 
-private val FilterKind.title: String
-    get() = when (this) {
-        FilterKind.Genre -> "Genre"
-        FilterKind.Decade -> "Decade"
-        FilterKind.Resolution -> "Resolution"
-        FilterKind.Range -> "HDR"
-        FilterKind.Audio -> "Audio"
-        FilterKind.Watched -> "Watched"
-    }
+private val FilterGroupKind.isMediaFilter: Boolean
+    get() = this == FilterGroupKind.Picture || this == FilterGroupKind.Sound
 
-private val Resolution.label: String
+private val FilterGroupKind.title: String
     get() = when (this) {
-        Resolution.UHD -> "4K"
-        Resolution.FullHD -> "1080p"
-        Resolution.HD -> "720p"
-        Resolution.SD -> "SD"
-    }
-
-private val VideoRange.label: String
-    get() = when (this) {
-        VideoRange.DolbyVision -> "Dolby Vision"
-        VideoRange.HDR10Plus -> "HDR10+"
-        VideoRange.HDR10 -> "HDR10"
-        VideoRange.HLG -> "HLG"
-    }
-
-private val AudioFormat.label: String
-    get() = when (this) {
-        AudioFormat.TrueHD -> "TrueHD"
-        AudioFormat.DTS -> "DTS"
-        AudioFormat.DolbyDigitalPlus -> "Dolby Digital Plus"
-        AudioFormat.DolbyDigital -> "Dolby Digital"
-        AudioFormat.AAC -> "AAC"
-    }
-
-private val WatchedFilter.label: String
-    get() = when (this) {
-        WatchedFilter.Unwatched -> "Unwatched"
-        WatchedFilter.Watched -> "Watched"
+        FilterGroupKind.Picture -> "Picture"
+        FilterGroupKind.Sound -> "Sound"
+        FilterGroupKind.Activity -> "Your activity"
+        FilterGroupKind.Genre -> "Genre"
     }

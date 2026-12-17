@@ -1,5 +1,8 @@
 package studio.gooofy.arclight.features.library.data
 
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import studio.gooofy.arclight.core.model.ItemFilters
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.ItemQuery
@@ -14,7 +17,10 @@ internal class DefaultLibraryRepository(
     private val sources: SourceAccess,
     private val sessionStore: SessionStore,
 ) : LibraryRepository {
+    private val _changes = MutableSharedFlow<ItemId>(extraBufferCapacity = CHANGES_BUFFER)
+
     override val sessions = sessionStore.sessions
+    override val changes: SharedFlow<ItemId> = _changes.asSharedFlow()
 
     override suspend fun libraries(sourceId: SourceId) =
         sources.withSource(sourceId) { libraries(it) }
@@ -27,6 +33,9 @@ internal class DefaultLibraryRepository(
         sort: ItemSort?,
         filters: ItemFilters,
     ) = sources.withSource(sourceId) { items(it, ItemQuery(parentId, startIndex, PAGE_SIZE, itemTypes, sort, filters)) }
+
+    override suspend fun count(sourceId: SourceId, parentId: ItemId, itemTypes: Set<MediaItemType>, filters: ItemFilters) =
+        sources.withSource(sourceId) { items(it, ItemQuery(parentId, limit = 0, itemTypes = itemTypes, filters = filters)).totalCount }
 
     override suspend fun genres(sourceId: SourceId, parentId: ItemId, itemTypes: Set<MediaItemType>) =
         sources.withSource(sourceId) { genres(it, parentId, itemTypes) }
@@ -50,13 +59,30 @@ internal class DefaultLibraryRepository(
         sources.withSource(sourceId) { nextUp(it, limit = 1, seriesId = seriesId).firstOrNull() }
 
     override suspend fun setPlayed(sourceId: SourceId, itemId: ItemId, played: Boolean) =
-        sources.withSource(sourceId) { setPlayed(it, itemId, played) }
+        changing(itemId) { sources.withSource(sourceId) { setPlayed(it, itemId, played) } }
+
+    override suspend fun setFavorite(sourceId: SourceId, itemId: ItemId, favorite: Boolean) =
+        changing(itemId) { sources.withSource(sourceId) { setFavorite(it, itemId, favorite) } }
+
+    override suspend fun collections(sourceId: SourceId) =
+        sources.withSource(sourceId) { items(it, ItemQuery(parentId = null, limit = PAGE_SIZE, itemTypes = setOf(MediaItemType.Collection), sort = ItemSort())).items }
+
+    override suspend fun favorites(sourceId: SourceId) =
+        sources.withSource(sourceId) { items(it, ItemQuery(parentId = null, limit = PAGE_SIZE, itemTypes = FAVORITE_TYPES, sort = ItemSort(), filters = ItemFilters(isFavorite = true))).items }
+
+    override suspend fun addToCollection(sourceId: SourceId, collectionId: ItemId, itemId: ItemId) =
+        changing(itemId) { sources.withSource(sourceId) { addToCollection(it, collectionId, itemId) } }
+
+    override suspend fun createCollection(sourceId: SourceId, name: String, itemId: ItemId?) {
+        sources.withSource(sourceId) { createCollection(it, name, itemId) }
+        itemId?.let { _changes.emit(it) }
+    }
 
     override suspend fun continueWatching(sourceId: SourceId) =
         sources.withSource(sourceId) { continueWatching(it, CONTINUE_WATCHING_SIZE) }
 
-    override suspend fun nextUp(sourceId: SourceId) =
-        sources.withSource(sourceId) { nextUp(it, ROW_SIZE) }
+    override suspend fun nextUp(sourceId: SourceId, limit: Int) =
+        sources.withSource(sourceId) { nextUp(it, limit) }
 
     override suspend fun recentlyAdded(sourceId: SourceId, parentId: ItemId) =
         sources.withSource(sourceId) { recentlyAdded(it, ROW_SIZE, parentId) }
@@ -66,10 +92,17 @@ internal class DefaultLibraryRepository(
 
     override fun removeServer(sourceId: SourceId) = sessionStore.remove(sourceId)
 
+    private suspend fun changing(itemId: ItemId, change: suspend () -> Unit) {
+        change()
+        _changes.emit(itemId)
+    }
+
     private companion object {
         const val PAGE_SIZE = 100
         const val ROW_SIZE = 20
         const val CONTINUE_WATCHING_SIZE = 50
         const val SEARCH_SIZE = 60
+        const val CHANGES_BUFFER = 16
+        val FAVORITE_TYPES = setOf(MediaItemType.Movie, MediaItemType.Series, MediaItemType.Episode, MediaItemType.Collection)
     }
 }

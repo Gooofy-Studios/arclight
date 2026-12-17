@@ -5,6 +5,7 @@ import kotlinx.coroutines.test.TestScope
 import studio.gooofy.arclight.core.model.ItemFilters
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.MediaItemType
+import studio.gooofy.arclight.core.model.Resolution
 import studio.gooofy.arclight.core.model.VideoRange
 import studio.gooofy.arclight.core.testing.InMemoryPreferenceStore
 import studio.gooofy.arclight.core.testing.TestSources
@@ -20,7 +21,7 @@ import studio.gooofy.arclight.features.library.domain.HomeRowSetting
 import studio.gooofy.arclight.features.library.presentation.AddHomeRowAction
 import studio.gooofy.arclight.features.library.presentation.AddHomeRowEffect
 import studio.gooofy.arclight.features.library.presentation.AddHomeRowViewModel
-import studio.gooofy.arclight.features.library.presentation.FilterKind
+import studio.gooofy.arclight.features.library.presentation.FilterGroupKind
 import studio.gooofy.arclight.features.library.presentation.HomeLayoutAction
 import studio.gooofy.arclight.features.library.presentation.HomeLayoutViewModel
 import kotlin.test.Test
@@ -41,7 +42,7 @@ class HomeLayoutTest {
         val viewModel = editor()
 
         val rows = viewModel.state.value.rows
-        assertEquals(listOf("Continue watching", "Next up", "My Library", "Recently added in Movies"), rows.map { it.title })
+        assertEquals(listOf("Continue watching", "Recently added in Movies"), rows.map { it.title })
         assertEquals("Home server", rows.last().subtitle)
         viewModel.clear()
     }
@@ -50,14 +51,15 @@ class HomeLayoutTest {
     fun movingAndHidingRowsIsSaved() = runViewModelTest {
         val viewModel = editor()
 
-        viewModel.onAction(HomeLayoutAction.Move(from = 2, to = 0))
+        viewModel.onAction(HomeLayoutAction.Move(from = 1, to = 0))
         viewModel.onAction(HomeLayoutAction.SetShown(index = 1, shown = false))
 
+        val movies = HomeRow.RecentlyAdded("Movies")
         assertEquals(
-            listOf(HomeRowSetting(HomeRow.MyLibrary), HomeRowSetting(HomeRow.ContinueWatching, shown = false), HomeRowSetting(HomeRow.NextUp)),
-            layout.saved.value?.take(3),
+            listOf(HomeRowSetting(movies), HomeRowSetting(HomeRow.ContinueWatching, shown = false)),
+            layout.saved.value?.take(2),
         )
-        assertEquals("My Library", viewModel.state.value.rows.first().title)
+        assertEquals("Recently added in Movies", viewModel.state.value.rows.first().title)
         viewModel.clear()
     }
 
@@ -77,7 +79,7 @@ class HomeLayoutTest {
 
     @Test
     fun newLibrariesJoinASavedLayout() = runViewModelTest {
-        layout.save(listOf(HomeRowSetting(HomeRow.MyLibrary)))
+        layout.save(listOf(HomeRowSetting(HomeRow.ContinueWatching)))
         sources.connector.libraries[home.sourceId] = listOf(testLibrary(home.sourceId, "Movies"), testLibrary(home.sourceId, "Anime"))
 
         val viewModel = editor()
@@ -95,12 +97,12 @@ class HomeLayoutTest {
         testScheduler.advanceUntilIdle()
         assertFalse(viewModel.state.value.draft!!.canAdd)
 
-        viewModel.onAction(AddHomeRowAction.SelectFilter(FilterKind.Range, VideoRange.entries.indexOf(VideoRange.DolbyVision)))
+        viewModel.onAction(AddHomeRowAction.ToggleFilter(FilterGroupKind.Picture, Resolution.entries.size + VideoRange.entries.indexOf(VideoRange.DolbyVision)))
         assertEquals("Dolby Vision in Movies", viewModel.state.value.draft!!.title)
         viewModel.onAction(AddHomeRowAction.AddFiltered)
 
         assertEquals(AddHomeRowEffect.Added, viewModel.effects.first())
-        assertEquals(HomeRow.Filtered("Movies", ItemFilters(range = VideoRange.DolbyVision)), layout.saved.value?.last()?.row)
+        assertEquals(HomeRow.Filtered("Movies", ItemFilters(ranges = setOf(VideoRange.DolbyVision))), layout.saved.value?.last()?.row)
         viewModel.clear()
     }
 

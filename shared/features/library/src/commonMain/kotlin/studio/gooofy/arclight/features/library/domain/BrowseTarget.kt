@@ -1,5 +1,6 @@
 package studio.gooofy.arclight.features.library.domain
 
+import studio.gooofy.arclight.core.model.ItemFilters
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.ItemSort
 import studio.gooofy.arclight.core.model.MediaItem
@@ -13,6 +14,7 @@ data class BrowseTarget(
     val sources: List<BrowseSource>,
     val itemTypes: Set<MediaItemType> = emptySet(),
     val defaultSort: ItemSort? = null,
+    val filters: ItemFilters = ItemFilters(),
 ) {
     val offersCollections: Boolean get() = itemTypes == setOf(MediaItemType.Movie)
     val collections: BrowseTarget get() = copy(itemTypes = setOf(MediaItemType.Collection), defaultSort = ItemSort())

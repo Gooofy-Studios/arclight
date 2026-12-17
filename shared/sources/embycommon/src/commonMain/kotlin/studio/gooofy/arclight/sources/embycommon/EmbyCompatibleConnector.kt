@@ -45,7 +45,8 @@ import studio.gooofy.arclight.core.model.SubtitleFormat
 import studio.gooofy.arclight.core.model.Conversion
 import studio.gooofy.arclight.core.model.TranscodeRequest
 import studio.gooofy.arclight.core.model.VideoRange
-import studio.gooofy.arclight.core.model.WatchedFilter
+import studio.gooofy.arclight.core.model.WatchState
+import studio.gooofy.arclight.core.model.SoundFeature
 import studio.gooofy.arclight.core.network.createLocalProbeClient
 import studio.gooofy.arclight.core.network.safeCall
 
@@ -310,10 +311,37 @@ abstract class EmbyCompatibleConnector(
     }
 
     override suspend fun setPlayed(session: SourceSession, id: ItemId, played: Boolean) {
+        toggle(session, "Users/${session.userId}/PlayedItems/${id.value}", played)
+    }
+
+    override suspend fun setFavorite(session: SourceSession, id: ItemId, favorite: Boolean) {
+        toggle(session, "Users/${session.userId}/FavoriteItems/${id.value}", favorite)
+    }
+
+    override suspend fun addToCollection(session: SourceSession, collectionId: ItemId, id: ItemId) {
         safeCall {
-            val url = "${session.baseUrl}/Users/${session.userId}/PlayedItems/${id.value}"
+            http.post("${session.baseUrl}/Collections/${collectionId.value}/Items") {
+                authorize(session.deviceId, session.accessToken)
+                parameter("Ids", id.value)
+            }
+        }
+    }
+
+    override suspend fun createCollection(session: SourceSession, name: String, id: ItemId?) {
+        safeCall {
+            http.post("${session.baseUrl}/Collections") {
+                authorize(session.deviceId, session.accessToken)
+                parameter("Name", name)
+                id?.let { parameter("Ids", it.value) }
+            }
+        }
+    }
+
+    private suspend fun toggle(session: SourceSession, path: String, isOn: Boolean) {
+        safeCall {
+            val url = "${session.baseUrl}/$path"
             val authorize: HttpRequestBuilder.() -> Unit = { authorize(session.deviceId, session.accessToken) }
-            if (played) http.post(url, authorize) else http.delete(url, authorize)
+            if (isOn) http.post(url, authorize) else http.delete(url, authorize)
         }
     }
 
@@ -395,6 +423,7 @@ private const val LOCAL_PROBE_TIMEOUT = 700L
 private const val COLLECTIONS_LIMIT = 10
 private const val COLLAGE_SIZE = 4
 private const val NEXT_EPISODE_WINDOW = 30
+private const val SURROUND_LAYOUTS = "5.1,6.1,7.1"
 private const val LIST_FIELDS = "Overview,ProductionYear,UserData,DateCreated,MediaSources"
 
 internal fun normalizeBaseUrl(input: String): String {
@@ -410,13 +439,13 @@ private fun HttpRequestBuilder.sort(sort: ItemSort) {
 }
 
 private fun HttpRequestBuilder.filters(filters: ItemFilters) {
-    parameter("Genres", filters.genre)
-    parameter("Years", filters.years?.joinToString(","))
-    parameter("MinWidth", filters.resolution?.minWidth)
-    parameter("MaxWidth", filters.resolution?.maxWidth)
-    parameter("ExtendedVideoTypes", filters.range?.embyVideoType)
-    parameter("AudioCodecs", filters.audio?.codecs?.joinToString(","))
-    parameter("Filters", filters.watched?.embyFilter)
+    parameter("Genres", filters.genres.takeIf { it.isNotEmpty() }?.joinToString("|"))
+    parameter("MinWidth", filters.resolutions.minOfOrNull { it.minWidth })
+    parameter("MaxWidth", filters.resolutions.takeIf { it.isNotEmpty() && it.all { r -> r.maxWidth != null } }?.maxOf { it.maxWidth!! })
+    parameter("ExtendedVideoTypes", filters.ranges.takeIf { it.isNotEmpty() }?.joinToString(",") { it.embyVideoType })
+    if (SoundFeature.TrueHD in filters.sounds) parameter("AudioCodecs", "truehd")
+    if (SoundFeature.Surround in filters.sounds) parameter("AudioLayouts", SURROUND_LAYOUTS)
+    parameter("Filters", listOfNotNull(filters.watchState?.embyFilter, "IsFavorite".takeIf { filters.isFavorite }).joinToString(",").ifEmpty { null })
 }
 
 private val SortField.embySortBy: String
@@ -433,11 +462,11 @@ private val VideoRange.embyVideoType: String
         VideoRange.DolbyVision -> "DolbyVision"
         VideoRange.HDR10Plus -> "Hdr10Plus"
         VideoRange.HDR10 -> "Hdr10"
-        VideoRange.HLG -> "HyperLogGamma"
     }
 
-private val WatchedFilter.embyFilter: String
+private val WatchState.embyFilter: String
     get() = when (this) {
-        WatchedFilter.Unwatched -> "IsUnplayed"
-        WatchedFilter.Watched -> "IsPlayed"
+        WatchState.Unwatched -> "IsUnplayed"
+        WatchState.InProgress -> "IsResumable"
+        WatchState.Watched -> "IsPlayed"
     }
