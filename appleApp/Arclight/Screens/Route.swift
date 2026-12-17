@@ -5,6 +5,7 @@ enum Route: Hashable {
     case detail(sourceId: String, itemId: String)
     case playlist(sourceId: String, itemId: String, title: String)
     case collection(sourceId: String, itemId: String)
+    case person(sourceId: String, personId: String)
     case favorites
     case player(sourceId: String, itemId: String, start: PlaybackStart)
     case appearance

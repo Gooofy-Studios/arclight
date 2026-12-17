@@ -33,6 +33,7 @@ import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.MediaStream
 import studio.gooofy.arclight.core.model.MediaVersion
 import studio.gooofy.arclight.core.model.PlaybackEvent
+import studio.gooofy.arclight.core.model.PersonProfile
 import studio.gooofy.arclight.core.model.PlaybackReport
 import studio.gooofy.arclight.core.model.SortField
 import studio.gooofy.arclight.core.model.ServerProbe
@@ -168,15 +169,33 @@ abstract class EmbyCompatibleConnector(
         }.items.map { it.toMediaItem(session) }
     }
 
+    override suspend fun similar(session: SourceSession, id: ItemId, limit: Int): List<MediaItem> = safeCall {
+        list(session, "Items/${id.value}/Similar", limit) { parameter("UserId", session.userId) }
+    }
+
+    override suspend fun person(session: SourceSession, id: ItemId): PersonProfile = safeCall {
+        get<BaseItemDto>(session, "Users/${session.userId}/Items/${id.value}").toPersonProfile(session)
+    }
+
+    override suspend fun personItems(session: SourceSession, id: ItemId): List<MediaItem> = safeCall {
+        list(session, "Users/${session.userId}/Items", PERSON_ITEMS_LIMIT) {
+            parameter("Recursive", true)
+            parameter("PersonIds", id.value)
+            parameter("IncludeItemTypes", setOf(MediaItemType.Movie, MediaItemType.Series).embyTypes)
+            parameter("SortBy", "PremiereDate,ProductionYear,SortName")
+            parameter("SortOrder", "Descending")
+        }
+    }
+
     override suspend fun item(session: SourceSession, id: ItemId): MediaItem = safeCall {
         get<BaseItemDto>(session, "Users/${session.userId}/Items/${id.value}").toMediaItem(session)
     }
 
-    override suspend fun episodes(session: SourceSession, seriesId: ItemId, seasonId: ItemId): List<MediaItem> = safeCall {
+    override suspend fun episodes(session: SourceSession, seriesId: ItemId, seasonId: ItemId?): List<MediaItem> = safeCall {
         get<ItemsResultDto>(session, "Shows/${seriesId.value}/Episodes") {
             parameter("UserId", session.userId)
-            parameter("SeasonId", seasonId.value)
-            parameter("Fields", LIST_FIELDS)
+            parameter("SeasonId", seasonId?.value)
+            parameter("Fields", "$LIST_FIELDS,CommunityRating")
         }.items.map { it.toMediaItem(session) }
     }
 
@@ -421,6 +440,7 @@ private const val TRICKPLAY_WIDTH = 320
 private const val PROBE_TIMEOUT = 2_000L
 private const val LOCAL_PROBE_TIMEOUT = 700L
 private const val COLLECTIONS_LIMIT = 10
+private const val PERSON_ITEMS_LIMIT = 300
 private const val COLLAGE_SIZE = 4
 private const val NEXT_EPISODE_WINDOW = 30
 private const val SURROUND_LAYOUTS = "5.1,6.1,7.1"

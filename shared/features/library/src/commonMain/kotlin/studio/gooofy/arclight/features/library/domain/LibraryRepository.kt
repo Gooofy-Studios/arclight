@@ -9,6 +9,7 @@ import studio.gooofy.arclight.core.model.ItemSort
 import studio.gooofy.arclight.core.model.Library
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
+import studio.gooofy.arclight.core.model.PersonProfile
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceSession
 
@@ -31,7 +32,10 @@ interface LibraryRepository {
     suspend fun extras(sourceId: SourceId, itemId: ItemId): List<MediaItem>
     suspend fun collectionsContaining(sourceId: SourceId, itemId: ItemId): List<MediaItem>
     suspend fun playlistItems(sourceId: SourceId, playlistId: ItemId): List<MediaItem>
-    suspend fun episodes(sourceId: SourceId, seriesId: ItemId, seasonId: ItemId): List<MediaItem>
+    suspend fun episodes(sourceId: SourceId, seriesId: ItemId, seasonId: ItemId?): List<MediaItem>
+    suspend fun similar(sourceId: SourceId, itemId: ItemId): List<MediaItem>
+    suspend fun person(sourceId: SourceId, personId: ItemId): PersonProfile
+    suspend fun personItems(sourceId: SourceId, personId: ItemId): List<MediaItem>
     suspend fun nextEpisode(sourceId: SourceId, seriesId: ItemId): MediaItem?
     suspend fun setPlayed(sourceId: SourceId, itemId: ItemId, played: Boolean)
     suspend fun setFavorite(sourceId: SourceId, itemId: ItemId, favorite: Boolean)

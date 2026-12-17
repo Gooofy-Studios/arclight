@@ -1,0 +1,65 @@
+package studio.gooofy.arclight.android
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Color
+import android.view.View
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.AndroidView
+import studio.gooofy.arclight.ui.components.CircleButton
+import studio.gooofy.arclight.ui.theme.ArclightIcons
+import studio.gooofy.arclight.ui.theme.ArclightSpace
+
+@Composable
+fun TrailerScreen(videoId: String, onClose: () -> Unit) {
+    var fullscreenView by remember { mutableStateOf<View?>(null) }
+    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
+        AndroidView(
+            factory = { context -> youTubeWebView(context, videoId, onFullscreen = { fullscreenView = it }) },
+            onRelease = { it.destroy() },
+            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).align(Alignment.Center),
+        )
+        CircleButton(ArclightIcons.X, "Close", onClose, Modifier.safeDrawingPadding().padding(ArclightSpace.l))
+        fullscreenView?.let { view -> AndroidView(factory = { view }, modifier = Modifier.fillMaxSize()) }
+    }
+    BackHandler(enabled = fullscreenView != null) { fullscreenView = null }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+private fun youTubeWebView(context: Context, videoId: String, onFullscreen: (View?) -> Unit) = WebView(context).apply {
+    setBackgroundColor(Color.BLACK)
+    settings.javaScriptEnabled = true
+    settings.mediaPlaybackRequiresUserGesture = false
+    webChromeClient = object : WebChromeClient() {
+        override fun onShowCustomView(view: View, callback: CustomViewCallback) = onFullscreen(view)
+        override fun onHideCustomView() = onFullscreen(null)
+    }
+    loadDataWithBaseURL("https://${context.packageName}", embedPage(videoId), "text/html", "utf-8", null)
+}
+
+private fun embedPage(videoId: String) = """
+    <!DOCTYPE html>
+    <html><head><meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>html,body{margin:0;height:100%;background:#000}iframe{border:0;width:100%;height:100%}</style>
+    </head><body>
+    <iframe src="https://www.youtube-nocookie.com/embed/$videoId?playsinline=1&autoplay=1&rel=0"
+      allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen
+      referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    </body></html>
+""".trimIndent()

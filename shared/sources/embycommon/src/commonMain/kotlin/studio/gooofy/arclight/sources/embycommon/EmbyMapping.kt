@@ -1,5 +1,6 @@
 package studio.gooofy.arclight.sources.embycommon
 
+import studio.gooofy.arclight.core.model.CalendarDate
 import studio.gooofy.arclight.core.model.Chapter
 import studio.gooofy.arclight.core.model.DvProfile
 import studio.gooofy.arclight.core.model.ExtraKind
@@ -16,18 +17,22 @@ import studio.gooofy.arclight.core.model.MediaMarker
 import studio.gooofy.arclight.core.model.MediaStream
 import studio.gooofy.arclight.core.model.MediaVersion
 import studio.gooofy.arclight.core.model.Person
+import studio.gooofy.arclight.core.model.PersonProfile
 import studio.gooofy.arclight.core.model.PlaybackReport
 import studio.gooofy.arclight.core.model.SourceSession
+import studio.gooofy.arclight.core.model.StreamDetails
 import studio.gooofy.arclight.core.model.StreamType
 import studio.gooofy.arclight.core.model.UserData
 import studio.gooofy.arclight.core.model.VersionId
 import studio.gooofy.arclight.core.model.YearMonth
+import kotlin.math.roundToInt
 import kotlin.time.Instant
 
 private const val TICKS_PER_SECOND = 10_000_000.0
 private const val YEAR_LENGTH = 4
 private const val CHAPTER_MARKER = "Chapter"
 private val CAST_TYPES = setOf("Actor", "GuestStar")
+private val isoDate = Regex("""^(\d{4})-(\d{2})-(\d{2})""")
 private val isoYearMonth = Regex("""^(\d{4})-(\d{2})""")
 private val doviSubType = Regex("""DoviProfile(\d)(\d)?""")
 
@@ -69,6 +74,7 @@ internal fun BaseItemDto.toMediaItem(session: SourceSession) = MediaItem(
     addedAt = dateCreated?.let(Instant::parseOrNull),
     details = details(session),
     sortName = sortName ?: name.orEmpty(),
+    logoUrl = logoUrl(session),
 )
 
 private fun BaseItemDto.details(session: SourceSession) = MediaDetails(
@@ -84,7 +90,22 @@ private fun BaseItemDto.details(session: SourceSession) = MediaDetails(
     chapters = chapters(session),
     markers = markers(),
     extraKind = extraKind,
+    remoteTrailerUrl = remoteTrailers.firstNotNullOfOrNull { it.url?.takeIf(String::isNotBlank) },
+    criticRating = criticRating?.roundToInt(),
 )
+
+internal fun BaseItemDto.toPersonProfile(session: SourceSession) = PersonProfile(
+    id = ItemId(id),
+    name = name.orEmpty(),
+    overview = overview?.takeIf { it.isNotBlank() },
+    imageUrl = imageUrl(session, id, "Primary", imageTags["Primary"], "maxHeight=600"),
+    born = premiereDate?.let(::calendarDate),
+    died = endDate?.let(::calendarDate),
+    birthPlace = productionLocations.firstOrNull { it.isNotBlank() },
+)
+
+private fun calendarDate(iso: String): CalendarDate? =
+    isoDate.find(iso)?.groupValues?.let { CalendarDate(it[1].toInt(), it[2].toInt(), it[3].toInt()) }
 
 private fun BaseItemDto.chapters(session: SourceSession): List<Chapter> =
     chapters.withIndex()
@@ -143,6 +164,12 @@ private fun BaseItemDto.thumbUrl(session: SourceSession): String? =
         ?: parentThumbItemId?.let { wideImageUrl(session, it, "Thumb", parentThumbImageTag) }
         ?: parentBackdropItemId?.let { wideImageUrl(session, it, "Backdrop", parentBackdropImageTags.firstOrNull()) }
 
+private fun BaseItemDto.logoUrl(session: SourceSession): String? =
+    logoUrl(session, id, imageTags["Logo"]) ?: parentLogoItemId?.let { logoUrl(session, it, parentLogoImageTag) }
+
+private fun logoUrl(session: SourceSession, itemId: String, tag: String?): String? =
+    imageUrl(session, itemId, "Logo", tag, "maxWidth=800&format=png")
+
 private fun posterUrl(session: SourceSession, itemId: String, tag: String?): String? =
     imageUrl(session, itemId, "Primary", tag, "maxHeight=900")
 
@@ -186,8 +213,24 @@ internal fun MediaStreamDto.toMediaStream(): MediaStream? {
         isForced = isForced,
         isExternal = isExternal,
         isTextSubtitle = isTextSubtitleStream,
+        details = streamDetails(),
     )
 }
+
+private fun MediaStreamDto.streamDetails() = StreamDetails(
+    languageName = displayLanguage?.takeIf { it.isNotBlank() },
+    profile = profile?.takeIf { it.isNotBlank() },
+    level = level?.takeIf { it > 0 },
+    aspectRatio = aspectRatio?.takeIf { it.isNotBlank() },
+    frameRate = (averageFrameRate ?: realFrameRate)?.takeIf { it > 0 },
+    bitrate = bitRate?.takeIf { it > 0 },
+    colorPrimaries = colorPrimaries,
+    colorTransfer = colorTransfer,
+    isInterlaced = isInterlaced,
+    channelLayout = channelLayout?.takeIf { it.isNotBlank() },
+    sampleRate = sampleRate?.takeIf { it > 0 },
+    isHearingImpaired = isHearingImpaired,
+)
 
 private fun MediaStreamDto.dolbyVisionProfile(): DvProfile? {
     dvProfile?.let { return DvProfile(it, dvLevel, dvBlSignalCompatibilityId) }

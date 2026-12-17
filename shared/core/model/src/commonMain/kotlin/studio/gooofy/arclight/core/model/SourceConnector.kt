@@ -13,7 +13,10 @@ interface SourceConnector {
     suspend fun extras(session: SourceSession, id: ItemId): List<MediaItem>
     suspend fun collectionsContaining(session: SourceSession, id: ItemId): List<MediaItem>
     suspend fun playlistItems(session: SourceSession, playlistId: ItemId): List<MediaItem>
-    suspend fun episodes(session: SourceSession, seriesId: ItemId, seasonId: ItemId): List<MediaItem>
+    suspend fun similar(session: SourceSession, id: ItemId, limit: Int): List<MediaItem>
+    suspend fun person(session: SourceSession, id: ItemId): PersonProfile
+    suspend fun personItems(session: SourceSession, id: ItemId): List<MediaItem>
+    suspend fun episodes(session: SourceSession, seriesId: ItemId, seasonId: ItemId?): List<MediaItem>
     suspend fun continueWatching(session: SourceSession, limit: Int): List<MediaItem>
     suspend fun nextUp(session: SourceSession, limit: Int, seriesId: ItemId? = null): List<MediaItem>
     suspend fun nextEpisode(session: SourceSession, episode: MediaItem): MediaItem?

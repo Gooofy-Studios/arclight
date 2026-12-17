@@ -43,6 +43,8 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
     override val downloadsWholeVideo: StateFlow<Boolean> = _downloadsWholeVideo.asStateFlow()
     private val _warnsAwayFromServer = MutableStateFlow(storedWarnsAwayFromServer())
     override val warnsAwayFromServer: StateFlow<Boolean> = _warnsAwayFromServer.asStateFlow()
+    private val _playsTrailersInApp = MutableStateFlow(storedFlag(TRAILERS_IN_APP_KEY))
+    override val playsTrailersInApp: StateFlow<Boolean> = _playsTrailersInApp.asStateFlow()
 
     private val _controls = MutableStateFlow(storedControls())
     override val controls: StateFlow<PlayerControlSettings> = _controls.asStateFlow()
@@ -95,6 +97,11 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         _warnsAwayFromServer.value = enabled
     }
 
+    override fun setPlaysTrailersInApp(enabled: Boolean) {
+        store.putString(TRAILERS_IN_APP_KEY, enabled.toString())
+        _playsTrailersInApp.value = enabled
+    }
+
     override fun setControls(controls: PlayerControlSettings) {
         store.putString(EPISODE_BUTTONS_KEY, controls.showsEpisodeButtons.toString())
         store.putString(SKIP_BUTTONS_KEY, controls.showsSkipButtons.toString())
@@ -124,6 +131,7 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         _prefersHdr10.value = storedPrefersHdr10()
         _downloadsWholeVideo.value = storedDownloadsWholeVideo()
         _warnsAwayFromServer.value = storedWarnsAwayFromServer()
+        _playsTrailersInApp.value = storedFlag(TRAILERS_IN_APP_KEY)
         _controls.value = storedControls()
     }
 
@@ -181,6 +189,7 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         private const val PREFERS_HDR10_KEY = "playback_prefers_hdr10"
         private const val DOWNLOADS_WHOLE_VIDEO_KEY = "playback_downloads_whole_video"
         private const val WARNS_AWAY_KEY = "playback_warns_away_from_server"
+        private const val TRAILERS_IN_APP_KEY = "playback_trailers_in_app"
         private const val EPISODE_BUTTONS_KEY = "playback_controls_episode_buttons"
         private const val SKIP_BUTTONS_KEY = "playback_controls_skip_buttons"
         private const val SKIP_SECONDS_KEY = "playback_controls_skip_seconds"
@@ -195,6 +204,7 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
             AUDIO_LANGUAGE_KEY, WATCHED_PERCENT_KEY, INTRO_SKIP_KEY, CREDITS_SKIP_KEY, PLAYS_NEXT_KEY,
             SUBTITLE_SIZE_KEY, SUBTITLE_COLOR_KEY, SUBTITLE_BACKGROUND_KEY, SUBTITLE_POSITION_KEY, PREFERS_HDR10_KEY,
             EPISODE_BUTTONS_KEY, SKIP_BUTTONS_KEY, SKIP_SECONDS_KEY, DOUBLE_TAP_KEY, SWIPE_KEY, SWIPE_SEEK_KEY, HOLD_SPEED_KEY, DOWNLOAD_SPEED_KEY,
+            TRAILERS_IN_APP_KEY,
         )
     }
 }

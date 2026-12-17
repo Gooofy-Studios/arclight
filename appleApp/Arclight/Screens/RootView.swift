@@ -149,11 +149,13 @@ struct RootView: View {
         case .browse(let target, let title):
             BrowseView(target: target, title: title, showsMediaBadges: appearance.state.showsMediaBadges)
         case .detail(let sourceId, let itemId):
-            DetailView(sourceId: sourceId, itemId: itemId)
+            DetailView(sourceId: sourceId, itemId: itemId, showsMediaBadges: appearance.state.showsMediaBadges)
         case .playlist(let sourceId, let itemId, let title):
             PlaylistView(sourceId: sourceId, itemId: itemId, title: title)
         case .collection(let sourceId, let itemId):
             CollectionView(sourceId: sourceId, itemId: itemId, showsMediaBadges: appearance.state.showsMediaBadges)
+        case .person(let sourceId, let personId):
+            PersonView(sourceId: sourceId, personId: personId, showsMediaBadges: appearance.state.showsMediaBadges)
         case .favorites:
             FavoritesView(showsMediaBadges: appearance.state.showsMediaBadges)
         case .player(let sourceId, let itemId, let start):

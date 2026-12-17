@@ -35,9 +35,17 @@ data class DetailState(
     val nextEpisode: MediaItem? = null,
     val extras: List<MediaItem> = emptyList(),
     val collections: List<MediaItem> = emptyList(),
+    val similar: List<MediaItem> = emptyList(),
+    val series: MediaItem? = null,
 ) {
     val trailer: MediaItem? get() = extras.firstOrNull { it.details.extraKind == ExtraKind.Trailer }
     val extrasRow: List<MediaItem> get() = extras - setOfNotNull(trailer)
+    val remoteTrailerUrl: String? get() = item?.details?.remoteTrailerUrl?.takeIf { trailer == null }
+    val remoteTrailerVideoId: String? get() = remoteTrailerUrl?.let(::youTubeVideoId)
+
+    val moreEntries: List<DetailMoreEntry>
+        get() = listOfNotNull(DetailMoreEntry.AddToCollection.takeIf { item?.type == MediaItemType.Movie }) +
+            (listOfNotNull(series) + collections).map(DetailMoreEntry::Open)
 
     val episodes: List<MediaItem> get() = seasonItems - seasonExtras.toSet()
     val seasonExtras: List<MediaItem>
@@ -46,16 +54,27 @@ data class DetailState(
     val playTarget: MediaItem?
         get() = if (item?.type == MediaItemType.Series) nextEpisode else item
 
-    val canRestart: Boolean get() = item?.type != MediaItemType.Series && playTarget?.isResumable == true
+    val canRestart: Boolean get() = playTarget?.isResumable == true
 
     fun start(fromBeginning: Boolean = false) = PlaybackStart(tracks?.selection, fromBeginning)
 
     val extraStart: PlaybackStart get() = PlaybackStart(isExtra = true)
 }
 
+sealed interface DetailMoreEntry {
+    val label: String
+
+    data object AddToCollection : DetailMoreEntry {
+        override val label = "Add to collection"
+    }
+
+    data class Open(val item: MediaItem) : DetailMoreEntry {
+        override val label get() = "Go to ${item.title}"
+    }
+}
+
 sealed interface DetailAction {
     data object Refresh : DetailAction
-    data object ToggleWatched : DetailAction
     data class SelectSeason(val seasonId: ItemId) : DetailAction
     data class SelectVersion(val versionId: VersionId) : DetailAction
     data class SelectAudio(val streamIndex: Int) : DetailAction
@@ -71,17 +90,18 @@ class DetailViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow(DetailState())
     private var load: Job? = null
+    private val seasonCache = mutableMapOf<ItemId, List<MediaItem>>()
 
     val state: StateFlow<DetailState> = _state.asStateFlow()
 
     init {
         reload()
+        viewModelScope.launch { repository.changes.collect { reload() } }
     }
 
     fun onAction(action: DetailAction) {
         when (action) {
             DetailAction.Refresh -> reload()
-            DetailAction.ToggleWatched -> toggleWatched()
             is DetailAction.SelectSeason -> selectSeason(action.seasonId)
             is DetailAction.SelectVersion -> selectVersion(action.versionId)
             is DetailAction.SelectAudio -> updateSelection { it.copy(audioStreamIndex = action.streamIndex) }
@@ -95,7 +115,11 @@ class DetailViewModel(
             try {
                 val item = repository.item(sourceId, itemId)
                 _state.update { it.copy(item = item, error = null, tracks = it.tracks ?: trackChoices.choices(item, capabilities)) }
-                if (item.type == MediaItemType.Series) loadSeries(item)
+                when (item.type) {
+                    MediaItemType.Series -> loadSeries(item)
+                    MediaItemType.Episode -> loadSeriesLink(item)
+                    else -> Unit
+                }
                 if (item.type != MediaItemType.Episode) loadExtras(item)
             } catch (e: AppException) {
                 _state.update { it.copy(error = e.error) }
@@ -110,12 +134,28 @@ class DetailViewModel(
         val seasonItems = seasonId?.let { episodes(it) }.orEmpty()
         _state.update { it.copy(seasons = seasons, seasonId = seasonId, seasonItems = seasonItems) }
         _state.update { it.copy(nextEpisode = nextEpisode ?: it.episodes.firstOrNull()) }
+        prefetch(seasons.map { it.id } - setOfNotNull(seasonId))
+    }
+
+    private fun prefetch(seasonIds: List<ItemId>) {
+        seasonIds.forEach { viewModelScope.launch { orEmpty { episodes(it) } } }
+    }
+
+    private suspend fun loadSeriesLink(episode: MediaItem) {
+        val seriesId = episode.details.seriesId ?: return
+        val series = try {
+            repository.item(sourceId, seriesId)
+        } catch (_: AppException) {
+            return
+        }
+        _state.update { it.copy(series = series) }
     }
 
     private suspend fun loadExtras(item: MediaItem) = coroutineScope {
         val extras = async { orEmpty { repository.extras(sourceId, itemId) } }
         val collections = async { if (item.type == MediaItemType.Movie) orEmpty { repository.collectionsContaining(sourceId, itemId) } else emptyList() }
-        _state.update { it.copy(extras = extras.await(), collections = collections.await()) }
+        val similar = async { orEmpty { repository.similar(sourceId, itemId) } }
+        _state.update { it.copy(extras = extras.await(), collections = collections.await(), similar = similar.await()) }
     }
 
     private suspend fun orEmpty(load: suspend () -> List<MediaItem>): List<MediaItem> = try {
@@ -124,15 +164,20 @@ class DetailViewModel(
         emptyList()
     }
 
-    private suspend fun episodes(seasonId: ItemId): List<MediaItem> = repository.episodes(sourceId, itemId, seasonId)
+    private suspend fun episodes(seasonId: ItemId): List<MediaItem> =
+        repository.episodes(sourceId, itemId, seasonId).also { seasonCache[seasonId] = it }
 
     private fun selectSeason(seasonId: ItemId) {
         if (seasonId == _state.value.seasonId) return
-        _state.update { it.copy(seasonId = seasonId, seasonItems = emptyList()) }
+        seasonCache[seasonId]?.let { cached ->
+            _state.update { it.copy(seasonId = seasonId, seasonItems = cached) }
+            return
+        }
         load?.cancel()
         load = viewModelScope.launch {
             try {
-                _state.update { it.copy(seasonItems = episodes(seasonId)) }
+                val items = episodes(seasonId)
+                _state.update { it.copy(seasonId = seasonId, seasonItems = items) }
             } catch (e: AppException) {
                 _state.update { it.copy(error = e.error) }
             }
@@ -146,18 +191,5 @@ class DetailViewModel(
 
     private fun updateSelection(change: (TrackSelection) -> TrackSelection) {
         _state.update { state -> state.copy(tracks = state.tracks?.let { it.copy(selection = change(it.selection)) }) }
-    }
-
-    private fun toggleWatched() {
-        val item = _state.value.item ?: return
-        val played = !item.userData.played
-        _state.update { it.copy(item = item.copy(userData = item.userData.copy(played = played, positionSeconds = 0.0))) }
-        viewModelScope.launch {
-            try {
-                repository.setPlayed(sourceId, item.id, played)
-            } catch (_: AppException) {
-            }
-            reload()
-        }
     }
 }

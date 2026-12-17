@@ -23,6 +23,7 @@ import studio.gooofy.arclight.features.library.presentation.HomeLayoutViewModel
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
 import studio.gooofy.arclight.features.library.presentation.ItemMenuViewModel
 import studio.gooofy.arclight.features.library.presentation.LibraryTabViewModel
+import studio.gooofy.arclight.features.library.presentation.PersonViewModel
 import studio.gooofy.arclight.features.library.presentation.PlaylistViewModel
 import studio.gooofy.arclight.features.library.presentation.SearchViewModel
 
@@ -43,4 +44,5 @@ val libraryFeatureModule = module {
     viewModel { params -> DetailViewModel(params.get(), params.get(), params.get(), get(), get()) }
     viewModel { params -> PlaylistViewModel(params.get(), params.get(), get()) }
     viewModel { params -> CollectionViewModel(params.get(), params.get(), get()) }
+    viewModel { params -> PersonViewModel(params.get(), params.get(), get()) }
 }

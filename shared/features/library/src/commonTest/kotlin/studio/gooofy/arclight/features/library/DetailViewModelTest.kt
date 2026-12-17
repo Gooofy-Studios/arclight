@@ -6,6 +6,7 @@ import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.MediaDetails
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
+import studio.gooofy.arclight.core.model.UserData
 import studio.gooofy.arclight.core.model.VersionId
 import studio.gooofy.arclight.core.player.DeviceCapabilities
 import studio.gooofy.arclight.core.player.TrackChoiceProvider
@@ -21,7 +22,6 @@ import studio.gooofy.arclight.features.library.data.DefaultLibraryRepository
 import studio.gooofy.arclight.features.library.presentation.DetailAction
 import studio.gooofy.arclight.features.library.presentation.DetailViewModel
 import studio.gooofy.arclight.features.library.presentation.PlayLabel
-import studio.gooofy.arclight.features.library.presentation.collectionLabel
 import studio.gooofy.arclight.features.library.presentation.playLabel
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -77,14 +77,43 @@ class DetailViewModelTest {
     }
 
     @Test
-    fun toggleWatchedMarksTheItemAndReloads() = runViewModelTest {
-        sources.connector.item = testItem(positionSeconds = 600.0, runtimeSeconds = 3600.0)
-        val viewModel = detailViewModel()
+    fun startedEpisodeOfASeriesCanBeRestarted() = runViewModelTest {
+        val next = episode("e5", seasonId = "s2").copy(userData = UserData(played = false, positionSeconds = 300.0))
+        sources.connector.item = testItem("show", type = MediaItemType.Series)
+        sources.connector.children = listOf(season("s2"))
+        sources.connector.seriesNextUp[ItemId("show")] = listOf(next)
+        sources.connector.seasonEpisodes[ItemId("s2")] = listOf(next)
 
-        viewModel.onAction(DetailAction.ToggleWatched)
-        testScheduler.advanceUntilIdle()
+        assertTrue(detailViewModel("show").state.value.canRestart)
+    }
 
-        assertEquals(listOf(ItemId("item") to true), sources.connector.playedChanges)
+    @Test
+    fun movieOffersSimilarTitlesAndItsCollectionsInMore() = runViewModelTest {
+        val collection = testItem("saga", type = MediaItemType.Collection, title = "Saga")
+        val similar = testItem("other")
+        sources.connector.item = testItem()
+        sources.connector.collections[ItemId("item")] = listOf(collection)
+        sources.connector.similar[ItemId("item")] = listOf(similar)
+
+        val state = detailViewModel().state.value
+
+        assertEquals(listOf(similar), state.similar)
+        assertEquals(listOf("Add to collection", "Go to Saga"), state.moreEntries.map { it.label })
+    }
+
+    @Test
+    fun switchingToAPrefetchedSeasonIsInstant() = runViewModelTest {
+        val later = episode("e9", seasonId = "s2")
+        sources.connector.item = testItem("show", type = MediaItemType.Series)
+        sources.connector.children = listOf(season("s1"), season("s2"))
+        sources.connector.seasonEpisodes[ItemId("s1")] = listOf(episode("e1", seasonId = "s1"))
+        sources.connector.seasonEpisodes[ItemId("s2")] = listOf(later)
+        val viewModel = detailViewModel("show")
+        sources.connector.seasonEpisodes.clear()
+
+        viewModel.onAction(DetailAction.SelectSeason(ItemId("s2")))
+
+        assertEquals(listOf(later), viewModel.state.value.episodes)
     }
 
     @Test
@@ -111,7 +140,7 @@ class DetailViewModelTest {
 
         assertEquals(trailer, state.trailer)
         assertEquals(listOf(featurette), state.extrasRow)
-        assertEquals("Part of The Saga", state.collectionLabel)
+        assertEquals("Go to The Saga", state.moreEntries.last().label)
         assertTrue(state.extraStart.isExtra)
     }
 

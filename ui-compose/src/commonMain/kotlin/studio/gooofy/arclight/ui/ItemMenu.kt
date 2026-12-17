@@ -74,11 +74,14 @@ import studio.gooofy.arclight.features.library.presentation.ItemMenu
 import studio.gooofy.arclight.features.library.presentation.ItemMenuAction
 import studio.gooofy.arclight.features.library.presentation.ItemMenuEntry
 import studio.gooofy.arclight.features.library.presentation.ItemMenuViewModel
+import studio.gooofy.arclight.features.library.presentation.WatchPrompt
 import studio.gooofy.arclight.ui.components.ArclightButton
 import studio.gooofy.arclight.ui.components.ArclightTextField
 import studio.gooofy.arclight.ui.components.Artwork
 import studio.gooofy.arclight.ui.components.ArtworkLook
+import studio.gooofy.arclight.ui.components.ButtonStyle
 import studio.gooofy.arclight.ui.components.CircleButton
+import studio.gooofy.arclight.ui.components.DenSheet
 import studio.gooofy.arclight.ui.components.ListCard
 import studio.gooofy.arclight.ui.components.ListDivider
 import studio.gooofy.arclight.ui.components.ListRow
@@ -91,6 +94,7 @@ import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 private val LocalItemMenu = staticCompositionLocalOf<(ItemMenu, PressAnchor) -> Unit> { { _, _ -> } }
+private val LocalItemMenuActions = staticCompositionLocalOf<(ItemMenuAction) -> Unit> { {} }
 private val MenuWidth = 270.dp
 private val MenuPosterWidth = 150.dp
 private val MenuSquareWidth = 200.dp
@@ -105,6 +109,12 @@ private const val DIM_ALPHA = 0.4f
 fun itemMenuOpener(item: MediaItem, row: HomeRow? = null): (PressAnchor) -> Unit {
     val open = LocalItemMenu.current
     return { anchor -> open(ItemMenu(item, row), anchor) }
+}
+
+@Composable
+fun itemMenuSelector(): (MediaItem, ItemMenuEntry) -> Unit {
+    val send = LocalItemMenuActions.current
+    return { item, entry -> send(ItemMenuAction.Select(ItemMenu(item), entry)) }
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -156,7 +166,7 @@ fun ItemMenuHost(
     }
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().blur(MenuBackdropBlur * lift.value)) {
-            CompositionLocalProvider(LocalItemMenu provides show) { content() }
+            CompositionLocalProvider(LocalItemMenu provides show, LocalItemMenuActions provides viewModel::onAction) { content() }
         }
         presented?.let { menu ->
             BackHandler { dismiss() }
@@ -183,6 +193,17 @@ fun ItemMenuHost(
         }
     }
     state.picker?.let { picker -> CollectionPickerSheet(picker, viewModel::onAction) }
+    state.watchPrompt?.let { prompt -> WatchPromptSheet(prompt, viewModel::onAction) }
+}
+
+@Composable
+private fun WatchPromptSheet(prompt: WatchPrompt, onAction: (ItemMenuAction) -> Unit) {
+    DenSheet(prompt.title, onDismiss = { onAction(ItemMenuAction.DismissWatchPrompt) }, message = prompt.message) {
+        Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
+            ArclightButton(prompt.allLabel, { onAction(ItemMenuAction.AnswerWatchPrompt(includeOthers = true)) }, Modifier.fillMaxWidth())
+            ArclightButton(prompt.oneLabel, { onAction(ItemMenuAction.AnswerWatchPrompt(includeOthers = false)) }, Modifier.fillMaxWidth(), style = ButtonStyle.Secondary)
+        }
+    }
 }
 
 private class PresentedMenu(val menu: ItemMenu, val anchor: PressAnchor, val source: Rect, val look: ArtworkLook) {

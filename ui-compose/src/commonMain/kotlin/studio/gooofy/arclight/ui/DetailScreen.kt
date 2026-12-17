@@ -1,5 +1,13 @@
 package studio.gooofy.arclight.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,10 +17,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,6 +36,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -33,12 +46,17 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
@@ -49,27 +67,32 @@ import studio.gooofy.arclight.core.model.VersionId
 import studio.gooofy.arclight.core.player.PlaybackStart
 import studio.gooofy.arclight.core.player.TrackChoices
 import studio.gooofy.arclight.features.library.presentation.DetailAction
+import studio.gooofy.arclight.features.library.presentation.DetailMoreEntry
 import studio.gooofy.arclight.features.library.presentation.DetailState
 import studio.gooofy.arclight.features.library.presentation.DetailViewModel
+import studio.gooofy.arclight.features.library.presentation.ItemMenuEntry
 import studio.gooofy.arclight.features.library.presentation.audioLabel
 import studio.gooofy.arclight.features.library.presentation.badges
-import studio.gooofy.arclight.features.library.presentation.collectionLabel
+import studio.gooofy.arclight.features.library.presentation.communityRatingLabel
+import studio.gooofy.arclight.features.library.presentation.criticRatingLabel
 import studio.gooofy.arclight.features.library.presentation.detailFacts
+import studio.gooofy.arclight.features.library.presentation.isCriticFresh
 import studio.gooofy.arclight.features.library.presentation.episodeHeading
 import studio.gooofy.arclight.features.library.presentation.extraLabel
-import studio.gooofy.arclight.features.library.presentation.seasonExtrasTitle
 import studio.gooofy.arclight.features.library.presentation.playLabel
+import studio.gooofy.arclight.features.library.presentation.seasonExtrasTitle
 import studio.gooofy.arclight.features.library.presentation.subtitleLabel
 import studio.gooofy.arclight.ui.components.Artwork
 import studio.gooofy.arclight.ui.components.CircleButton
 import studio.gooofy.arclight.ui.components.EpisodeRow
-import studio.gooofy.arclight.ui.components.PlayButton
 import studio.gooofy.arclight.ui.components.FilterChips
+import studio.gooofy.arclight.ui.components.ImdbMark
 import studio.gooofy.arclight.ui.components.ListCard
 import studio.gooofy.arclight.ui.components.ListDivider
-import studio.gooofy.arclight.ui.components.ListRow
-import studio.gooofy.arclight.ui.components.MenuOption
-import studio.gooofy.arclight.ui.components.OptionMenu
+import studio.gooofy.arclight.ui.components.PickerOption
+import studio.gooofy.arclight.ui.components.PickerSheet
+import studio.gooofy.arclight.ui.components.PlayButton
+import studio.gooofy.arclight.ui.components.TomatoMark
 import studio.gooofy.arclight.ui.components.WIDE_RATIO
 import studio.gooofy.arclight.ui.theme.ArclightControl
 import studio.gooofy.arclight.ui.theme.ArclightIcons
@@ -79,19 +102,23 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 private val DetailMaxWidth = 640.dp
 private val PosterWidth = 176.dp
-private val BackdropHeight = 470.dp
 private val HeaderClearance = 64.dp
 private val CastSize = 72.dp
 private val ExtraWidth = 220.dp
-private const val BACKDROP_ALPHA = 0.7f
-private const val SUBTITLE_OFF = -1
+private val WideLogoHeight = 80.dp
+private val TitleLogoHeight = 96.dp
+private val LogoMaxWidth = 300.dp
+private val ActionMaxWidth = 88.dp
 
 @Composable
 fun DetailScreen(
     viewModel: DetailViewModel,
+    showsMediaBadges: Boolean,
     onPlay: (MediaItem, PlaybackStart) -> Unit,
     onOpenItem: (MediaItem) -> Unit,
+    onOpenPerson: (Person) -> Unit,
     onOpenMediaInfo: (VersionId?) -> Unit,
+    onOpenRemoteTrailer: (url: String, videoId: String?) -> Unit,
     onBack: () -> Unit,
     contentPadding: PaddingValues,
 ) {
@@ -103,85 +130,135 @@ fun DetailScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             state.item?.let { item ->
-                DetailBody(item, state, viewModel::onAction, onPlay, onOpenItem, onOpenMediaInfo)
+                DetailBody(item, state, showsMediaBadges, viewModel::onAction, onPlay, onOpenItem, onOpenPerson, onOpenMediaInfo, onOpenRemoteTrailer)
             } ?: state.error?.let { error ->
                 Text(error.userMessage, style = ArclightTheme.typography.body, color = ArclightTheme.colors.muted, modifier = Modifier.padding(top = 120.dp))
             }
         }
-        CircleButton(
-            ArclightIcons.ArrowBack,
-            "Back",
-            onBack,
-            Modifier.padding(top = contentPadding.calculateTopPadding()).padding(horizontal = ArclightSpace.l),
-        )
+        Row(
+            Modifier.fillMaxWidth().padding(top = contentPadding.calculateTopPadding()).padding(horizontal = ArclightSpace.l),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            CircleButton(ArclightIcons.ArrowBack, "Back", onBack)
+            state.item?.let { FavoriteButton(it) }
+        }
     }
+}
+
+@Composable
+private fun FavoriteButton(item: MediaItem) {
+    val select = itemMenuSelector()
+    val haptics = LocalHapticFeedback.current
+    var pending by remember(item) { mutableStateOf<Boolean?>(null) }
+    val isFavorite = pending ?: item.userData.isFavorite
+    val colors = ArclightTheme.colors
+    CircleButton(
+        ArclightIcons.Heart,
+        if (isFavorite) "Remove from favorites" else "Add to favorites",
+        onClick = {
+            select(item, if (isFavorite) ItemMenuEntry.RemoveFromFavorites else ItemMenuEntry.AddToFavorites)
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            pending = !isFavorite
+        },
+        container = if (isFavorite) colors.accent else colors.glass,
+        tint = if (isFavorite) colors.onAccent else colors.text,
+    )
 }
 
 @Composable
 private fun DetailBody(
     item: MediaItem,
     state: DetailState,
+    showsMediaBadges: Boolean,
     onAction: (DetailAction) -> Unit,
     onPlay: (MediaItem, PlaybackStart) -> Unit,
     onOpenItem: (MediaItem) -> Unit,
+    onOpenPerson: (Person) -> Unit,
     onOpenMediaInfo: (VersionId?) -> Unit,
+    onOpenRemoteTrailer: (url: String, videoId: String?) -> Unit,
 ) {
+    var sheet by remember { mutableStateOf<DetailSheet?>(null) }
     Column(
         Modifier.widthIn(max = DetailMaxWidth).fillMaxWidth().padding(horizontal = ArclightSpace.l).padding(top = HeaderClearance, bottom = ArclightSpace.xxl),
         verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl),
     ) {
         DetailHeader(item, state.badges)
-        PlayActions(state, onAction, onPlay) { onOpenMediaInfo(state.tracks?.selection?.versionId) }
-        state.collections.firstOrNull()?.let { collection ->
-            ListCard { ListRow(state.collectionLabel.orEmpty(), icon = ArclightIcons.Lib, onClick = { onOpenItem(collection) }) }
-        }
-        item.overview?.takeIf { it.isNotBlank() }?.let {
-            Text(it, style = ArclightTheme.typography.body, maxLines = 5, overflow = TextOverflow.Ellipsis)
-        }
-        state.tracks?.let { TrackRows(it, state, onAction) }
+        PlayActions(state, onPlay, onOpenRemoteTrailer, onOpenMore = { sheet = DetailSheet.More }) { onOpenMediaInfo(state.tracks?.selection?.versionId) }
+        item.overview?.takeIf { it.isNotBlank() }?.let { Overview(it) }
+        state.tracks?.let { TrackRows(it, state) { kind -> sheet = kind } }
         if (item.type == MediaItemType.Series) SeasonEpisodes(state, onAction, onOpenItem)
         if (state.seasonExtras.isNotEmpty()) ExtrasRow(state.seasonExtras, state.seasonExtrasTitle) { onPlay(it, state.extraStart) }
-        if (item.details.cast.isNotEmpty()) CastRow(item.details.cast)
+        if (item.details.cast.isNotEmpty()) CastRow(item.details.cast, onOpenPerson)
         if (state.extrasRow.isNotEmpty()) ExtrasRow(state.extrasRow) { onPlay(it, state.extraStart) }
+        if (state.similar.isNotEmpty()) PosterRow("More like this", state.similar, showsMediaBadges, onOpenItem)
+    }
+    sheet?.let { kind ->
+        val close = { sheet = null }
+        when (kind) {
+            DetailSheet.More -> MoreSheet(state, onOpenItem, close)
+            else -> state.tracks?.let { TrackSheet(kind, it, onAction, close) }
+        }
     }
 }
+
+private enum class DetailSheet { Version, Audio, Subtitles, More }
 
 @Composable
 private fun DetailHeader(item: MediaItem, badges: List<String>) {
     val isWide = item.type == MediaItemType.Series || item.type == MediaItemType.Episode
-    val alignment = if (isWide) Alignment.Start else Alignment.CenterHorizontally
+    val isLeading = item.type == MediaItemType.Episode
+    val alignment = if (isLeading) Alignment.Start else Alignment.CenterHorizontally
     Column(Modifier.fillMaxWidth(), horizontalAlignment = alignment, verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
         if (isWide) {
-            Artwork(item.thumbUrl ?: item.backdropUrl, item.title, Modifier.fillMaxWidth().aspectRatio(WIDE_RATIO), radius = ArclightRadius.xl) {
-                if (item.type == MediaItemType.Series) ArtTitle(item.title, Modifier.align(Alignment.BottomStart))
-            }
+            Artwork(item.thumbUrl ?: item.backdropUrl, item.title, Modifier.fillMaxWidth().aspectRatio(WIDE_RATIO), radius = ArclightRadius.xl)
         } else {
             Artwork(item.posterUrl, item.title, Modifier.width(PosterWidth).aspectRatio(2f / 3f), radius = ArclightRadius.l)
         }
         item.episodeHeading?.let { Text(it, style = ArclightTheme.typography.bodyStrong, color = ArclightTheme.colors.accent) }
-        if (item.type != MediaItemType.Series) {
-            Text(item.title, style = ArclightTheme.typography.largeTitle, textAlign = if (isWide) TextAlign.Start else TextAlign.Center)
+        val logo = item.logoUrl.takeIf { item.type != MediaItemType.Episode }
+        if (logo != null) {
+            Logo(logo, if (isWide) WideLogoHeight else TitleLogoHeight, Modifier.padding(vertical = ArclightSpace.xs), Alignment.Center)
+        } else {
+            Text(item.title, style = ArclightTheme.typography.largeTitle, textAlign = if (isLeading) TextAlign.Start else TextAlign.Center)
         }
-        Facts(item.detailFacts)
+        Facts(item)
         if (badges.isNotEmpty()) Pills(badges)
     }
 }
 
 @Composable
-private fun ArtTitle(title: String, modifier: Modifier) {
-    Text(
-        title,
-        style = ArclightTheme.typography.title.copy(shadow = Shadow(Color.Black.copy(alpha = 0.6f), blurRadius = 16f)),
-        color = Color.White,
-        modifier = modifier.padding(ArclightSpace.l),
+private fun Logo(url: String, maxHeight: Dp, modifier: Modifier, alignment: Alignment) {
+    AsyncImage(
+        url,
+        contentDescription = null,
+        contentScale = ContentScale.Fit,
+        alignment = alignment,
+        modifier = modifier.widthIn(max = LogoMaxWidth).heightIn(max = maxHeight),
     )
 }
 
 @Composable
-private fun Facts(facts: List<String>) {
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        facts.forEach { Text(it, style = ArclightTheme.typography.body, color = ArclightTheme.colors.muted, maxLines = 1) }
+private fun Facts(item: MediaItem) {
+    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        item.detailFacts.forEach { FactText(it) }
+        item.communityRatingLabel?.let { score ->
+            Row(Modifier.semantics(mergeDescendants = true) { contentDescription = "IMDb $score" }, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                ImdbMark()
+                FactText(score)
+            }
+        }
+        item.criticRatingLabel?.let { score ->
+            Row(Modifier.semantics(mergeDescendants = true) { contentDescription = "Rotten Tomatoes $score" }, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                TomatoMark(item.isCriticFresh)
+                FactText(score)
+            }
+        }
     }
+}
+
+@Composable
+private fun FactText(text: String) {
+    Text(text, style = ArclightTheme.typography.body, color = ArclightTheme.colors.muted, maxLines = 1)
 }
 
 @Composable
@@ -207,39 +284,46 @@ private fun Pills(labels: List<String>) {
 @Composable
 private fun PlayActions(
     state: DetailState,
-    onAction: (DetailAction) -> Unit,
     onPlay: (MediaItem, PlaybackStart) -> Unit,
+    onOpenRemoteTrailer: (url: String, videoId: String?) -> Unit,
+    onOpenMore: () -> Unit,
     onOpenMediaInfo: () -> Unit,
 ) {
     val target = state.playTarget
-    val isWatched = state.item?.userData?.played == true
+    val item = state.item
+    val isWatched = item?.userData?.played == true
+    val select = itemMenuSelector()
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(ArclightSpace.l)) {
         val label = state.playLabel
         if (target != null && label != null) {
             PlayButton(label.title, label.detail) { onPlay(target, state.start()) }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xxl)) {
-            state.trailer?.let { trailer ->
-                ActionButton(ArclightIcons.Film, "Trailer") { onPlay(trailer, state.extraStart) }
-            }
+        Row {
             if (state.canRestart && target != null) {
                 ActionButton(ArclightIcons.Restart, "Restart") { onPlay(target, state.start(fromBeginning = true)) }
             }
-            ActionButton(
-                if (isWatched) ArclightIcons.CheckCircle else ArclightIcons.Check,
-                if (isWatched) "Watched" else "Mark watched",
-                isOn = isWatched,
-            ) { onAction(DetailAction.ToggleWatched) }
-            if (state.item?.isPlayable == true) ActionButton(ArclightIcons.Info, "Media info", onClick = onOpenMediaInfo)
+            val trailer = state.trailer
+            val remoteTrailer = state.remoteTrailerUrl
+            when {
+                trailer != null -> ActionButton(ArclightIcons.Film, "Trailer") { onPlay(trailer, state.extraStart) }
+                remoteTrailer != null -> ActionButton(ArclightIcons.Film, "Trailer") { onOpenRemoteTrailer(remoteTrailer, state.remoteTrailerVideoId) }
+            }
+            item?.let {
+                ActionButton(ArclightIcons.CheckCircle, "Watched", isOn = isWatched) {
+                    select(it, if (isWatched) ItemMenuEntry.MarkUnwatched else ItemMenuEntry.MarkWatched)
+                }
+            }
+            if (item?.isPlayable == true) ActionButton(ArclightIcons.Info, "Media info", onClick = onOpenMediaInfo)
+            if (state.moreEntries.isNotEmpty()) ActionButton(ArclightIcons.More, "More", onClick = onOpenMore)
         }
     }
 }
 
 @Composable
-private fun ActionButton(icon: ImageVector, title: String, isOn: Boolean = false, onClick: () -> Unit) {
+private fun RowScope.ActionButton(icon: ImageVector, title: String, isOn: Boolean = false, onClick: () -> Unit) {
     val colors = ArclightTheme.colors
     Column(
-        Modifier.widthIn(min = 72.dp).clickable(role = Role.Button, onClick = onClick),
+        Modifier.weight(1f, fill = false).widthIn(max = ActionMaxWidth).clickable(role = Role.Button, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
@@ -249,56 +333,86 @@ private fun ActionButton(icon: ImageVector, title: String, isOn: Boolean = false
         ) {
             Icon(icon, contentDescription = null, tint = if (isOn) colors.onAccent else colors.text, modifier = Modifier.size(22.dp))
         }
-        Text(title, style = ArclightTheme.typography.secondary, color = colors.muted)
+        Text(title, style = ArclightTheme.typography.secondary, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
-private fun TrackRows(tracks: TrackChoices, state: DetailState, onAction: (DetailAction) -> Unit) {
+private fun TrackRows(tracks: TrackChoices, state: DetailState, onOpen: (DetailSheet) -> Unit) {
     ListCard {
         if (tracks.versions.size > 1) {
-            TrackMenu(
-                "Version",
-                tracks.selectedVersion?.label.orEmpty(),
-                tracks.versions.map { MenuOption(it.id, it.label) },
-                tracks.selection.versionId,
-            ) { onAction(DetailAction.SelectVersion(it)) }
+            TrackRow("Version", tracks.selectedVersion?.label.orEmpty()) { onOpen(DetailSheet.Version) }
             ListDivider()
         }
-        TrackMenu(
-            "Audio",
-            state.audioLabel,
-            tracks.audioTracks.map { MenuOption<Int?>(it.streamIndex, it.label, it.isPlayable) },
-            tracks.selection.audioStreamIndex,
-        ) { index -> index?.let { onAction(DetailAction.SelectAudio(it)) } }
+        TrackRow("Audio", state.audioLabel) { onOpen(DetailSheet.Audio) }
         ListDivider()
-        TrackMenu(
-            "Subtitles",
-            state.subtitleLabel,
-            listOf(MenuOption(SUBTITLE_OFF, "Off")) + tracks.subtitles.map { MenuOption(it.streamIndex, it.label) },
-            tracks.selection.subtitleStreamIndex ?: SUBTITLE_OFF,
-        ) { index -> onAction(DetailAction.SelectSubtitle(index.takeIf { it != SUBTITLE_OFF })) }
+        TrackRow("Subtitles", state.subtitleLabel) { onOpen(DetailSheet.Subtitles) }
     }
 }
 
 @Composable
-private fun <T> TrackMenu(title: String, value: String, options: List<MenuOption<T>>, selection: T, onSelect: (T) -> Unit) {
+private fun TrackRow(title: String, value: String, onClick: () -> Unit) {
     val colors = ArclightTheme.colors
-    OptionMenu(options, selection, onSelect) { open ->
-        Row(
-            Modifier.fillMaxWidth().clickable(onClick = open).padding(horizontal = ArclightSpace.l, vertical = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(title, style = ArclightTheme.typography.body, color = colors.muted, modifier = Modifier.width(80.dp))
-            Text(value, style = ArclightTheme.typography.bodyStrong, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Icon(ArclightIcons.Chev, contentDescription = null, tint = colors.muted, modifier = Modifier.size(18.dp))
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = ArclightSpace.l, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, style = ArclightTheme.typography.body, color = colors.muted, modifier = Modifier.width(80.dp))
+        Text(value, style = ArclightTheme.typography.bodyStrong, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Icon(ArclightIcons.Chev, contentDescription = null, tint = colors.muted, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun TrackSheet(kind: DetailSheet, tracks: TrackChoices, onAction: (DetailAction) -> Unit, onClose: () -> Unit) {
+    val send = { action: DetailAction ->
+        onAction(action)
+        onClose()
+    }
+    val selection = tracks.selection
+    when (kind) {
+        DetailSheet.Version -> PickerSheet(
+            "Choose a version",
+            tracks.versions.map { PickerOption(it.label, it.id == selection.versionId) },
+            onClose,
+            message = "Arclight picks the best one for this phone.",
+        ) { send(DetailAction.SelectVersion(tracks.versions[it].id)) }
+        DetailSheet.Audio -> PickerSheet(
+            "Audio",
+            tracks.audioTracks.map {
+                PickerOption(it.label, it.streamIndex == selection.audioStreamIndex, subtitle = "Can't play on this device".takeUnless { _ -> it.isPlayable }, isEnabled = it.isPlayable)
+            },
+            onClose,
+        ) { send(DetailAction.SelectAudio(tracks.audioTracks[it].streamIndex)) }
+        else -> PickerSheet(
+            "Subtitles",
+            listOf(PickerOption("Off", selection.subtitleStreamIndex == null)) + tracks.subtitles.map { PickerOption(it.label, it.streamIndex == selection.subtitleStreamIndex) },
+            onClose,
+        ) { index -> send(DetailAction.SelectSubtitle(tracks.subtitles.getOrNull(index - 1)?.streamIndex)) }
+    }
+}
+
+@Composable
+private fun MoreSheet(state: DetailState, onOpenItem: (MediaItem) -> Unit, onClose: () -> Unit) {
+    val select = itemMenuSelector()
+    val entries = state.moreEntries
+    PickerSheet(
+        state.item?.title.orEmpty(),
+        entries.map { PickerOption(it.label, isSelected = false, icon = if (it is DetailMoreEntry.Open) ArclightIcons.Lib else ArclightIcons.Plus) },
+        onClose,
+    ) { index ->
+        onClose()
+        when (val entry = entries[index]) {
+            DetailMoreEntry.AddToCollection -> state.item?.let { select(it, ItemMenuEntry.AddToCollection) }
+            is DetailMoreEntry.Open -> onOpenItem(entry.item)
         }
     }
 }
 
 @Composable
 private fun SeasonEpisodes(state: DetailState, onAction: (DetailAction) -> Unit, onOpenItem: (MediaItem) -> Unit) {
+    val seasonIndex = state.seasons.indexOfFirst { it.id == state.seasonId }
     Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
         if (state.seasons.size > 1) {
             FilterChips(
@@ -308,25 +422,43 @@ private fun SeasonEpisodes(state: DetailState, onAction: (DetailAction) -> Unit,
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
             )
         }
-        state.episodes.forEach { episode ->
-            EpisodeRow(episode, onClick = { onOpenItem(episode) }, isCurrent = episode.id == state.playTarget?.id)
+        AnimatedContent(
+            targetState = seasonIndex to state.episodes,
+            contentKey = { it.first },
+            transitionSpec = { slideBetweenSeasons(forward = targetState.first > initialState.first) },
+        ) { (_, episodes) ->
+            Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
+                episodes.forEach { episode ->
+                    EpisodeRow(
+                        episode,
+                        onClick = { onOpenItem(episode) },
+                        isCurrent = episode.id == state.playTarget?.id,
+                        onLongClick = itemMenuOpener(episode),
+                    )
+                }
+            }
         }
     }
 }
 
+private fun slideBetweenSeasons(forward: Boolean): ContentTransform {
+    val direction = if (forward) 1 else -1
+    return (slideInHorizontally { it * direction } + fadeIn()) togetherWith (slideOutHorizontally { -it * direction } + fadeOut())
+}
+
 @Composable
-private fun CastRow(cast: List<Person>) {
+private fun CastRow(cast: List<Person>, onOpenPerson: (Person) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
         Text("Cast", style = ArclightTheme.typography.section)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(ArclightSpace.m)) {
-            items(cast) { person -> CastMember(person) }
+            items(cast) { person -> CastMember(person) { onOpenPerson(person) } }
         }
     }
 }
 
 @Composable
-private fun CastMember(person: Person) {
-    Column(Modifier.width(80.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun CastMember(person: Person, onClick: () -> Unit) {
+    Column(Modifier.width(80.dp).clickable(role = Role.Button, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Artwork(person.imageUrl, person.name, Modifier.size(CastSize), radius = CastSize / 2)
         Text(person.name, style = ArclightTheme.typography.caption, textAlign = TextAlign.Center, maxLines = 2)
         person.role?.let {
@@ -351,19 +483,5 @@ private fun ExtraCard(extra: MediaItem, onClick: () -> Unit) {
         Artwork(extra.thumbUrl ?: extra.posterUrl, extra.title, Modifier.size(ExtraWidth, ExtraWidth / WIDE_RATIO), radius = 15.dp)
         Text(extra.title, style = ArclightTheme.typography.bodyStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
         extra.extraLabel?.let { Text(it, style = ArclightTheme.typography.secondary, color = ArclightTheme.colors.muted) }
-    }
-}
-
-@Composable
-private fun BlurredBackdrop(imageUrl: String?) {
-    val bg = ArclightTheme.colors.bg
-    Box(Modifier.fillMaxWidth().height(BackdropHeight)) {
-        AsyncImage(
-            imageUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().blur(28.dp).alpha(BACKDROP_ALPHA),
-        )
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(bg.copy(alpha = 0.2f), bg))))
     }
 }

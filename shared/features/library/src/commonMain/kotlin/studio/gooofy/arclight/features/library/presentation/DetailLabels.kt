@@ -1,5 +1,6 @@
 package studio.gooofy.arclight.features.library.presentation
 
+import studio.gooofy.arclight.core.model.CalendarDate
 import studio.gooofy.arclight.core.model.HdrFormat
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
@@ -9,6 +10,7 @@ import kotlin.math.roundToInt
 private const val UHD_MIN_WIDTH = 3200
 private const val SURROUND_7_1_CHANNELS = 8
 private const val SURROUND_5_1_CHANNELS = 6
+private const val FRESH_MIN_RATING = 60
 private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 data class PlayLabel(val title: String, val detail: String?)
@@ -49,8 +51,18 @@ val MediaItem.detailFacts: List<String>
             MediaItemType.Episode -> listOfNotNull(details.premiered?.label, runtime)
             else -> listOfNotNull(year?.toString(), runtime)
         }
-        return opening + listOfNotNull(details.officialRating, details.communityRating?.let(::ratingLabel))
+        return opening + listOfNotNull(details.officialRating)
     }
+
+val MediaItem.communityRatingLabel: String?
+    get() = details.communityRating?.let {
+        val tenths = (it * 10).roundToInt()
+        "${tenths / 10}.${tenths % 10}"
+    }
+
+val MediaItem.criticRatingLabel: String? get() = details.criticRating?.let { "$it%" }
+
+val MediaItem.isCriticFresh: Boolean get() = (details.criticRating ?: 0) >= FRESH_MIN_RATING
 
 val MediaItem.episodeHeading: String?
     get() {
@@ -83,6 +95,8 @@ private val MediaItem.airYears: String?
 
 private val YearMonth.label: String get() = "${MONTHS[month - 1]} $year"
 
+internal val CalendarDate.label: String get() = "$day ${MONTHS[month - 1]} $year"
+
 private val HdrFormat.label: String
     get() = when (this) {
         HdrFormat.HDR10 -> "HDR10"
@@ -95,9 +109,4 @@ private fun channelLabel(channels: Int): String? = when {
     channels >= SURROUND_7_1_CHANNELS -> "7.1"
     channels >= SURROUND_5_1_CHANNELS -> "5.1"
     else -> null
-}
-
-private fun ratingLabel(rating: Double): String {
-    val tenths = (rating * 10).roundToInt()
-    return "★ ${tenths / 10}.${tenths % 10}"
 }

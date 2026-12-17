@@ -22,6 +22,7 @@ struct PlayerView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.black)
         .toolbar(.hidden, for: .navigationBar)
+        .disablesSwipeBack()
         .onAppear(perform: viewState.enter)
         .onDisappear(perform: viewState.leave)
     }

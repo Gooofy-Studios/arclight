@@ -32,6 +32,7 @@ import studio.gooofy.arclight.features.library.presentation.HomeLayoutViewModel
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
 import studio.gooofy.arclight.features.library.presentation.ItemMenuViewModel
 import studio.gooofy.arclight.features.library.presentation.LibraryTabViewModel
+import studio.gooofy.arclight.features.library.presentation.PersonViewModel
 import studio.gooofy.arclight.features.library.presentation.PlaylistViewModel
 import studio.gooofy.arclight.features.library.presentation.SearchViewModel
 import studio.gooofy.arclight.features.playback.presentation.MediaInfoViewModel
@@ -102,6 +103,9 @@ object ArclightShared {
 
     fun collectionViewModel(sourceId: String, itemId: String): CollectionViewModel =
         koin.get { parametersOf(SourceId(sourceId), ItemId(itemId)) }
+
+    fun personViewModel(sourceId: String, personId: String): PersonViewModel =
+        koin.get { parametersOf(SourceId(sourceId), ItemId(personId)) }
 
     fun itemMenuViewModel(): ItemMenuViewModel = koin.get()
 

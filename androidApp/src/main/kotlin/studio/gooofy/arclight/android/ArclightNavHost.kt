@@ -54,6 +54,7 @@ import studio.gooofy.arclight.features.library.domain.BrowseSource
 import studio.gooofy.arclight.features.library.domain.BrowseTarget
 import studio.gooofy.arclight.features.library.presentation.DetailAction
 import studio.gooofy.arclight.features.library.presentation.DetailViewModel
+import studio.gooofy.arclight.features.library.presentation.PersonViewModel
 import studio.gooofy.arclight.features.library.presentation.HomeAction
 import studio.gooofy.arclight.features.library.presentation.HomeGreeting
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
@@ -62,6 +63,7 @@ import studio.gooofy.arclight.features.library.presentation.CollectionViewModel
 import studio.gooofy.arclight.features.library.presentation.PlaylistAction
 import studio.gooofy.arclight.features.library.presentation.PlaylistViewModel
 import studio.gooofy.arclight.features.playback.presentation.MediaInfoViewModel
+import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsViewModel
 import studio.gooofy.arclight.features.pro.presentation.ProAction
 import studio.gooofy.arclight.features.pro.presentation.ProViewModel
 import studio.gooofy.arclight.features.profiles.presentation.ProfilesAction
@@ -81,6 +83,7 @@ import studio.gooofy.arclight.ui.FavoritesScreen
 import studio.gooofy.arclight.ui.ItemMenuHost
 import studio.gooofy.arclight.ui.LibraryScreen
 import studio.gooofy.arclight.ui.DetailScreen
+import studio.gooofy.arclight.ui.PersonScreen
 import studio.gooofy.arclight.ui.EditProfileScreen
 import studio.gooofy.arclight.ui.ManageProfilesScreen
 import studio.gooofy.arclight.ui.PinScreen
@@ -140,6 +143,8 @@ private data class BrowseRoute(
 }
 @Serializable private data class DetailRoute(val sourceId: String, val itemId: String)
 @Serializable private data class CollectionRoute(val sourceId: String, val itemId: String)
+@Serializable private data class PersonRoute(val sourceId: String, val personId: String)
+@Serializable private data class TrailerRoute(val videoId: String)
 @Serializable private data object FavoritesRoute
 @Serializable private data class PlaylistRoute(val sourceId: String, val itemId: String, val title: String)
 @Serializable private data class MediaInfoRoute(val sourceId: String, val itemId: String, val versionId: String?)
@@ -271,9 +276,11 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                         )
                     }
                     composable<BrowseRoute> { entry -> BrowseDestination(entry.toRoute(), navController, appearance, layout) }
-                    composable<DetailRoute> { entry -> DetailDestination(entry.toRoute(), navController, layout) }
+                    composable<DetailRoute> { entry -> DetailDestination(entry.toRoute(), navController, appearance, layout) }
                     composable<PlaylistRoute> { entry -> PlaylistDestination(entry.toRoute(), navController, layout) }
                     composable<CollectionRoute> { entry -> CollectionDestination(entry.toRoute(), navController, appearance, layout) }
+                    composable<PersonRoute> { entry -> PersonDestination(entry.toRoute(), navController, appearance, layout) }
+                    composable<TrailerRoute> { entry -> TrailerScreen(entry.toRoute<TrailerRoute>().videoId, onClose = { navController.popBackStack() }) }
                     composable<FavoritesRoute> { FavoritesDestination(navController, appearance, layout) }
                     composable<MediaInfoRoute> { entry -> MediaInfoDestination(entry.toRoute(), navController, layout) }
                     composable<PlayerRoute> { entry ->
@@ -459,7 +466,11 @@ private fun BrowseDestination(route: BrowseRoute, navController: NavController, 
 }
 
 @Composable
-private fun DetailDestination(route: DetailRoute, navController: NavController, layout: ShellLayout) {
+private fun DetailDestination(route: DetailRoute, navController: NavController, appearance: AppearanceViewModel, layout: ShellLayout) {
+    val settings by appearance.state.collectAsStateWithLifecycle()
+    val playback: PlaybackSettingsViewModel = koinViewModel()
+    val playsTrailersInApp by playback.playsTrailersInApp.collectAsStateWithLifecycle()
+    val uriHandler = LocalUriHandler.current
     val capabilities = rememberDeviceCapabilities()
     val viewModel: DetailViewModel = koinViewModel(key = route.itemId) { parametersOf(SourceId(route.sourceId), ItemId(route.itemId), capabilities) }
     var hasResumed by rememberSaveable { mutableStateOf(false) }
@@ -470,9 +481,14 @@ private fun DetailDestination(route: DetailRoute, navController: NavController, 
     }
     DetailScreen(
         viewModel,
+        showsMediaBadges = settings.showsMediaBadges,
         onPlay = { item, start -> navController.play(item, start) },
         onOpenItem = { navController.open(it) },
+        onOpenPerson = { navController.navigate(PersonRoute(route.sourceId, it.id.value)) },
         onOpenMediaInfo = { navController.navigate(MediaInfoRoute(route.sourceId, route.itemId, it?.value)) },
+        onOpenRemoteTrailer = { url, videoId ->
+            if (playsTrailersInApp && videoId != null) navController.navigate(TrailerRoute(videoId)) else uriHandler.openUri(url)
+        },
         onBack = { navController.popBackStack() },
         contentPadding = layout.contentPadding(),
     )
@@ -511,6 +527,19 @@ private fun CollectionDestination(route: CollectionRoute, navController: NavCont
         showsMediaBadges = settings.showsMediaBadges,
         onOpenItem = { navController.open(it) },
         onPlay = { navController.play(it) },
+        onBack = { navController.popBackStack() },
+        contentPadding = layout.contentPadding(),
+    )
+}
+
+@Composable
+private fun PersonDestination(route: PersonRoute, navController: NavController, appearance: AppearanceViewModel, layout: ShellLayout) {
+    val settings by appearance.state.collectAsStateWithLifecycle()
+    val viewModel: PersonViewModel = koinViewModel(key = route.personId) { parametersOf(SourceId(route.sourceId), ItemId(route.personId)) }
+    PersonScreen(
+        viewModel,
+        showsMediaBadges = settings.showsMediaBadges,
+        onOpenItem = { navController.open(it) },
         onBack = { navController.popBackStack() },
         contentPadding = layout.contentPadding(),
     )

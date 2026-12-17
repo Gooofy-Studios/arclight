@@ -65,14 +65,44 @@ private struct MediaInfoContent: View {
                 }
             }
         }
-        ForEach(info.sections, id: \.title) { section in
-            VStack(alignment: .leading, spacing: Space.xs) {
-                FieldLabel(text: section.title)
-                ListCard {
-                    ForEach(Array(section.rows.enumerated()), id: \.offset) { index, row in
-                        if index > 0 { ListDivider() }
-                        ListRow(title: row.label, value: row.value, showsChevron: false, leading: { EmptyView() }, trailing: { EmptyView() })
-                    }
+        InfoCard(section: info.file)
+        if !info.tabs.isEmpty {
+            TrackTabs(tabs: info.tabs)
+        }
+    }
+}
+
+private struct TrackTabs: View {
+    let tabs: [InfoTab]
+    @State private var selection = 0
+
+    private var tracks: [InfoSection] { tabs[min(selection, tabs.count - 1)].tracks }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.xl) {
+            SegmentedControl(options: tabs.indices.map { (value: $0, label: tabs[$0].title) }, selection: $selection)
+            VStack(alignment: .leading, spacing: Space.xl) {
+                ForEach(Array(tracks.enumerated()), id: \.offset) { _, track in
+                    InfoCard(section: track)
+                }
+            }
+            .id(selection)
+            .transition(.opacity)
+        }
+        .animation(.snappy, value: selection)
+    }
+}
+
+private struct InfoCard: View {
+    let section: InfoSection
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            FieldLabel(text: section.title)
+            ListCard {
+                ForEach(Array(section.rows.enumerated()), id: \.offset) { index, row in
+                    if index > 0 { ListDivider() }
+                    ListRow(title: row.label, value: row.value, showsChevron: false, leading: { EmptyView() }, trailing: { EmptyView() })
                 }
             }
         }

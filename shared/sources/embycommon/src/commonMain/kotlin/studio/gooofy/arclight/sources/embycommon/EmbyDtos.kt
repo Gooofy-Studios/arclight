@@ -70,8 +70,13 @@ internal data class BaseItemDto(
     @SerialName("ParentThumbImageTag") val parentThumbImageTag: String? = null,
     @SerialName("ParentBackdropItemId") val parentBackdropItemId: String? = null,
     @SerialName("ParentBackdropImageTags") val parentBackdropImageTags: List<String> = emptyList(),
+    @SerialName("ParentLogoItemId") val parentLogoItemId: String? = null,
+    @SerialName("ParentLogoImageTag") val parentLogoImageTag: String? = null,
+    @SerialName("RemoteTrailers") val remoteTrailers: List<RemoteTrailerDto> = emptyList(),
     @SerialName("OfficialRating") val officialRating: String? = null,
     @SerialName("CommunityRating") val communityRating: Double? = null,
+    @SerialName("CriticRating") val criticRating: Double? = null,
+    @SerialName("ProductionLocations") val productionLocations: List<String> = emptyList(),
     @SerialName("PremiereDate") val premiereDate: String? = null,
     @SerialName("EndDate") val endDate: String? = null,
     @SerialName("Status") val status: String? = null,
@@ -81,6 +86,11 @@ internal data class BaseItemDto(
     @SerialName("People") val people: List<PersonDto> = emptyList(),
     @SerialName("Chapters") val chapters: List<ChapterDto> = emptyList(),
     @SerialName("ExtraType") val extraType: String? = null,
+)
+
+@Serializable
+internal data class RemoteTrailerDto(
+    @SerialName("Url") val url: String? = null,
 )
 
 @Serializable
@@ -142,6 +152,18 @@ internal data class MediaStreamDto(
     @SerialName("DvProfile") val dvProfile: Int? = null,
     @SerialName("DvLevel") val dvLevel: Int? = null,
     @SerialName("DvBlSignalCompatibilityId") val dvBlSignalCompatibilityId: Int? = null,
+    @SerialName("DisplayLanguage") val displayLanguage: String? = null,
+    @SerialName("Level") val level: Double? = null,
+    @SerialName("AspectRatio") val aspectRatio: String? = null,
+    @SerialName("AverageFrameRate") val averageFrameRate: Double? = null,
+    @SerialName("RealFrameRate") val realFrameRate: Double? = null,
+    @SerialName("BitRate") val bitRate: Long? = null,
+    @SerialName("ColorPrimaries") val colorPrimaries: String? = null,
+    @SerialName("ColorTransfer") val colorTransfer: String? = null,
+    @SerialName("IsInterlaced") val isInterlaced: Boolean = false,
+    @SerialName("ChannelLayout") val channelLayout: String? = null,
+    @SerialName("SampleRate") val sampleRate: Int? = null,
+    @SerialName("IsHearingImpaired") val isHearingImpaired: Boolean = false,
 )
 
 @Serializable

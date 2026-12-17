@@ -51,13 +51,26 @@ data class CollectionPicker(val item: MediaItem, val collections: List<MediaItem
 
 data class ItemNotice(val text: String, val canUndo: Boolean = false)
 
-data class ItemMenuState(val picker: CollectionPicker? = null, val notice: ItemNotice? = null)
+data class WatchPrompt(val item: MediaItem, val played: Boolean, val others: List<MediaItem>) {
+    val title: String get() = if (played) "Mark earlier episodes too?" else "Unmark later episodes too?"
+    val message: String
+        get() {
+            val count = episodeCount(others.size)
+            return if (played) "$count before this one aren't watched yet." else "$count after this one are marked as watched."
+        }
+    val allLabel: String get() = "Mark all ${others.size + 1} as ${if (played) "watched" else "unwatched"}"
+    val oneLabel: String get() = "Just this one"
+}
+
+data class ItemMenuState(val picker: CollectionPicker? = null, val notice: ItemNotice? = null, val watchPrompt: WatchPrompt? = null)
 
 sealed interface ItemMenuAction {
     data class Select(val menu: ItemMenu, val entry: ItemMenuEntry) : ItemMenuAction
     data class PickCollection(val collection: MediaItem) : ItemMenuAction
     data class CreateCollection(val name: String) : ItemMenuAction
     data object ClosePicker : ItemMenuAction
+    data class AnswerWatchPrompt(val includeOthers: Boolean) : ItemMenuAction
+    data object DismissWatchPrompt : ItemMenuAction
     data object Undo : ItemMenuAction
     data object DismissNotice : ItemMenuAction
 }
@@ -78,6 +91,8 @@ class ItemMenuViewModel(
             is ItemMenuAction.PickCollection -> addToCollection(action.collection)
             is ItemMenuAction.CreateCollection -> createCollection(action.name.trim())
             ItemMenuAction.ClosePicker -> _state.update { it.copy(picker = null) }
+            is ItemMenuAction.AnswerWatchPrompt -> answerWatchPrompt(action.includeOthers)
+            ItemMenuAction.DismissWatchPrompt -> _state.update { it.copy(watchPrompt = null) }
             ItemMenuAction.Undo -> undoLast()
             ItemMenuAction.DismissNotice -> dismissNotice()
         }
@@ -94,10 +109,43 @@ class ItemMenuViewModel(
         }
     }
 
-    private fun setPlayed(item: MediaItem, played: Boolean) = change(
-        notice = if (played) "Marked as watched" else "Marked as unwatched",
-        apply = { repository.setPlayed(item.sourceId, item.id, played) },
-        revert = { repository.setPlayed(item.sourceId, item.id, !played) },
+    private fun setPlayed(item: MediaItem, played: Boolean) {
+        viewModelScope.launch {
+            val others = linkedEpisodes(item, played)
+            if (others.isEmpty()) {
+                markPlayed(listOf(item), played)
+            } else {
+                _state.update { it.copy(watchPrompt = WatchPrompt(item, played, others)) }
+            }
+        }
+    }
+
+    private suspend fun linkedEpisodes(item: MediaItem, played: Boolean): List<MediaItem> {
+        val seriesId = item.details.seriesId
+        if (item.type != MediaItemType.Episode || seriesId == null || item.isSpecial) return emptyList()
+        val episodes = try {
+            repository.episodes(item.sourceId, seriesId, seasonId = null).filterNot { it.isSpecial }
+        } catch (_: AppException) {
+            return emptyList()
+        }
+        val index = episodes.indexOfFirst { it.id == item.id }.takeIf { it >= 0 } ?: return emptyList()
+        return if (played) {
+            episodes.take(index).filterNot { it.userData.played }
+        } else {
+            episodes.drop(index + 1).filter { it.userData.played }
+        }
+    }
+
+    private fun answerWatchPrompt(includeOthers: Boolean) {
+        val prompt = _state.value.watchPrompt ?: return
+        _state.update { it.copy(watchPrompt = null) }
+        markPlayed(if (includeOthers) prompt.others + prompt.item else listOf(prompt.item), prompt.played)
+    }
+
+    private fun markPlayed(items: List<MediaItem>, played: Boolean) = change(
+        notice = playedNotice(items.size, played),
+        apply = { items.forEach { repository.setPlayed(it.sourceId, it.id, played) } },
+        revert = { items.forEach { repository.setPlayed(it.sourceId, it.id, !played) } },
     )
 
     private fun setFavorite(item: MediaItem, favorite: Boolean) = change(
@@ -190,4 +238,13 @@ class ItemMenuViewModel(
     private companion object {
         val NOTICE_DURATION = 4.seconds
     }
+}
+
+private val MediaItem.isSpecial: Boolean get() = seasonNumber == 0
+
+private fun episodeCount(count: Int): String = if (count == 1) "1 episode" else "$count episodes"
+
+private fun playedNotice(count: Int, played: Boolean): String {
+    val state = if (played) "watched" else "unwatched"
+    return if (count == 1) "Marked as $state" else "Marked ${episodeCount(count)} as $state"
 }

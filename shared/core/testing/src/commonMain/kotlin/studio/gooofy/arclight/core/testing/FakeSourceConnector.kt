@@ -10,6 +10,7 @@ import studio.gooofy.arclight.core.model.ItemPage
 import studio.gooofy.arclight.core.model.ItemQuery
 import studio.gooofy.arclight.core.model.Library
 import studio.gooofy.arclight.core.model.MediaItem
+import studio.gooofy.arclight.core.model.PersonProfile
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.MediaStream
 import studio.gooofy.arclight.core.model.MediaVersion
@@ -47,6 +48,9 @@ class FakeSourceConnector : SourceConnector {
     val searchResults = mutableMapOf<SourceId, List<MediaItem>>()
     val genres = mutableMapOf<ItemId, List<String>>()
     val extras = mutableMapOf<ItemId, List<MediaItem>>()
+    val similar = mutableMapOf<ItemId, List<MediaItem>>()
+    val people = mutableMapOf<ItemId, PersonProfile>()
+    val personItems = mutableMapOf<ItemId, List<MediaItem>>()
     val collections = mutableMapOf<ItemId, List<MediaItem>>()
     val playlists = mutableMapOf<ItemId, List<MediaItem>>()
 
@@ -105,10 +109,16 @@ class FakeSourceConnector : SourceConnector {
 
     override suspend fun playlistItems(session: SourceSession, playlistId: ItemId) = answer(session) { playlists[playlistId].orEmpty() }
 
+    override suspend fun similar(session: SourceSession, id: ItemId, limit: Int) = answer(session) { similar[id].orEmpty().take(limit) }
+
+    override suspend fun person(session: SourceSession, id: ItemId) = answer(session) { people.getValue(id) }
+
+    override suspend fun personItems(session: SourceSession, id: ItemId) = answer(session) { personItems[id].orEmpty() }
+
     override suspend fun item(session: SourceSession, id: ItemId) = answer(session) { items[id] ?: item }
 
-    override suspend fun episodes(session: SourceSession, seriesId: ItemId, seasonId: ItemId) = answer(session) {
-        seasonEpisodes[seasonId].orEmpty()
+    override suspend fun episodes(session: SourceSession, seriesId: ItemId, seasonId: ItemId?) = answer(session) {
+        seasonId?.let { seasonEpisodes[it].orEmpty() } ?: seasonEpisodes.values.flatten()
     }
 
     override suspend fun continueWatching(session: SourceSession, limit: Int) = answer(session) {

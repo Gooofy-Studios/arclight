@@ -29,6 +29,8 @@ interface PlaybackPreferences {
 
     val warnsAwayFromServer: StateFlow<Boolean>
 
+    val playsTrailersInApp: StateFlow<Boolean>
+
     fun setAudioLanguage(language: AudioLanguage?)
     fun setWatchedThreshold(threshold: WatchedThreshold)
     fun setIntroSkip(mode: SkipMode)
@@ -39,6 +41,7 @@ interface PlaybackPreferences {
     fun setControls(controls: PlayerControlSettings)
     fun setDownloadsWholeVideo(enabled: Boolean)
     fun setWarnsAwayFromServer(enabled: Boolean)
+    fun setPlaysTrailersInApp(enabled: Boolean)
     fun dolbyVisionChoice(sourceId: SourceId, itemId: ItemId): DolbyVisionChoice
     fun setDolbyVisionChoice(sourceId: SourceId, itemId: ItemId, choice: DolbyVisionChoice)
 }

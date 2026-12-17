@@ -15,6 +15,16 @@ struct ShowItemMenuAction {
     func callAsFunction(_ menu: ItemMenu, from artwork: MenuArtwork) { action(menu, artwork) }
 }
 
+struct ItemMenuSender {
+    let action: (ItemMenuAction) -> Void
+
+    func callAsFunction(_ action: ItemMenuAction) { self.action(action) }
+
+    func select(_ entry: ItemMenuEntry, for item: MediaItem) {
+        action(ItemMenuActionSelect(menu: ItemMenu(item: item, row: nil), entry: entry))
+    }
+}
+
 struct MenuArtwork: Equatable {
     var frame: CGRect
     var pressedFrame: CGRect?
@@ -27,6 +37,7 @@ struct MenuArtwork: Equatable {
 extension EnvironmentValues {
     @Entry var navigate = NavigateAction { _ in }
     @Entry var showItemMenu = ShowItemMenuAction { _, _ in }
+    @Entry var sendItemMenu = ItemMenuSender { _ in }
     @Entry var itemMenuSourceID: String?
     @Entry var presentedItemMenuID: String?
 }
@@ -161,6 +172,7 @@ private struct ItemMenuHost: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.showItemMenu, ShowItemMenuAction { presented = PresentedMenu(menu: $0, source: $1) })
+            .environment(\.sendItemMenu, ItemMenuSender { store.viewModel.onAction(action: $0) })
             .environment(\.presentedItemMenuID, presented?.menu.item.listId)
             .overlay {
                 if presented != nil {
@@ -193,6 +205,11 @@ private struct ItemMenuHost: ViewModifier {
                 if let picker = store.state.picker {
                     CollectionPickerSheet(picker: picker, send: { store.viewModel.onAction(action: $0) })
                         .presentationDetents([.medium, .large])
+                }
+            }
+            .sheet(isPresented: Binding(get: { store.state.watchPrompt != nil }, set: { if !$0 { dismissWatchPrompt() } })) {
+                if let prompt = store.state.watchPrompt {
+                    WatchPromptSheet(prompt: prompt) { store.viewModel.onAction(action: ItemMenuActionAnswerWatchPrompt(includeOthers: $0)) }
                 }
             }
     }
@@ -228,6 +245,10 @@ private struct ItemMenuHost: ViewModifier {
 
     private func close() {
         store.viewModel.onAction(action: ItemMenuActionClosePicker.shared)
+    }
+
+    private func dismissWatchPrompt() {
+        store.viewModel.onAction(action: ItemMenuActionDismissWatchPrompt.shared)
     }
 }
 

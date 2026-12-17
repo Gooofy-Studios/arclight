@@ -17,6 +17,8 @@ struct PlaybackSettingsCard: View {
                     DownloadsWholeVideoRow()
                     ListDivider()
                     WarnsAwayFromServerRow()
+                    ListDivider()
+                    PlaysTrailersInAppRow()
                     if DeviceCapabilities.current.convertsProfileSeven {
                         ListDivider()
                         PrefersHdr10Row()
@@ -116,6 +118,17 @@ private struct WarnsAwayFromServerRow: View {
             detail: "Asks before a video plays over the internet.",
             state: \.warnsAwayFromServer,
             action: { PlaybackSettingsActionSetWarnsAwayFromServer(enabled: $0) }
+        )
+    }
+}
+
+private struct PlaysTrailersInAppRow: View {
+    var body: some View {
+        PlaybackToggleRow(
+            title: "Play trailers in Arclight",
+            detail: "Off opens YouTube trailers in YouTube.",
+            state: \.playsTrailersInApp,
+            action: { PlaybackSettingsActionSetPlaysTrailersInApp(enabled: $0) }
         )
     }
 }

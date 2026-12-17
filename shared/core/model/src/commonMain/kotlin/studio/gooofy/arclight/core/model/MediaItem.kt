@@ -26,6 +26,7 @@ data class MediaItem(
     val details: MediaDetails = MediaDetails(),
     val sortName: String = title,
     val collageUrls: List<String> = emptyList(),
+    val logoUrl: String? = null,
 ) {
     val isPlayable: Boolean get() = type in setOf(MediaItemType.Movie, MediaItemType.Episode, MediaItemType.Video)
 }
@@ -43,11 +44,25 @@ data class MediaDetails(
     val chapters: List<Chapter> = emptyList(),
     val markers: List<MediaMarker> = emptyList(),
     val extraKind: ExtraKind? = null,
+    val remoteTrailerUrl: String? = null,
+    val criticRating: Int? = null,
 ) {
     val creditsStartSeconds: Double? get() = markers.firstOrNull { it.kind == MarkerKind.Credits }?.startSeconds
 }
 
 data class YearMonth(val year: Int, val month: Int)
+
+data class CalendarDate(val year: Int, val month: Int, val day: Int)
+
+data class PersonProfile(
+    val id: ItemId,
+    val name: String,
+    val overview: String?,
+    val imageUrl: String?,
+    val born: CalendarDate?,
+    val died: CalendarDate?,
+    val birthPlace: String?,
+)
 
 data class Person(
     val id: ItemId,
@@ -100,6 +115,22 @@ data class MediaStream(
     val isForced: Boolean,
     val isExternal: Boolean,
     val isTextSubtitle: Boolean,
+    val details: StreamDetails = StreamDetails(),
+)
+
+data class StreamDetails(
+    val languageName: String? = null,
+    val profile: String? = null,
+    val level: Double? = null,
+    val aspectRatio: String? = null,
+    val frameRate: Double? = null,
+    val bitrate: Long? = null,
+    val colorPrimaries: String? = null,
+    val colorTransfer: String? = null,
+    val isInterlaced: Boolean = false,
+    val channelLayout: String? = null,
+    val sampleRate: Int? = null,
+    val isHearingImpaired: Boolean = false,
 )
 
 data class ItemQuery(

@@ -5,39 +5,35 @@ struct PickerOption {
     var subtitle: String?
     var icon: ArclightIcon?
     let isSelected: Bool
+    var isEnabled = true
 }
 
 struct PickerSheet: View {
     let title: String
+    var message: String?
     let options: [PickerOption]
     let onSelect: (Int) -> Void
-    @State private var height: CGFloat = 320
     @Environment(\.theme) private var theme
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Space.xl) {
+        VStack(alignment: .leading, spacing: Space.xl) {
+            VStack(alignment: .leading, spacing: Space.s) {
                 Text(title).textStyle(.title)
-                ListCard {
-                    ForEach(Array(options.enumerated()), id: \.offset) { index, option in
-                        if index > 0 { ListDivider() }
-                        Button { onSelect(index) } label: { row(option) }
-                            .buttonStyle(.plain)
-                    }
+                if let message {
+                    Text(message).textStyle(.body).foregroundStyle(theme.colors.muted)
                 }
             }
-            .padding(Space.l)
-            .padding(.top, Space.s)
-            .background {
-                GeometryReader { proxy in
-                    Color.clear.onChange(of: proxy.size.height, initial: true) { _, measured in height = measured }
+            ListCard {
+                ForEach(Array(options.enumerated()), id: \.offset) { index, option in
+                    if index > 0 { ListDivider() }
+                    Button { onSelect(index) } label: { row(option) }
+                        .buttonStyle(.plain)
+                        .disabled(!option.isEnabled)
+                        .opacity(option.isEnabled ? 1 : 0.45)
                 }
             }
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .presentationDetents([.height(height)])
-        .presentationDragIndicator(.visible)
-        .denScreen()
+        .fittedSheet()
     }
 
     private func row(_ option: PickerOption) -> some View {
@@ -50,5 +46,32 @@ struct PickerSheet: View {
                 IconImage(.check, size: 18).foregroundStyle(theme.colors.accent)
             }
         }
+    }
+}
+
+extension View {
+    func fittedSheet() -> some View {
+        modifier(FittedSheet())
+    }
+}
+
+private struct FittedSheet: ViewModifier {
+    @State private var height: CGFloat = 320
+
+    func body(content: Content) -> some View {
+        ScrollView {
+            content
+                .padding(Space.l)
+                .padding(.top, Space.s)
+                .background {
+                    GeometryReader { proxy in
+                        Color.clear.onChange(of: proxy.size.height, initial: true) { _, measured in height = measured }
+                    }
+                }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.height(height)])
+        .presentationDragIndicator(.visible)
+        .denScreen()
     }
 }

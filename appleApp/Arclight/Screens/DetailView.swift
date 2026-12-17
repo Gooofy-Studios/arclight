@@ -6,18 +6,28 @@ private typealias DetailStore = ViewModelStore<DetailViewModel, DetailState>
 struct DetailView: View {
     let sourceId: String
     let itemId: String
+    let showsMediaBadges: Bool
 
     var body: some View {
         WithViewModel(make: { ViewModelStore(ArclightShared.shared.detailViewModel(sourceId: sourceId, itemId: itemId, capabilities: .current), state: \.state) }) { store in
-            DetailContent(store: store)
+            DetailContent(store: store, showsMediaBadges: showsMediaBadges)
         }
         .denScreen()
     }
 }
 
+private enum DetailSheet: String, Identifiable {
+    case version, audio, subtitles, more, mediaInfo
+
+    var id: String { rawValue }
+}
+
 private struct DetailContent: View {
     let store: DetailStore
+    let showsMediaBadges: Bool
     @State private var hasAppeared = false
+    @State private var sheet: DetailSheet?
+    @State private var afterSheet: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
 
@@ -28,18 +38,12 @@ private struct DetailContent: View {
             if let item = state.item {
                 VStack(alignment: .leading, spacing: Space.xl) {
                     DetailHeader(item: item, badges: state.badges)
-                    PlayActions(store: store)
-                    if let collection = state.collections.first, let label = state.collectionLabel {
-                        NavigationLink(value: Route(opening: collection)) {
-                            ListCard { ListRow(label, icon: .lib) }
-                        }
-                        .buttonStyle(.plain)
-                    }
+                    PlayActions(store: store, sheet: $sheet)
                     if let overview = item.overview, !overview.isEmpty {
-                        Text(overview).textStyle(.body).lineLimit(5)
+                        Overview(text: overview)
                     }
                     if let tracks = state.tracks {
-                        TrackRows(store: store, tracks: tracks)
+                        TrackRows(store: store, tracks: tracks, sheet: $sheet)
                     }
                     if item.type == .series {
                         SeasonEpisodes(store: store)
@@ -48,10 +52,16 @@ private struct DetailContent: View {
                         ExtrasRow(title: state.seasonExtrasTitle, extras: state.seasonExtras, start: state.extraStart)
                     }
                     if !item.details.cast.isEmpty {
-                        CastRow(cast: item.details.cast)
+                        CastRow(sourceId: item.sourceIdValue, cast: item.details.cast)
                     }
                     if !state.extrasRow.isEmpty {
                         ExtrasRow(extras: state.extrasRow, start: state.extraStart)
+                    }
+                    if !state.similar.isEmpty {
+                        VStack(alignment: .leading, spacing: Space.s) {
+                            SectionHeader(text: "More like this")
+                            PosterStrip(items: state.similar, inset: 0, showsMediaBadges: showsMediaBadges).scrollClipDisabled()
+                        }
                     }
                 }
                 .frame(maxWidth: detailMaxWidth)
@@ -64,17 +74,78 @@ private struct DetailContent: View {
             }
         }
         .background(alignment: .top) { BlurredBackdrop(imageUrl: state.item?.backdropUrl ?? state.item?.thumbUrl) }
-        .overlay(alignment: .topLeading) {
-            CircleButton(icon: .back, label: "Back") { dismiss() }.padding(.horizontal, Space.l)
+        .overlay(alignment: .top) {
+            HStack {
+                CircleButton(icon: .back, label: "Back") { dismiss() }
+                Spacer()
+                if let item = state.item { FavoriteButton(item: item) }
+            }
+            .padding(.horizontal, Space.l)
+        }
+        .sheet(item: $sheet, onDismiss: runAfterSheet) { sheet in
+            sheetContent(sheet)
         }
         .onAppear {
             if hasAppeared { store.viewModel.onAction(action: DetailActionRefresh.shared) }
             hasAppeared = true
         }
     }
+
+    @ViewBuilder
+    private func sheetContent(_ sheet: DetailSheet) -> some View {
+        switch sheet {
+        case .version, .audio, .subtitles:
+            if let tracks = state.tracks {
+                TrackSheet(kind: sheet, tracks: tracks, state: state) { action in
+                    store.viewModel.onAction(action: action)
+                    self.sheet = nil
+                }
+            }
+        case .more:
+            MoreSheet(state: state) { action in
+                afterSheet = action
+                self.sheet = nil
+            }
+        case .mediaInfo:
+            if let item = state.item {
+                MediaInfoSheet(sourceId: item.sourceIdValue, itemId: item.idValue, versionId: state.tracks?.selection.versionIdValue) {
+                    self.sheet = nil
+                }
+            }
+        }
+    }
+
+    private func runAfterSheet() {
+        afterSheet?()
+        afterSheet = nil
+    }
 }
 
 private let detailMaxWidth: CGFloat = 640
+private let actionMaxWidth: CGFloat = 88
+
+private struct FavoriteButton: View {
+    let item: MediaItem
+    @State private var pending: Bool?
+    @Environment(\.sendItemMenu) private var send
+    @Environment(\.theme) private var theme
+
+    private var isFavorite: Bool { pending ?? item.userData.isFavorite }
+
+    var body: some View {
+        CircleButton(
+            icon: .heart,
+            label: isFavorite ? "Remove from favorites" : "Add to favorites",
+            container: isFavorite ? theme.colors.accent : nil,
+            tint: isFavorite ? theme.colors.onAccent : nil
+        ) {
+            send.select(isFavorite ? .removeFromFavorites : .addToFavorites, for: item)
+            pending = !isFavorite
+        }
+        .sensoryFeedback(.impact, trigger: isFavorite)
+        .onChange(of: item.userData.isFavorite) { pending = nil }
+    }
+}
 
 private struct DetailHeader: View {
     let item: MediaItem
@@ -82,45 +153,60 @@ private struct DetailHeader: View {
     @Environment(\.theme) private var theme
 
     private var isWide: Bool { item.type == .series || item.type == .episode }
+    private var isLeading: Bool { item.type == .episode }
 
     var body: some View {
-        VStack(alignment: isWide ? .leading : .center, spacing: Space.s) {
+        VStack(alignment: isLeading ? .leading : .center, spacing: Space.s) {
             if isWide {
                 Artwork(imageUrl: item.thumbUrl ?? item.backdropUrl, aspectRatio: 16 / 9, radius: Radius.xl)
-                    .overlay(alignment: .bottomLeading) { if item.type == .series { artTitle } }
             } else {
                 Artwork(imageUrl: item.posterUrl, radius: Radius.l).frame(width: 176)
             }
             if let heading = item.episodeHeading {
                 Text(heading).textStyle(.bodyStrong).foregroundStyle(theme.colors.accent)
             }
-            if item.type != .series {
-                Text(item.title)
-                    .textStyle(.largeTitle)
-                    .multilineTextAlignment(isWide ? .leading : .center)
-            }
-            Facts(facts: item.detailFacts)
+            title
+            Facts(item: item)
             if !badges.isEmpty { Pills(labels: badges) }
         }
-        .frame(maxWidth: .infinity, alignment: isWide ? .leading : .center)
+        .frame(maxWidth: .infinity, alignment: isLeading ? .leading : .center)
     }
 
-    private var artTitle: some View {
-        Text(item.title)
-            .textStyle(.title)
-            .foregroundStyle(.white)
-            .shadow(color: .black.opacity(0.6), radius: 8)
-            .padding(Space.l)
+    @ViewBuilder
+    private var title: some View {
+        if item.type != .episode, let logo = item.logoUrl {
+            LogoImage(url: logo, maxHeight: isWide ? 80 : 96).padding(.vertical, Space.xs)
+        } else {
+            Text(item.title)
+                .textStyle(.largeTitle)
+                .multilineTextAlignment(isLeading ? .leading : .center)
+        }
     }
 }
 
 private struct Facts: View {
-    let facts: [String]
+    let item: MediaItem
     @Environment(\.theme) private var theme
 
     var body: some View {
         HStack(spacing: 14) {
-            ForEach(facts, id: \.self) { Text($0) }
+            ForEach(item.detailFacts, id: \.self) { Text($0) }
+            if let score = item.communityRatingLabel {
+                HStack(spacing: 6) {
+                    ImdbMark()
+                    Text(score)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("IMDb \(score)")
+            }
+            if let score = item.criticRatingLabel {
+                HStack(spacing: 4) {
+                    TomatoMark(isFresh: item.isCriticFresh)
+                    Text(score)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Rotten Tomatoes \(score)")
+            }
         }
         .textStyle(.body)
         .foregroundStyle(theme.colors.muted)
@@ -150,8 +236,10 @@ private struct Pills: View {
 
 private struct PlayActions: View {
     let store: DetailStore
-    @State private var showsMediaInfo = false
-    @Environment(\.theme) private var theme
+    @Binding var sheet: DetailSheet?
+    @Environment(\.sendItemMenu) private var send
+    @Environment(\.openURL) private var openURL
+    @State private var trailerVideo: TrailerVideo?
 
     private var state: DetailState { store.state }
 
@@ -163,35 +251,54 @@ private struct PlayActions: View {
                 }
                 .buttonStyle(ArclightButtonStyle())
             }
-            HStack(spacing: Space.xxl) {
-                if let trailer = state.trailer {
-                    NavigationLink(value: Route(playing: trailer, start: state.extraStart)) {
-                        ActionLabel(icon: .film, title: "Trailer")
-                    }
-                    .buttonStyle(.plain)
-                }
+            HStack(alignment: .top, spacing: 0) {
                 if state.canRestart, let target = state.playTarget {
                     NavigationLink(value: Route(playing: target, start: state.start(fromBeginning: true))) {
                         ActionLabel(icon: .restart, title: "Restart")
                     }
                     .buttonStyle(.plain)
                 }
-                Button { store.viewModel.onAction(action: DetailActionToggleWatched.shared) } label: {
-                    ActionLabel(icon: isWatched ? .checkCircle : .check, title: isWatched ? "Watched" : "Mark watched", isOn: isWatched)
+                trailer
+                if let item = state.item {
+                    Button { send.select(isWatched ? .markUnwatched : .markWatched, for: item) } label: {
+                        ActionLabel(icon: .checkCircle, title: "Watched", isOn: isWatched)
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
                 if state.item?.isPlayable == true {
-                    Button { showsMediaInfo = true } label: { ActionLabel(icon: .info, title: "Media info") }
+                    Button { sheet = .mediaInfo } label: { ActionLabel(icon: .info, title: "Media info") }
+                        .buttonStyle(.plain)
+                }
+                if !state.moreEntries.isEmpty {
+                    Button { sheet = .more } label: { ActionLabel(icon: .more, title: "More") }
                         .buttonStyle(.plain)
                 }
             }
+            .frame(maxWidth: .infinity)
         }
-        .sheet(isPresented: $showsMediaInfo) {
-            if let item = state.item {
-                MediaInfoSheet(sourceId: item.sourceIdValue, itemId: item.idValue, versionId: state.tracks?.selection.versionIdValue) {
-                    showsMediaInfo = false
-                }
+    }
+
+    @ViewBuilder
+    private var trailer: some View {
+        if let trailer = state.trailer {
+            NavigationLink(value: Route(playing: trailer, start: state.extraStart)) {
+                ActionLabel(icon: .film, title: "Trailer")
             }
+            .buttonStyle(.plain)
+        } else if let link = state.remoteTrailerUrl.flatMap(URL.init(string:)) {
+            WithViewModel(make: { ViewModelStore(ArclightShared.shared.playbackSettingsViewModel(), state: \.playsTrailersInApp) }) { settings in
+                Button { openRemoteTrailer(link, inApp: settings.state.boolValue) } label: { ActionLabel(icon: .film, title: "Trailer") }
+                    .buttonStyle(.plain)
+            }
+            .fullScreenCover(item: $trailerVideo) { TrailerView(video: $0) }
+        }
+    }
+
+    private func openRemoteTrailer(_ link: URL, inApp: Bool) {
+        if inApp, let videoId = state.remoteTrailerVideoId {
+            trailerVideo = TrailerVideo(id: videoId)
+        } else {
+            openURL(link)
         }
     }
 
@@ -211,66 +318,42 @@ private struct ActionLabel: View {
                 .frame(width: 52, height: 52)
                 .background(isOn ? theme.colors.accent : theme.colors.surface, in: Circle())
                 .overlay(Circle().stroke(theme.colors.line))
-            Text(title).textStyle(.secondary).foregroundStyle(theme.colors.muted)
+            Text(title)
+                .textStyle(.secondary)
+                .foregroundStyle(theme.colors.muted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
-        .frame(minWidth: 72)
+        .frame(maxWidth: actionMaxWidth)
     }
 }
 
 private struct TrackRows: View {
     let store: DetailStore
     let tracks: TrackChoices
+    @Binding var sheet: DetailSheet?
 
     var body: some View {
         ListCard {
             if tracks.versions.count > 1 {
-                TrackMenu(
-                    title: "Version",
-                    value: tracks.selectedVersion?.label ?? "",
-                    options: tracks.versions.enumerated().map { MenuOption(value: $0.offset, label: $0.element.label) },
-                    selection: tracks.versions.firstIndex { $0.idValue == tracks.selection.versionIdValue } ?? 0
-                ) { index in
-                    store.viewModel.onAction(action: DetailActionSelectVersion(versionId: tracks.versions[index].id))
-                }
+                TrackRow(title: "Version", value: tracks.selectedVersion?.label ?? "") { sheet = .version }
                 ListDivider()
             }
-            TrackMenu(
-                title: "Audio",
-                value: store.state.audioLabel,
-                options: tracks.audioTracks.map { MenuOption(value: Int($0.streamIndex), label: $0.label, isEnabled: $0.isPlayable) },
-                selection: tracks.selection.audioStreamIndex.map { Int($0.int32Value) } ?? -1
-            ) { index in
-                store.viewModel.onAction(action: DetailActionSelectAudio(streamIndex: Int32(index)))
-            }
+            TrackRow(title: "Audio", value: store.state.audioLabel) { sheet = .audio }
             ListDivider()
-            TrackMenu(
-                title: "Subtitles",
-                value: store.state.subtitleLabel,
-                options: [MenuOption(value: -1, label: "Off")] + tracks.subtitles.map { MenuOption(value: Int($0.streamIndex), label: $0.label) },
-                selection: tracks.selection.subtitleStreamIndex.map { Int($0.int32Value) } ?? -1
-            ) { index in
-                store.viewModel.onAction(action: DetailActionSelectSubtitle(streamIndex: index < 0 ? nil : KotlinInt(value: Int32(index))))
-            }
+            TrackRow(title: "Subtitles", value: store.state.subtitleLabel) { sheet = .subtitles }
         }
     }
 }
 
-private struct TrackMenu<Value: Hashable>: View {
+private struct TrackRow: View {
     let title: String
     let value: String
-    let options: [MenuOption<Value>]
-    let selection: Value
-    let onSelect: (Value) -> Void
+    let action: () -> Void
     @Environment(\.theme) private var theme
 
     var body: some View {
-        Menu {
-            Picker(title, selection: Binding(get: { selection }, set: onSelect)) {
-                ForEach(options, id: \.value) { option in
-                    Text(option.label).tag(option.value).selectionDisabled(!option.isEnabled)
-                }
-            }
-        } label: {
+        Button(action: action) {
             HStack(spacing: Space.s) {
                 Text(title).textStyle(.body).foregroundStyle(theme.colors.muted).frame(width: 80, alignment: .leading)
                 Text(value).textStyle(.bodyStrong).foregroundStyle(theme.colors.text).lineLimit(2).multilineTextAlignment(.leading)
@@ -285,8 +368,75 @@ private struct TrackMenu<Value: Hashable>: View {
     }
 }
 
+private struct TrackSheet: View {
+    let kind: DetailSheet
+    let tracks: TrackChoices
+    let state: DetailState
+    let send: (DetailAction) -> Void
+
+    var body: some View {
+        switch kind {
+        case .version:
+            PickerSheet(
+                title: "Choose a version",
+                message: "Arclight picks the best one for this phone.",
+                options: tracks.versions.map { PickerOption(title: $0.label, isSelected: $0.idValue == tracks.selection.versionIdValue) }
+            ) { send(DetailActionSelectVersion(versionId: tracks.versions[$0].id)) }
+        case .audio:
+            PickerSheet(
+                title: "Audio",
+                options: tracks.audioTracks.map {
+                    PickerOption(title: $0.label, subtitle: $0.isPlayable ? nil : "Can't play on this device", isSelected: $0.streamIndex == selectedAudio, isEnabled: $0.isPlayable)
+                }
+            ) { send(DetailActionSelectAudio(streamIndex: tracks.audioTracks[$0].streamIndex)) }
+        default:
+            PickerSheet(
+                title: "Subtitles",
+                options: [PickerOption(title: "Off", isSelected: tracks.selection.subtitleStreamIndex == nil)]
+                    + tracks.subtitles.map { PickerOption(title: $0.label, isSelected: $0.streamIndex == selectedSubtitle) }
+            ) { index in
+                send(DetailActionSelectSubtitle(streamIndex: index == 0 ? nil : KotlinInt(value: tracks.subtitles[index - 1].streamIndex)))
+            }
+        }
+    }
+
+    private var selectedAudio: Int32 { tracks.selection.audioStreamIndex?.int32Value ?? -1 }
+    private var selectedSubtitle: Int32 { tracks.selection.subtitleStreamIndex?.int32Value ?? -1 }
+}
+
+private struct MoreSheet: View {
+    let state: DetailState
+    let onChoose: (@escaping () -> Void) -> Void
+    @Environment(\.sendItemMenu) private var send
+    @Environment(\.navigate) private var navigate
+
+    var body: some View {
+        PickerSheet(title: state.item?.title ?? "", options: state.moreEntries.map(option)) { index in
+            let entry = state.moreEntries[index]
+            onChoose { perform(entry) }
+        }
+    }
+
+    private func option(_ entry: DetailMoreEntry) -> PickerOption {
+        switch onEnum(of: entry) {
+        case .addToCollection: PickerOption(title: entry.label, icon: .plus, isSelected: false)
+        case .open: PickerOption(title: entry.label, icon: .lib, isSelected: false)
+        }
+    }
+
+    private func perform(_ entry: DetailMoreEntry) {
+        switch onEnum(of: entry) {
+        case .addToCollection:
+            if let item = state.item { send.select(.addToCollection, for: item) }
+        case .open(let open):
+            navigate(Route(opening: open.item))
+        }
+    }
+}
+
 private struct SeasonEpisodes: View {
     let store: DetailStore
+    @State private var direction: Edge = .trailing
 
     private var state: DetailState { store.state }
 
@@ -298,28 +448,37 @@ private struct SeasonEpisodes: View {
                 }
                 .scrollClipDisabled()
             }
-            ForEach(state.episodes, id: \.listId) { episode in
-                NavigationLink(value: Route(opening: episode)) {
-                    EpisodeRow(item: episode, isCurrent: episode.idValue == state.playTarget?.idValue)
+            VStack(spacing: Space.s) {
+                ForEach(state.episodes, id: \.listId) { episode in
+                    ItemButton(item: episode, route: Route(opening: episode)) {
+                        EpisodeRow(item: episode, isCurrent: episode.idValue == state.playTarget?.idValue)
+                    }
                 }
-                .buttonStyle(.plain)
             }
+            .id(state.seasonIdValue)
+            .transition(.push(from: direction))
         }
+        .animation(.snappy, value: state.seasonIdValue)
     }
 
     private var seasonBinding: Binding<String> {
         Binding(
             get: { state.seasonIdValue ?? "" },
             set: { id in
-                if let season = state.seasons.first(where: { $0.idValue == id }) {
-                    store.viewModel.onAction(action: DetailActionSelectSeason(seasonId: season.id))
-                }
+                guard let season = state.seasons.first(where: { $0.idValue == id }) else { return }
+                direction = index(of: id) > index(of: state.seasonIdValue) ? .trailing : .leading
+                store.viewModel.onAction(action: DetailActionSelectSeason(seasonId: season.id))
             }
         )
+    }
+
+    private func index(of id: String?) -> Int {
+        state.seasons.firstIndex { $0.idValue == id } ?? 0
     }
 }
 
 private struct CastRow: View {
+    let sourceId: String
     let cast: [Person]
     @Environment(\.theme) private var theme
 
@@ -329,20 +488,32 @@ private struct CastRow: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: Space.m) {
                     ForEach(Array(cast.enumerated()), id: \.offset) { _, person in
-                        VStack(spacing: 6) {
-                            Artwork(imageUrl: person.imageUrl, aspectRatio: 1, radius: 36).frame(width: 72)
-                            Text(person.name).textStyle(.caption).lineLimit(2)
-                            if let role = person.role {
-                                Text(role).textStyle(.caption).foregroundStyle(theme.colors.muted).lineLimit(2)
-                            }
+                        NavigationLink(value: Route.person(sourceId: sourceId, personId: person.idValue)) {
+                            CastMember(person: person)
                         }
-                        .multilineTextAlignment(.center)
-                        .frame(width: 80)
+                        .buttonStyle(.plain)
                     }
                 }
             }
             .scrollClipDisabled()
         }
+    }
+}
+
+private struct CastMember: View {
+    let person: Person
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Artwork(imageUrl: person.imageUrl, aspectRatio: 1, radius: 36).frame(width: 72)
+            Text(person.name).textStyle(.caption).lineLimit(2)
+            if let role = person.role {
+                Text(role).textStyle(.caption).foregroundStyle(theme.colors.muted).lineLimit(2)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .frame(width: 80)
     }
 }
 
@@ -374,24 +545,5 @@ private struct ExtrasRow: View {
             }
             .scrollClipDisabled()
         }
-    }
-}
-
-private struct BlurredBackdrop: View {
-    let imageUrl: String?
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        AsyncImage(url: imageUrl.flatMap(URL.init(string:))) { image in
-            image.resizable().scaledToFill()
-        } placeholder: {
-            Color.clear
-        }
-        .frame(height: 470)
-        .blur(radius: 28)
-        .opacity(0.7)
-        .overlay(LinearGradient(colors: [theme.colors.bg.opacity(0.2), theme.colors.bg], startPoint: .top, endPoint: .bottom))
-        .clipped()
-        .ignoresSafeArea()
     }
 }

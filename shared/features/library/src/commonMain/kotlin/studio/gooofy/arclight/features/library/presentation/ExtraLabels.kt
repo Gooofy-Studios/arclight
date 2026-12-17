@@ -6,9 +6,6 @@ import studio.gooofy.arclight.core.model.MediaItem
 val MediaItem.extraLabel: String?
     get() = listOfNotNull(details.extraKind?.label, runtimeSeconds?.let(::durationLabel)).joinToString(", ").ifEmpty { null }
 
-val DetailState.collectionLabel: String?
-    get() = collections.firstOrNull()?.let { "Part of ${it.title}" }
-
 val DetailState.seasonExtrasTitle: String
     get() = seasons.firstOrNull { it.id == seasonId }?.let { "${it.title} extras" } ?: "Extras"
 

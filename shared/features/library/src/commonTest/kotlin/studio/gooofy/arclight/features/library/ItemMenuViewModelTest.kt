@@ -1,9 +1,16 @@
 package studio.gooofy.arclight.features.library
 
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.test.TestScope
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.model.ItemId
+import studio.gooofy.arclight.core.model.MediaDetails
+import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
+import studio.gooofy.arclight.core.model.UserData
 import studio.gooofy.arclight.core.testing.InMemoryPreferenceStore
 import studio.gooofy.arclight.core.testing.TestSources
 import studio.gooofy.arclight.core.testing.clear
@@ -19,10 +26,7 @@ import studio.gooofy.arclight.features.library.presentation.ItemMenuAction
 import studio.gooofy.arclight.features.library.presentation.ItemMenuEntry
 import studio.gooofy.arclight.features.library.presentation.ItemMenuViewModel
 import studio.gooofy.arclight.features.library.presentation.ItemNotice
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
+import studio.gooofy.arclight.features.library.presentation.WatchPrompt
 
 class ItemMenuViewModelTest {
     private val session = testSession()
@@ -72,6 +76,47 @@ class ItemMenuViewModelTest {
         assertEquals(listOf(ItemId("dune") to true, ItemId("dune") to false), sources.connector.playedChanges)
         assertNull(viewModel.state.value.notice)
         viewModel.clear()
+    }
+
+    @Test
+    fun markingAnEpisodeWatchedOffersTheUnwatchedOnesBeforeIt() = runViewModelTest {
+        val (first, second, third) = episodes(played = false)
+        val viewModel = itemMenu()
+
+        viewModel.onAction(ItemMenuAction.Select(ItemMenu(third), ItemMenuEntry.MarkWatched))
+        testScheduler.runCurrent()
+        assertEquals(WatchPrompt(third, played = true, others = listOf(first, second)), viewModel.state.value.watchPrompt)
+        assertEquals("2 episodes before this one aren't watched yet.", viewModel.state.value.watchPrompt?.message)
+
+        viewModel.onAction(ItemMenuAction.AnswerWatchPrompt(includeOthers = true))
+        testScheduler.runCurrent()
+        assertEquals(listOf("e1", "e2", "e3").map { ItemId(it) to true }, sources.connector.playedChanges)
+        assertEquals(ItemNotice("Marked 3 episodes as watched", canUndo = true), viewModel.state.value.notice)
+        viewModel.clear()
+    }
+
+    @Test
+    fun unmarkingAnEpisodeCanUnmarkJustThatOne() = runViewModelTest {
+        val (first, _, _) = episodes(played = true)
+        val viewModel = itemMenu()
+
+        viewModel.onAction(ItemMenuAction.Select(ItemMenu(first), ItemMenuEntry.MarkUnwatched))
+        testScheduler.runCurrent()
+        assertEquals("Mark all 3 as unwatched", viewModel.state.value.watchPrompt?.allLabel)
+
+        viewModel.onAction(ItemMenuAction.AnswerWatchPrompt(includeOthers = false))
+        testScheduler.runCurrent()
+        assertEquals(listOf(ItemId("e1") to false), sources.connector.playedChanges)
+        viewModel.clear()
+    }
+
+    private fun episodes(played: Boolean): List<MediaItem> {
+        val episodes = (1..3).map { number ->
+            testItem("e$number", sourceId = session.sourceId, type = MediaItemType.Episode, details = MediaDetails(seriesId = ItemId("show")))
+                .copy(seasonNumber = 1, episodeNumber = number, userData = UserData(played = played, positionSeconds = 0.0))
+        }
+        sources.connector.seasonEpisodes[ItemId("s1")] = episodes
+        return episodes
     }
 
     @Test

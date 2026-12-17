@@ -1,5 +1,9 @@
 package studio.gooofy.arclight.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,10 +16,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import studio.gooofy.arclight.features.playback.presentation.InfoSection
+import studio.gooofy.arclight.features.playback.presentation.InfoTab
 import studio.gooofy.arclight.features.playback.presentation.MediaInfo
 import studio.gooofy.arclight.features.playback.presentation.MediaInfoState
 import studio.gooofy.arclight.features.playback.presentation.MediaInfoViewModel
@@ -24,6 +32,7 @@ import studio.gooofy.arclight.ui.components.LargeTitle
 import studio.gooofy.arclight.ui.components.ListCard
 import studio.gooofy.arclight.ui.components.ListDivider
 import studio.gooofy.arclight.ui.components.ListRow
+import studio.gooofy.arclight.ui.components.SegmentedControl
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
@@ -53,7 +62,21 @@ private fun MediaInfoContent(info: MediaInfo) {
             info.reasons.forEach { Text(it, style = ArclightTheme.typography.secondary, color = ArclightTheme.colors.muted) }
         }
     }
-    info.sections.forEach { InfoSectionCard(it) }
+    InfoSectionCard(info.file)
+    if (info.tabs.isNotEmpty()) TrackTabs(info.tabs)
+}
+
+@Composable
+private fun TrackTabs(tabs: List<InfoTab>) {
+    var selection by remember(tabs) { mutableIntStateOf(0) }
+    Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl)) {
+        SegmentedControl(tabs.indices.map { it to tabs[it].title }, selection, onSelect = { selection = it })
+        AnimatedContent(selection.coerceAtMost(tabs.lastIndex), transitionSpec = { fadeIn() togetherWith fadeOut() }) { index ->
+            Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl)) {
+                tabs[index].tracks.forEach { InfoSectionCard(it) }
+            }
+        }
+    }
 }
 
 @Composable

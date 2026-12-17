@@ -51,6 +51,8 @@ internal val SettingsMaxWidth = 640.dp
 private const val DOWNLOAD_WHOLE_VIDEO_TITLE = "Download whole video"
 private const val WARNS_AWAY_TITLE = "Warn when away from your server"
 private const val WARNS_AWAY_DETAIL = "Asks before a video plays over the internet."
+private const val TRAILERS_IN_APP_TITLE = "Play trailers in Arclight"
+private const val TRAILERS_IN_APP_DETAIL = "Off opens YouTube trailers in YouTube."
 private const val DOWNLOAD_WHOLE_VIDEO_DETAIL = "On your server's network only. Makes seeking instant and is deleted when you close the player."
 
 @Composable
@@ -76,6 +78,7 @@ fun SettingsScreen(
     val watchedThreshold by playback.watchedThreshold.collectAsStateWithLifecycle()
     val downloadsWholeVideo by playback.downloadsWholeVideo.collectAsStateWithLifecycle()
     val warnsAwayFromServer by playback.warnsAwayFromServer.collectAsStateWithLifecycle()
+    val playsTrailersInApp by playback.playsTrailersInApp.collectAsStateWithLifecycle()
     val episodes by playback.episodes.collectAsStateWithLifecycle()
     val subtitleStyle by playback.subtitleStyle.collectAsStateWithLifecycle()
     LaunchedEffect(playback) {
@@ -139,6 +142,14 @@ fun SettingsScreen(
                     subtitle = WARNS_AWAY_DETAIL,
                     trailing = {
                         ArclightToggle(warnsAwayFromServer, { playback.onAction(PlaybackSettingsAction.SetWarnsAwayFromServer(it)) })
+                    },
+                )
+                ListDivider()
+                ListRow(
+                    TRAILERS_IN_APP_TITLE,
+                    subtitle = TRAILERS_IN_APP_DETAIL,
+                    trailing = {
+                        ArclightToggle(playsTrailersInApp, { playback.onAction(PlaybackSettingsAction.SetPlaysTrailersInApp(it)) })
                     },
                 )
             }
