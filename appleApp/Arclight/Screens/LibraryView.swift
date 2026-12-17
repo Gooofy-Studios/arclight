@@ -47,7 +47,7 @@ private struct LibraryContent: View {
                 pager.transition(.move(edge: .leading))
             }
         }
-        .clipped()
+        .clippedHorizontally()
         .animation(.snappy, value: state.isMoreSelected)
         .padding(.top, Space.xs)
         .onAppear { page = Int(state.selected) }
@@ -79,7 +79,7 @@ private struct LibraryContent: View {
     }
 
     private func segmentPage(_ index: Int) -> some View {
-        ScrollView {
+        ScrollToTopScrollView {
             SegmentContent(segment: state.segments[index], showsMediaBadges: showsMediaBadges)
                 .padding(.bottom, Space.xl)
         }
@@ -141,3 +141,11 @@ private struct SegmentContent: View {
         }
     }
 }
+
+private extension View {
+    func clippedHorizontally() -> some View {
+        mask { Rectangle().padding(.vertical, -verticalOverflow).ignoresSafeArea() }
+    }
+}
+
+private let verticalOverflow: CGFloat = 400

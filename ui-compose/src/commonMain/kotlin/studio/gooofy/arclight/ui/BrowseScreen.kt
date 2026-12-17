@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -29,9 +30,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +42,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.features.library.presentation.BrowseAction
@@ -49,9 +53,9 @@ import studio.gooofy.arclight.features.library.presentation.FilterGroupKind
 import studio.gooofy.arclight.features.library.presentation.FilterSheet
 import studio.gooofy.arclight.features.library.presentation.SegmentEmptyState
 import studio.gooofy.arclight.features.library.presentation.directionLabel
+import studio.gooofy.arclight.features.library.presentation.isCollection
 import studio.gooofy.arclight.features.library.presentation.label
 import studio.gooofy.arclight.features.library.presentation.qualityBadge
-import studio.gooofy.arclight.features.library.presentation.isCollection
 import studio.gooofy.arclight.ui.components.ArclightButton
 import studio.gooofy.arclight.ui.components.ArclightTextField
 import studio.gooofy.arclight.ui.components.ButtonStyle
@@ -64,12 +68,14 @@ import studio.gooofy.arclight.ui.components.LargeTitle
 import studio.gooofy.arclight.ui.components.PickerOption
 import studio.gooofy.arclight.ui.components.PickerSheet
 import studio.gooofy.arclight.ui.components.PosterCard
+import studio.gooofy.arclight.ui.components.ScrollToTopButton
 import studio.gooofy.arclight.ui.components.withHorizontal
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 private val PosterMinWidth = 104.dp
+private const val SCROLLED_DOWN_ITEMS = 12
 private val CollectionMinWidth = 150.dp
 private val EpisodeMinWidth = 340.dp
 private val TitleInset = ArclightSpace.xl - ArclightSpace.l
@@ -105,36 +111,48 @@ fun BrowseGrid(
     onOpenItem: (MediaItem) -> Unit,
     contentPadding: PaddingValues,
     emptyState: SegmentEmptyState? = null,
+    showsScrollToTop: Boolean = false,
     header: LazyGridScope.() -> Unit,
 ) {
     var isNamingCollection by remember { mutableStateOf(false) }
     val isEpisodeList = state.items.isNotEmpty() && state.items.all { it.type == MediaItemType.Episode }
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minimumColumnWidth(state.items, isEpisodeList)),
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = contentPadding.withHorizontal(ArclightSpace.l),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(if (isEpisodeList) ArclightSpace.s else ArclightSpace.xl),
-    ) {
-        header()
-        if (state.isFilterable) {
-            item(span = { GridItemSpan(maxLineSpan) }) { LibraryToolbar(state, onAction) }
-        }
-        state.error?.let { error ->
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Column(Modifier.padding(horizontal = TitleInset), verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
-                    Text(error.userMessage, style = ArclightTheme.typography.body, color = ArclightTheme.colors.muted)
-                    ArclightButton("Try again", onClick = { onAction(BrowseAction.Retry) }, style = ButtonStyle.Secondary)
+    val gridState = rememberLazyGridState()
+    val scope = rememberCoroutineScope()
+    val isScrolledDown by remember { derivedStateOf { gridState.firstVisibleItemIndex > SCROLLED_DOWN_ITEMS } }
+    Box(Modifier.fillMaxSize()) {
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minimumColumnWidth(state.items, isEpisodeList)),
+            modifier = Modifier.fillMaxSize(),
+            state = gridState,
+            contentPadding = contentPadding.withHorizontal(ArclightSpace.l),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isEpisodeList) ArclightSpace.s else ArclightSpace.xl),
+        ) {
+            header()
+            if (state.isFilterable) {
+                item(span = { GridItemSpan(maxLineSpan) }) { LibraryToolbar(state, onAction) }
+            }
+            state.error?.let { error ->
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Column(Modifier.padding(horizontal = TitleInset), verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
+                        Text(error.userMessage, style = ArclightTheme.typography.body, color = ArclightTheme.colors.muted)
+                        ArclightButton("Try again", onClick = { onAction(BrowseAction.Retry) }, style = ButtonStyle.Secondary)
+                    }
                 }
             }
+            itemsIndexed(state.items, key = { _, item -> "${item.sourceId.value}/${item.id.value}" }) { index, item ->
+                if (index == state.items.lastIndex) LaunchedEffect(index) { onAction(BrowseAction.LoadMore) }
+                BrowseCell(item, isEpisodeList, showsMediaBadges) { onOpenItem(item) }
+            }
+            if (state.isEmpty) {
+                item(span = { GridItemSpan(maxLineSpan) }) { EmptyBrowse(state, emptyState) { isNamingCollection = true } }
+            }
         }
-        itemsIndexed(state.items, key = { _, item -> "${item.sourceId.value}/${item.id.value}" }) { index, item ->
-            if (index == state.items.lastIndex) LaunchedEffect(index) { onAction(BrowseAction.LoadMore) }
-            BrowseCell(item, isEpisodeList, showsMediaBadges) { onOpenItem(item) }
-        }
-        if (state.isEmpty) {
-            item(span = { GridItemSpan(maxLineSpan) }) { EmptyBrowse(state, emptyState) { isNamingCollection = true } }
-        }
+        ScrollToTopButton(
+            showsScrollToTop && isScrolledDown,
+            onClick = { scope.launch { gridState.animateScrollToItem(0) } },
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = ArclightSpace.l, bottom = contentPadding.calculateBottomPadding() + ArclightSpace.s),
+        )
     }
     state.sheet?.let { FilterSheetView(it, onAction) }
     if (state.isSortOpen) {

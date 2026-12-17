@@ -120,7 +120,7 @@ private fun SegmentPager(
         val segment = state.segments[pages[page]]
         val browse = browseViewModel(segment)
         val browseState by browse.state.collectAsStateWithLifecycle()
-        BrowseGrid(browseState, browse::onAction, showsMediaBadges, onOpenItem, gridPadding, emptyState = segment.emptyState) {}
+        BrowseGrid(browseState, browse::onAction, showsMediaBadges, onOpenItem, gridPadding, emptyState = segment.emptyState, showsScrollToTop = true) {}
     }
 }
 
