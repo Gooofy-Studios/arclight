@@ -6,6 +6,7 @@ public final class PictureInPicture: NSObject, ObservableObject {
     @Published public private(set) var isActive = false
 
     private let controller: AVPictureInPictureController
+    private var onStarting: (() -> Void)?
 
     public init(source: AVPictureInPictureController.ContentSource) {
         controller = AVPictureInPictureController(contentSource: source)
@@ -18,8 +19,13 @@ public final class PictureInPicture: NSObject, ObservableObject {
         controller.invalidatePlaybackState()
     }
 
-    public func toggle() {
-        if controller.isPictureInPictureActive { controller.stopPictureInPicture() } else { controller.startPictureInPicture() }
+    public func toggle(onStarting: @escaping () -> Void = {}) {
+        if controller.isPictureInPictureActive {
+            controller.stopPictureInPicture()
+        } else {
+            self.onStarting = onStarting
+            controller.startPictureInPicture()
+        }
     }
 
     public func stop() {
@@ -29,7 +35,11 @@ public final class PictureInPicture: NSObject, ObservableObject {
 
 extension PictureInPicture: AVPictureInPictureControllerDelegate {
     public nonisolated func pictureInPictureControllerWillStartPictureInPicture(_ controller: AVPictureInPictureController) {
-        MainActor.assumeIsolated { isActive = true }
+        MainActor.assumeIsolated {
+            isActive = true
+            onStarting?()
+            onStarting = nil
+        }
     }
 
     public nonisolated func pictureInPictureControllerDidStopPictureInPicture(_ controller: AVPictureInPictureController) {
@@ -40,7 +50,10 @@ extension PictureInPicture: AVPictureInPictureControllerDelegate {
         _ controller: AVPictureInPictureController,
         failedToStartPictureInPictureWithError error: Error
     ) {
-        MainActor.assumeIsolated { isActive = false }
+        MainActor.assumeIsolated {
+            isActive = false
+            onStarting = nil
+        }
     }
 
     public nonisolated func pictureInPictureController(

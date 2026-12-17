@@ -1,5 +1,6 @@
 package studio.gooofy.arclight.core.testing
 
+import kotlinx.coroutines.awaitCancellation
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.AppException
 import studio.gooofy.arclight.core.model.AuthRequest
@@ -50,6 +51,8 @@ class FakeSourceConnector : SourceConnector {
     val playlists = mutableMapOf<ItemId, List<MediaItem>>()
 
     val probes = mutableMapOf<String, ServerProbe>()
+    val localProbes = mutableMapOf<String, ServerProbe>()
+    var localProbesHang = false
     val publicUsers = mutableMapOf<String, List<ServerUser>>()
     val passwords = mutableMapOf<String, String>()
     val ratingsSeen = mutableListOf<ContentRating?>()
@@ -153,6 +156,11 @@ class FakeSourceConnector : SourceConnector {
     override suspend fun reportPlayback(session: SourceSession, report: PlaybackReport) = answer(session) {
         reports += session.sourceId to report
         Unit
+    }
+
+    override suspend fun probeOnLocalNetwork(baseUrl: String, certificateHost: String): ServerProbe? {
+        if (localProbesHang) awaitCancellation()
+        return localProbes[baseUrl]
     }
 
     override suspend fun setPlayed(session: SourceSession, id: ItemId, played: Boolean) = answer(session) {

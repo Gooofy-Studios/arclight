@@ -21,4 +21,5 @@ interface PlaybackRepository {
     suspend fun trickplay(sourceId: SourceId, item: MediaItem, version: MediaVersion): Trickplay?
     suspend fun reportPlayback(sourceId: SourceId, report: PlaybackReport)
     suspend fun setPlayed(sourceId: SourceId, itemId: ItemId, played: Boolean)
+    suspend fun isOnServerNetwork(sourceId: SourceId): Boolean?
 }

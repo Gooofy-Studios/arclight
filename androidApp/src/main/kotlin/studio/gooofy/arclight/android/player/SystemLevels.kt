@@ -36,8 +36,10 @@ class SystemLevels(private val activity: Activity) {
         return startValue
     }
 
-    fun adjust(side: ScreenSide, delta: Float): Float {
-        val level = (startValue + delta).coerceIn(0f, 1f)
+    fun adjust(side: ScreenSide, delta: Float): Float = setLevel(side, startValue + delta)
+
+    fun setLevel(side: ScreenSide, value: Float): Float {
+        val level = value.coerceIn(0f, 1f)
         set(side, level)
         haptics.play(level, isAtEdge = level <= 0f || level >= 1f)
         return level

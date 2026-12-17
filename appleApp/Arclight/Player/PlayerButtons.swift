@@ -87,10 +87,11 @@ struct PlayPauseButton: View {
 }
 
 struct RoutePickerButton: View {
+    let onPresentingChange: (Bool) -> Void
     @Environment(\.theme) private var theme
 
     var body: some View {
-        RoutePicker(activeTint: UIColor(theme.colors.accent))
+        RoutePicker(activeTint: UIColor(theme.colors.accent), onPresentingChange: onPresentingChange)
             .frame(width: PlayerButtonSize.round, height: PlayerButtonSize.round)
             .background(.white.opacity(0.14), in: Circle())
             .background(.ultraThinMaterial.opacity(0.6), in: Circle())
@@ -100,15 +101,38 @@ struct RoutePickerButton: View {
 
 private struct RoutePicker: UIViewRepresentable {
     let activeTint: UIColor
+    let onPresentingChange: (Bool) -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onPresentingChange: onPresentingChange)
+    }
 
     func makeUIView(context: Context) -> AVRoutePickerView {
         let picker = AVRoutePickerView()
         picker.tintColor = .white
         picker.prioritizesVideoDevices = true
+        picker.delegate = context.coordinator
         return picker
     }
 
     func updateUIView(_ picker: AVRoutePickerView, context: Context) {
         picker.activeTintColor = activeTint
+        context.coordinator.onPresentingChange = onPresentingChange
+    }
+
+    final class Coordinator: NSObject, AVRoutePickerViewDelegate {
+        var onPresentingChange: (Bool) -> Void
+
+        init(onPresentingChange: @escaping (Bool) -> Void) {
+            self.onPresentingChange = onPresentingChange
+        }
+
+        func routePickerViewWillBeginPresentingRoutes(_ routePickerView: AVRoutePickerView) {
+            onPresentingChange(true)
+        }
+
+        func routePickerViewDidEndPresentingRoutes(_ routePickerView: AVRoutePickerView) {
+            onPresentingChange(false)
+        }
     }
 }

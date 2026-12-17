@@ -175,6 +175,7 @@ private fun PlaybackInfoCard(rows: List<DiagnosticRow>, ready: PlayerState.Ready
         }
         SelectionContainer {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                InfoRow(DiagnosticRow("Network", ready.networkLabel))
                 rows.filter { it.label != WHY_ROW }.forEach { InfoRow(it) }
                 Text(
                     playbackExplanation(ready.plan, ready.stream).text,

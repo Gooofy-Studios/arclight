@@ -5,6 +5,8 @@ import org.koin.dsl.bind
 import org.koin.dsl.module
 import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.model.ServerDiscovery
+import studio.gooofy.arclight.core.network.currentLocalSubnet
+import studio.gooofy.arclight.core.storage.ServerNetwork
 import studio.gooofy.arclight.core.model.SourceConnectors
 import studio.gooofy.arclight.core.network.createHttpClient
 import studio.gooofy.arclight.core.storage.ActiveProfile
@@ -65,5 +67,6 @@ private fun coreModule(client: ClientInfo, secureStore: () -> SecureStore, prefe
     single<ServerDiscovery> { EmbyDiscovery() }
     single { ConnectionResolver(get(), get()) }
     single { SourceAccess(get(), get()) }
+    single { ServerNetwork(get(), ::currentLocalSubnet) }
     single { AppResume(get(), get()) }
 }

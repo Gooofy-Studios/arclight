@@ -13,6 +13,10 @@ struct PlaybackSettingsCard: View {
                     .buttonStyle(.plain)
                     ListDivider()
                     WatchedThresholdRow()
+                    ListDivider()
+                    DownloadsWholeVideoRow()
+                    ListDivider()
+                    WarnsAwayFromServerRow()
                     if DeviceCapabilities.current.convertsProfileSeven {
                         ListDivider()
                         PrefersHdr10Row()
@@ -85,14 +89,52 @@ private struct WatchedThresholdRow: View {
 
 private struct PrefersHdr10Row: View {
     var body: some View {
-        WithViewModel(make: { ViewModelStore(ArclightShared.shared.playbackSettingsViewModel(), state: \.prefersHdr10) }) { store in
+        PlaybackToggleRow(
+            title: "Prefer HDR10",
+            detail: "Instead of converting Dolby Vision profile 7",
+            state: \.prefersHdr10,
+            action: { PlaybackSettingsActionSetPrefersHdr10(enabled: $0) }
+        )
+    }
+}
+
+private struct DownloadsWholeVideoRow: View {
+    var body: some View {
+        PlaybackToggleRow(
+            title: "Download whole video",
+            detail: "On your server's network only. Makes seeking instant and is deleted when you close the player.",
+            state: \.downloadsWholeVideo,
+            action: { PlaybackSettingsActionSetDownloadsWholeVideo(enabled: $0) }
+        )
+    }
+}
+
+private struct WarnsAwayFromServerRow: View {
+    var body: some View {
+        PlaybackToggleRow(
+            title: "Warn when away from your server",
+            detail: "Asks before a video plays over the internet.",
+            state: \.warnsAwayFromServer,
+            action: { PlaybackSettingsActionSetWarnsAwayFromServer(enabled: $0) }
+        )
+    }
+}
+
+private struct PlaybackToggleRow: View {
+    let title: String
+    let detail: String
+    let state: KeyPath<PlaybackSettingsViewModel, SkieSwiftStateFlow<KotlinBoolean>>
+    let action: (Bool) -> PlaybackSettingsAction
+
+    var body: some View {
+        WithViewModel(make: { ViewModelStore(ArclightShared.shared.playbackSettingsViewModel(), state: state) }) { store in
             Toggle(isOn: Binding(
                 get: { store.state.boolValue },
-                set: { store.viewModel.onAction(action: PlaybackSettingsActionSetPrefersHdr10(enabled: $0)) }
+                set: { store.viewModel.onAction(action: action($0)) }
             )) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Prefer HDR10").textStyle(.bodyStrong)
-                    Text("Instead of converting Dolby Vision profile 7").textStyle(.secondary).foregroundStyle(.secondary)
+                    Text(title).textStyle(.bodyStrong)
+                    Text(detail).textStyle(.secondary).foregroundStyle(.secondary)
                 }
             }
             .toggleStyle(ArclightToggleStyle())

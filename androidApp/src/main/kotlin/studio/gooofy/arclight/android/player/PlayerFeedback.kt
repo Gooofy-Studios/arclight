@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,6 +22,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -28,9 +32,11 @@ import studio.gooofy.arclight.features.playback.presentation.SwipeSeek
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
+import kotlin.math.roundToInt
 
 private val FeedbackFill = Color.Black.copy(alpha = 0.5f)
 private val FeedbackEdgeInset = 54.dp
+private val LevelTrackWidth = 6.dp
 
 sealed interface PlayerFeedback {
     val isTransient: Boolean get() = true
@@ -47,11 +53,13 @@ sealed interface PlayerFeedback {
 }
 
 @Composable
-fun PlayerFeedbackView(feedback: PlayerFeedback) {
+fun PlayerFeedbackView(feedback: PlayerFeedback, onSetLevel: (ScreenSide, Float) -> Unit) {
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         when (feedback) {
             is PlayerFeedback.Seek -> SeekFeedback(feedback, Modifier.align(feedback.side.alignment).padding(horizontal = FeedbackEdgeInset * 2))
-            is PlayerFeedback.Level -> LevelFeedback(feedback, Modifier.align(feedback.side.alignment).padding(horizontal = FeedbackEdgeInset))
+            is PlayerFeedback.Level -> LevelFeedback(feedback, Modifier.align(feedback.side.alignment).padding(horizontal = FeedbackEdgeInset)) {
+                onSetLevel(feedback.side, it)
+            }
             is PlayerFeedback.Fit -> FeedbackPill(feedback.label, null, Modifier.align(Alignment.TopCenter).padding(top = ArclightSpace.l))
             is PlayerFeedback.Scrub -> FeedbackPill(
                 playbackTimestamp(feedback.target),
@@ -76,12 +84,12 @@ private fun SeekFeedback(feedback: PlayerFeedback.Seek, modifier: Modifier) {
 }
 
 @Composable
-private fun LevelFeedback(feedback: PlayerFeedback.Level, modifier: Modifier) {
+private fun LevelFeedback(feedback: PlayerFeedback.Level, modifier: Modifier, onSetLevel: (Float) -> Unit) {
     val isBrightness = feedback.side.adjustsBrightness
     Column(
         modifier
             .width(46.dp)
-            .fillMaxHeight(0.45f)
+            .fillMaxHeight(0.55f)
             .background(FeedbackFill, CircleShape)
             .padding(vertical = ArclightSpace.s)
             .semantics {
@@ -91,8 +99,17 @@ private fun LevelFeedback(feedback: PlayerFeedback.Level, modifier: Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(Modifier.weight(1f).width(6.dp).background(Color.White.copy(alpha = 0.22f), CircleShape), contentAlignment = Alignment.BottomCenter) {
-            Box(Modifier.fillMaxWidth().fillMaxHeight(feedback.value).background(Color.White, CircleShape))
+        Text("${(feedback.value * 100).roundToInt()}%", style = ArclightTheme.typography.caption.copy(fontFeatureSettings = "tnum"), color = Color.White)
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .pointerInput(Unit) { detectLevelTouches { onSetLevel(it) } },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.fillMaxHeight().width(LevelTrackWidth).background(Color.White.copy(alpha = 0.22f), CircleShape), contentAlignment = Alignment.BottomCenter) {
+                Box(Modifier.fillMaxWidth().fillMaxHeight(feedback.value).background(Color.White, CircleShape))
+            }
         }
         Icon(if (isBrightness) ArclightIcons.Sun else ArclightIcons.Audio, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
     }
@@ -108,6 +125,21 @@ private fun FeedbackPill(text: String, icon: ImageVector?, modifier: Modifier, d
         Text(text, style = ArclightTheme.typography.bodyStrong.copy(fontFeatureSettings = "tnum"))
         detail?.let { Text(it, style = ArclightTheme.typography.secondary.copy(fontFeatureSettings = "tnum"), color = Color.White.copy(alpha = 0.75f)) }
         icon?.let { Icon(it, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp)) }
+    }
+}
+
+private suspend fun PointerInputScope.detectLevelTouches(onLevel: (Float) -> Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown()
+        down.consume()
+        onLevel(1f - down.position.y / size.height)
+        do {
+            val event = awaitPointerEvent()
+            event.changes.forEach {
+                it.consume()
+                onLevel(1f - it.position.y / size.height)
+            }
+        } while (event.changes.any { it.pressed })
     }
 }
 

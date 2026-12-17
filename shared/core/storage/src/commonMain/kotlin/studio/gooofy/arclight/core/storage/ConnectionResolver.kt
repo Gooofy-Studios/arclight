@@ -10,6 +10,7 @@ import studio.gooofy.arclight.core.model.ServerProbe
 import studio.gooofy.arclight.core.model.SourceConnectors
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceSession
+import studio.gooofy.arclight.core.model.isHomeAddress
 
 class ConnectionResolver(
     private val connectors: SourceConnectors,
@@ -37,13 +38,14 @@ class ConnectionResolver(
     }
 
     private suspend fun resolve(session: SourceSession): SourceSession {
-        val current = probe(session, session.baseUrl)
-        if (current != null) return remember(session, session.baseUrl, current)
-        val others = session.addresses - session.baseUrl
-        val probes = coroutineScope { others.map { address -> async { probe(session, address)?.let { address to it } } }.awaitAll() }
-        val (address, probe) = probes.firstNotNullOfOrNull { it } ?: return session
+        val (home, away) = (listOf(session.baseUrl) + session.addresses).distinct().partition(::isHomeAddress)
+        val (address, probe) = firstAnswering(session, home) ?: firstAnswering(session, away) ?: return session
         return remember(session, address, probe)
     }
+
+    private suspend fun firstAnswering(session: SourceSession, addresses: List<String>): Pair<String, ServerProbe>? =
+        coroutineScope { addresses.map { address -> async { probe(session, address)?.let { address to it } } }.awaitAll() }
+            .firstNotNullOfOrNull { it }
 
     private suspend fun probe(session: SourceSession, address: String): ServerProbe? =
         connectors[session.kind].probe(address)?.takeIf { session.serverId == null || it.serverId == session.serverId }

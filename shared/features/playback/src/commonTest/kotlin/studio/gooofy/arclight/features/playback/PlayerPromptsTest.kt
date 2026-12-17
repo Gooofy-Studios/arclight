@@ -330,9 +330,9 @@ class PlayerPromptsTest {
     )
 
     private fun TestScope.playerViewModel(start: PlaybackStart = PlaybackStart()): PlayerViewModel {
-        val repository = DefaultPlaybackRepository(sources.access)
+        val repository = DefaultPlaybackRepository(sources.access, sources.serverNetwork)
         val reporter = PlaybackReporter(repository, backgroundScope)
-        return PlayerViewModel(session.sourceId, ItemId("item"), start, appleCapabilities, repository, PlaybackPlanner(), reporter, preferences, pro)
+        return PlayerViewModel(session.sourceId, ItemId("item"), start, appleCapabilities, false, repository, PlaybackPlanner(), reporter, preferences, pro)
             .also { testScheduler.advanceUntilIdle() }
     }
 

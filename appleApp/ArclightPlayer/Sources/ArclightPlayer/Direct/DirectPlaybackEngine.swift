@@ -3,7 +3,9 @@ import AVKit
 @MainActor
 public final class DirectPlaybackEngine: PlaybackEngine {
     private static let readinessPollInterval = Duration.milliseconds(50)
-    private static let readinessTimeout = Duration.seconds(3)
+    private static let readinessTimeout = Duration.seconds(10)
+    private static let dryMargin = CMTime(value: 1, timescale: 5)
+    private static let resumeMargin = CMTime(value: 2, timescale: 1)
 
     public let displayLayer = AVSampleBufferDisplayLayer()
     public let imageSubtitles = ImageSubtitleTrack()
@@ -171,7 +173,8 @@ public final class DirectPlaybackEngine: PlaybackEngine {
 
             imageSubtitles.reset()
             let loop = FeedLoop(media: media, startTime: time, audioOffset: audioOffset, imageSubtitles: imageSubtitles,
-                                videoRenderer: displayLayer.sampleBufferRenderer, audioRenderer: audioRenderer)
+                                videoRenderer: displayLayer.sampleBufferRenderer, audioRenderer: audioRenderer,
+                                clock: { [synchronizer] in synchronizer.currentTime() })
             feedLoop = loop
             loop.start()
             isPlaying = true
@@ -194,21 +197,23 @@ public final class DirectPlaybackEngine: PlaybackEngine {
     private func startClock(at time: CMTime) {
         clockStart?.cancel()
         clockStart = Task { [weak self] in
-            await self?.waitForRenderers()
+            await self?.waitForRenderers(at: time)
             guard let self, !Task.isCancelled else { return }
             synchronizer.setRate(isPlaying ? rate : 0, time: time)
             isLoading = false
+            media?.demuxer.startDownloadingAhead()
         }
     }
 
-    private func waitForRenderers() async {
+    private func waitForRenderers(at time: CMTime) async {
         let deadline = ContinuousClock.now + Self.readinessTimeout
-        while !renderersHaveEnoughData, ContinuousClock.now < deadline, !Task.isCancelled {
+        while !renderersHaveEnoughData(at: time), ContinuousClock.now < deadline, !Task.isCancelled {
             try? await Task.sleep(for: Self.readinessPollInterval)
         }
     }
 
-    private var renderersHaveEnoughData: Bool {
+    private func renderersHaveEnoughData(at time: CMTime) -> Bool {
+        if feedLoop?.videoQueued(beyond: time + Self.resumeMargin) == true { return true }
         let audioReady = media?.audioPlan == nil || audioRenderer.hasSufficientMediaDataForReliablePlaybackStart
         return audioReady && displayLayer.sampleBufferRenderer.hasSufficientMediaDataForReliablePlaybackStart
     }
@@ -231,6 +236,7 @@ public final class DirectPlaybackEngine: PlaybackEngine {
     private func tick() {
         diagnostics.update(network: media?.demuxer.network)
         updateTransfer()
+        waitIfVideoRanDry()
         resumeDecodingIfInterrupted()
         fallBackToBaseLayerIfRendererFailed()
         healthMonitor.checkFrames { [weak self] frames, isUndecodable in
@@ -244,6 +250,14 @@ public final class DirectPlaybackEngine: PlaybackEngine {
         downloadBytesPerSecond = lastDownloadedBytes.map { Double(max(downloaded - $0, 0)) }
         lastDownloadedBytes = downloaded
         bufferedTime = max(demuxer.bufferedSeconds, currentTime)
+    }
+
+    private func waitIfVideoRanDry() {
+        let time = synchronizer.currentTime()
+        guard let feedLoop, isPlaying, !isLoading, !feedLoop.videoQueued(beyond: time + Self.dryMargin) else { return }
+        synchronizer.setRate(0, time: time)
+        isLoading = true
+        startClock(at: time)
     }
 
     private func resumeDecodingIfInterrupted() {

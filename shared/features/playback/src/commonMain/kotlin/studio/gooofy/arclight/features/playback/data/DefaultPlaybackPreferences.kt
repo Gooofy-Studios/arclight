@@ -39,6 +39,10 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
 
     private val _prefersHdr10 = MutableStateFlow(storedPrefersHdr10())
     override val prefersHdr10: StateFlow<Boolean> = _prefersHdr10.asStateFlow()
+    private val _downloadsWholeVideo = MutableStateFlow(storedDownloadsWholeVideo())
+    override val downloadsWholeVideo: StateFlow<Boolean> = _downloadsWholeVideo.asStateFlow()
+    private val _warnsAwayFromServer = MutableStateFlow(storedWarnsAwayFromServer())
+    override val warnsAwayFromServer: StateFlow<Boolean> = _warnsAwayFromServer.asStateFlow()
 
     private val _controls = MutableStateFlow(storedControls())
     override val controls: StateFlow<PlayerControlSettings> = _controls.asStateFlow()
@@ -81,6 +85,16 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         _prefersHdr10.value = enabled
     }
 
+    override fun setDownloadsWholeVideo(enabled: Boolean) {
+        store.putString(DOWNLOADS_WHOLE_VIDEO_KEY, enabled.toString())
+        _downloadsWholeVideo.value = enabled
+    }
+
+    override fun setWarnsAwayFromServer(enabled: Boolean) {
+        store.putString(WARNS_AWAY_KEY, enabled.toString())
+        _warnsAwayFromServer.value = enabled
+    }
+
     override fun setControls(controls: PlayerControlSettings) {
         store.putString(EPISODE_BUTTONS_KEY, controls.showsEpisodeButtons.toString())
         store.putString(SKIP_BUTTONS_KEY, controls.showsSkipButtons.toString())
@@ -107,6 +121,8 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         _playsNextEpisode.value = storedPlaysNextEpisode()
         _subtitleStyle.value = storedSubtitleStyle()
         _prefersHdr10.value = storedPrefersHdr10()
+        _downloadsWholeVideo.value = storedDownloadsWholeVideo()
+        _warnsAwayFromServer.value = storedWarnsAwayFromServer()
         _controls.value = storedControls()
     }
 
@@ -126,6 +142,10 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
     )
 
     private fun storedPrefersHdr10() = store.getString(PREFERS_HDR10_KEY) == true.toString()
+
+    private fun storedDownloadsWholeVideo() = store.getString(DOWNLOADS_WHOLE_VIDEO_KEY) != false.toString()
+
+    private fun storedWarnsAwayFromServer() = store.getString(WARNS_AWAY_KEY) != false.toString()
 
     private fun storedControls() = PlayerControlSettings(
         showsEpisodeButtons = storedFlag(EPISODE_BUTTONS_KEY),
@@ -157,6 +177,8 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         private const val SUBTITLE_BACKGROUND_KEY = "playback_subtitle_background"
         private const val SUBTITLE_POSITION_KEY = "playback_subtitle_position"
         private const val PREFERS_HDR10_KEY = "playback_prefers_hdr10"
+        private const val DOWNLOADS_WHOLE_VIDEO_KEY = "playback_downloads_whole_video"
+        private const val WARNS_AWAY_KEY = "playback_warns_away_from_server"
         private const val EPISODE_BUTTONS_KEY = "playback_controls_episode_buttons"
         private const val SKIP_BUTTONS_KEY = "playback_controls_skip_buttons"
         private const val SKIP_SECONDS_KEY = "playback_controls_skip_seconds"

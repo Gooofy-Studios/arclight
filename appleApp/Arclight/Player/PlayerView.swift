@@ -7,14 +7,20 @@ struct PlayerView: View {
     let itemId: String
     let start: PlaybackStart
     @StateObject private var viewState = PlayerViewState()
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         WithViewModel(make: {
-            ViewModelStore(ArclightShared.shared.playerViewModel(sourceId: sourceId, itemId: itemId, start: start, capabilities: .current), state: \.state)
+            ViewModelStore(ArclightShared.shared.playerViewModel(sourceId: sourceId, itemId: itemId, start: start, capabilities: .current, isOnMobileData: MobileData.isInUse), state: \.state)
         }) { store in
             switch onEnum(of: store.state) {
-            case .preparing: ProgressView()
-            case .failed(let failed): Text(failed.error.userMessage)
+            case .preparing: PlayerPlaceholder { ProgressView() }
+            case .failed(let failed): PlayerPlaceholder { Text(failed.error.userMessage).textStyle(.body) }
+            case .awayFromServer:
+                AwayFromServerDialog(
+                    onPlay: { store.viewModel.onAction(action: PlayerActionPlayAwayFromServer(remindsAgain: $0)) },
+                    onCancel: { dismiss() }
+                )
             case .ready(let ready):
                 StreamRouter(context: PlayerContext(
                     plan: ready.plan,
@@ -27,6 +33,8 @@ struct PlayerView: View {
                     chapters: ready.chapters,
                     trickplay: ready.trickplay,
                     controls: ready.controls,
+                    downloadsWholeVideo: ready.downloadsWholeVideo,
+                    networkLabel: ready.networkLabel,
                     previousItem: ready.previousItem,
                     nextItem: ready.nextItem,
                     commands: store.viewModel.commands,
@@ -42,6 +50,20 @@ struct PlayerView: View {
     }
 }
 
+private struct PlayerPlaceholder<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        content()
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .topLeading) {
+                CircleButton(icon: .x, label: "Close", action: { dismiss() }).padding(Space.l)
+            }
+    }
+}
+
 private struct StreamRouter: View {
     let context: PlayerContext
     let viewState: PlayerViewState
@@ -52,7 +74,7 @@ private struct StreamRouter: View {
                 if context.stream.isTranscoded {
                     ConvertedPlayerView(url: url, context: context, viewState: viewState)
                 } else {
-                    DirectPlayerView(input: MediaInput(url: url, headers: context.stream.endpoint.headers), context: context, viewState: viewState)
+                    DirectPlayerView(input: MediaInput(url: url, headers: context.stream.endpoint.headers, downloadsWholeFile: context.downloadsWholeVideo), context: context, viewState: viewState)
                 }
             }
             .id(context.stream.endpoint.url)

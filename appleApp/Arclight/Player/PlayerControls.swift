@@ -11,6 +11,7 @@ struct PlayerControlActions {
     let rotate: () -> Void
     let cycleFit: () -> Void
     let pictureInPicture: () -> Void
+    let choosingRoute: (Bool) -> Void
     let skip: (Double) -> Void
 }
 
@@ -25,14 +26,10 @@ struct PlayerControls<Engine: PlaybackEngine>: View {
     let showsChapters: Bool
     let actions: PlayerControlActions
     @State private var scrubTime: Double?
-    @Environment(\.theme) private var theme
 
     var body: some View {
         ZStack {
             scrim.ignoresSafeArea().allowsHitTesting(false)
-            if engine.isLoading {
-                ProgressView().controlSize(.large).tint(theme.colors.accent)
-            }
             Group {
                 sideButtons
                 VStack(spacing: Space.xs) {
@@ -100,7 +97,7 @@ struct PlayerControls<Engine: PlaybackEngine>: View {
                     .monospacedDigit()
                     .opacity(0.75)
             }
-            RoutePickerButton()
+            RoutePickerButton(onPresentingChange: actions.choosingRoute)
             RoundPlayerButton(icon: .pip, label: "Picture in picture", action: actions.pictureInPicture)
             RoundPlayerButton(icon: .fit, label: "Picture fit", action: actions.cycleFit)
         }

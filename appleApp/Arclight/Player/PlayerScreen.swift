@@ -23,10 +23,12 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     @State private var lastInteraction = Date.now
     @State private var panel: PlayerPanelKind?
     @State private var showsChapters = false
+    @State private var isChoosingRoute = false
     @State private var isLocked = false
     @State private var feedback: PlayerFeedback?
     @State private var feedbackShown = Date.now
     @State private var seekStart: Double?
+    @State private var hasPlayed = false
     @State private var nowPlaying: NowPlaying<Engine>?
     @State private var pictureInPicture: PictureInPicture?
     @Environment(\.dismiss) private var dismiss
@@ -49,11 +51,14 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
                     )
                     .transition(.opacity)
                 }
+                if engine.isLoading {
+                    PlayerLoadingView(isConverted: context.stream.isTranscoded, hasStarted: hasPlayed).allowsHitTesting(false)
+                }
                 if isLocked, showsControls {
                     UnlockButton { setLocked(false) }.transition(.opacity)
                 }
                 if let feedback {
-                    PlayerFeedbackView(feedback: feedback).allowsHitTesting(false)
+                    PlayerFeedbackView(feedback: feedback, onSetLevel: setLevel)
                 }
                 SubtitleOverlay(
                     subtitles: context.subtitles,
@@ -82,6 +87,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         .persistentSystemOverlays(showsControls ? .automatic : .hidden)
         .task(id: lastInteraction) { await hideControlsWhenIdle() }
         .task(id: feedbackShown) { await hideFeedback() }
+        .onChange(of: engine.isLoading) { if !engine.isLoading { hasPlayed = true } }
         .task { await followCommands() }
         .onChange(of: lastInteraction) { context.actions.interacted() }
         .onChange(of: engine.currentTime) { old, new in
@@ -138,7 +144,11 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
                 lastInteraction = .now
             },
             cycleFit: { setFit(viewState.fit.next) },
-            pictureInPicture: { pictureInPicture?.toggle() },
+            pictureInPicture: { pictureInPicture?.toggle(onStarting: Self.goToHomeScreen) },
+            choosingRoute: {
+                isChoosingRoute = $0
+                lastInteraction = .now
+            },
             skip: skip
         )
     }
@@ -197,6 +207,10 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         case .changed(let delta): showFeedback(.level(side: side, value: viewState.levels.adjust(side, by: delta)))
         case .ended: feedbackShown = .now
         }
+    }
+
+    private func setLevel(_ side: ScreenSide, _ value: Double) {
+        showFeedback(.level(side: side, value: viewState.levels.setLevel(side, to: value)))
     }
 
     private func swipeSeek(_ phase: SwipePhase) {
@@ -264,6 +278,10 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         pictureInPicture = PictureInPicture(source: engine.pictureInPictureSource)
     }
 
+    private static func goToHomeScreen() {
+        UIControl().sendAction(#selector(URLSessionTask.suspend), to: UIApplication.shared, for: nil)
+    }
+
     private func pauseUnlessInPictureInPicture() async {
         try? await Task.sleep(for: Self.pictureInPictureStartGrace)
         if pictureInPicture?.isActive != true { engine.pause() }
@@ -297,7 +315,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
 
     private func hideControlsWhenIdle() async {
         try? await Task.sleep(for: Self.controlsTimeout)
-        guard !Task.isCancelled, engine.isPlaying || isLocked, panel == nil, !showsChapters else { return }
+        guard !Task.isCancelled, engine.isPlaying || isLocked, panel == nil, !showsChapters, !isChoosingRoute else { return }
         showsControls = false
     }
 

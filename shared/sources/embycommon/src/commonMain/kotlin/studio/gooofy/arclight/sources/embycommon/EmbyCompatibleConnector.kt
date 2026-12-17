@@ -17,6 +17,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import studio.gooofy.arclight.core.model.AuthRequest
 import studio.gooofy.arclight.core.model.ClientInfo
@@ -44,6 +46,7 @@ import studio.gooofy.arclight.core.model.Conversion
 import studio.gooofy.arclight.core.model.TranscodeRequest
 import studio.gooofy.arclight.core.model.VideoRange
 import studio.gooofy.arclight.core.model.WatchedFilter
+import studio.gooofy.arclight.core.network.createLocalProbeClient
 import studio.gooofy.arclight.core.network.safeCall
 
 abstract class EmbyCompatibleConnector(
@@ -51,6 +54,8 @@ abstract class EmbyCompatibleConnector(
     private val client: ClientInfo,
 ) : SourceConnector {
     protected abstract val authorizationHeader: String
+    private val localClients = mutableMapOf<String, HttpClient>()
+    private val localClientsLock = Mutex()
     protected abstract val tokenHeader: String
 
     override suspend fun authenticate(request: AuthRequest): SourceSession = safeCall {
@@ -282,6 +287,18 @@ abstract class EmbyCompatibleConnector(
         }
     }
 
+    override suspend fun probeOnLocalNetwork(baseUrl: String, certificateHost: String): ServerProbe? = try {
+        withTimeoutOrNull(LOCAL_PROBE_TIMEOUT) {
+            val client = localClientsLock.withLock { localClients.getOrPut(certificateHost) { createLocalProbeClient(certificateHost, LOCAL_PROBE_TIMEOUT) } }
+            val info = client.get("${normalizeBaseUrl(baseUrl)}/System/Info/Public").body<SystemInfoDto>()
+            info.id?.let { ServerProbe(it, info.addresses) }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
     override suspend fun reportPlayback(session: SourceSession, report: PlaybackReport) {
         safeCall {
             http.post("${session.baseUrl}/${report.event.path}") {
@@ -372,6 +389,7 @@ abstract class EmbyCompatibleConnector(
 private const val TRANSCODE_AUDIO_BITRATE_PER_CHANNEL = 96_000L
 private const val TRICKPLAY_WIDTH = 320
 private const val PROBE_TIMEOUT = 2_000L
+private const val LOCAL_PROBE_TIMEOUT = 700L
 private const val COLLECTIONS_LIMIT = 10
 private const val COLLAGE_SIZE = 4
 private const val NEXT_EPISODE_WINDOW = 30

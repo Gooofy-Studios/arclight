@@ -46,16 +46,16 @@ import kotlin.time.Duration.Companion.milliseconds
 private val TIME_UPDATE_INTERVAL = 500.milliseconds
 
 @Composable
-fun rememberPlaybackEngine(plan: PlaybackPlan, stream: PlaybackStream): PlaybackEngine {
+fun rememberPlaybackEngine(plan: PlaybackPlan, stream: PlaybackStream, downloadsWholeVideo: Boolean): PlaybackEngine {
     val context = LocalContext.current
-    val engine = remember(stream.endpoint.url) { PlaybackEngine(context, plan, stream) }
+    val engine = remember(stream.endpoint.url) { PlaybackEngine(context, plan, stream, downloadsWholeVideo) }
     DisposableEffect(engine) { onDispose(engine::close) }
     LaunchedEffect(engine) { engine.observeTime() }
     return engine
 }
 
 @Stable
-class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private val stream: PlaybackStream) {
+class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private val stream: PlaybackStream, downloadsWholeVideo: Boolean) {
     private val bandwidthMeter = DefaultBandwidthMeter.getSingletonInstance(context)
     private val diagnostics = PlaybackDiagnostics(plan, stream, bandwidthMeter)
     private var audioTrackOrdinal: Int? = null
@@ -63,8 +63,10 @@ class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private v
     private val syncClock = SyncClock()
     private val transfer = TransferCounter()
     private var lastTransferredBytes = 0L
+    private val network = DefaultHttpDataSource.Factory().setDefaultRequestProperties(stream.endpoint.headers).setTransferListener(transfer)
+    private val download = if (downloadsWholeVideo && !stream.isTranscoded) PlaybackDownload(context, stream.endpoint.url, network) else null
 
-    val player: ExoPlayer = createExoPlayer(context, plan, stream, bandwidthMeter, syncClock, transfer)
+    val player: ExoPlayer = createExoPlayer(context, plan, stream, bandwidthMeter, syncClock, download?.dataSourceFactory ?: network)
     private val session = MediaSession.Builder(context, player).setId(stream.endpoint.url).build()
 
     var currentTime by mutableDoubleStateOf(stream.startSeconds)
@@ -111,6 +113,7 @@ class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private v
         val target = seconds.coerceIn(0.0, duration)
         currentTime = target
         player.seekTo((target * 1000).toLong())
+        downloadFrom(target)
     }
 
     fun selectAudioTrack(streamIndex: Int) {
@@ -132,16 +135,26 @@ class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private v
     fun close() {
         session.release()
         player.release()
+        download?.close()
     }
 
     suspend fun observeTime() {
         while (true) {
             currentTime = playbackTime
-            bufferedTime = player.bufferedPosition.toSeconds()
+            bufferedTime = maxOf(player.bufferedPosition.toSeconds(), downloadedTime())
             diagnosticRows = diagnostics.rows(player)
             updateDownloadRate()
             delay(TIME_UPDATE_INTERVAL)
         }
+    }
+
+    private fun downloadFrom(seconds: Double) {
+        if (duration > 0) download?.downloadFrom(seconds / duration)
+    }
+
+    private fun downloadedTime(): Double {
+        if (duration <= 0) return 0.0
+        return (download?.downloadedFraction(currentTime / duration) ?: 0.0) * duration
     }
 
     private fun updateDownloadRate() {
@@ -153,7 +166,9 @@ class PlaybackEngine(context: Context, private val plan: PlaybackPlan, private v
     private fun refresh(events: Player.Events) {
         isPlaying = player.playWhenReady
         isLoading = player.playbackState == Player.STATE_BUFFERING
+        val knewDuration = duration > 0
         duration = player.duration.takeIf { it != C.TIME_UNSET }?.toSeconds() ?: duration
+        if (!knewDuration && duration > 0) downloadFrom(playbackTime)
         errorMessage = player.playerError?.let { "${it.errorCodeName}: ${it.message}" }
         videoAspect = player.videoSize.takeIf { it.width > 0 && it.height > 0 }?.let { Rational(it.width, it.height) } ?: videoAspect
         if (events.contains(Player.EVENT_TRACKS_CHANGED)) {
@@ -192,13 +207,12 @@ private fun createExoPlayer(
     stream: PlaybackStream,
     bandwidthMeter: BandwidthMeter,
     syncClock: SyncClock,
-    transfer: TransferListener,
+    dataSource: DataSource.Factory,
 ): ExoPlayer {
     val renderers = SyncedRenderersFactory(context, syncClock)
         .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         .setMediaCodecSelector(DolbyVisionCodecSelector(decodesDolbyVision = plan.videoPath == VideoPath.DolbyVisionPassthrough))
         .setEnableDecoderFallback(true)
-    val dataSource = DefaultHttpDataSource.Factory().setDefaultRequestProperties(stream.endpoint.headers).setTransferListener(transfer)
     return ExoPlayer.Builder(context, renderers)
         .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource))
         .setBandwidthMeter(bandwidthMeter)

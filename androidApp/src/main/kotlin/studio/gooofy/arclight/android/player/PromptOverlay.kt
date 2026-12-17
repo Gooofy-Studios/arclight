@@ -1,6 +1,12 @@
 package studio.gooofy.arclight.android.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import studio.gooofy.arclight.core.player.QualityOption
 import studio.gooofy.arclight.features.library.presentation.numberedTitle
 import studio.gooofy.arclight.features.library.presentation.upNextLabel
+import studio.gooofy.arclight.features.playback.presentation.AwayFromServerCopy
 import studio.gooofy.arclight.features.playback.presentation.PlayerAction
 import studio.gooofy.arclight.features.playback.presentation.PlayerPrompt
 import studio.gooofy.arclight.features.playback.presentation.PlayerState
@@ -93,7 +100,52 @@ fun PlaybackErrorDialog(ready: PlayerState.Ready, message: String, onShowVersion
 }
 
 @Composable
-private fun PlayerDialog(title: String, detail: String, why: String? = null, isCentered: Boolean = false, buttons: @Composable RowScope.() -> Unit) {
+fun AwayFromServerDialog(onPlay: (remindsAgain: Boolean) -> Unit, onCancel: () -> Unit) {
+    var remindsAgain by remember { mutableStateOf(true) }
+    PlayerDialog(
+        AwayFromServerCopy.TITLE,
+        AwayFromServerCopy.DETAIL,
+        isCentered = true,
+        option = { DialogCheck(AwayFromServerCopy.DONT_REMIND, !remindsAgain) { remindsAgain = !remindsAgain } },
+    ) {
+        ArclightButton(AwayFromServerCopy.CANCEL, onCancel, Modifier.weight(1f), style = ButtonStyle.Secondary)
+        ArclightButton(AwayFromServerCopy.PLAY, { onPlay(remindsAgain) }, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun DialogCheck(label: String, isChecked: Boolean, onToggle: () -> Unit) {
+    val colors = ArclightTheme.colors
+    Row(
+        Modifier.padding(top = ArclightSpace.xs).toggleable(isChecked, role = Role.Checkbox) { onToggle() },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            Modifier.size(DialogCheckSize)
+                .clip(DialogCheckShape)
+                .background(if (isChecked) colors.accent else Color.Transparent)
+                .border(1.5.dp, if (isChecked) colors.accent else colors.muted, DialogCheckShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (isChecked) Icon(ArclightIcons.Check, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(14.dp))
+        }
+        Text(label, style = ArclightTheme.typography.secondary, color = colors.text)
+    }
+}
+
+private val DialogCheckSize = 22.dp
+private val DialogCheckShape = RoundedCornerShape(6.dp)
+
+@Composable
+private fun PlayerDialog(
+    title: String,
+    detail: String,
+    why: String? = null,
+    isCentered: Boolean = false,
+    option: (@Composable () -> Unit)? = null,
+    buttons: @Composable RowScope.() -> Unit,
+) {
     val colors = ArclightTheme.colors
     val textAlign = if (isCentered) TextAlign.Center else TextAlign.Start
     Box(
@@ -108,6 +160,7 @@ private fun PlayerDialog(title: String, detail: String, why: String? = null, isC
             Text(title, style = ArclightTheme.typography.section, color = colors.text, textAlign = textAlign)
             Text(detail, style = ArclightTheme.typography.secondary, color = colors.muted, textAlign = textAlign)
             why?.let { WhyNote(it) }
+            option?.invoke()
             Row(Modifier.fillMaxWidth().padding(top = ArclightSpace.s), horizontalArrangement = Arrangement.spacedBy(10.dp), content = buttons)
         }
     }

@@ -46,6 +46,8 @@ sealed interface PlaybackSettingsAction {
     data class SetPlaysNextEpisode(val enabled: Boolean) : PlaybackSettingsAction
     data class SelectSubtitleStyle(val style: SubtitleStyle) : PlaybackSettingsAction
     data class SetPrefersHdr10(val enabled: Boolean) : PlaybackSettingsAction
+    data class SetDownloadsWholeVideo(val enabled: Boolean) : PlaybackSettingsAction
+    data class SetWarnsAwayFromServer(val enabled: Boolean) : PlaybackSettingsAction
 }
 
 sealed interface PlaybackSettingsEffect {
@@ -66,6 +68,8 @@ class PlaybackSettingsViewModel(private val preferences: PlaybackPreferences, pr
             .stateIn(viewModelScope, SharingStarted.Eagerly, preferences.episodeSettings(pro))
     val subtitleStyle: StateFlow<SubtitleStyle> = preferences.subtitleStyle
     val prefersHdr10: StateFlow<Boolean> = preferences.prefersHdr10
+    val downloadsWholeVideo: StateFlow<Boolean> = preferences.downloadsWholeVideo
+    val warnsAwayFromServer: StateFlow<Boolean> = preferences.warnsAwayFromServer
     val subtitleSizes: List<SubtitleSize> = SubtitleSize.entries
     val subtitleColors: List<SubtitleColor> = SubtitleColor.entries
     val subtitleBackgrounds: List<SubtitleBackground> = SubtitleBackground.entries
@@ -80,6 +84,8 @@ class PlaybackSettingsViewModel(private val preferences: PlaybackPreferences, pr
             is PlaybackSettingsAction.SetPlaysNextEpisode -> preferences.setPlaysNextEpisode(action.enabled)
             is PlaybackSettingsAction.SelectSubtitleStyle -> preferences.setSubtitleStyle(action.style)
             is PlaybackSettingsAction.SetPrefersHdr10 -> preferences.setPrefersHdr10(action.enabled)
+            is PlaybackSettingsAction.SetDownloadsWholeVideo -> preferences.setDownloadsWholeVideo(action.enabled)
+            is PlaybackSettingsAction.SetWarnsAwayFromServer -> preferences.setWarnsAwayFromServer(action.enabled)
         }
     }
 

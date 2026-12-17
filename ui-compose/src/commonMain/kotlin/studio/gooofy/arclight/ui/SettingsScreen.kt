@@ -48,6 +48,11 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 internal val SettingsMaxWidth = 640.dp
 
+private const val DOWNLOAD_WHOLE_VIDEO_TITLE = "Download whole video"
+private const val WARNS_AWAY_TITLE = "Warn when away from your server"
+private const val WARNS_AWAY_DETAIL = "Asks before a video plays over the internet."
+private const val DOWNLOAD_WHOLE_VIDEO_DETAIL = "On your server's network only. Makes seeking instant and is deleted when you close the player."
+
 @Composable
 fun SettingsScreen(
     homeViewModel: HomeViewModel,
@@ -69,6 +74,8 @@ fun SettingsScreen(
     val state by homeViewModel.state.collectAsStateWithLifecycle()
     val audioLanguage by playback.audioLanguage.collectAsStateWithLifecycle()
     val watchedThreshold by playback.watchedThreshold.collectAsStateWithLifecycle()
+    val downloadsWholeVideo by playback.downloadsWholeVideo.collectAsStateWithLifecycle()
+    val warnsAwayFromServer by playback.warnsAwayFromServer.collectAsStateWithLifecycle()
     val episodes by playback.episodes.collectAsStateWithLifecycle()
     val subtitleStyle by playback.subtitleStyle.collectAsStateWithLifecycle()
     LaunchedEffect(playback) {
@@ -118,6 +125,22 @@ fun SettingsScreen(
                 ) { open ->
                     ListRow("Mark as watched at", icon = ArclightIcons.CheckCircle, value = watchedThreshold.label, onClick = open)
                 }
+                ListDivider()
+                ListRow(
+                    DOWNLOAD_WHOLE_VIDEO_TITLE,
+                    subtitle = DOWNLOAD_WHOLE_VIDEO_DETAIL,
+                    trailing = {
+                        ArclightToggle(downloadsWholeVideo, { playback.onAction(PlaybackSettingsAction.SetDownloadsWholeVideo(it)) })
+                    },
+                )
+                ListDivider()
+                ListRow(
+                    WARNS_AWAY_TITLE,
+                    subtitle = WARNS_AWAY_DETAIL,
+                    trailing = {
+                        ArclightToggle(warnsAwayFromServer, { playback.onAction(PlaybackSettingsAction.SetWarnsAwayFromServer(it)) })
+                    },
+                )
             }
         }
         SubtitleStyleSettings(subtitleStyle, playback)

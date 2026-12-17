@@ -58,10 +58,15 @@ sealed interface PlayerState {
         val subtitleStyle: SubtitleStyle = SubtitleStyle(),
         val sync: SyncOffsets = SyncOffsets(),
         val controls: PlayerControlSettings = PlayerControlSettings(),
+        val downloadsWholeVideo: Boolean = true,
+        val isAwayFromServer: Boolean = false,
         val previousItem: MediaItem? = null,
         val nextItem: MediaItem? = null,
     ) : PlayerState {
         val chapters: List<Chapter> get() = plan.item.details.chapters
+
+        val networkLabel: String get() = if (isAwayFromServer) "Away from your server" else "On your server's network"
+
 
         val imageSubtitleStreamIndex: Int?
             get() = subtitles.streamIndex.takeIf { !stream.isTranscoded && plan.subtitleTrack(it)?.isImage == true }
@@ -70,6 +75,7 @@ sealed interface PlayerState {
 
         fun chapterIndexAt(seconds: Double): Int = chapters.indexOfLast { it.startSeconds <= seconds }.coerceAtLeast(0)
     }
+    data class AwayFromServer(val ready: Ready) : PlayerState
     data class Failed(val error: AppError) : PlayerState
 }
 
@@ -94,6 +100,7 @@ sealed interface PlayerAction {
     data class UpdateControls(val controls: PlayerControlSettings) : PlayerAction
     data class AdjustSync(val target: SyncTarget, val steps: Int) : PlayerAction
     data class ResetSync(val target: SyncTarget) : PlayerAction
+    data class PlayAwayFromServer(val remindsAgain: Boolean) : PlayerAction
 }
 
 class PlayerViewModel(
@@ -101,6 +108,7 @@ class PlayerViewModel(
     private var itemId: ItemId,
     private val start: PlaybackStart,
     private val capabilities: DeviceCapabilities,
+    private val isOnMobileData: Boolean,
     private val repository: PlaybackRepository,
     private val planner: PlaybackPlanner,
     private val reporter: PlaybackReporter,
@@ -126,8 +134,7 @@ class PlayerViewModel(
 
     init {
         viewModelScope.launch {
-            _state.value = prepare()
-            startItem()
+            show(prepare())
         }
     }
 
@@ -147,6 +154,7 @@ class PlayerViewModel(
             is PlayerAction.UpdateControls -> updateControls(action.controls)
             is PlayerAction.AdjustSync -> updateSync { it.adjusted(action.target, action.steps) }
             is PlayerAction.ResetSync -> updateSync { it.reset(action.target) }
+            is PlayerAction.PlayAwayFromServer -> playAwayFromServer(action.remindsAgain)
         }
     }
 
@@ -183,7 +191,35 @@ class PlayerViewModel(
         val plan = selection?.let { planned.copy(audioStreamIndex = it.audioStreamIndex, subtitleStreamIndex = it.subtitleStreamIndex) } ?: planned
         val stream = stream(plan, plan.qualities.first(), positionSeconds, plan.audioStreamIndex, plan.subtitleStreamIndex)
         val sync = (_state.value as? PlayerState.Ready)?.sync?.forNewFile() ?: SyncOffsets()
-        return PlayerState.Ready(plan, stream, subtitleStyle = preferences.subtitleStyle.value, sync = sync, controls = preferences.controls.value)
+        val isAway = isAwayFromServer()
+        return PlayerState.Ready(
+            plan,
+            stream,
+            subtitleStyle = preferences.subtitleStyle.value,
+            sync = sync,
+            controls = preferences.controls.value,
+            downloadsWholeVideo = preferences.downloadsWholeVideo.value && !isAway,
+            isAwayFromServer = isAway,
+        )
+    }
+
+    private suspend fun isAwayFromServer(): Boolean = try {
+        isOnMobileData || repository.isOnServerNetwork(sourceId) == false
+    } catch (e: AppException) {
+        false
+    }
+
+    private fun show(state: PlayerState) {
+        val warns = state is PlayerState.Ready && state.isAwayFromServer && preferences.warnsAwayFromServer.value
+        _state.value = if (warns) PlayerState.AwayFromServer(state as PlayerState.Ready) else state
+        startItem()
+    }
+
+    private fun playAwayFromServer(remindsAgain: Boolean) {
+        val warning = _state.value as? PlayerState.AwayFromServer ?: return
+        if (!remindsAgain) preferences.setWarnsAwayFromServer(false)
+        _state.value = warning.ready
+        startItem()
     }
 
     private fun startItem() {
@@ -256,8 +292,7 @@ class PlayerViewModel(
                 isMarkedWatched = false
                 playSessionId = newPlaySessionId()
                 positionSeconds = item.userData.positionSeconds.takeUnless { item.userData.played } ?: 0.0
-                _state.value = ready(item, version)
-                startItem()
+                show(ready(item, version))
             } catch (e: AppException) {
                 return@launch
             }

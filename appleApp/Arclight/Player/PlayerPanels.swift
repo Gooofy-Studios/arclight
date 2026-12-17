@@ -157,6 +157,19 @@ private struct PlayerSettingsPanel: View {
     }
 }
 
+private struct InfoRow: View {
+    let label: String
+    let value: String
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        GridRow {
+            Text(label).textStyle(.secondary).foregroundStyle(theme.colors.muted)
+            Text(value).textStyle(.secondary).fontWeight(.semibold).monospacedDigit()
+        }
+    }
+}
+
 struct PlaybackInfoCard: View {
     private static var width: CGFloat { 470 }
 
@@ -178,12 +191,8 @@ struct PlaybackInfoCard: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.s) {
                     Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Space.s, verticalSpacing: 6) {
-                        ForEach(rows) { row in
-                            GridRow {
-                                Text(row.label).textStyle(.secondary).foregroundStyle(theme.colors.muted)
-                                Text(row.value).textStyle(.secondary).fontWeight(.semibold).monospacedDigit()
-                            }
-                        }
+                        InfoRow(label: "Network", value: context.networkLabel)
+                        ForEach(rows) { InfoRow(label: $0.label, value: $0.value) }
                     }
                     Text(playbackExplanation(plan: context.plan, stream: context.stream).text)
                         .textStyle(.secondary)

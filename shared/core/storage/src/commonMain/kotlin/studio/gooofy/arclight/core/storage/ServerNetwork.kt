@@ -1,0 +1,96 @@
+package studio.gooofy.arclight.core.storage
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
+import studio.gooofy.arclight.core.model.LocalSubnet
+import studio.gooofy.arclight.core.model.ServerDiscovery
+import studio.gooofy.arclight.core.model.SourceConnector
+import studio.gooofy.arclight.core.model.SourceSession
+import studio.gooofy.arclight.core.model.isHomeAddress
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
+
+private const val PARALLEL_PROBES = 256
+private val SEARCH_TIMEOUT = 5.seconds
+private val NOT_FOUND_EXPIRY = 10.minutes
+private val NATIVE_PORTS = listOf("http" to 8096, "https" to 8920)
+
+class ServerNetwork(
+    private val discovery: ServerDiscovery,
+    private val localSubnet: () -> LocalSubnet?,
+) {
+    private val mutex = Mutex()
+    private val localAddresses = mutableMapOf<String, String>()
+    private val notFound = mutableMapOf<Pair<String, LocalSubnet>, TimeSource.Monotonic.ValueTimeMark>()
+
+    suspend fun isOnServerNetwork(connector: SourceConnector, session: SourceSession): Boolean? = mutex.withLock {
+        val serverId = session.serverId ?: return null
+        val subnet = localSubnet() ?: return false
+        val target = LocalTarget(connector, serverId, hostOf(session.baseUrl))
+        localAddresses[serverId]?.let { if (target.answersAt(it)) return true }
+        if (notFound[serverId to subnet]?.let { it.elapsedNow() < NOT_FOUND_EXPIRY } == true) return false
+        val found = withTimeoutOrNull(SEARCH_TIMEOUT) { search(target, session, subnet) }
+        if (found == null) {
+            notFound[serverId to subnet] = TimeSource.Monotonic.markNow()
+            return false
+        }
+        localAddresses[serverId] = found
+        return true
+    }
+
+    private suspend fun search(target: LocalTarget, session: SourceSession, subnet: LocalSubnet): String? = coroutineScope {
+        val result = CompletableDeferred<String?>()
+        val searches = listOf(
+            launch { target.firstAnswering(session.addresses.filter(::isHomeAddress))?.let(result::complete) },
+            launch { target.firstAnswering(discovered(target.serverId))?.let(result::complete) },
+            launch { target.firstAnswering(scanCandidates(session.baseUrl, subnet))?.let(result::complete) },
+        )
+        launch {
+            searches.forEach { it.join() }
+            result.complete(null)
+        }
+        result.await().also { coroutineContext.cancelChildren() }
+    }
+
+    private suspend fun discovered(serverId: String): List<String> =
+        discovery.discover().filter { it.serverId == serverId }.map { it.address }
+
+    private class LocalTarget(val connector: SourceConnector, val serverId: String, val certificateHost: String) {
+        private val limit = Semaphore(PARALLEL_PROBES)
+
+        suspend fun answersAt(address: String): Boolean =
+            limit.withPermit { connector.probeOnLocalNetwork(address, certificateHost) }?.serverId == serverId
+
+        suspend fun firstAnswering(addresses: List<String>): String? = coroutineScope {
+            val result = CompletableDeferred<String?>()
+            val probes = addresses.map { address -> async { if (answersAt(address)) result.complete(address) } }
+            launch {
+                probes.awaitAll()
+                result.complete(null)
+            }
+            result.await().also { coroutineContext.cancelChildren() }
+        }
+    }
+}
+
+internal fun scanCandidates(baseUrl: String, subnet: LocalSubnet): List<String> {
+    val scheme = baseUrl.substringBefore("://", "https")
+    val authority = baseUrl.substringAfter("://").substringBefore('/')
+    val path = baseUrl.substringAfter("://").substringAfter('/', "").let { if (it.isEmpty()) "" else "/$it" }
+    val port = authority.substringAfter(':', "").takeIf { it.isNotEmpty() }?.let { ":$it" } ?: ""
+    return subnet.neighbours.flatMap { host ->
+        listOf("$scheme://$host$port$path") + NATIVE_PORTS.map { (nativeScheme, nativePort) -> "$nativeScheme://$host:$nativePort" }
+    }
+}
+
+private fun hostOf(url: String): String = url.substringAfter("://").substringBefore('/').substringBefore(':')

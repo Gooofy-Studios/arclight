@@ -190,7 +190,11 @@ final class SystemLevels {
     }
 
     func adjust(_ side: ScreenSide, by delta: Double) -> Double {
-        let level = min(max(startValue + delta, 0), 1)
+        setLevel(side, to: startValue + delta)
+    }
+
+    func setLevel(_ side: ScreenSide, to value: Double) -> Double {
+        let level = min(max(value, 0), 1)
         set(side, level)
         haptics.play(at: level, isAtEdge: level <= 0 || level >= 1)
         return level

@@ -13,6 +13,8 @@ struct PlayerContext {
     let chapters: [Chapter]
     let trickplay: Trickplay?
     let controls: PlayerControlSettings
+    let downloadsWholeVideo: Bool
+    let networkLabel: String
     let previousItem: MediaItem?
     let nextItem: MediaItem?
     let commands: SkieSwiftSharedFlow<PlayerCommand>
@@ -113,6 +115,7 @@ final class PlayerViewState: ObservableObject {
 
     func enter() {
         PlayerOrientation.lock(orientations)
+        UIApplication.shared.isIdleTimerDisabled = true
     }
 
     func rotate() {
@@ -123,6 +126,7 @@ final class PlayerViewState: ObservableObject {
     func leave() {
         levels.restoreBrightness()
         PlayerOrientation.unlock()
+        UIApplication.shared.isIdleTimerDisabled = false
     }
 
     private var orientations: UIInterfaceOrientationMask {

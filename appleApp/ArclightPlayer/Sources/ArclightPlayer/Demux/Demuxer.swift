@@ -35,7 +35,7 @@ final class Demuxer {
 
     init(input: MediaInput, audioStreamIndex: Int?, subtitleStreamIndex: Int?) throws {
         do {
-            source = try HTTPByteSource(url: input.url, headers: input.headers)
+            source = try HTTPByteSource(url: input.url, headers: input.headers, keepsWholeFile: input.downloadsWholeFile)
         } catch {
             throw DemuxerError.source(error)
         }
@@ -118,6 +118,10 @@ final class Demuxer {
             )
         }
         return nil
+    }
+
+    func startDownloadingAhead() {
+        source.startDownloadingAhead()
     }
 
     func seek(to seconds: Double) {

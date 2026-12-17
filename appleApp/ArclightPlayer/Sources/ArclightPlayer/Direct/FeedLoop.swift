@@ -3,6 +3,7 @@ import AVFoundation
 
 final class FeedLoop {
     private static let packetsPerTurn = 24
+    private static let lateTolerance = CMTime(value: 1, timescale: 10)
 
     private let queue = DispatchQueue(label: "studio.gooofy.arclight.feed")
     private let demuxer: Demuxer
@@ -17,10 +18,15 @@ final class FeedLoop {
     private var pendingAudio: [MediaPacket] = []
     private var hideBefore: CMTime
     private var audioOffset: CMTime
+    private let clock: () -> CMTime
+    private let progressLock = NSLock()
+    private var reachedEnd = false
+    private var lastQueuedVideo = CMTime.invalid
 
     init(media: PreparedMedia, startTime: CMTime, audioOffset: CMTime, imageSubtitles: ImageSubtitleTrack,
-         videoRenderer: AVSampleBufferVideoRenderer, audioRenderer: AVSampleBufferAudioRenderer) {
+         videoRenderer: AVSampleBufferVideoRenderer, audioRenderer: AVSampleBufferAudioRenderer, clock: @escaping () -> CMTime) {
         hideBefore = startTime
+        self.clock = clock
         self.audioOffset = audioOffset
         demuxer = media.demuxer
         videoPlan = media.videoPlan
@@ -85,6 +91,7 @@ final class FeedLoop {
             reconfigure()
             demuxer.seek(to: time.seconds)
             hideBefore = time
+            updateProgress(queued: .invalid, reachedEnd: false)
             start()
             DispatchQueue.main.async(execute: completion)
         }
@@ -93,15 +100,32 @@ final class FeedLoop {
     private func feedVideo() {
         for _ in 0..<Self.packetsPerTurn where videoRenderer.isReadyForMoreMediaData {
             guard let packet = nextPacket(.video) else {
+                updateProgress(queued: lastQueuedVideo, reachedEnd: true)
                 videoRenderer.stopRequestingMediaData()
                 return
             }
             let data = videoPlan.converter?.convert(packet.data) ?? packet.data
-            let hidden = packet.pts.isValid && packet.pts < hideBefore
+            let hidden = packet.pts.isValid && (packet.pts < hideBefore || isLate(packet.pts))
             if let buffer = SampleBufferFactory.video(data, packet: packet, format: videoPlan.formatDescription, hidden: hidden) {
                 videoRenderer.enqueue(buffer)
+                if packet.pts.isValid { updateProgress(queued: packet.pts, reachedEnd: false) }
             }
         }
+    }
+
+    func videoQueued(beyond time: CMTime) -> Bool {
+        progressLock.withLock { reachedEnd || (lastQueuedVideo.isValid && lastQueuedVideo >= time) }
+    }
+
+    private func updateProgress(queued: CMTime, reachedEnd: Bool) {
+        progressLock.withLock {
+            lastQueuedVideo = queued.isValid && lastQueuedVideo.isValid ? max(lastQueuedVideo, queued) : queued
+            self.reachedEnd = reachedEnd
+        }
+    }
+
+    private func isLate(_ time: CMTime) -> Bool {
+        time < clock() - Self.lateTolerance
     }
 
     private func feedAudio() {

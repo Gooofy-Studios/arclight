@@ -28,6 +28,7 @@ interface SourceConnector {
     suspend fun trickplayImages(session: SourceSession, item: MediaItem, version: MediaVersion): ByteArray
     suspend fun reportPlayback(session: SourceSession, report: PlaybackReport)
     suspend fun setPlayed(session: SourceSession, id: ItemId, played: Boolean)
+    suspend fun probeOnLocalNetwork(baseUrl: String, certificateHost: String): ServerProbe?
 }
 
 class SourceConnectors(connectors: List<SourceConnector>) {

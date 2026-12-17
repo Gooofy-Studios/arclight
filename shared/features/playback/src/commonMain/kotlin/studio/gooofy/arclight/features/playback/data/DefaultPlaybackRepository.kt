@@ -7,11 +7,12 @@ import studio.gooofy.arclight.core.model.PlaybackReport
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.StreamEndpoint
 import studio.gooofy.arclight.core.model.TranscodeRequest
+import studio.gooofy.arclight.core.storage.ServerNetwork
 import studio.gooofy.arclight.core.storage.SourceAccess
 import studio.gooofy.arclight.features.playback.domain.PlaybackRepository
 import studio.gooofy.arclight.features.playback.domain.Trickplay
 
-internal class DefaultPlaybackRepository(private val sources: SourceAccess) : PlaybackRepository {
+internal class DefaultPlaybackRepository(private val sources: SourceAccess, private val serverNetwork: ServerNetwork) : PlaybackRepository {
     override suspend fun item(sourceId: SourceId, itemId: ItemId) =
         sources.withSource(sourceId) { item(it, itemId) }
 
@@ -46,6 +47,9 @@ internal class DefaultPlaybackRepository(private val sources: SourceAccess) : Pl
 
     override suspend fun reportPlayback(sourceId: SourceId, report: PlaybackReport) =
         sources.withSource(sourceId) { reportPlayback(it, report) }
+
+    override suspend fun isOnServerNetwork(sourceId: SourceId) =
+        sources.withSource(sourceId) { serverNetwork.isOnServerNetwork(this, it) }
 
     override suspend fun setPlayed(sourceId: SourceId, itemId: ItemId, played: Boolean) =
         sources.withSource(sourceId) { setPlayed(it, itemId, played) }

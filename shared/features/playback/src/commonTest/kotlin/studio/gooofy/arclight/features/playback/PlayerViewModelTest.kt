@@ -36,7 +36,9 @@ import studio.gooofy.arclight.features.playback.presentation.PlayerAction
 import studio.gooofy.arclight.features.playback.presentation.PlayerState
 import studio.gooofy.arclight.features.playback.presentation.PlayerViewModel
 import kotlin.test.Test
+import studio.gooofy.arclight.core.model.LocalSubnet
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
@@ -398,13 +400,62 @@ class PlayerViewModelTest {
         assertEquals(1, starts)
     }
 
+    @Test
+    fun onTheServersNetworkTheWholeVideoDownloads() = runViewModelTest {
+        val ready = playerViewModel().ready()
+
+        assertTrue(ready.downloadsWholeVideo)
+        assertFalse(ready.isAwayFromServer)
+    }
+
+    @Test
+    fun awayFromTheServerAsksBeforePlaying() = runViewModelTest {
+        leaveTheServersNetwork()
+
+        val viewModel = playerViewModel()
+        assertIs<PlayerState.AwayFromServer>(viewModel.state.value)
+
+        viewModel.onAction(PlayerAction.PlayAwayFromServer(remindsAgain = true))
+        assertFalse(viewModel.ready().downloadsWholeVideo)
+        assertTrue(preferences.warnsAwayFromServer.value)
+    }
+
+    @Test
+    fun awayWithoutRemindersPlaysWithABufferOnly() = runViewModelTest {
+        leaveTheServersNetwork()
+        playerViewModel().onAction(PlayerAction.PlayAwayFromServer(remindsAgain = false))
+
+        val ready = playerViewModel().ready()
+
+        assertFalse(preferences.warnsAwayFromServer.value)
+        assertFalse(ready.downloadsWholeVideo)
+    }
+
+    @Test
+    fun mobileDataAsksEvenWhenTheServerSaysItIsLocal() = runViewModelTest {
+        assertIs<PlayerState.AwayFromServer>(playerViewModel(isOnMobileData = true).state.value)
+    }
+
+    @Test
+    fun anUnknownServerPlaysWithoutAsking() = runViewModelTest {
+        sources.localSubnet = LocalSubnet("10.0.0.7", 24)
+
+        assertTrue(playerViewModel().ready().downloadsWholeVideo)
+    }
+
+    private fun leaveTheServersNetwork() {
+        sources.sessionStore.saveSynced(session.copy(serverId = "server-1"))
+        sources.localSubnet = LocalSubnet("10.0.0.7", 24)
+    }
+
     private fun TestScope.playerViewModel(
         start: PlaybackStart = PlaybackStart(),
         milestones: PlaybackMilestones = PlaybackMilestones.None,
+        isOnMobileData: Boolean = false,
     ): PlayerViewModel {
-        val repository = DefaultPlaybackRepository(sources.access)
+        val repository = DefaultPlaybackRepository(sources.access, sources.serverNetwork)
         val reporter = PlaybackReporter(repository, backgroundScope)
-        return PlayerViewModel(session.sourceId, ItemId("item"), start, appleCapabilities, repository, PlaybackPlanner(), reporter, preferences, ProAccess.Unlocked, milestones)
+        return PlayerViewModel(session.sourceId, ItemId("item"), start, appleCapabilities, isOnMobileData, repository, PlaybackPlanner(), reporter, preferences, ProAccess.Unlocked, milestones)
             .also { testScheduler.advanceUntilIdle() }
     }
 

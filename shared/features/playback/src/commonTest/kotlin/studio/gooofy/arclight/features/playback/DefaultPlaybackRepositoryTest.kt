@@ -19,7 +19,7 @@ import kotlin.test.assertEquals
 class DefaultPlaybackRepositoryTest {
     private val session = testSession()
     private val sources = TestSources(session)
-    private val repository = DefaultPlaybackRepository(sources.access)
+    private val repository = DefaultPlaybackRepository(sources.access, sources.serverNetwork)
 
     @Test
     fun fetchesEndpointsOnlyForTextSubtitles() = runTest {

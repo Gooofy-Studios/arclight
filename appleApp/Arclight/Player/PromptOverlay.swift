@@ -63,7 +63,48 @@ struct PlaybackErrorDialog: View {
     }
 }
 
-private struct PlayerDialog<Buttons: View>: View {
+struct AwayFromServerDialog: View {
+    let onPlay: (_ remindsAgain: Bool) -> Void
+    let onCancel: () -> Void
+    @State private var remindsAgain = true
+
+    var body: some View {
+        PlayerDialog(title: AwayFromServerCopy.shared.TITLE, detail: AwayFromServerCopy.shared.DETAIL, isCentered: true) {
+            DialogButton(label: AwayFromServerCopy.shared.CANCEL, kind: .secondary, action: onCancel)
+            DialogButton(label: AwayFromServerCopy.shared.PLAY, kind: .primary) { onPlay(remindsAgain) }
+        } option: {
+            DialogCheck(label: AwayFromServerCopy.shared.DONT_REMIND, isOn: !remindsAgain) { remindsAgain.toggle() }
+        }
+    }
+}
+
+private struct DialogCheck: View {
+    private static var size: CGFloat { 22 }
+
+    let label: String
+    let isOn: Bool
+    let action: () -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(isOn ? theme.colors.accent : .clear)
+                    .strokeBorder(isOn ? theme.colors.accent : theme.colors.muted, lineWidth: 1.5)
+                    .frame(width: Self.size, height: Self.size)
+                    .overlay { if isOn { IconImage(.check, size: 14).foregroundStyle(theme.colors.onAccent) } }
+                Text(label).textStyle(.secondary)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .padding(.top, Space.xs)
+    }
+}
+
+private struct PlayerDialog<Buttons: View, Option: View>: View {
     private static var width: CGFloat { 420 }
 
     let title: String
@@ -71,6 +112,7 @@ private struct PlayerDialog<Buttons: View>: View {
     var why: String?
     var isCentered = false
     @ViewBuilder let buttons: () -> Buttons
+    @ViewBuilder let option: () -> Option
     @Environment(\.theme) private var theme
 
     var body: some View {
@@ -86,6 +128,7 @@ private struct PlayerDialog<Buttons: View>: View {
                     .background(theme.colors.accent.opacity(0.12), in: .rect(cornerRadius: 16))
                     .padding(.top, Space.xs)
             }
+            option()
             HStack(spacing: 10) { buttons() }.padding(.top, Space.s)
         }
         .multilineTextAlignment(isCentered ? .center : .leading)
@@ -97,6 +140,12 @@ private struct PlayerDialog<Buttons: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.black.opacity(0.5))
         .ignoresSafeArea()
+    }
+}
+
+extension PlayerDialog where Option == EmptyView {
+    init(title: String, detail: String, why: String? = nil, isCentered: Bool = false, @ViewBuilder buttons: @escaping () -> Buttons) {
+        self.init(title: title, detail: detail, why: why, isCentered: isCentered, buttons: buttons, option: { EmptyView() })
     }
 }
 

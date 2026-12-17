@@ -20,6 +20,7 @@ struct PlayerFeedbackView: View {
     private static var edgeInset: CGFloat { 54 }
 
     let feedback: PlayerFeedback
+    let onSetLevel: (ScreenSide, Double) -> Void
 
     var body: some View {
         switch feedback {
@@ -27,18 +28,20 @@ struct PlayerFeedbackView: View {
             SeekFeedback(side: side, seconds: seconds)
                 .frame(maxWidth: .infinity, alignment: side == .leading ? .leading : .trailing)
                 .padding(.horizontal, Self.edgeInset * 2)
+                .allowsHitTesting(false)
         case .level(let side, let value):
-            LevelFeedback(side: side, value: value)
+            LevelFeedback(side: side, value: value) { onSetLevel(side, $0) }
                 .frame(maxWidth: .infinity, alignment: side == .leading ? .leading : .trailing)
                 .padding(.horizontal, Self.edgeInset)
         case .fit(let label):
-            FeedbackPill(text: label).frame(maxHeight: .infinity, alignment: .top).padding(.top, Space.l)
+            FeedbackPill(text: label).frame(maxHeight: .infinity, alignment: .top).padding(.top, Space.l).allowsHitTesting(false)
         case .scrub(let target, let delta):
             FeedbackPill(text: playbackTimestamp(target), detail: SwipeSeek.shared.deltaLabel(seconds: delta))
                 .frame(maxHeight: .infinity, alignment: .top)
                 .padding(.top, Space.l)
+                .allowsHitTesting(false)
         case .fast(let label):
-            FeedbackPill(text: label, icon: .play).frame(maxHeight: .infinity, alignment: .top).padding(.top, Space.l)
+            FeedbackPill(text: label, icon: .play).frame(maxHeight: .infinity, alignment: .top).padding(.top, Space.l).allowsHitTesting(false)
         }
     }
 }
@@ -60,23 +63,30 @@ private struct SeekFeedback: View {
 }
 
 private struct LevelFeedback: View {
+    private static var trackWidth: CGFloat { 6 }
+
     let side: ScreenSide
     let value: Double
+    let onSetLevel: (Double) -> Void
 
     var body: some View {
         VStack(spacing: 10) {
+            Text("\(Int((value * 100).rounded()))%").textStyle(.caption).monospacedDigit()
             GeometryReader { proxy in
                 ZStack(alignment: .bottom) {
                     Capsule().fill(.white.opacity(0.22))
                     Capsule().fill(.white).frame(height: proxy.size.height * value)
                 }
+                .frame(width: Self.trackWidth)
+                .frame(maxWidth: .infinity)
+                .contentShape(.rect)
+                .gesture(DragGesture(minimumDistance: 0).onChanged { onSetLevel(1 - $0.location.y / proxy.size.height) })
             }
-            .frame(width: 6)
             IconImage(side.adjustsBrightness ? .sun : .audio, size: 20)
         }
         .foregroundStyle(.white)
         .padding(.vertical, Space.s)
-        .frame(width: 46, height: 170)
+        .frame(width: 46, height: 200)
         .background(.black.opacity(0.45), in: Capsule())
         .background(.ultraThinMaterial.opacity(0.6), in: Capsule())
         .accessibilityElement()

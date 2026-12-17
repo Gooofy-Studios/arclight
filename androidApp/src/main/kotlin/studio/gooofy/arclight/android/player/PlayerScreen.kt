@@ -88,7 +88,8 @@ private val PROMPT_INSET_WITH_CONTROLS = 112.dp
 @Composable
 fun PlayerScreen(sourceId: SourceId, itemId: ItemId, start: PlaybackStart, onBack: () -> Unit) {
     val capabilities = rememberDeviceCapabilities()
-    val viewModel: PlayerViewModel = koinViewModel { parametersOf(sourceId, itemId, start, capabilities) }
+    val context = LocalContext.current
+    val viewModel: PlayerViewModel = koinViewModel { parametersOf(sourceId, itemId, start, capabilities, isOnMobileData(context)) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     var isPortrait by rememberSaveable { mutableStateOf(false) }
     var speed by rememberSaveable { mutableDoubleStateOf(PlaybackSpeed.NORMAL) }
@@ -99,6 +100,10 @@ fun PlayerScreen(sourceId: SourceId, itemId: ItemId, start: PlaybackStart, onBac
             when (val current = state) {
                 PlayerState.Preparing -> CircularProgressIndicator(color = ArclightTheme.colors.accent)
                 is PlayerState.Failed -> Text(current.error.userMessage, style = ArclightTheme.typography.body)
+                is PlayerState.AwayFromServer -> AwayFromServerDialog(
+                    onPlay = { viewModel.onAction(PlayerAction.PlayAwayFromServer(it)) },
+                    onCancel = onBack,
+                )
                 is PlayerState.Ready -> PlayerContent(
                     ready = current,
                     commands = viewModel.commands,
@@ -127,7 +132,7 @@ private class PlayerViewState(
 
 @Composable
 private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand>, onAction: (PlayerAction) -> Unit, onBack: () -> Unit, view: PlayerViewState) {
-    val engine = rememberPlaybackEngine(ready.plan, ready.stream)
+    val engine = rememberPlaybackEngine(ready.plan, ready.stream, ready.downloadsWholeVideo)
     val levels = rememberSystemLevels()
     val hostView = LocalView.current
     val seekHaptics = remember(hostView) { SteppedHaptics(hostView, SEEK_HAPTIC_SECONDS) }
@@ -139,6 +144,7 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
     var isLocked by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf<PlayerFeedback?>(null) }
     var feedbackShown by remember { mutableIntStateOf(0) }
+    var hasPlayed by remember { mutableStateOf(false) }
     var interactions by remember { mutableIntStateOf(0) }
 
     fun showFeedback(value: PlayerFeedback) {
@@ -168,6 +174,9 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
         if (interactions > 0) onAction(PlayerAction.Interacted)
         delay(CONTROLS_TIMEOUT)
         if ((engine.isPlaying || isLocked) && panel == null && !showsChapters) showsControls = false
+    }
+    LaunchedEffect(engine.isLoading) {
+        if (!engine.isLoading) hasPlayed = true
     }
     LaunchedEffect(feedbackShown) {
         delay(FEEDBACK_TIMEOUT)
@@ -291,7 +300,12 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
         AnimatedVisibility(isLocked && showsControls && !isInPictureInPicture, enter = fadeIn(), exit = fadeOut()) {
             UnlockButton { setLocked(false) }
         }
-        feedback?.takeUnless { isInPictureInPicture }?.let { PlayerFeedbackView(it) }
+        if (engine.isLoading && !isInPictureInPicture) {
+            PlayerLoadingView(isConverted = ready.stream.isTranscoded, hasStarted = hasPlayed, modifier = Modifier.align(Alignment.Center))
+        }
+        feedback?.takeUnless { isInPictureInPicture }?.let { value ->
+            PlayerFeedbackView(value) { side, level -> levels?.let { showFeedback(PlayerFeedback.Level(side, it.setLevel(side, level))) } }
+        }
         SubtitleOverlay(
             ready = ready,
             engine = engine,

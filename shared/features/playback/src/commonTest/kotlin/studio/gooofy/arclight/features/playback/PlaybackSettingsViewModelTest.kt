@@ -43,4 +43,14 @@ class PlaybackSettingsViewModelTest {
 
         assertEquals(SkipMode.Auto, preferences.introSkip.value)
     }
+
+    @Test
+    fun downloadsTheWholeVideoUntilTurnedOff() = runViewModelTest {
+        val settings = PlaybackSettingsViewModel(preferences, ProAccess.Locked)
+        assertEquals(true, settings.downloadsWholeVideo.value)
+
+        settings.onAction(PlaybackSettingsAction.SetDownloadsWholeVideo(false))
+
+        assertEquals(false, preferences.downloadsWholeVideo.value)
+    }
 }

@@ -86,6 +86,6 @@ object ArclightShared {
     fun mediaInfoViewModel(sourceId: String, itemId: String, versionId: String?, capabilities: DeviceCapabilities): MediaInfoViewModel =
         koin.get { parametersOf(SourceId(sourceId), ItemId(itemId), versionId?.let(::VersionId), capabilities) }
 
-    fun playerViewModel(sourceId: String, itemId: String, start: PlaybackStart, capabilities: DeviceCapabilities): PlayerViewModel =
-        koin.get { parametersOf(SourceId(sourceId), ItemId(itemId), start, capabilities) }
+    fun playerViewModel(sourceId: String, itemId: String, start: PlaybackStart, capabilities: DeviceCapabilities, isOnMobileData: Boolean): PlayerViewModel =
+        koin.get { parametersOf(SourceId(sourceId), ItemId(itemId), start, capabilities, isOnMobileData) }
 }

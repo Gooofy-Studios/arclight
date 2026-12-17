@@ -76,7 +76,7 @@ class MediaInfoViewModelTest {
         ItemId("item"),
         versionId = null,
         appleCapabilities,
-        DefaultPlaybackRepository(sources.access),
+        DefaultPlaybackRepository(sources.access, sources.serverNetwork),
         PlaybackPlanner(),
         preferences,
     ).also { testScheduler.advanceUntilIdle() }

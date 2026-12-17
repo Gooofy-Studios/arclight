@@ -27,6 +27,15 @@ class SourceAccessTest {
     }
 
     @Test
+    fun theHomeAddressIsPreferredWhenItAnswers() = runTest {
+        sources.sessionStore.saveSynced(server.copy(baseUrl = away))
+        sources.connector.probes[home] = ServerProbe("emby-1", emptyList())
+        sources.connector.probes[away] = ServerProbe("emby-1", emptyList())
+
+        assertEquals(home, usedAddress())
+    }
+
+    @Test
     fun anotherAddressIsUsedWhenTheLastOneIsGone() = runTest {
         sources.connector.probes[away] = ServerProbe("emby-1", listOf(home, away))
 
