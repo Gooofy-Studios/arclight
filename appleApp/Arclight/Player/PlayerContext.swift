@@ -107,7 +107,8 @@ extension PlayerControlSettings {
         doubleTapSkips: Bool? = nil,
         swipeAdjusts: Bool? = nil,
         swipeSeeks: Bool? = nil,
-        holdSpeed: HoldSpeed? = nil
+        holdSpeed: HoldSpeed? = nil,
+        showsDownloadSpeed: Bool? = nil
     ) -> PlayerControlSettings {
         doCopy(
             showsEpisodeButtons: showsEpisodeButtons ?? self.showsEpisodeButtons,
@@ -116,7 +117,8 @@ extension PlayerControlSettings {
             doubleTapSkips: doubleTapSkips ?? self.doubleTapSkips,
             swipeAdjusts: swipeAdjusts ?? self.swipeAdjusts,
             swipeSeeks: swipeSeeks ?? self.swipeSeeks,
-            holdSpeed: holdSpeed ?? self.holdSpeed
+            holdSpeed: holdSpeed ?? self.holdSpeed,
+            showsDownloadSpeed: showsDownloadSpeed ?? self.showsDownloadSpeed
         )
     }
 }

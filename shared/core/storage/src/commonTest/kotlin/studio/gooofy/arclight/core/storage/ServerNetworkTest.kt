@@ -77,6 +77,15 @@ class ServerNetworkTest {
     }
 
     @Test
+    fun theFoundAddressIsRememberedAfterARestart() = runTest {
+        sources.connector.localProbes["https://192.168.1.222/emby"] = ServerProbe("emby-1", emptyList())
+        isOnServerNetwork()
+        val restarted = ServerNetwork({ emptyList() }, { LocalSubnet("10.0.0.5", 24) }, sources.localPreferences)
+
+        assertEquals(true, restarted.isOnServerNetwork(sources.connector, server))
+    }
+
+    @Test
     fun scansTheServersOwnAddressShapeOnEveryHostFirst() {
         val candidates = scanCandidates("https://media.example.com/emby", LocalSubnet("192.168.1.5", 24))
 

@@ -137,6 +137,7 @@ private struct PlayerSettingsPanel: View {
                 options: PlayerControlSettings.companion.SKIP_OPTIONS.map { (value: $0.int32Value, label: "\($0)s") },
                 selection: binding(\.skipSeconds) { $0.with(skipSeconds: $1) }
             )
+            PanelToggleRow(title: "Download speed", isOn: binding(\.showsDownloadSpeed) { $0.with(showsDownloadSpeed: $1) })
             PanelSectionHeader(title: "Gestures")
             PanelToggleRow(title: "Double tap to skip", isOn: binding(\.doubleTapSkips) { $0.with(doubleTapSkips: $1) })
             PanelToggleRow(title: "Swipe for volume and brightness", isOn: binding(\.swipeAdjusts) { $0.with(swipeAdjusts: $1) })

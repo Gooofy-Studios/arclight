@@ -103,6 +103,7 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         store.putString(SWIPE_KEY, controls.swipeAdjusts.toString())
         store.putString(SWIPE_SEEK_KEY, controls.swipeSeeks.toString())
         store.putString(HOLD_SPEED_KEY, controls.holdSpeed.name)
+        store.putString(DOWNLOAD_SPEED_KEY, controls.showsDownloadSpeed.toString())
         _controls.value = controls
     }
 
@@ -156,6 +157,7 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         swipeAdjusts = storedFlag(SWIPE_KEY),
         swipeSeeks = storedFlag(SWIPE_SEEK_KEY),
         holdSpeed = stored(HOLD_SPEED_KEY) ?: HoldSpeed.Twice,
+        showsDownloadSpeed = storedFlag(DOWNLOAD_SPEED_KEY),
     )
 
     private fun storedFlag(key: String) = store.getString(key) != false.toString()
@@ -186,12 +188,13 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         private const val SWIPE_KEY = "playback_controls_swipe"
         private const val SWIPE_SEEK_KEY = "playback_controls_swipe_seek"
         private const val HOLD_SPEED_KEY = "playback_controls_hold_speed"
+        private const val DOWNLOAD_SPEED_KEY = "playback_controls_download_speed"
         private const val DOLBY_VISION_KEY_PREFIX = "playback_dolby_vision_"
 
         val SYNCED_KEYS = setOf(
             AUDIO_LANGUAGE_KEY, WATCHED_PERCENT_KEY, INTRO_SKIP_KEY, CREDITS_SKIP_KEY, PLAYS_NEXT_KEY,
             SUBTITLE_SIZE_KEY, SUBTITLE_COLOR_KEY, SUBTITLE_BACKGROUND_KEY, SUBTITLE_POSITION_KEY, PREFERS_HDR10_KEY,
-            EPISODE_BUTTONS_KEY, SKIP_BUTTONS_KEY, SKIP_SECONDS_KEY, DOUBLE_TAP_KEY, SWIPE_KEY, SWIPE_SEEK_KEY, HOLD_SPEED_KEY,
+            EPISODE_BUTTONS_KEY, SKIP_BUTTONS_KEY, SKIP_SECONDS_KEY, DOUBLE_TAP_KEY, SWIPE_KEY, SWIPE_SEEK_KEY, HOLD_SPEED_KEY, DOWNLOAD_SPEED_KEY,
         )
     }
 }

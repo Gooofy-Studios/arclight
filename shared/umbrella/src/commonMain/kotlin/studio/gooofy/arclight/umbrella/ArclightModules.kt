@@ -71,6 +71,6 @@ private fun coreModule(client: ClientInfo, secureStore: () -> SecureStore, prefe
     single<ServerDiscovery> { EmbyDiscovery() }
     single { ConnectionResolver(get(), get()) }
     single { SourceAccess(get(), get()) }
-    single { ServerNetwork(get(), ::currentLocalSubnet) }
+    single { ServerNetwork(get(), ::currentLocalSubnet, rawPreferences) }
     single { AppResume(get(), get(), get()) }
 }

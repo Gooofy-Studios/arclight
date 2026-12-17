@@ -94,12 +94,12 @@ private fun TopBar(engine: PlaybackEngine, ready: PlayerState.Ready, isPortrait:
     if (isPortrait) {
         Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
             TitleRow(ready, actions)
-            TopButtons(engine, ready.canCast, actions)
+            TopButtons(engine, ready, actions)
         }
     } else {
         Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { TitleRow(ready, actions) }
-            TopButtons(engine, ready.canCast, actions)
+            TopButtons(engine, ready, actions)
         }
     }
 }
@@ -119,16 +119,16 @@ fun TitleRow(ready: PlayerState.Ready, actions: PlayerControlActions) {
 }
 
 @Composable
-private fun TopButtons(engine: PlaybackEngine, canCast: Boolean, actions: PlayerControlActions) {
+private fun TopButtons(engine: PlaybackEngine, ready: PlayerState.Ready, actions: PlayerControlActions) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        engine.downloadBytesPerSecond?.let {
+        engine.downloadBytesPerSecond?.takeIf { ready.controls.showsDownloadSpeed }?.let {
             Text(
                 TransferRate.label(it),
                 style = ArclightTheme.typography.caption.copy(fontFeatureSettings = "tnum"),
                 modifier = Modifier.alpha(0.75f),
             )
         }
-        if (canCast) RoundPlayerButton(ArclightIcons.Cast, "Cast", actions.cast)
+        if (ready.canCast) RoundPlayerButton(ArclightIcons.Cast, "Cast", actions.cast)
         RoundPlayerButton(ArclightIcons.Pip, "Picture in picture", actions.pictureInPicture)
         RoundPlayerButton(ArclightIcons.Fit, "Picture fit", actions.cycleFit)
     }

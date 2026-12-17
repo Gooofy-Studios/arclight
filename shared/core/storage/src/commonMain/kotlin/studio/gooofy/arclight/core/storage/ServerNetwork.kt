@@ -20,7 +20,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
-private const val PARALLEL_PROBES = 256
+private const val PARALLEL_PROBES = 64
 private val SEARCH_TIMEOUT = 5.seconds
 private val NOT_FOUND_EXPIRY = 1.minutes
 private const val REMEMBERED_ADDRESS_ATTEMPTS = 2
@@ -29,23 +29,23 @@ private val NATIVE_PORTS = listOf("http" to 8096, "https" to 8920)
 class ServerNetwork(
     private val discovery: ServerDiscovery,
     private val localSubnet: () -> LocalSubnet?,
+    private val preferences: PreferenceStore,
 ) {
     private val mutex = Mutex()
-    private val localAddresses = mutableMapOf<String, String>()
     private val notFound = mutableMapOf<Pair<String, LocalSubnet>, TimeSource.Monotonic.ValueTimeMark>()
 
     suspend fun isOnServerNetwork(connector: SourceConnector, session: SourceSession): Boolean? = mutex.withLock {
         val serverId = session.serverId ?: return null
         val subnet = localSubnet() ?: return false
         val target = LocalTarget(connector, serverId, hostOf(session.baseUrl))
-        localAddresses[serverId]?.let { if (target.stillAnswersAt(it)) return true }
+        preferences.getString(localAddressKey(serverId))?.let { if (target.stillAnswersAt(it)) return true }
         if (notFound[serverId to subnet]?.let { it.elapsedNow() < NOT_FOUND_EXPIRY } == true) return false
         val found = withTimeoutOrNull(SEARCH_TIMEOUT) { search(target, session, subnet) }
         if (found == null) {
             notFound[serverId to subnet] = TimeSource.Monotonic.markNow()
             return false
         }
-        localAddresses[serverId] = found
+        preferences.putString(localAddressKey(serverId), found)
         return true
     }
 
@@ -97,5 +97,7 @@ internal fun scanCandidates(baseUrl: String, subnet: LocalSubnet): List<String> 
     val nativePorts = NATIVE_PORTS.flatMap { (nativeScheme, nativePort) -> hosts.map { host -> "$nativeScheme://$host:$nativePort" } }
     return ownShape + nativePorts
 }
+
+private fun localAddressKey(serverId: String) = "server_local_address_$serverId"
 
 private fun hostOf(url: String): String = url.substringAfter("://").substringBefore('/').substringBefore(':')

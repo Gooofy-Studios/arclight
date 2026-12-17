@@ -16,6 +16,8 @@ import studio.gooofy.arclight.features.playback.domain.SubtitleSize
 import studio.gooofy.arclight.features.playback.domain.SubtitleStyle
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class PlaybackPreferencesTest {
     private val store = InMemoryPreferenceStore()
@@ -47,6 +49,15 @@ class PlaybackPreferencesTest {
         preferences().setControls(preferences().controls.value.copy(skipSeconds = 5))
 
         assertEquals(5, preferences().controls.value.skipSeconds)
+    }
+
+    @Test
+    fun showsTheDownloadSpeedUntilItIsTurnedOff() {
+        assertTrue(preferences().controls.value.showsDownloadSpeed)
+
+        preferences().setControls(preferences().controls.value.copy(showsDownloadSpeed = false))
+
+        assertFalse(preferences().controls.value.showsDownloadSpeed)
     }
 
     @Test

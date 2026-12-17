@@ -153,6 +153,7 @@ private fun SettingsPanel(ready: PlayerState.Ready, isSheet: Boolean, onAction: 
         PanelChoiceRow("Skip length", PlayerControlSettings.SKIP_OPTIONS.map { it to "${it}s" }, controls.skipSeconds) {
             update(controls.copy(skipSeconds = it))
         }
+        PanelToggleRow("Download speed", controls.showsDownloadSpeed) { update(controls.copy(showsDownloadSpeed = it)) }
         PanelSectionHeader("Gestures")
         PanelToggleRow("Double tap to skip", controls.doubleTapSkips) { update(controls.copy(doubleTapSkips = it)) }
         PanelToggleRow("Swipe for volume and brightness", controls.swipeAdjusts) { update(controls.copy(swipeAdjusts = it)) }

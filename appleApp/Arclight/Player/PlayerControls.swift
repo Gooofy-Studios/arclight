@@ -79,7 +79,7 @@ struct PlayerControls<Engine: PlaybackEngine>: View {
 
     private var topButtons: some View {
         HStack(spacing: 10) {
-            if let rate = engine.downloadBytesPerSecond {
+            if context.controls.showsDownloadSpeed, let rate = engine.downloadBytesPerSecond {
                 Text(TransferRate.shared.label(bytesPerSecond: rate))
                     .textStyle(.caption)
                     .monospacedDigit()

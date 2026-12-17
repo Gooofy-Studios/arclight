@@ -22,5 +22,6 @@ class TestSources(vararg sessions: SourceSession) {
     val access = SourceAccess(connectors, resolver)
     var discovered = emptyList<DiscoveredServer>()
     var localSubnet: LocalSubnet? = null
-    val serverNetwork = ServerNetwork({ discovered }, { localSubnet })
+    val localPreferences = InMemoryPreferenceStore()
+    val serverNetwork = ServerNetwork({ discovered }, { localSubnet }, localPreferences)
 }
