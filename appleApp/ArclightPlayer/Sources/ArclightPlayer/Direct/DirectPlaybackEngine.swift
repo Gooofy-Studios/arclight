@@ -34,6 +34,7 @@ public final class DirectPlaybackEngine: PlaybackEngine {
     private var timer: Timer?
     private var timeObserver: Any?
     private var clockStart: Task<Void, Never>?
+    private var audioOutputObserver: NSObjectProtocol?
     private lazy var pictureInPictureDelegate = DirectPictureInPictureDelegate(engine: self)
 
     public init() {
@@ -43,6 +44,7 @@ public final class DirectPlaybackEngine: PlaybackEngine {
         synchronizer.addRenderer(audioRenderer)
         PlaybackAudioSession.activate()
         observeTime()
+        observeAudioOutput()
     }
 
     public var playbackTime: Double {
@@ -128,6 +130,7 @@ public final class DirectPlaybackEngine: PlaybackEngine {
     public func close() {
         timer?.invalidate()
         clockStart?.cancel()
+        audioOutputObserver.map(NotificationCenter.default.removeObserver)
         loadGeneration += 1
         stopFeeding()
         synchronizer.rate = 0
@@ -137,6 +140,21 @@ public final class DirectPlaybackEngine: PlaybackEngine {
         guard feedLoop != nil, playing != isPlaying else { return }
         isPlaying = playing
         synchronizer.rate = playing ? rate : 0
+    }
+
+    private func observeAudioOutput() {
+        audioOutputObserver = NotificationCenter.default.addObserver(
+            forName: .AVSampleBufferAudioRendererOutputConfigurationDidChange,
+            object: audioRenderer,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.audioOutputChanged() }
+        }
+    }
+
+    private func audioOutputChanged() {
+        guard feedLoop != nil else { return }
+        seek(to: synchronizer.currentTime().seconds)
     }
 
     private func observeTime() {
