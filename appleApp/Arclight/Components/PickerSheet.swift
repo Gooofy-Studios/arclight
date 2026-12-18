@@ -56,22 +56,12 @@ extension View {
 }
 
 private struct FittedSheet: ViewModifier {
-    @State private var height: CGFloat = 320
-
     func body(content: Content) -> some View {
-        ScrollView {
+        FittingScrollView {
             content
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(Space.l)
                 .padding(.top, Space.s)
-                .background {
-                    GeometryReader { proxy in
-                        Color.clear.onChange(of: proxy.size.height, initial: true) { _, measured in height = measured }
-                    }
-                }
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .presentationDetents([.height(height)])
-        .presentationDragIndicator(.visible)
-        .denScreen()
     }
 }

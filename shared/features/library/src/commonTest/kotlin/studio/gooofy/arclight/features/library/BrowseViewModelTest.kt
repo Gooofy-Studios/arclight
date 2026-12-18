@@ -115,6 +115,19 @@ class BrowseViewModelTest {
     }
 
     @Test
+    fun fixedGenresAlwaysApplyAndCannotBeChanged() = runViewModelTest {
+        sources.connector.genres[ItemId("movies")] = listOf("Drama", "Action")
+        val viewModel = browseViewModel(movies.copy(fixedGenres = setOf("Horror", "Thriller")))
+        testScheduler.advanceUntilIdle()
+
+        viewModel.onAction(BrowseAction.OpenFilters)
+
+        assertEquals(setOf("Horror", "Thriller"), sources.connector.itemQueries.single().filters.genres)
+        assertTrue(viewModel.state.value.sheet!!.groups.none { it.kind == FilterGroupKind.Genre })
+        assertTrue(viewModel.state.value.filters.isEmpty)
+    }
+
+    @Test
     fun filtersApplyFromTheSheetAndRestartFromTheFirstPage() = runViewModelTest {
         sources.connector.genres[ItemId("movies")] = listOf("Drama", "Action")
         val viewModel = browseViewModel(movies)

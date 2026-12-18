@@ -15,7 +15,10 @@ data class BrowseTarget(
     val itemTypes: Set<MediaItemType> = emptySet(),
     val defaultSort: ItemSort? = null,
     val filters: ItemFilters = ItemFilters(),
+    val fixedGenres: Set<String> = emptySet(),
 ) {
+    internal fun applied(filters: ItemFilters): ItemFilters = if (fixedGenres.isEmpty()) filters else filters.copy(genres = fixedGenres)
+
     val offersCollections: Boolean get() = itemTypes == setOf(MediaItemType.Movie)
     val collections: BrowseTarget get() = copy(itemTypes = setOf(MediaItemType.Collection), defaultSort = ItemSort())
 

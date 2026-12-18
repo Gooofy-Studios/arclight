@@ -100,7 +100,12 @@ fun PlayerScreen(sourceId: SourceId, itemId: ItemId, start: PlaybackStart, onBac
     var isPortrait by rememberSaveable { mutableStateOf(false) }
     var speed by rememberSaveable { mutableDoubleStateOf(PlaybackSpeed.NORMAL) }
     var fit by rememberSaveable { mutableStateOf(VideoFit.Fit) }
-    PlayerOrientation(isPortrait)
+    val restoreOrientation = rememberPlayerOrientation(isPortrait)
+    val close = {
+        restoreOrientation()
+        onBack()
+    }
+    BackHandler(onBack = close)
     CompositionLocalProvider(LocalContentColor provides Color.White) {
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             when (val current = state) {
@@ -108,13 +113,13 @@ fun PlayerScreen(sourceId: SourceId, itemId: ItemId, start: PlaybackStart, onBac
                 is PlayerState.Failed -> Text(current.error.userMessage, style = ArclightTheme.typography.body)
                 is PlayerState.AwayFromServer -> AwayFromServerDialog(
                     onPlay = { viewModel.onAction(PlayerAction.PlayAwayFromServer(it)) },
-                    onCancel = onBack,
+                    onCancel = close,
                 )
                 is PlayerState.Ready -> PlayerContent(
                     ready = current,
                     commands = viewModel.commands,
                     onAction = viewModel::onAction,
-                    onBack = onBack,
+                    onBack = close,
                     view = PlayerViewState(
                         speed = speed,
                         onSpeed = { speed = it },
@@ -439,13 +444,14 @@ private fun UnlockButton(onClick: () -> Unit) {
 }
 
 @Composable
-internal fun PlayerOrientation(isPortrait: Boolean) {
-    val activity = LocalActivity.current ?: return
+internal fun rememberPlayerOrientation(isPortrait: Boolean): () -> Unit {
+    val activity = LocalActivity.current ?: return {}
     val original = remember(activity) { activity.requestedOrientation }
     SideEffect {
         activity.requestedOrientation = if (isPortrait) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     }
     DisposableEffect(activity) { onDispose { activity.requestedOrientation = original } }
+    return { activity.requestedOrientation = original }
 }
 
 @Composable

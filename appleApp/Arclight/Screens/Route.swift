@@ -1,6 +1,6 @@
 import Shared
 
-enum Route: Hashable {
+enum Route: Hashable, Identifiable {
     case browse(target: BrowseTarget, title: String)
     case detail(sourceId: String, itemId: String)
     case playlist(sourceId: String, itemId: String, title: String)
@@ -14,6 +14,8 @@ enum Route: Hashable {
     case account
     case audioLanguage
     case profile(ProfileRoute)
+
+    var id: Self { self }
 
     var isPlayer: Bool {
         if case .player = self { true } else { false }

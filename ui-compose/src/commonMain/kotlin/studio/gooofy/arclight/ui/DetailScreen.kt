@@ -82,6 +82,7 @@ import studio.gooofy.arclight.features.library.presentation.extraLabel
 import studio.gooofy.arclight.features.library.presentation.playLabel
 import studio.gooofy.arclight.features.library.presentation.seasonExtrasTitle
 import studio.gooofy.arclight.features.library.presentation.subtitleLabel
+import studio.gooofy.arclight.ui.components.Pills
 import studio.gooofy.arclight.ui.components.Artwork
 import studio.gooofy.arclight.ui.components.CircleButton
 import studio.gooofy.arclight.ui.components.EpisodeRow
@@ -259,26 +260,6 @@ private fun Facts(item: MediaItem) {
 @Composable
 private fun FactText(text: String) {
     Text(text, style = ArclightTheme.typography.body, color = ArclightTheme.colors.muted, maxLines = 1)
-}
-
-@Composable
-private fun Pills(labels: List<String>) {
-    val colors = ArclightTheme.colors
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        labels.forEachIndexed { index, label ->
-            val isFilled = index == 0
-            Text(
-                label,
-                style = ArclightTheme.typography.caption,
-                color = if (isFilled) colors.onAccent else colors.accent,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(if (isFilled) colors.accent else Color.Transparent)
-                    .border(1.5.dp, colors.accent, CircleShape)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-            )
-        }
-    }
 }
 
 @Composable

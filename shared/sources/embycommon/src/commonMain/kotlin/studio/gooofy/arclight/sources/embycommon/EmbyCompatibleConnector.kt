@@ -33,6 +33,7 @@ import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.MediaStream
 import studio.gooofy.arclight.core.model.MediaVersion
 import studio.gooofy.arclight.core.model.PlaybackEvent
+import studio.gooofy.arclight.core.model.Person
 import studio.gooofy.arclight.core.model.PersonProfile
 import studio.gooofy.arclight.core.model.PlaybackReport
 import studio.gooofy.arclight.core.model.SortField
@@ -267,6 +268,23 @@ abstract class EmbyCompatibleConnector(
         }
     }
 
+    override suspend fun titles(session: SourceSession): List<MediaItem> = safeCall {
+        get<ItemsResultDto>(session, "Users/${session.userId}/Items") {
+            parameter("Recursive", true)
+            parameter("IncludeItemTypes", "Movie,Series")
+            parameter("Fields", TITLE_FIELDS)
+            parameter("EnableUserData", false)
+        }.items.map { it.toMediaItem(session) }
+    }
+
+    override suspend fun people(session: SourceSession, term: String, limit: Int): List<Person> = safeCall {
+        get<ItemsResultDto>(session, "Persons") {
+            parameter("UserId", session.userId)
+            parameter("SearchTerm", term)
+            parameter("Limit", limit)
+        }.items.map { it.toPerson(session) }
+    }
+
     override suspend fun streamEndpoint(session: SourceSession, item: MediaItem, version: MediaVersion) = StreamEndpoint(
         url = "${session.baseUrl}/Videos/${item.id.value}/stream.${version.container}?Static=true&MediaSourceId=${version.id.value}&api_key=${session.accessToken}",
         headers = mapOf(tokenHeader to session.accessToken),
@@ -444,6 +462,7 @@ private const val PERSON_ITEMS_LIMIT = 300
 private const val COLLAGE_SIZE = 4
 private const val NEXT_EPISODE_WINDOW = 30
 private const val SURROUND_LAYOUTS = "5.1,6.1,7.1"
+private const val TITLE_FIELDS = "ProductionYear,SortName,Genres,ChildCount,CommunityRating"
 private const val LIST_FIELDS = "Overview,ProductionYear,UserData,DateCreated,MediaSources"
 
 internal fun normalizeBaseUrl(input: String): String {

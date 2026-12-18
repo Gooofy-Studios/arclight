@@ -92,6 +92,7 @@ import studio.gooofy.arclight.ui.HomeScreen
 import studio.gooofy.arclight.ui.MediaInfoScreen
 import studio.gooofy.arclight.ui.PaywallScreen
 import studio.gooofy.arclight.ui.PlaylistScreen
+import studio.gooofy.arclight.ui.SearchCallbacks
 import studio.gooofy.arclight.ui.SearchScreen
 import studio.gooofy.arclight.ui.SettingsScreen
 import studio.gooofy.arclight.ui.components.DenBackground
@@ -122,6 +123,7 @@ private data class BrowseRoute(
     val sortField: String? = null,
     val sortsDescending: Boolean = false,
     val filters: String? = null,
+    val fixedGenres: List<String> = emptyList(),
 ) {
     constructor(target: BrowseTarget, title: String) : this(
         target.sources.map { it.sourceId.value },
@@ -131,6 +133,7 @@ private data class BrowseRoute(
         target.defaultSort?.field?.name,
         target.defaultSort?.descending ?: false,
         target.filters.takeUnless { it.isEmpty }?.let(Json::encodeToString),
+        target.fixedGenres.toList(),
     )
 
     val target: BrowseTarget
@@ -139,6 +142,7 @@ private data class BrowseRoute(
             itemTypes.mapTo(mutableSetOf(), MediaItemType::valueOf),
             sortField?.let { ItemSort(SortField.valueOf(it), sortsDescending) },
             filters?.let { Json.decodeFromString<ItemFilters>(it) } ?: ItemFilters(),
+            fixedGenres.toSet(),
         )
 }
 @Serializable private data class DetailRoute(val sourceId: String, val itemId: String)
@@ -218,7 +222,16 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                     composable<HomeRoute> { HomeDestination(navController, appearance, pro, profiles, layout) }
                     composable<LibraryRoute> { LibraryDestination(navController, appearance, layout) }
                     composable<SearchRoute> {
-                        SearchScreen(koinViewModel(), onOpenItem = { navController.open(it) }, contentPadding = layout.contentPadding())
+                        SearchScreen(
+                            koinViewModel(),
+                            SearchCallbacks(
+                                onOpenItem = { navController.open(it) },
+                                onPlay = { navController.play(it) },
+                                onOpenPerson = { navController.navigate(PersonRoute(it.sourceId.value, it.person.id.value)) },
+                                onBrowse = { navController.navigate(BrowseRoute(it.target, it.name)) },
+                            ),
+                            contentPadding = layout.contentPadding(),
+                        )
                     }
                     composable<SettingsRoute> { SettingsDestination(navController, appearance, pro, profilesState, layout) }
                     composable<ProfilePickerRoute> {

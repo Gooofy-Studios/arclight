@@ -23,13 +23,13 @@ private struct SearchContent: View {
                 LargeTitle(text: "Search").padding(.horizontal, Space.xl).padding(.top, Space.l)
                 SearchField(
                     text: $query,
-                    placeholder: "Movies, shows, episodes",
+                    placeholder: "Movies, shows, people",
                     onSubmit: { send(SearchActionSubmit.shared) },
                     onCancel: { query = "" }
                 )
                 .padding(.horizontal, Space.l)
                 .padding(.top, Space.xl)
-                if state.hasQuery { results } else { recentTerms }
+                if state.hasQuery { results } else { searchHome }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -39,21 +39,21 @@ private struct SearchContent: View {
         }
     }
 
-    @ViewBuilder private var recentTerms: some View {
+    @ViewBuilder private var searchHome: some View {
         if !state.recentTerms.isEmpty {
-            HStack {
-                SectionHeader(text: "Recent")
+            SectionTitle(text: "Recent") {
                 Button("Clear") { send(SearchActionClearRecent.shared) }
                     .textStyle(.bodyStrong)
                     .foregroundStyle(theme.colors.accent)
                     .buttonStyle(.plain)
             }
-            .padding(.horizontal, Space.xl)
-            .padding(.top, Space.xxl)
-            .padding(.bottom, Space.xs)
             ForEach(state.recentTerms, id: \.self) { term in
                 RecentTerm(term: term, onUse: { useRecent(term) }, onRemove: { send(SearchActionRemoveRecent(term: term)) })
             }
+        }
+        if !state.genres.isEmpty {
+            SectionTitle(text: "Browse")
+            GenreGrid(genres: state.genres).padding(.horizontal, Space.l)
         }
     }
 
@@ -70,12 +70,16 @@ private struct SearchContent: View {
                 .padding(.vertical, Space.xxl)
         } else if state.showsNoMatches {
             EmptyState(icon: .search, title: "No matches", message: state.noMatchesMessage).padding(.top, 72)
-        } else if state.searchedQuery == nil {
+        } else if state.isLoading {
             ProgressView().tint(theme.colors.accent).frame(maxWidth: .infinity).padding(.top, 72)
         } else {
-            ResultGroup(title: "Movies", items: state.movies, art: .poster, onOpen: opened)
-            ResultGroup(title: "Shows", items: state.shows, art: .poster, onOpen: opened)
-            ResultGroup(title: "Episodes", items: state.episodes, art: .still, onOpen: opened)
+            if let best = state.shownBestMatch {
+                BestMatchCard(match: best, onOpen: opened).padding(.horizontal, Space.l).padding(.top, Space.l)
+            }
+            ResultGroup(title: "Movies", hits: state.movies, art: .poster, onOpen: opened)
+            ResultGroup(title: "Shows", hits: state.shows, art: .poster, onOpen: opened)
+            PeopleGroup(hits: state.shownPeople, onOpen: opened)
+            ResultGroup(title: "Episodes", hits: state.episodes, art: .still, onOpen: opened)
         }
     }
 
@@ -90,6 +94,27 @@ private struct SearchContent: View {
 
     private func send(_ action: SearchAction) {
         store.viewModel.onAction(action: action)
+    }
+}
+
+private struct SectionTitle<Trailing: View>: View {
+    let text: String
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        HStack {
+            SectionHeader(text: text)
+            trailing()
+        }
+        .padding(.horizontal, Space.xl)
+        .padding(.top, Space.xxl)
+        .padding(.bottom, Space.xs)
+    }
+}
+
+extension SectionTitle where Trailing == EmptyView {
+    init(text: String) {
+        self.init(text: text) { EmptyView() }
     }
 }
 
@@ -121,11 +146,96 @@ private struct RecentTerm: View {
     }
 }
 
+private struct GenreGrid: View {
+    let genres: [GenreTile]
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: Space.m), GridItem(.flexible(), spacing: Space.m)], spacing: Space.m) {
+            ForEach(genres, id: \.name) { genre in
+                NavigationLink(value: Route.browse(target: genre.target, title: genre.name)) {
+                    GenreCard(genre: genre)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+}
+
+private struct GenreCard: View {
+    let genre: GenreTile
+
+    var body: some View {
+        Artwork(imageUrl: genre.imageUrl, aspectRatio: genreRatio, radius: Radius.l)
+            .overlay {
+                LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom)
+                    .clipShape(.rect(cornerRadius: Radius.l))
+            }
+            .overlay(alignment: .bottomLeading) {
+                Text(genre.name)
+                    .textStyle(.title)
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(Space.l)
+            }
+    }
+}
+
+private let genreRatio: CGFloat = 2.05
+
+private struct BestMatchCard: View {
+    let match: BestMatch
+    let onOpen: () -> Void
+    @Environment(\.theme) private var theme
+
+    private var item: MediaItem { match.hit.item }
+
+    var body: some View {
+        NavigationLink(value: Route(opening: item)) {
+            HStack(alignment: .top, spacing: Space.l) {
+                Artwork(imageUrl: item.posterUrl, radius: Radius.m).frame(width: 104)
+                VStack(alignment: .leading, spacing: 0) {
+                    HighlightedText(text: item.title, match: match.hit.match, color: theme.colors.text)
+                        .textStyle(.section)
+                        .lineLimit(2)
+                        .padding(.top, 6)
+                    if let detail = match.detail {
+                        Text(detail).textStyle(.secondary).foregroundStyle(theme.colors.muted).padding(.top, 6)
+                    }
+                    if !match.badges.isEmpty {
+                        Pills(labels: match.badges).padding(.top, Space.s)
+                    }
+                    if let target = match.playTarget {
+                        NavigationLink(value: Route(playing: target)) {
+                            Label { Text("Play") } icon: { IconImage(.play, size: 14) }
+                                .textStyle(.button)
+                                .foregroundStyle(theme.colors.onAccent)
+                                .padding(.horizontal, 18)
+                                .frame(height: 40)
+                                .background(theme.colors.accent, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .simultaneousGesture(TapGesture().onEnded(onOpen))
+                        .padding(.top, Space.m)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(Space.m)
+            .background(theme.colors.surface, in: .rect(cornerRadius: Radius.xl))
+            .overlay(RoundedRectangle(cornerRadius: Radius.xl).stroke(theme.colors.line))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .simultaneousGesture(TapGesture().onEnded(onOpen))
+    }
+}
+
 private enum ResultArt {
     case poster, still
 
     var ratio: CGFloat { self == .poster ? posterRatio : wideRatio }
-    var width: CGFloat { self == .poster ? 64 : 136 }
+    var width: CGFloat { self == .poster ? 56 : 120 }
 
     func url(_ item: MediaItem) -> String? {
         self == .poster ? item.posterUrl : item.thumbUrl ?? item.posterUrl
@@ -134,26 +244,22 @@ private enum ResultArt {
 
 private struct ResultGroup: View {
     let title: String
-    let items: [MediaItem]
+    let hits: [SearchHit]
     let art: ResultArt
     let onOpen: () -> Void
-    @Environment(\.theme) private var theme
 
     var body: some View {
-        if !items.isEmpty {
-            SectionHeader(text: title)
-                .padding(.horizontal, Space.xl)
-                .padding(.top, Space.xxl)
-                .padding(.bottom, Space.xs)
-            ForEach(items, id: \.listId) { item in
-                NavigationLink(value: Route(opening: item)) {
+        if !hits.isEmpty {
+            SectionTitle(text: title)
+            ForEach(hits, id: \.item.listId) { hit in
+                NavigationLink(value: Route(opening: hit.item)) {
                     MediaRow(
-                        title: item.title,
-                        subtitle: item.searchLabel,
-                        imageUrl: art.url(item),
+                        title: hit.item.title,
+                        subtitle: hit.item.searchDetail,
+                        imageUrl: art.url(hit.item),
                         imageWidth: art.width,
                         imageRatio: art.ratio,
-                        titleColor: theme.colors.accent
+                        titleMatch: hit.match
                     )
                 }
                 .buttonStyle(.plain)
@@ -163,4 +269,36 @@ private struct ResultGroup: View {
             }
         }
     }
+}
+
+private struct PeopleGroup: View {
+    let hits: [PersonHit]
+    let onOpen: () -> Void
+
+    var body: some View {
+        if !hits.isEmpty {
+            SectionTitle(text: "People")
+            ForEach(hits, id: \.listId) { hit in
+                NavigationLink(value: Route.person(sourceId: hit.sourceIdValue, personId: hit.person.idValue)) {
+                    MediaRow(
+                        title: hit.person.name,
+                        subtitle: nil,
+                        imageUrl: hit.person.imageUrl,
+                        imageWidth: 56,
+                        imageRatio: 1,
+                        imageRadius: 28,
+                        titleMatch: hit.match
+                    )
+                }
+                .buttonStyle(.plain)
+                .simultaneousGesture(TapGesture().onEnded(onOpen))
+                .padding(.horizontal, Space.l)
+                .padding(.vertical, 7)
+            }
+        }
+    }
+}
+
+private extension PersonHit {
+    var listId: String { "\(sourceIdValue)/\(person.idValue)" }
 }

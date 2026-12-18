@@ -1,8 +1,6 @@
 import SwiftUI
 import WebKit
 
-private let rotationDuration = Duration.milliseconds(400)
-
 struct TrailerVideo: Identifiable {
     let id: String
 }
@@ -26,12 +24,7 @@ struct TrailerView: View {
     private var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
 
     private func close() {
-        guard isPhone else { return dismiss() }
-        PlayerOrientation.unlock()
-        Task {
-            try? await Task.sleep(for: rotationDuration)
-            dismiss()
-        }
+        dismiss.rotatingBack()
     }
 }
 

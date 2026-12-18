@@ -1,3 +1,4 @@
+import Shared
 import SwiftUI
 
 let wideRatio: CGFloat = 16 / 9
@@ -9,15 +10,17 @@ struct MediaRow<Trailing: View>: View {
     let imageWidth: CGFloat
     let imageRatio: CGFloat
     var isCard = false
+    var imageRadius: CGFloat = 15
     var titleColor: Color?
+    var titleMatch: TextMatch?
     @ViewBuilder var trailing: () -> Trailing
     @Environment(\.theme) private var theme
 
     var body: some View {
         HStack(spacing: 14) {
-            Artwork(imageUrl: imageUrl, aspectRatio: imageRatio, radius: 15).frame(width: imageWidth)
+            Artwork(imageUrl: imageUrl, aspectRatio: imageRatio, radius: imageRadius).frame(width: imageWidth)
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).textStyle(.bodyStrong).foregroundStyle(titleColor ?? theme.colors.text).lineLimit(2)
+                HighlightedText(text: title, match: titleMatch, color: titleColor ?? theme.colors.text).textStyle(.bodyStrong).lineLimit(2)
                 if let subtitle {
                     Text(subtitle).textStyle(.secondary).foregroundStyle(theme.colors.muted).lineLimit(2)
                 }
@@ -33,8 +36,8 @@ struct MediaRow<Trailing: View>: View {
 }
 
 extension MediaRow where Trailing == EmptyView {
-    init(title: String, subtitle: String?, imageUrl: String?, imageWidth: CGFloat, imageRatio: CGFloat, titleColor: Color? = nil) {
-        self.init(title: title, subtitle: subtitle, imageUrl: imageUrl, imageWidth: imageWidth, imageRatio: imageRatio, titleColor: titleColor) { EmptyView() }
+    init(title: String, subtitle: String?, imageUrl: String?, imageWidth: CGFloat, imageRatio: CGFloat, imageRadius: CGFloat = 15, titleColor: Color? = nil, titleMatch: TextMatch? = nil) {
+        self.init(title: title, subtitle: subtitle, imageUrl: imageUrl, imageWidth: imageWidth, imageRatio: imageRatio, imageRadius: imageRadius, titleColor: titleColor, titleMatch: titleMatch) { EmptyView() }
     }
 }
 

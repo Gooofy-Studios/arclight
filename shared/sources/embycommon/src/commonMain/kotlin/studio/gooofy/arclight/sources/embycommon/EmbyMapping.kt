@@ -92,6 +92,7 @@ private fun BaseItemDto.details(session: SourceSession) = MediaDetails(
     extraKind = extraKind,
     remoteTrailerUrl = remoteTrailers.firstNotNullOfOrNull { it.url?.takeIf(String::isNotBlank) },
     criticRating = criticRating?.roundToInt(),
+    genres = genres,
 )
 
 internal fun BaseItemDto.toPersonProfile(session: SourceSession) = PersonProfile(
@@ -126,6 +127,13 @@ private fun BaseItemDto.markers(): List<MediaMarker> = listOfNotNull(
 private fun BaseItemDto.marker(type: String): Double? = chapters.firstOrNull { it.markerType == type }?.startSeconds
 
 private val ChapterDto.startSeconds: Double get() = startPositionTicks / TICKS_PER_SECOND
+
+internal fun BaseItemDto.toPerson(session: SourceSession) = Person(
+    id = ItemId(id),
+    name = name.orEmpty(),
+    role = null,
+    imageUrl = imageUrl(session, id, "Primary", imageTags["Primary"], "maxHeight=300"),
+)
 
 private fun PersonDto.toPerson(session: SourceSession) = Person(
     id = ItemId(id),

@@ -101,7 +101,7 @@ private struct LibraryContent: View {
         }
         return SegmentedControl(options: options, selection: selection, position: state.isMoreSelected ? nil : pagerPosition)
             .padding(.horizontal, Space.l)
-            .sheet(isPresented: $showsMore) {
+            .bottomSheet(isPresented: $showsMore) {
                 PickerSheet(title: "More libraries", options: state.more.map(pickerOption)) { select(Int(state.more[$0].index)) }
             }
     }

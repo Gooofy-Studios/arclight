@@ -81,7 +81,7 @@ class BrowseViewModel(
 
     init {
         loadMore()
-        if (isFilterable) loadGenres()
+        if (isFilterable && target.fixedGenres.isEmpty()) loadGenres()
         viewModelScope.launch { repository.changes.collect(::refreshItem) }
     }
 
@@ -118,7 +118,7 @@ class BrowseViewModel(
         count?.cancel()
         count = viewModelScope.launch {
             val total = try {
-                coroutineScope { target.sources.map { async { repository.count(it.sourceId, it.parentId, target.itemTypes, filters) } }.awaitAll().sum() }
+                coroutineScope { target.sources.map { async { repository.count(it.sourceId, it.parentId, target.itemTypes, target.applied(filters)) } }.awaitAll().sum() }
             } catch (_: AppException) {
                 null
             }
@@ -161,7 +161,7 @@ class BrowseViewModel(
         val state = _state.value
         val sort = if (isFilterable) state.sort else target.defaultSort
         return MergedPager(target.sources, (sort ?: ItemSort()).order) { source, startIndex ->
-            repository.items(source.sourceId, source.parentId, startIndex, target.itemTypes, sort, state.filters)
+            repository.items(source.sourceId, source.parentId, startIndex, target.itemTypes, sort, target.applied(state.filters))
         }
     }
 

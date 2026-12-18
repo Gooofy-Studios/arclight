@@ -10,6 +10,7 @@ import studio.gooofy.arclight.core.model.ItemPage
 import studio.gooofy.arclight.core.model.ItemQuery
 import studio.gooofy.arclight.core.model.Library
 import studio.gooofy.arclight.core.model.MediaItem
+import studio.gooofy.arclight.core.model.Person
 import studio.gooofy.arclight.core.model.PersonProfile
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.MediaStream
@@ -46,6 +47,8 @@ class FakeSourceConnector : SourceConnector {
     val recentlyAdded = mutableMapOf<SourceId, List<MediaItem>>()
     val libraryRecentlyAdded = mutableMapOf<ItemId, List<MediaItem>>()
     val searchResults = mutableMapOf<SourceId, List<MediaItem>>()
+    val titles = mutableMapOf<SourceId, List<MediaItem>>()
+    val searchPeople = mutableMapOf<SourceId, List<Person>>()
     val genres = mutableMapOf<ItemId, List<String>>()
     val extras = mutableMapOf<ItemId, List<MediaItem>>()
     val similar = mutableMapOf<ItemId, List<MediaItem>>()
@@ -142,6 +145,12 @@ class FakeSourceConnector : SourceConnector {
     override suspend fun search(session: SourceSession, term: String, limit: Int) = answer(session) {
         searchTerms += term
         searchResults[session.sourceId].orEmpty().take(limit)
+    }
+
+    override suspend fun titles(session: SourceSession) = answer(session) { titles[session.sourceId].orEmpty() }
+
+    override suspend fun people(session: SourceSession, term: String, limit: Int) = answer(session) {
+        searchPeople[session.sourceId].orEmpty().filter { it.name.contains(term, ignoreCase = true) }.take(limit)
     }
 
     override suspend fun streamEndpoint(session: SourceSession, item: MediaItem, version: MediaVersion) = answer(session) {

@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 
 @MainActor
@@ -10,13 +11,28 @@ enum PlayerOrientation {
 
     static func lock(_ orientations: UIInterfaceOrientationMask) {
         supported = orientations
-        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
+        guard let scene = currentScene else { return }
         scene.keyWindow?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
         scene.requestGeometryUpdate(.iOS(interfaceOrientations: orientations))
     }
 
     static func unlock() {
         lock(appDefault)
+    }
+
+    private static var currentScene: UIWindowScene? {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+    }
+}
+
+extension DismissAction {
+    @MainActor func rotatingBack() {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            PlayerOrientation.unlock()
+            callAsFunction()
+        }
     }
 }
 

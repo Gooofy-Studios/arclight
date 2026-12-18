@@ -2,13 +2,11 @@ package studio.gooofy.arclight.android
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.view.View
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -24,7 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.viewinterop.AndroidView
-import studio.gooofy.arclight.android.player.PlayerOrientation
+import studio.gooofy.arclight.android.player.rememberPlayerOrientation
 import studio.gooofy.arclight.ui.components.CircleButton
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
@@ -32,13 +30,11 @@ import studio.gooofy.arclight.ui.theme.ArclightSpace
 @Composable
 fun TrailerScreen(videoId: String, onClose: () -> Unit) {
     var fullscreenView by remember { mutableStateOf<View?>(null) }
-    val isPhone = LocalConfiguration.current.isPhone
-    val activity = LocalActivity.current
+    val restoreOrientation = if (LocalConfiguration.current.isPhone) rememberPlayerOrientation(isPortrait = false) else ({})
     val close = {
-        if (isPhone) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        restoreOrientation()
         onClose()
     }
-    if (isPhone) PlayerOrientation(isPortrait = false)
     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
         AndroidView(
             factory = { context -> youTubeWebView(context, videoId, onFullscreen = { fullscreenView = it }) },

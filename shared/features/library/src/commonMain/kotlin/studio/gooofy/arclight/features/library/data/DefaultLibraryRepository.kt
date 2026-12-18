@@ -7,6 +7,7 @@ import studio.gooofy.arclight.core.model.ItemFilters
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.ItemQuery
 import studio.gooofy.arclight.core.model.ItemSort
+import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.storage.SessionStore
@@ -18,6 +19,7 @@ internal class DefaultLibraryRepository(
     private val sessionStore: SessionStore,
 ) : LibraryRepository {
     private val _changes = MutableSharedFlow<ItemId>(extraBufferCapacity = CHANGES_BUFFER)
+    private val titleIndex = mutableMapOf<SourceId, List<MediaItem>>()
 
     override val sessions = sessionStore.sessions
     override val changes: SharedFlow<ItemId> = _changes.asSharedFlow()
@@ -99,6 +101,14 @@ internal class DefaultLibraryRepository(
     override suspend fun search(sourceId: SourceId, term: String) =
         sources.withSource(sourceId) { search(it, term, SEARCH_SIZE) }
 
+    override fun cachedTitles(sourceId: SourceId): List<MediaItem> = titleIndex[sourceId].orEmpty()
+
+    override suspend fun titles(sourceId: SourceId): List<MediaItem> =
+        sources.withSource(sourceId) { titles(it) }.also { titleIndex[sourceId] = it }
+
+    override suspend fun people(sourceId: SourceId, term: String) =
+        sources.withSource(sourceId) { people(it, term, PEOPLE_SIZE) }
+
     override fun removeServer(sourceId: SourceId) = sessionStore.remove(sourceId)
 
     private suspend fun changing(itemId: ItemId, change: suspend () -> Unit) {
@@ -111,6 +121,7 @@ internal class DefaultLibraryRepository(
         const val ROW_SIZE = 20
         const val CONTINUE_WATCHING_SIZE = 50
         const val SEARCH_SIZE = 60
+        const val PEOPLE_SIZE = 12
         const val CHANGES_BUFFER = 16
         val FAVORITE_TYPES = setOf(MediaItemType.Movie, MediaItemType.Series, MediaItemType.Episode, MediaItemType.Collection)
     }

@@ -9,6 +9,7 @@ import studio.gooofy.arclight.core.model.ItemSort
 import studio.gooofy.arclight.core.model.Library
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
+import studio.gooofy.arclight.core.model.Person
 import studio.gooofy.arclight.core.model.PersonProfile
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceSession
@@ -47,5 +48,8 @@ interface LibraryRepository {
     suspend fun nextUp(sourceId: SourceId, limit: Int): List<MediaItem>
     suspend fun recentlyAdded(sourceId: SourceId, parentId: ItemId): List<MediaItem>
     suspend fun search(sourceId: SourceId, term: String): List<MediaItem>
+    fun cachedTitles(sourceId: SourceId): List<MediaItem>
+    suspend fun titles(sourceId: SourceId): List<MediaItem>
+    suspend fun people(sourceId: SourceId, term: String): List<Person>
     fun removeServer(sourceId: SourceId)
 }

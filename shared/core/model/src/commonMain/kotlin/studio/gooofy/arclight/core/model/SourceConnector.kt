@@ -23,6 +23,8 @@ interface SourceConnector {
     suspend fun previousEpisode(session: SourceSession, episode: MediaItem): MediaItem?
     suspend fun recentlyAdded(session: SourceSession, limit: Int, parentId: ItemId? = null): List<MediaItem>
     suspend fun search(session: SourceSession, term: String, limit: Int): List<MediaItem>
+    suspend fun titles(session: SourceSession): List<MediaItem>
+    suspend fun people(session: SourceSession, term: String, limit: Int): List<Person>
     suspend fun streamEndpoint(session: SourceSession, item: MediaItem, version: MediaVersion): StreamEndpoint
     suspend fun transcodeEndpoint(session: SourceSession, item: MediaItem, version: MediaVersion, request: TranscodeRequest): StreamEndpoint
     suspend fun stopTranscode(session: SourceSession, playSessionId: String)

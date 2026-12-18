@@ -174,13 +174,10 @@ private struct ToolbarPill: View {
 
 extension View {
     func filterSheet(_ store: BrowseStore) -> some View {
-        sheet(isPresented: Binding(get: { store.state.sheet != nil }, set: { if !$0 { store.viewModel.onAction(action: BrowseActionCloseFilters.shared) } })) {
-            if let sheet = store.state.sheet {
-                FilterSheetView(sheet: sheet) { store.viewModel.onAction(action: $0) }
-                    .presentationDetents([.large])
-            }
+        bottomSheet(item: store.state.sheet, onDismiss: { store.viewModel.onAction(action: BrowseActionCloseFilters.shared) }) { sheet in
+            FilterSheetView(sheet: sheet) { store.viewModel.onAction(action: $0) }
         }
-        .sheet(isPresented: Binding(get: { store.state.isSortOpen }, set: { if !$0 { store.viewModel.onAction(action: BrowseActionCloseSort.shared) } })) {
+        .bottomSheet(isPresented: Binding(get: { store.state.isSortOpen }, set: { if !$0 { store.viewModel.onAction(action: BrowseActionCloseSort.shared) } })) {
             let options = store.state.sortOptions
             PickerSheet(title: "Sort by", options: options.map(\.pickerOption)) { index in
                 store.viewModel.onAction(action: BrowseActionSort(field: options[index].sort.field))
@@ -201,7 +198,7 @@ private struct FilterSheetView: View {
                 CircleButton(icon: .x, label: "Close") { send(BrowseActionCloseFilters.shared) }
             }
             .padding([.horizontal, .top], Space.l)
-            ScrollView {
+            FittingScrollView {
                 VStack(alignment: .leading, spacing: Space.xl) {
                     FilterGroupsView(groups: sheet.groups) { send(BrowseActionToggleFilter(kind: $0, index: Int32($1))) }
                 }
@@ -217,7 +214,6 @@ private struct FilterSheetView: View {
             }
             .padding(Space.l)
         }
-        .denScreen()
     }
 }
 

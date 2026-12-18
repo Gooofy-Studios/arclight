@@ -46,6 +46,7 @@ data class MediaDetails(
     val extraKind: ExtraKind? = null,
     val remoteTrailerUrl: String? = null,
     val criticRating: Int? = null,
+    val genres: List<String> = emptyList(),
 ) {
     val creditsStartSeconds: Double? get() = markers.firstOrNull { it.kind == MarkerKind.Credits }?.startSeconds
 }

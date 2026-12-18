@@ -207,10 +207,8 @@ private struct ItemMenuHost: ViewModifier {
                         .presentationDetents([.medium, .large])
                 }
             }
-            .sheet(isPresented: Binding(get: { store.state.watchPrompt != nil }, set: { if !$0 { dismissWatchPrompt() } })) {
-                if let prompt = store.state.watchPrompt {
-                    WatchPromptSheet(prompt: prompt) { store.viewModel.onAction(action: ItemMenuActionAnswerWatchPrompt(includeOthers: $0)) }
-                }
+            .bottomSheet(item: store.state.watchPrompt, onDismiss: dismissWatchPrompt) { prompt in
+                WatchPromptSheet(prompt: prompt) { store.viewModel.onAction(action: ItemMenuActionAnswerWatchPrompt(includeOthers: $0)) }
             }
     }
 

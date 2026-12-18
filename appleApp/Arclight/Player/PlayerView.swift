@@ -34,7 +34,7 @@ struct PlayerView: View {
         case .awayFromServer:
             AwayFromServerDialog(
                 onPlay: { store.viewModel.onAction(action: PlayerActionPlayAwayFromServer(remindsAgain: $0)) },
-                onCancel: { dismiss() }
+                onCancel: { dismiss.rotatingBack() }
             )
         case .ready(let ready):
             StreamRouter(context: PlayerContext(
@@ -76,7 +76,7 @@ private struct PlayerPlaceholder<Content: View>: View {
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .topLeading) {
-                CircleButton(icon: .x, label: "Close", action: { dismiss() }).padding(Space.l)
+                CircleButton(icon: .x, label: "Close", action: { dismiss.rotatingBack() }).padding(Space.l)
             }
     }
 }

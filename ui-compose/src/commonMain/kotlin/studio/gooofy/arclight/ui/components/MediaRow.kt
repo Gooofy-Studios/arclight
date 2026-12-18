@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import studio.gooofy.arclight.features.library.domain.TextMatch
 import studio.gooofy.arclight.ui.theme.ArclightControl
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightRadius
@@ -49,6 +50,8 @@ fun MediaRow(
     modifier: Modifier = Modifier,
     isCard: Boolean = false,
     titleColor: Color = ArclightTheme.colors.text,
+    titleMatch: TextMatch? = null,
+    imageRadius: Dp = 15.dp,
     onLongClick: ((PressAnchor) -> Unit)? = null,
     trailing: @Composable () -> Unit = {},
 ) {
@@ -65,9 +68,9 @@ fun MediaRow(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(imageUrl, title, Modifier.size(imageWidth, imageWidth / imageRatio), radius = 15.dp, anchor = anchor)
+        Artwork(imageUrl, title, Modifier.size(imageWidth, imageWidth / imageRatio), radius = imageRadius, anchor = anchor)
         Column(Modifier.weight(1f)) {
-            Text(title, style = ArclightTheme.typography.bodyStrong, color = titleColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(highlighted(title, titleMatch, titleColor), style = ArclightTheme.typography.bodyStrong, maxLines = 2, overflow = TextOverflow.Ellipsis)
             subtitle?.let { Text(it, style = ArclightTheme.typography.secondary, color = colors.muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         }
         trailing()

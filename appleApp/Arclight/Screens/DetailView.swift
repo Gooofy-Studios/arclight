@@ -82,7 +82,10 @@ private struct DetailContent: View {
             }
             .padding(.horizontal, Space.l)
         }
-        .sheet(item: $sheet, onDismiss: runAfterSheet) { sheet in
+        .bottomSheet(item: sheet.flatMap { $0 == .mediaInfo ? nil : $0 }, onDismiss: { sheet = nil }, didDismiss: runAfterSheet) { sheet in
+            sheetContent(sheet)
+        }
+        .sheet(item: Binding(get: { sheet == .mediaInfo ? sheet : nil }, set: { sheet = $0 })) { sheet in
             sheetContent(sheet)
         }
         .onAppear {
@@ -212,25 +215,6 @@ private struct Facts: View {
         .foregroundStyle(theme.colors.muted)
         .lineLimit(1)
         .minimumScaleFactor(0.8)
-    }
-}
-
-private struct Pills: View {
-    let labels: [String]
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        HStack(spacing: 6) {
-            ForEach(Array(labels.enumerated()), id: \.offset) { index, label in
-                Text(label)
-                    .textStyle(.caption)
-                    .foregroundStyle(index == 0 ? theme.colors.onAccent : theme.colors.accent)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(index == 0 ? theme.colors.accent : .clear, in: Capsule())
-                    .overlay(Capsule().stroke(theme.colors.accent, lineWidth: 1.5))
-            }
-        }
     }
 }
 

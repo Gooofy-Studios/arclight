@@ -1,16 +1,11 @@
 package studio.gooofy.arclight.features.library.presentation
 
 import studio.gooofy.arclight.core.model.CalendarDate
-import studio.gooofy.arclight.core.model.HdrFormat
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.YearMonth
 import kotlin.math.roundToInt
 
-private const val SDR_LABEL = "SDR"
-private const val UHD_MIN_WIDTH = 3200
-private const val SURROUND_7_1_CHANNELS = 8
-private const val SURROUND_5_1_CHANNELS = 6
 private const val FRESH_MIN_RATING = 60
 private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
@@ -28,14 +23,7 @@ val DetailState.badges: List<String>
     get() {
         val selection = tracks?.selection ?: return emptyList()
         val version = item?.versions?.firstOrNull { it.id == selection.versionId } ?: return emptyList()
-        val video = version.video
-        val audio = version.audio.firstOrNull { it.index == selection.audioStreamIndex }
-        return listOfNotNull(
-            "4K".takeIf { (video?.width ?: 0) >= UHD_MIN_WIDTH },
-            video?.let { if (it.dvProfile != null) "Dolby Vision" else it.hdrFormat?.label ?: SDR_LABEL },
-            "Atmos".takeIf { audio?.isAtmos == true },
-            audio?.channels?.let(::channelLabel),
-        )
+        return version.badges(version.audio.firstOrNull { it.index == selection.audioStreamIndex })
     }
 
 val DetailState.audioLabel: String get() = tracks?.selectedAudio?.label ?: "Default"
@@ -97,17 +85,3 @@ private val MediaItem.airYears: String?
 private val YearMonth.label: String get() = "${MONTHS[month - 1]} $year"
 
 internal val CalendarDate.label: String get() = "$day ${MONTHS[month - 1]} $year"
-
-private val HdrFormat.label: String
-    get() = when (this) {
-        HdrFormat.HDR10 -> "HDR10"
-        HdrFormat.HDR10Plus -> "HDR10+"
-        HdrFormat.HLG -> "HLG"
-        HdrFormat.DolbyVision -> "Dolby Vision"
-    }
-
-private fun channelLabel(channels: Int): String? = when {
-    channels >= SURROUND_7_1_CHANNELS -> "7.1"
-    channels >= SURROUND_5_1_CHANNELS -> "5.1"
-    else -> null
-}

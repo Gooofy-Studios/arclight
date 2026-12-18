@@ -23,15 +23,14 @@ struct RootView: View {
     @State private var libraryPath: [Route] = []
     @State private var searchPath: [Route] = []
     @State private var settingsPath: [Route] = []
+    @State private var player: Route?
     @State private var addServer: AddServerSheet?
     @State private var showsPaywall = false
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var isWide: Bool { sizeClass == .regular }
     private var tabs: [TabItem<AppTab>] { profiles.state.isKid ? allTabs.filter { $0.value != .settings } : allTabs }
-    private var isPlaying: Bool {
-        [homePath, libraryPath, searchPath, settingsPath].joined().contains(where: \.isPlayer)
-    }
+    private var isPlaying: Bool { player != nil }
     private var isIntroOfferDue: Bool { pro.state.hasIntroOffer && !isPlaying }
     private var showsTabBar: Bool {
         switch tab {
@@ -77,6 +76,9 @@ struct RootView: View {
         .sheet(isPresented: $showsPaywall) {
             PaywallView { showsPaywall = false }
         }
+        .fullScreenCover(item: $player) { route in
+            destination(route)
+        }
         .fullScreenCover(isPresented: Binding(get: { profiles.state.showsPicker }, set: { _ in })) {
             ProfilePickerView(profiles: profiles)
         }
@@ -97,14 +99,11 @@ struct RootView: View {
     }
 
     private func play(_ route: Route) {
-        homePath.removeAll(where: \.isPlayer)
-        libraryPath.removeAll(where: \.isPlayer)
-        searchPath.removeAll(where: \.isPlayer)
-        settingsPath.removeAll(where: \.isPlayer)
-        append(route)
+        player = route
     }
 
     private func append(_ route: Route) {
+        if route.isPlayer { return play(route) }
         switch tab {
         case .home: homePath.append(route)
         case .library: libraryPath.append(route)
@@ -118,17 +117,28 @@ struct RootView: View {
         libraryPath = []
         searchPath = []
         settingsPath = []
+        player = nil
         tab = .home
     }
 
     private func stack<Content: View>(_ value: AppTab, path: Binding<[Route]>, @ViewBuilder root: () -> Content) -> some View {
-        NavigationStack(path: path) {
+        NavigationStack(path: presentingPlayer(path)) {
             root()
                 .safeAreaPadding(isWide ? .top : .bottom, tabBarClearance)
                 .navigationDestination(for: Route.self) { destination($0) }
         }
         .opacity(tab == value ? 1 : 0)
         .allowsHitTesting(tab == value)
+    }
+
+    private func presentingPlayer(_ path: Binding<[Route]>) -> Binding<[Route]> {
+        Binding(
+            get: { path.wrappedValue },
+            set: { routes in
+                path.wrappedValue = routes.filter { !$0.isPlayer }
+                if let route = routes.last(where: \.isPlayer) { play(route) }
+            }
+        )
     }
 
     @ViewBuilder private var tabBar: some View {

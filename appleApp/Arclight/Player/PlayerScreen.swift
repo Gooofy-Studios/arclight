@@ -44,7 +44,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
                     localPlayback(isPortrait: isPortrait)
                 }
                 if let prompt = context.prompt {
-                    PromptOverlay(prompt: prompt, actions: context.actions, onStop: { dismiss() })
+                    PromptOverlay(prompt: prompt, actions: context.actions, onStop: close)
                         .padding(.horizontal, Space.xl)
                         .padding(.bottom, showsControls || isCasting ? Self.promptInsetWithControls : Self.subtitleInset)
                 }
@@ -59,7 +59,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
                     CastInvitationDialog(invitation: invitation, onAnswer: context.actions.answerCast)
                 }
                 if let message = engine.errorMessage {
-                    PlaybackErrorDialog(context: context, message: message, onShowVersions: { openPanel(.version) }, onClose: { dismiss() })
+                    PlaybackErrorDialog(context: context, message: message, onShowVersions: { openPanel(.version) }, onClose: close)
                 }
             }
             .animation(.easeInOut(duration: 0.2), value: showsControls)
@@ -67,7 +67,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         }
         .background(.black)
         .toolbar(.hidden, for: .navigationBar)
-        .statusBarHidden(!isCasting && (!showsControls || isLocked))
+        .statusBarHidden(!isCasting)
         .persistentSystemOverlays(isCasting || showsControls ? .automatic : .hidden)
         .task(id: lastInteraction) { await hideControlsWhenIdle() }
         .task(id: feedbackShown) { await hideFeedback() }
@@ -150,7 +150,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     private var isCasting: Bool { context.castingLabel != nil }
     private var controlActions: PlayerControlActions {
         PlayerControlActions(
-            close: { dismiss() },
+            close: close,
             interact: { lastInteraction = .now },
             openPanel: { openPanel($0) },
             showChapters: {
@@ -313,6 +313,10 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         pictureInPicture?.playbackChanged()
     }
 
+    private func close() {
+        dismiss.rotatingBack()
+    }
+
     private func stopPlayback() {
         nowPlaying?.stop()
         pictureInPicture?.stop()
@@ -325,7 +329,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
             case .seek(let seek): engine.seek(to: seek.seconds)
             case .play: engine.play()
             case .pause: engine.pause()
-            case .close: dismiss()
+            case .close: close()
             }
         }
     }
