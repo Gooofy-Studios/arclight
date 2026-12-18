@@ -1,6 +1,10 @@
 package studio.gooofy.arclight.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -53,3 +57,21 @@ fun Wordmark(modifier: Modifier = Modifier) {
         Text("arclight", style = ArclightTheme.typography.wordmark)
     }
 }
+
+@Composable
+fun AppTile(size: Dp) {
+    val colors = ArclightTheme.colors
+    val shape = RoundedCornerShape(size * APP_TILE_RADIUS)
+    Box(
+        Modifier
+            .size(size)
+            .shadow(14.dp, shape, spotColor = colors.shadow)
+            .background(Brush.verticalGradient(listOf(colors.tileTop, colors.tileBottom)), shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        ArclightMark(height = size * APP_TILE_MARK)
+    }
+}
+
+private const val APP_TILE_RADIUS = 0.24f
+private const val APP_TILE_MARK = 0.52f

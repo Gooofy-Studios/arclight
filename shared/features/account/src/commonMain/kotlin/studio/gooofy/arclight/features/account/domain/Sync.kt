@@ -1,5 +1,7 @@
 package studio.gooofy.arclight.features.account.domain
 
+import kotlinx.coroutines.flow.StateFlow
+
 interface SyncEngine {
     fun start()
     fun resume()
@@ -26,8 +28,16 @@ sealed interface Exported {
     data object LocalOnly : Exported
 }
 
+enum class SyncGroup { Servers, Settings }
+
+interface SyncChoices {
+    val enabled: StateFlow<Set<SyncGroup>>
+    fun set(group: SyncGroup, enabled: Boolean)
+}
+
 interface SyncCollection {
     val name: String
+    val group: SyncGroup
     fun localKeys(): List<String>
     fun export(key: String): Exported
     suspend fun apply(key: String, value: String?)

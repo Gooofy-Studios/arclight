@@ -42,6 +42,7 @@ import studio.gooofy.arclight.features.profiles.presentation.EditProfileState
 import studio.gooofy.arclight.features.profiles.presentation.EditProfileViewModel
 import studio.gooofy.arclight.features.profiles.presentation.LinkStep
 import studio.gooofy.arclight.features.profiles.presentation.PinSetup
+import studio.gooofy.arclight.ui.components.SettingsMaxWidth
 import studio.gooofy.arclight.ui.components.ArclightButton
 import studio.gooofy.arclight.ui.components.ArclightTextField
 import studio.gooofy.arclight.ui.components.ArclightToggle

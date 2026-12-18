@@ -71,6 +71,7 @@ import studio.gooofy.arclight.features.playback.presentation.PlayerViewModel
 import studio.gooofy.arclight.features.playback.presentation.SwipeSeek
 import studio.gooofy.arclight.features.playback.presentation.VideoFit
 import studio.gooofy.arclight.ui.components.CastingBackdrop
+import studio.gooofy.arclight.ui.components.SubtitleInsets
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
@@ -84,9 +85,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 private val CONTROLS_TIMEOUT = 3.seconds
 private val FEEDBACK_TIMEOUT = 800.milliseconds
 private const val SEEK_HAPTIC_SECONDS = 10f
-private val SUBTITLE_INSET_WITH_CONTROLS = 120.dp
-private val SUBTITLE_INSET = 24.dp
-private val TOP_BAR_HEIGHT = 72.dp
 private val PROMPT_INSET_WITH_CONTROLS = 112.dp
 
 @Composable
@@ -340,8 +338,8 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
             SubtitleOverlay(
                 ready = ready,
                 engine = engine,
-                topInset = if (showsChrome) TOP_BAR_HEIGHT else SUBTITLE_INSET,
-                bottomInset = if (showsChrome) SUBTITLE_INSET_WITH_CONTROLS else SUBTITLE_INSET,
+                topInset = if (showsChrome) SubtitleInsets.TopWithControls else SubtitleInsets.Resting,
+                bottomInset = if (showsChrome) SubtitleInsets.WithControls else SubtitleInsets.Resting,
             )
         }
         ready.prompt?.takeUnless { isInPictureInPicture }?.let { prompt ->
@@ -352,7 +350,7 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
                 modifier = Modifier
                     .safeDrawingPadding()
                     .padding(horizontal = 24.dp)
-                    .padding(bottom = if (showsChrome || isCasting) PROMPT_INSET_WITH_CONTROLS else SUBTITLE_INSET),
+                    .padding(bottom = if (showsChrome || isCasting) PROMPT_INSET_WITH_CONTROLS else SubtitleInsets.Resting),
             )
         }
         ready.castNotice?.let { CastNotice(it, Modifier.align(Alignment.TopCenter)) }

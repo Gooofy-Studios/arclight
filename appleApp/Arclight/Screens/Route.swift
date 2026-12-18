@@ -8,7 +8,13 @@ enum Route: Hashable, Identifiable {
     case person(sourceId: String, personId: String)
     case favorites
     case player(sourceId: String, itemId: String, start: PlaybackStart)
+    case servers
+    case server(sourceId: String)
+    case playbackSettings
+    case subtitleSettings
     case appearance
+    case trakt
+    case about
     case homeLayout
     case addHomeRow
     case account

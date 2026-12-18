@@ -5,6 +5,7 @@ import studio.gooofy.arclight.core.storage.SyncedPreferenceStore
 import studio.gooofy.arclight.core.storage.SyncedSettings
 import studio.gooofy.arclight.features.account.domain.Exported
 import studio.gooofy.arclight.features.account.domain.SyncCollection
+import studio.gooofy.arclight.features.account.domain.SyncGroup
 
 class SettingsSyncCollection(
     private val store: SyncedPreferenceStore,
@@ -12,6 +13,7 @@ class SettingsSyncCollection(
     private val settings: () -> List<SyncedSettings>,
 ) : SyncCollection {
     override val name: String = SyncedPreferenceStore.COLLECTION
+    override val group: SyncGroup = SyncGroup.Settings
 
     override fun localKeys(): List<String> = settings().flatMap(::storedKeys).filter { store.getSynced(it) != null }
 

@@ -4,6 +4,7 @@ import studio.gooofy.arclight.features.account.domain.Exported
 import studio.gooofy.arclight.features.account.domain.SyncBackend
 import studio.gooofy.arclight.features.account.domain.SyncCipher
 import studio.gooofy.arclight.features.account.domain.SyncCollection
+import studio.gooofy.arclight.features.account.domain.SyncGroup
 import studio.gooofy.arclight.features.account.domain.SyncRow
 import studio.gooofy.arclight.features.account.domain.SyncUpload
 import kotlin.time.Instant
@@ -32,7 +33,7 @@ class FakeSyncBackend(private val clock: () -> Long) : SyncBackend {
     }
 }
 
-class FakeCollection(override val name: String = "settings") : SyncCollection {
+class FakeCollection(override val name: String = "settings", override val group: SyncGroup = SyncGroup.Settings) : SyncCollection {
     val values = mutableMapOf<String, String>()
     val localOnly = mutableSetOf<String>()
 

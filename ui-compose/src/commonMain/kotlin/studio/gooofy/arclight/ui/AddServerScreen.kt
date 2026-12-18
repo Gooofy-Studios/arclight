@@ -1,6 +1,5 @@
 package studio.gooofy.arclight.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -22,8 +20,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -32,7 +28,7 @@ import studio.gooofy.arclight.features.sources.presentation.AddServerAction
 import studio.gooofy.arclight.features.sources.presentation.AddServerEffect
 import studio.gooofy.arclight.features.sources.presentation.AddServerViewModel
 import studio.gooofy.arclight.ui.components.ArclightButton
-import studio.gooofy.arclight.ui.components.ArclightMark
+import studio.gooofy.arclight.ui.components.AppTile
 import studio.gooofy.arclight.ui.components.ArclightTextField
 import studio.gooofy.arclight.ui.components.Avatar
 import studio.gooofy.arclight.ui.components.CircleButton
@@ -44,7 +40,6 @@ import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 internal val FormMaxWidth = 520.dp
-private val AppTileSize = 92.dp
 
 @Composable
 fun AddServerScreen(viewModel: AddServerViewModel, onServerAdded: () -> Unit, onBack: (() -> Unit)?, contentPadding: PaddingValues) {
@@ -58,7 +53,7 @@ fun AddServerScreen(viewModel: AddServerViewModel, onServerAdded: () -> Unit, on
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             onBack?.let { CircleButton(ArclightIcons.ArrowBack, "Back", it) }
-            AppTile()
+            AppTile(92.dp)
             Text("Connect your media server", style = ArclightTheme.typography.largeTitle, modifier = Modifier.padding(top = ArclightSpace.s))
             Text(
                 "Arclight plays from the Emby server you already have. Enter its address and your account.",
@@ -125,20 +120,5 @@ private fun DiscoveredServers(isSearching: Boolean, servers: List<DiscoveredServ
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun AppTile() {
-    val colors = ArclightTheme.colors
-    val shape = RoundedCornerShape(ArclightSpace.xl)
-    Box(
-        Modifier
-            .size(AppTileSize)
-            .shadow(14.dp, shape, spotColor = colors.shadow)
-            .background(Brush.verticalGradient(listOf(colors.tileTop, colors.tileBottom)), shape),
-        contentAlignment = Alignment.Center,
-    ) {
-        ArclightMark(height = 48.dp)
     }
 }

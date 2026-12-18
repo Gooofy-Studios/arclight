@@ -21,6 +21,18 @@ struct ArclightMark: View {
     }
 }
 
+struct AppTile: View {
+    var size: CGFloat = 92
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        ArclightMark(height: size * 0.52)
+            .frame(width: size, height: size)
+            .background(LinearGradient(colors: [theme.colors.tileTop, theme.colors.tileBottom], startPoint: .top, endPoint: .bottom), in: .rect(cornerRadius: size * 0.24))
+            .shadow(color: theme.colors.shadow, radius: 14, y: 10)
+    }
+}
+
 private nonisolated struct Bolt: Shape {
     func path(in rect: CGRect) -> Path {
         Path { path in

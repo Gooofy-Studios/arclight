@@ -117,7 +117,7 @@ private fun SegmentPager(
         bottom = contentPadding.calculateBottomPadding(),
     )
     HorizontalPager(pagerState, Modifier.fillMaxSize(), key = { pages[it] }) { page ->
-        val segment = state.segments[pages[page]]
+        val segment = pages.getOrNull(page)?.let(state.segments::getOrNull) ?: return@HorizontalPager
         val browse = browseViewModel(segment)
         val browseState by browse.state.collectAsStateWithLifecycle()
         BrowseGrid(browseState, browse::onAction, showsMediaBadges, onOpenItem, gridPadding, emptyState = segment.emptyState, showsScrollToTop = true) {}

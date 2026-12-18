@@ -10,11 +10,13 @@ import studio.gooofy.arclight.features.account.data.ProfilesSyncCollection
 import studio.gooofy.arclight.features.account.data.SettingsSyncCollection
 import studio.gooofy.arclight.features.account.data.SodiumAccountCrypto
 import studio.gooofy.arclight.features.account.data.SourcesSyncCollection
+import studio.gooofy.arclight.features.account.data.StoredSyncChoices
 import studio.gooofy.arclight.features.account.data.SupabaseAccountBackend
 import studio.gooofy.arclight.features.account.data.SupabaseSyncBackend
 import studio.gooofy.arclight.features.account.data.supabaseClient
 import studio.gooofy.arclight.features.account.domain.AccountCrypto
 import studio.gooofy.arclight.features.account.domain.AccountRepository
+import studio.gooofy.arclight.features.account.domain.SyncChoices
 import studio.gooofy.arclight.features.account.domain.SyncEngine
 import studio.gooofy.arclight.features.account.presentation.AccountViewModel
 
@@ -22,6 +24,7 @@ fun accountFeatureModule(server: AccountServer?) = module {
     if (server != null) single { supabaseClient(server, get()) }
     single<AccountCrypto> { SodiumAccountCrypto() }
     single<AccountRepository> { DefaultAccountRepository(server?.let { SupabaseAccountBackend(get()) }, get(), get(), get()) }
+    single<SyncChoices> { StoredSyncChoices(get()) }
     single<SyncEngine> {
         val preferences = get<SyncedPreferenceStore>()
         DefaultSyncEngine(
@@ -34,6 +37,7 @@ fun accountFeatureModule(server: AccountServer?) = module {
                 SettingsSyncCollection(preferences, get()) { getAll() },
                 SourcesSyncCollection(get(), get(), get()),
             ),
+            choices = get(),
             edits = preferences.edits,
             store = preferences,
         )

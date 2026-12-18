@@ -12,6 +12,8 @@ import studio.gooofy.arclight.features.account.domain.AccountError
 import studio.gooofy.arclight.features.account.domain.AccountException
 import studio.gooofy.arclight.features.account.domain.AccountNumber
 import studio.gooofy.arclight.features.account.domain.AccountRepository
+import studio.gooofy.arclight.features.account.domain.SyncChoices
+import studio.gooofy.arclight.features.account.domain.SyncGroup
 
 enum class AccountActivity { Creating, SigningIn, SigningOut }
 
@@ -22,9 +24,11 @@ data class AccountState(
     val activity: AccountActivity? = null,
     val error: AccountError? = null,
     val isNew: Boolean = false,
+    val syncGroups: Set<SyncGroup> = SyncGroup.entries.toSet(),
 ) {
     val isBusy: Boolean get() = activity != null
     val canSignIn: Boolean get() = !isBusy && AccountNumber.parse(entry) != null
+    val syncsServers: Boolean get() = account != null && SyncGroup.Servers in syncGroups
 }
 
 sealed interface AccountAction {
@@ -32,15 +36,21 @@ sealed interface AccountAction {
     data class EntryChanged(val text: String) : AccountAction
     data object SignIn : AccountAction
     data object SignOut : AccountAction
+    data object SavedNumber : AccountAction
+    data class SetSync(val group: SyncGroup, val enabled: Boolean) : AccountAction
 }
 
-class AccountViewModel(private val repository: AccountRepository) : ViewModel() {
-    private val _state = MutableStateFlow(AccountState(repository.isAvailable, repository.account.value))
+class AccountViewModel(
+    private val repository: AccountRepository,
+    private val syncChoices: SyncChoices,
+) : ViewModel() {
+    private val _state = MutableStateFlow(AccountState(repository.isAvailable, repository.account.value, syncGroups = syncChoices.enabled.value))
 
     val state: StateFlow<AccountState> = _state.asStateFlow()
 
     init {
         viewModelScope.launch { repository.account.collect { account -> _state.update { it.copy(account = account) } } }
+        viewModelScope.launch { syncChoices.enabled.collect { groups -> _state.update { it.copy(syncGroups = groups) } } }
     }
 
     fun onAction(action: AccountAction) {
@@ -49,6 +59,8 @@ class AccountViewModel(private val repository: AccountRepository) : ViewModel() 
             is AccountAction.EntryChanged -> _state.update { it.copy(entry = action.text, error = null) }
             AccountAction.SignIn -> signIn()
             AccountAction.SignOut -> run(AccountActivity.SigningOut) { repository.signOut(); finish(isNew = false) }
+            AccountAction.SavedNumber -> _state.update { it.copy(isNew = false) }
+            is AccountAction.SetSync -> syncChoices.set(action.group, action.enabled)
         }
     }
 

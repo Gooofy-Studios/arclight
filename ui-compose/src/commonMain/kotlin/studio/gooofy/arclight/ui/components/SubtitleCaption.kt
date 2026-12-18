@@ -2,6 +2,15 @@ package studio.gooofy.arclight.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.Dp
+import studio.gooofy.arclight.core.model.SubtitleRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -27,9 +36,40 @@ import studio.gooofy.arclight.core.model.SubtitleSpan
 import studio.gooofy.arclight.features.playback.domain.SubtitleBackground
 import studio.gooofy.arclight.features.playback.domain.SubtitleStyle
 
-private const val BOX_ALPHA = 0.5f
 private const val OUTLINE_WIDTH = 5f
 private val SoftShadow = Shadow(Color.Black, blurRadius = 4f)
+
+object SubtitleInsets {
+    val Resting = 24.dp
+    val WithControls = 120.dp
+    val TopWithControls = 72.dp
+}
+
+private val SideInset = 16.dp
+private val CaptionSpacing = 4.dp
+
+@Composable
+fun SubtitleLayer(cues: List<SubtitleCue>, style: SubtitleStyle, topInset: Dp, bottomInset: Dp, modifier: Modifier = Modifier) {
+    BoxWithConstraints(Modifier.fillMaxSize().then(modifier)) {
+        val lift = maxHeight * style.position.lift
+        Box(Modifier.fillMaxSize().padding(start = SideInset, end = SideInset, top = topInset, bottom = bottomInset + lift)) {
+            CaptionStack(cues, style, SubtitleRow.Top, Alignment.TopCenter)
+            CaptionStack(cues, style, SubtitleRow.Middle, Alignment.Center)
+            CaptionStack(cues, style, SubtitleRow.Bottom, Alignment.BottomCenter)
+        }
+    }
+}
+
+@Composable
+private fun CaptionStack(cues: List<SubtitleCue>, style: SubtitleStyle, row: SubtitleRow, alignment: Alignment) {
+    Box(Modifier.fillMaxSize(), contentAlignment = alignment) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(CaptionSpacing)) {
+            cues.filter { it.placement.row == row }.forEach { cue ->
+                SubtitleCaption(cue, style, Modifier.fillMaxWidth().wrapContentWidth(cue.placement.column.alignment))
+            }
+        }
+    }
+}
 
 @Composable
 fun SubtitleCaption(cue: SubtitleCue, style: SubtitleStyle, modifier: Modifier = Modifier) {
@@ -48,8 +88,8 @@ fun SubtitleCaption(cue: SubtitleCue, style: SubtitleStyle, modifier: Modifier =
             text,
             style = textStyle.copy(shadow = SoftShadow),
             modifier = modifier
-                .background(Color.Black.copy(alpha = BOX_ALPHA), RoundedCornerShape(6.dp))
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .background(Color.Black.copy(alpha = style.boxOpacity.alpha), RoundedCornerShape(6.dp))
+                .padding(horizontal = 10.dp, vertical = 3.dp),
         )
     }
 }
@@ -78,4 +118,11 @@ private val SubtitleColumn.textAlign: TextAlign
         SubtitleColumn.Left -> TextAlign.Start
         SubtitleColumn.Center -> TextAlign.Center
         SubtitleColumn.Right -> TextAlign.End
+    }
+
+private val SubtitleColumn.alignment: Alignment.Horizontal
+    get() = when (this) {
+        SubtitleColumn.Left -> Alignment.Start
+        SubtitleColumn.Center -> Alignment.CenterHorizontally
+        SubtitleColumn.Right -> Alignment.End
     }

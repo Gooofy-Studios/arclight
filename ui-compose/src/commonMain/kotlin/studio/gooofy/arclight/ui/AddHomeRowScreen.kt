@@ -11,9 +11,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import studio.gooofy.arclight.features.library.presentation.AddHomeRowAction
@@ -21,6 +21,8 @@ import studio.gooofy.arclight.features.library.presentation.AddHomeRowState
 import studio.gooofy.arclight.features.library.presentation.AddHomeRowViewModel
 import studio.gooofy.arclight.features.library.presentation.FilteredRowDraft
 import studio.gooofy.arclight.features.library.presentation.headline
+import studio.gooofy.arclight.ui.components.BackBarScreen
+import studio.gooofy.arclight.ui.components.SettingsMaxWidth
 import studio.gooofy.arclight.ui.components.ArclightButton
 import studio.gooofy.arclight.ui.components.FieldLabel
 import studio.gooofy.arclight.ui.components.LargeTitle
@@ -37,18 +39,21 @@ fun AddHomeRowScreen(viewModel: AddHomeRowViewModel, onFinished: () -> Unit, con
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { onFinished() }
     }
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding).widthIn(max = SettingsMaxWidth),
-        verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl),
-    ) {
-        val draft = state.draft
-        if (draft != null) FilteredRowForm(draft, viewModel::onAction) else RowChoices(state, onFinished, viewModel::onAction)
+    val draft = state.draft
+    val onBack = if (draft == null) onFinished else { { viewModel.onAction(AddHomeRowAction.CloseLibrary) } }
+    BackBarScreen(onBack, contentPadding) { padding ->
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).widthIn(max = SettingsMaxWidth),
+            verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl),
+        ) {
+            if (draft != null) FilteredRowForm(draft, viewModel::onAction) else RowChoices(state, viewModel::onAction)
+        }
     }
 }
 
 @Composable
-private fun RowChoices(state: AddHomeRowState, onBack: () -> Unit, onAction: (AddHomeRowAction) -> Unit) {
-    LargeTitle("Add a row", onBack = onBack)
+private fun RowChoices(state: AddHomeRowState, onAction: (AddHomeRowAction) -> Unit) {
+    LargeTitle("Add a row")
     if (state.isLoading) return
     Choices("From a library", state.libraries.map { it.name to AddHomeRowAction.ChooseLibrary(it) }, onAction)
     Choices("Collections", state.collections.map { it.headline to AddHomeRowAction.AddFolder(it) }, onAction)
@@ -72,7 +77,7 @@ private fun Choices(label: String, options: List<Pair<String, AddHomeRowAction>>
 @Composable
 private fun FilteredRowForm(draft: FilteredRowDraft, onAction: (AddHomeRowAction) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
-        LargeTitle(draft.library.name, onBack = { onAction(AddHomeRowAction.CloseLibrary) })
+        LargeTitle(draft.library.name)
         Text(
             "Pick what this row shows. New additions come first.",
             Modifier.padding(horizontal = ArclightSpace.xl),

@@ -15,6 +15,7 @@ import studio.gooofy.arclight.core.storage.SecureStore
 import studio.gooofy.arclight.core.storage.SessionStore
 import studio.gooofy.arclight.features.account.domain.Exported
 import studio.gooofy.arclight.features.account.domain.SyncCollection
+import studio.gooofy.arclight.features.account.domain.SyncGroup
 
 class SourcesSyncCollection(
     private val sessions: SessionStore,
@@ -22,6 +23,7 @@ class SourcesSyncCollection(
     private val secureStore: SecureStore,
 ) : SyncCollection {
     override val name: String = SessionStore.COLLECTION
+    override val group: SyncGroup = SyncGroup.Servers
 
     override fun localKeys(): List<String> = sessions.allSessions.filter { it.password != null }.map(SessionStore::syncKey)
 

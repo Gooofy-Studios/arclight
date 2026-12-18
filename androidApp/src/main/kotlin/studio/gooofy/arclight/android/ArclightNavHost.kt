@@ -71,6 +71,7 @@ import studio.gooofy.arclight.features.profiles.presentation.ProfilesEffect
 import studio.gooofy.arclight.features.profiles.presentation.ProfilesState
 import studio.gooofy.arclight.features.profiles.presentation.ProfilesViewModel
 import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
+import studio.gooofy.arclight.ui.AboutScreen
 import studio.gooofy.arclight.ui.AccountScreen
 import studio.gooofy.arclight.ui.AddServerScreen
 import studio.gooofy.arclight.ui.AddHomeRowScreen
@@ -91,10 +92,16 @@ import studio.gooofy.arclight.ui.ProfilePickerScreen
 import studio.gooofy.arclight.ui.HomeScreen
 import studio.gooofy.arclight.ui.MediaInfoScreen
 import studio.gooofy.arclight.ui.PaywallScreen
+import studio.gooofy.arclight.ui.PlaybackSettingsScreen
 import studio.gooofy.arclight.ui.PlaylistScreen
 import studio.gooofy.arclight.ui.SearchCallbacks
 import studio.gooofy.arclight.ui.SearchScreen
+import studio.gooofy.arclight.ui.SettingsLink
 import studio.gooofy.arclight.ui.SettingsScreen
+import studio.gooofy.arclight.ui.ServerScreen
+import studio.gooofy.arclight.ui.ServersScreen
+import studio.gooofy.arclight.ui.SubtitleSettingsScreen
+import studio.gooofy.arclight.ui.TraktScreen
 import studio.gooofy.arclight.ui.components.DenBackground
 import studio.gooofy.arclight.ui.theme.ArclightDarkTheme
 import java.time.LocalTime
@@ -107,6 +114,12 @@ import java.time.LocalTime
 @Serializable private data object HomeLayoutRoute
 @Serializable private data object AddHomeRowRoute
 @Serializable private data object AudioLanguageRoute
+@Serializable private data object ServersRoute
+@Serializable private data class ServerRoute(val sourceId: String)
+@Serializable private data object PlaybackSettingsRoute
+@Serializable private data object SubtitleSettingsRoute
+@Serializable private data object TraktRoute
+@Serializable private data object AboutRoute
 @Serializable private data class AddServerRoute(val isOnboarding: Boolean)
 @Serializable private data object PaywallRoute
 @Serializable private data object AccountRoute
@@ -266,19 +279,31 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                         )
                     }
                     composable<PinRoute> { entry -> PinDestination(entry.toRoute(), navController, profiles, layout) }
-                    composable<AccountRoute> {
-                        val context = LocalContext.current
-                        AccountScreen(koinViewModel(), onBack = { navController.popBackStack() }, onCopy = { context.copyToClipboard(it) }, layout.contentPadding())
-                    }
-                    composable<PaywallRoute> {
-                        PaywallScreen(koinViewModel(), onClose = { navController.popBackStack() }, contentPadding = layout.contentPadding())
-                    }
+                    composable<AccountRoute> { AccountDestination(navController, pro, layout) }
+                    composable<PaywallRoute> { PaywallDestination(navController, pro, layout) }
                     composable<AppearanceRoute> { AppearanceScreen(appearance, onBack = { navController.popBackStack() }, layout.contentPadding()) }
                     composable<HomeLayoutRoute> {
                         HomeLayoutScreen(koinViewModel(), onBack = { navController.popBackStack() }, onAddRow = { navController.navigate(AddHomeRowRoute) }, layout.contentPadding())
                     }
                     composable<AddHomeRowRoute> { AddHomeRowScreen(koinViewModel(), onFinished = { navController.popBackStack() }, layout.contentPadding()) }
                     composable<AudioLanguageRoute> { AudioLanguageScreen(koinViewModel(), onBack = { navController.popBackStack() }, layout.contentPadding()) }
+                    composable<ServersRoute> { ServersDestination(navController, pro, layout) }
+                    composable<ServerRoute> { entry ->
+                        ServerScreen(koinViewModel(), entry.toRoute<ServerRoute>().sourceId, onBack = { navController.popBackStack() }, layout.contentPadding())
+                    }
+                    composable<PlaybackSettingsRoute> {
+                        PlaybackSettingsScreen(
+                            koinViewModel(),
+                            convertsProfileSeven = rememberDeviceCapabilities().convertsProfileSeven,
+                            onBack = { navController.popBackStack() },
+                            onOpenAudioLanguage = { navController.navigate(AudioLanguageRoute) },
+                            onOpenPaywall = { navController.navigate(PaywallRoute) },
+                            contentPadding = layout.contentPadding(),
+                        )
+                    }
+                    composable<SubtitleSettingsRoute> { SubtitleSettingsScreen(koinViewModel(), onBack = { navController.popBackStack() }, layout.contentPadding()) }
+                    composable<TraktRoute> { TraktScreen(onBack = { navController.popBackStack() }, layout.contentPadding()) }
+                    composable<AboutRoute> { AboutScreen("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", onBack = { navController.popBackStack() }, layout.contentPadding()) }
                     composable<AddServerRoute> { entry ->
                         val route = entry.toRoute<AddServerRoute>()
                         AddServerScreen(
@@ -443,24 +468,76 @@ private fun IntroOffer(pro: ProViewModel, isPlaying: Boolean, onShow: () -> Unit
 private fun SettingsDestination(navController: NavController, appearance: AppearanceViewModel, pro: ProViewModel, profiles: ProfilesState, layout: ShellLayout) {
     val settings by appearance.state.collectAsStateWithLifecycle()
     val proState by pro.state.collectAsStateWithLifecycle()
+    val home: HomeViewModel = koinViewModel()
+    val homeState by home.state.collectAsStateWithLifecycle()
     val accountViewModel: AccountViewModel = koinViewModel()
     val account by accountViewModel.state.collectAsStateWithLifecycle()
-    val uriHandler = LocalUriHandler.current
+    val gated = { route: Any -> navController.navigate(if (proState.isPro) route else PaywallRoute) }
     SettingsScreen(
-        homeViewModel = koinViewModel(),
-        appearance = settings,
-        playback = koinViewModel(),
+        serverCount = homeState.servers.size,
+        themeName = settings.theme.name,
         pro = proState,
+        account = account,
+        profile = profiles.active,
+        profileCount = profiles.tiles.size,
+        onOpen = { link ->
+            when (link) {
+                SettingsLink.Servers -> navController.navigate(ServersRoute)
+                SettingsLink.Playback -> navController.navigate(PlaybackSettingsRoute)
+                SettingsLink.Subtitles -> navController.navigate(SubtitleSettingsRoute)
+                SettingsLink.HomeScreen -> gated(HomeLayoutRoute)
+                SettingsLink.Appearance -> navController.navigate(AppearanceRoute)
+                SettingsLink.Profiles -> gated(ManageProfilesRoute)
+                SettingsLink.Account -> navController.navigate(AccountRoute)
+                SettingsLink.Trakt -> navController.navigate(TraktRoute)
+                SettingsLink.About -> navController.navigate(AboutRoute)
+            }
+        },
+        contentPadding = layout.contentPadding(),
+    )
+}
+
+@Composable
+private fun ServersDestination(navController: NavController, pro: ProViewModel, layout: ShellLayout) {
+    val proState by pro.state.collectAsStateWithLifecycle()
+    val accountViewModel: AccountViewModel = koinViewModel()
+    val account by accountViewModel.state.collectAsStateWithLifecycle()
+    ServersScreen(
+        koinViewModel(),
+        syncsServers = account.syncsServers,
+        onBack = { navController.popBackStack() },
+        onAdd = { count -> navController.navigate(if (proState.canAddServer(count)) AddServerRoute(isOnboarding = false) else PaywallRoute) },
+        onOpenServer = { navController.navigate(ServerRoute(it)) },
+        contentPadding = layout.contentPadding(),
+    )
+}
+
+@Composable
+private fun AccountDestination(navController: NavController, pro: ProViewModel, layout: ShellLayout) {
+    val proState by pro.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+    AccountScreen(
+        koinViewModel(),
+        proState,
+        onBack = { navController.popBackStack() },
+        onCopy = { context.copyToClipboard(it) },
         onOpenPaywall = { navController.navigate(PaywallRoute) },
         onManageSubscription = { uriHandler.openUri(PLAY_SUBSCRIPTIONS_URL) },
-        account = account,
-        onOpenAccount = { navController.navigate(AccountRoute) },
-        onOpenAppearance = { navController.navigate(AppearanceRoute) },
-        onOpenHomeLayout = { navController.navigate(if (proState.isPro) HomeLayoutRoute else PaywallRoute) },
-        profileName = profiles.active?.name?.takeIf { profiles.hasProfiles },
-        onOpenProfiles = { navController.navigate(if (proState.isPro) ManageProfilesRoute else PaywallRoute) },
-        onOpenAudioLanguage = { navController.navigate(AudioLanguageRoute) },
-        onAddServer = { navController.navigate(AddServerRoute(isOnboarding = false)) },
+        contentPadding = layout.contentPadding(),
+    )
+}
+
+@Composable
+private fun PaywallDestination(navController: NavController, pro: ProViewModel, layout: ShellLayout) {
+    val proState by pro.state.collectAsStateWithLifecycle()
+    val accountViewModel: AccountViewModel = koinViewModel()
+    val account by accountViewModel.state.collectAsStateWithLifecycle()
+    PaywallScreen(
+        koinViewModel(),
+        isPro = proState.status.isActive,
+        onClose = { navController.popBackStack<PaywallRoute>(inclusive = true) },
+        onEnterAccount = { navController.navigate(AccountRoute) }.takeIf { account.isAvailable && account.account == null },
         contentPadding = layout.contentPadding(),
     )
 }

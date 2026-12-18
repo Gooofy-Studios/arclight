@@ -9,11 +9,17 @@ interface StoreBilling {
     fun logOut()
 }
 
-enum class PlanPeriod { Yearly, Monthly, Lifetime }
+enum class PlanPeriod { Monthly, Yearly, Lifetime }
 
-data class StorePlan(val period: PlanPeriod, val price: String, val monthlyPrice: String?, val trialDays: Int)
+data class StorePlan(val period: PlanPeriod, val price: String, val amount: Double, val monthlyPrice: String?, val trialDays: Int)
 
-data class ProStatus(val isActive: Boolean, val isLifetime: Boolean) {
+data class ProStatus(
+    val isActive: Boolean,
+    val isLifetime: Boolean,
+    val period: PlanPeriod? = null,
+    val endsOn: String? = null,
+    val willRenew: Boolean = true,
+) {
     companion object {
         val Inactive = ProStatus(isActive = false, isLifetime = false)
     }

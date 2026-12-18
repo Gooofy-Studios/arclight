@@ -3,8 +3,10 @@ package studio.gooofy.arclight.features.pro
 import studio.gooofy.arclight.core.common.ProFeature
 import studio.gooofy.arclight.core.testing.InMemoryPreferenceStore
 import studio.gooofy.arclight.features.pro.data.DefaultProRepository
+import studio.gooofy.arclight.features.pro.domain.PlanPeriod
 import studio.gooofy.arclight.features.pro.domain.ProStatus
 import studio.gooofy.arclight.features.pro.presentation.ProState
+import studio.gooofy.arclight.features.pro.presentation.settingsValue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -39,6 +41,16 @@ class ProRepositoryTest {
         billing.report(active)
 
         assertTrue(DefaultProRepository(FakeStoreBilling(), store).allows(ProFeature.MoreSources))
+    }
+
+    @Test
+    fun thePlanAndRenewalAreRememberedForSettings() {
+        DefaultProRepository(billing, store)
+        billing.report(ProStatus(isActive = true, isLifetime = false, period = PlanPeriod.Yearly, endsOn = "12 Dec 2027"))
+
+        val status = DefaultProRepository(FakeStoreBilling(), store).status.value
+        assertEquals("Yearly, renews 12 Dec 2027", ProState(isAvailable = true, status, hasIntroOffer = false).settingsValue)
+        assertEquals("Yearly, ends 12 Dec 2027", ProState(isAvailable = true, status.copy(willRenew = false), hasIntroOffer = false).settingsValue)
     }
 
     @Test

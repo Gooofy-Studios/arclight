@@ -29,15 +29,19 @@ import studio.gooofy.arclight.features.pro.domain.StoreBilling
 import studio.gooofy.arclight.features.pro.domain.StoreError
 import studio.gooofy.arclight.features.pro.domain.StorePlan
 import java.lang.ref.WeakReference
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 private const val ENTITLEMENT = "arclight_pro"
+private const val MICROS = 1_000_000.0
 
 class RevenueCatBilling private constructor(application: Application) : StoreBilling {
     private val activities = CurrentActivity().also(application::registerActivityLifecycleCallbacks)
 
     override fun start(onStatusChanged: (ProStatus) -> Unit) {
-        Purchases.sharedInstance.updatedCustomerInfoListener = { onStatusChanged(it.proStatus) }
-        Purchases.sharedInstance.getCustomerInfoWith(onError = {}, onSuccess = { onStatusChanged(it.proStatus) })
+        Purchases.sharedInstance.updatedCustomerInfoListener = { it.proStatus(onStatusChanged) }
+        Purchases.sharedInstance.getCustomerInfoWith(onError = {}, onSuccess = { it.proStatus(onStatusChanged) })
     }
 
     override fun loadPlans(onResult: (PlansResult) -> Unit) {
@@ -59,7 +63,7 @@ class RevenueCatBilling private constructor(application: Application) : StoreBil
                 Purchases.sharedInstance.purchaseWith(
                     PurchaseParams.Builder(activity, pkg).build(),
                     onError = { error, userCancelled -> onResult(purchaseFailure(error, userCancelled)) },
-                    onSuccess = { _, info -> onResult(PurchaseResult.Purchased(info.proStatus)) },
+                    onSuccess = { _, info -> info.proStatus { onResult(PurchaseResult.Purchased(it)) } },
                 )
             },
         )
@@ -68,7 +72,7 @@ class RevenueCatBilling private constructor(application: Application) : StoreBil
     override fun restore(onResult: (RestoreResult) -> Unit) {
         Purchases.sharedInstance.restorePurchasesWith(
             onError = { onResult(RestoreResult.Failed(it.storeError)) },
-            onSuccess = { onResult(RestoreResult.Restored(it.proStatus)) },
+            onSuccess = { info -> info.proStatus { onResult(RestoreResult.Restored(it)) } },
         )
     }
 
@@ -95,11 +99,20 @@ class RevenueCatBilling private constructor(application: Application) : StoreBil
     }
 }
 
-private val CustomerInfo.proStatus: ProStatus
-    get() {
-        val pro = entitlements[ENTITLEMENT]?.takeIf { it.isActive } ?: return ProStatus.Inactive
-        return ProStatus(isActive = true, isLifetime = pro.expirationDate == null)
-    }
+private val endDateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+
+private fun CustomerInfo.proStatus(onResult: (ProStatus) -> Unit) {
+    val pro = entitlements[ENTITLEMENT]?.takeIf { it.isActive } ?: return onResult(ProStatus.Inactive)
+    val endDate = pro.expirationDate ?: return onResult(ProStatus(isActive = true, isLifetime = true, period = PlanPeriod.Lifetime, willRenew = false))
+    val endsOn = endDate.toInstant().atZone(ZoneId.systemDefault()).format(endDateFormat)
+    Purchases.sharedInstance.getOfferingsWith(
+        onError = { onResult(ProStatus(isActive = true, isLifetime = false, endsOn = endsOn, willRenew = pro.willRenew)) },
+        onSuccess = { offerings ->
+            val period = offerings.current?.availablePackages.orEmpty().firstOrNull { it.product.id.substringBefore(':') == pro.productIdentifier }?.planPeriod
+            onResult(ProStatus(isActive = true, isLifetime = false, period = period, endsOn = endsOn, willRenew = pro.willRenew))
+        },
+    )
+}
 
 private fun Offering.packageFor(period: PlanPeriod): Package? = availablePackages.firstOrNull { it.planPeriod == period }
 
@@ -114,7 +127,7 @@ private val Package.planPeriod: PlanPeriod?
 private val Package.plan: StorePlan?
     get() {
         val period = planPeriod ?: return null
-        return StorePlan(period, product.price.formatted, product.pricePerMonth()?.formatted, product.trialDays)
+        return StorePlan(period, product.price.formatted, product.price.amountMicros / MICROS, product.pricePerMonth()?.formatted, product.trialDays)
     }
 
 private val StoreProduct.trialDays: Int

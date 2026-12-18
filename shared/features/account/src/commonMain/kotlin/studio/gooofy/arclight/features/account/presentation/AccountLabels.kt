@@ -1,21 +1,48 @@
 package studio.gooofy.arclight.features.account.presentation
 
 import studio.gooofy.arclight.features.account.domain.AccountError
+import studio.gooofy.arclight.features.account.domain.AccountNumber
+import studio.gooofy.arclight.features.account.domain.SyncGroup
 
 object AccountCopy {
-    const val TITLE = "Account"
-    const val SIGNED_OUT_SUMMARY = "An account lets Pro and, soon, your servers and settings follow you to your other devices. It's just a number: no email, no password."
+    const val TITLE = "Account and sync"
+    const val SIGNED_OUT_SUMMARY = "An account lets Pro, your servers and your settings follow you to your other devices. It's just a number: no email, no password."
     const val CREATE = "Create account number"
     const val SIGN_IN_HEADER = "Already have one?"
     const val ENTRY_PLACEHOLDER = "1234 5678 9012 3456"
     const val SIGN_IN = "Sign in"
     const val NUMBER_HEADER = "Your account number"
-    const val SAVE_NOTE = "Save this number somewhere safe, like a password manager. It's the only way into your account, and we can't recover it."
-    const val SIGNED_IN_NOTE = "Enter this number on your other devices to sign in. Anyone who has it can use your account."
-    const val COPY = "Copy number"
-    const val SIGN_OUT = "Sign out"
+    const val SHOW = "Show"
+    const val HIDE = "Hide"
+    const val COPY = "Copy"
+    const val NEW_TITLE = "Here's your account number"
+    const val NEW_SUMMARY = "It's how you sign in on other devices. There's no email or password, so keep it somewhere safe."
+    const val LOSS_LEAD = "If you lose it,"
+    const val SAVED = "I've saved it"
+    const val SYNC_HEADER = "Sync"
+    const val SYNC_NOTE = "Server passwords are encrypted on this device with a key made from your account number. We can't read them."
+    const val SIGN_OUT = "Sign out of this device"
+    const val SIGN_OUT_CONFIRM = "Sign out"
     const val SIGN_OUT_NOTE = "Signing out keeps everything on this device. Make sure you've saved your number first."
+
+    fun lossNote(storeName: String) = "we can't recover it for you. Your purchases stay with your $storeName account either way."
 }
+
+val SyncGroup.title: String
+    get() = when (this) {
+        SyncGroup.Servers -> "Servers and shares"
+        SyncGroup.Settings -> "Settings and subtitle style"
+    }
+
+val AccountNumber.masked: String
+    get() = formatted.split(" ").mapIndexed { index, group -> if (index == 0 || index == lastGroup) group else MASK }.joinToString(" ")
+
+val AccountNumber.twoLines: String
+    get() = formatted.split(" ").chunked(2).joinToString("\n") { it.joinToString(" ") }
+
+private val AccountNumber.lastGroup: Int get() = AccountNumber.LENGTH / GROUP_LENGTH - 1
+private const val GROUP_LENGTH = 4
+private const val MASK = "••••"
 
 val AccountState.buttonLabel: String
     get() = when (activity) {
@@ -26,7 +53,7 @@ val AccountState.buttonLabel: String
     }
 
 val AccountState.settingsValue: String
-    get() = if (account != null) "Signed in" else "Not signed in"
+    get() = if (account != null) "On" else "Off"
 
 val AccountError.text: String
     get() = when (this) {

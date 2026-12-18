@@ -15,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import studio.gooofy.arclight.features.profiles.presentation.ProfileTile
 import studio.gooofy.arclight.features.profiles.presentation.ProfilesState
+import studio.gooofy.arclight.ui.components.BackBarScreen
+import studio.gooofy.arclight.ui.components.SettingsMaxWidth
 import studio.gooofy.arclight.ui.components.LargeTitle
 import studio.gooofy.arclight.ui.components.ListCard
 import studio.gooofy.arclight.ui.components.ListDivider
@@ -26,11 +28,16 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 @Composable
 fun ManageProfilesScreen(state: ProfilesState, onOpen: (ProfileTile) -> Unit, onAdd: () -> Unit, onBack: () -> Unit, contentPadding: PaddingValues) {
+    BackBarScreen(onBack, contentPadding) { padding -> ProfileList(state, onOpen, onAdd, padding) }
+}
+
+@Composable
+private fun ProfileList(state: ProfilesState, onOpen: (ProfileTile) -> Unit, onAdd: () -> Unit, contentPadding: PaddingValues) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding).widthIn(max = SettingsMaxWidth),
         verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl),
     ) {
-        LargeTitle("Profiles", onBack = onBack)
+        LargeTitle("Profiles")
         ListCard(Modifier.padding(horizontal = ArclightSpace.l)) {
             state.tiles.forEach { tile ->
                 ListRow(

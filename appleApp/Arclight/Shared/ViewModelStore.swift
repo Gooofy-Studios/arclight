@@ -34,7 +34,9 @@ struct WithViewModel<VM: Lifecycle_viewmodelViewModel, UiState: AnyObject, Conte
         if let store {
             content(store)
         } else {
-            Color.clear.onAppear { store = make() }
+            Color.clear
+                .toolbar(.hidden, for: .navigationBar)
+                .onAppear { store = make() }
         }
     }
 }

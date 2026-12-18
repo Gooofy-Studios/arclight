@@ -6,12 +6,14 @@ import studio.gooofy.arclight.core.storage.ActiveProfile
 import studio.gooofy.arclight.core.storage.ProfileStore
 import studio.gooofy.arclight.features.account.domain.Exported
 import studio.gooofy.arclight.features.account.domain.SyncCollection
+import studio.gooofy.arclight.features.account.domain.SyncGroup
 
 class ProfilesSyncCollection(
     private val profiles: ProfileStore,
     private val active: ActiveProfile,
 ) : SyncCollection {
     override val name: String = ProfileStore.COLLECTION
+    override val group: SyncGroup = SyncGroup.Servers
 
     override fun localKeys(): List<String> = profiles.storedIds
 

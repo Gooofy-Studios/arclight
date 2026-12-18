@@ -4,6 +4,7 @@ import studio.gooofy.arclight.core.model.SubtitleCue
 import studio.gooofy.arclight.core.model.SubtitleSpan
 import studio.gooofy.arclight.features.playback.domain.SubtitleBackground
 import studio.gooofy.arclight.features.playback.domain.SubtitleColor
+import studio.gooofy.arclight.features.playback.domain.SubtitleOpacity
 import studio.gooofy.arclight.features.playback.domain.SubtitlePosition
 import studio.gooofy.arclight.features.playback.domain.SubtitleSize
 
@@ -19,7 +20,12 @@ val SubtitleColor.label: String
 val SubtitleBackground.label: String
     get() = name
 
+val SubtitleOpacity.label: String
+    get() = "$percent%"
+
 val SubtitlePosition.label: String
     get() = name
 
-val subtitlePreviewCue = SubtitleCue(startSeconds = 0.0, endSeconds = 0.0, spans = listOf(SubtitleSpan("Subtitles will look like this")))
+val subtitlePreviewCue = SubtitleCue(startSeconds = 0.0, endSeconds = 0.0, spans = listOf(SubtitleSpan("This is how subtitles will look.")))
+
+const val SUBTITLE_IMAGE_NOTE = "Picture-based subtitles (PGS and VobSub, common on Blu-ray and DVD copies) keep their own look."

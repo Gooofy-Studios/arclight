@@ -11,6 +11,8 @@ import studio.gooofy.arclight.core.testing.InMemoryPreferenceStore
 import studio.gooofy.arclight.core.testing.InMemorySecureStore
 import studio.gooofy.arclight.features.account.data.DefaultAccountRepository
 import studio.gooofy.arclight.features.account.data.DefaultSyncEngine
+import studio.gooofy.arclight.features.account.data.StoredSyncChoices
+import studio.gooofy.arclight.features.account.domain.SyncGroup
 import studio.gooofy.arclight.features.account.domain.AccountNumber
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,9 +28,10 @@ class SyncEngineTest {
     private val accountBackend = FakeAccountBackend().apply { accounts["1111222233334444@test"] = "user-1" }
     private val accounts = DefaultAccountRepository(accountBackend, FakeAccountCrypto(mutableListOf()), InMemorySecureStore(), AccountLink.None)
     private val cipher = FakeSyncCipher("vault-1111222233334444")
+    private val choices = StoredSyncChoices(InMemoryPreferenceStore())
 
     private fun TestScope.engine(pro: ProAccess = ProAccess.Unlocked) =
-        DefaultSyncEngine(accounts, pro, backend, FakeAccountCrypto(mutableListOf()), listOf(settings), edits, preferences, backgroundScope)
+        DefaultSyncEngine(accounts, pro, backend, FakeAccountCrypto(mutableListOf()), listOf(settings), choices, edits, preferences, backgroundScope)
             .also { it.start() }
 
     private fun TestScope.settle() {
@@ -120,10 +123,40 @@ class SyncEngineTest {
         clock += 1_000
         backend.put("settings", cipher.itemKey("settings", "server"), cipher.seal("""{"key":"server"}"""), deleted = true)
         val other = FakeCollection().apply { values["server"] = "home" }
-        DefaultSyncEngine(accounts, ProAccess.Unlocked, backend, FakeAccountCrypto(mutableListOf()), listOf(other), PendingEdits(InMemoryPreferenceStore()), InMemoryPreferenceStore(), backgroundScope).start()
+        DefaultSyncEngine(accounts, ProAccess.Unlocked, backend, FakeAccountCrypto(mutableListOf()), listOf(other), StoredSyncChoices(InMemoryPreferenceStore()), PendingEdits(InMemoryPreferenceStore()), InMemoryPreferenceStore(), backgroundScope).start()
         settle()
 
         assertNull(other.values["server"])
+    }
+
+    @Test
+    fun aGroupTurnedOffNeitherSendsNorReceives() = runTest {
+        choices.set(SyncGroup.Settings, enabled = false)
+        settings.values["theme"] = "storm"
+        remote("subtitles", "small")
+        engine()
+
+        signIn()
+        settle()
+
+        assertEquals(1, backend.rows.size)
+        assertNull(settings.values["subtitles"])
+    }
+
+    @Test
+    fun aGroupTurnedBackOnCatchesUp() = runTest {
+        choices.set(SyncGroup.Settings, enabled = false)
+        settings.values["theme"] = "storm"
+        remote("subtitles", "small")
+        engine()
+        signIn()
+        settle()
+
+        choices.set(SyncGroup.Settings, enabled = true)
+        settle()
+
+        assertEquals("small", settings.values["subtitles"])
+        assertEquals(2, backend.rows.size)
     }
 
     @Test

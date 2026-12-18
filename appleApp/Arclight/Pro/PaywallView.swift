@@ -14,42 +14,55 @@ extension EnvironmentValues {
 }
 
 struct PaywallView: View {
+    let pro: ProStore
     let onClose: () -> Void
+    @State private var path: [Route] = []
 
     var body: some View {
-        WithViewModel(make: { ViewModelStore(ArclightShared.shared.paywallViewModel(), state: \.state) }) { store in
-            PaywallContent(store: store, onClose: onClose)
+        NavigationStack(path: $path) {
+            WithViewModel(make: { ViewModelStore(ArclightShared.shared.paywallViewModel(), state: \.state) }) { store in
+                WithViewModel(make: { ViewModelStore(ArclightShared.shared.accountViewModel(), state: \.state) }) { account in
+                    PaywallContent(store: store, offersAccount: account.state.isAvailable && account.state.account == nil, onClose: onClose) {
+                        path.append(.account)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { DenBackground() }
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: Route.self) { _ in AccountView(pro: pro) }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { DenBackground() }
+        .onChange(of: pro.state.status.isActive) { _, isActive in
+            if isActive { onClose() }
+        }
     }
 }
 
 private struct PaywallContent: View {
     let store: ViewModelStore<PaywallViewModel, PaywallState>
+    let offersAccount: Bool
     let onClose: () -> Void
+    let onEnterAccount: () -> Void
     @Environment(\.theme) private var theme
 
     private var state: PaywallState { store.state }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Space.l) {
+            VStack(spacing: 0) {
                 CircleButton(icon: .x, label: "Close", action: onClose)
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    Text(PaywallCopy.shared.TITLE).textStyle(.largeTitle)
-                    Text(PaywallCopy.shared.SUBTITLE).textStyle(.body).foregroundStyle(theme.colors.muted)
-                }
-                FeatureList()
-                plans
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                header
+                FeatureList().padding(.top, Space.xl).padding(.horizontal, Space.xs)
+                plans.padding(.top, Space.xl)
                 if let message = state.message {
-                    Text(message.text).textStyle(.secondary).foregroundStyle(theme.colors.accent)
+                    Text(message.text).textStyle(.secondary).foregroundStyle(theme.colors.accent).padding(.top, Space.xs)
                 }
-                actions
+                actions.padding(.top, Space.xs)
             }
             .frame(maxWidth: 520)
-            .padding(.horizontal, Space.xl + 2)
-            .padding(.vertical, Space.xl)
+            .padding(.horizontal, Space.l)
+            .padding(.vertical, Space.xs)
             .frame(maxWidth: .infinity)
         }
         .task {
@@ -59,13 +72,26 @@ private struct PaywallContent: View {
         }
     }
 
+    private var header: some View {
+        VStack(spacing: 0) {
+            AppTile(size: 84)
+            Text(PaywallCopy.shared.TITLE).textStyle(.largeTitle).padding(.top, Space.l)
+            Text(PaywallCopy.shared.SUBTITLE)
+                .textStyle(.body)
+                .foregroundStyle(theme.colors.muted)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, Space.s)
+                .padding(.top, 6)
+        }
+    }
+
     @ViewBuilder private var plans: some View {
         if state.activity == .loading && state.plans.isEmpty {
             ProgressView().tint(theme.colors.accent).frame(maxWidth: .infinity, minHeight: 120)
         } else {
-            VStack(spacing: Space.s) {
+            VStack(spacing: 10) {
                 ForEach(state.plans, id: \.period) { plan in
-                    PlanOption(plan: plan, isSelected: plan.period == state.selected) {
+                    PlanOption(plan: plan, save: state.saveLabel(plan: plan), isSelected: plan.period == state.selected) {
                         store.viewModel.onAction(action: PaywallActionSelect(period: plan.period))
                     }
                 }
@@ -73,8 +99,8 @@ private struct PaywallContent: View {
         }
     }
 
-    @ViewBuilder private var actions: some View {
-        VStack(spacing: Space.xs) {
+    private var actions: some View {
+        VStack(spacing: 14) {
             if state.plans.isEmpty && state.activity == nil {
                 Button(PaywallCopy.shared.RETRY) { store.viewModel.onAction(action: PaywallActionRetry.shared) }
                     .buttonStyle(ArclightButtonStyle())
@@ -83,15 +109,23 @@ private struct PaywallContent: View {
                     .buttonStyle(ArclightButtonStyle())
                     .disabled(state.isBusy || state.selectedPlan == nil)
             }
-            Button(PaywallCopy.shared.RESTORE) { store.viewModel.onAction(action: PaywallActionRestore.shared) }
-                .buttonStyle(ArclightButtonStyle(kind: .ghost))
-                .disabled(state.isBusy)
+            HStack(spacing: Space.l) {
+                if offersAccount {
+                    Button(PaywallCopy.shared.ENTER_ACCOUNT, action: onEnterAccount)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(theme.colors.accent)
+                }
+                Button(PaywallCopy.shared.RESTORE) { store.viewModel.onAction(action: PaywallActionRestore.shared) }
+                    .foregroundStyle(theme.colors.muted)
+                    .disabled(state.isBusy)
+            }
+            .textStyle(.secondary)
+            .buttonStyle(.plain)
             Text(PaywallCopy.shared.RENEWAL_NOTE)
                 .textStyle(.caption)
                 .foregroundStyle(theme.colors.muted)
                 .multilineTextAlignment(.center)
         }
-        .padding(.top, Space.xs)
     }
 }
 
@@ -99,41 +133,75 @@ private struct FeatureList: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
+        VStack(alignment: .leading, spacing: 11) {
             ForEach(PaywallCopy.shared.features, id: \.self) { feature in
-                HStack(spacing: Space.s) {
-                    IconImage(.check, size: 18).foregroundStyle(theme.colors.accent)
-                    Text(feature).textStyle(.bodyStrong)
+                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                    IconImage(.checkCircle, size: 18).foregroundStyle(theme.colors.accent).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 4 }
+                    Text(feature).textStyle(.body)
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
 private struct PlanOption: View {
     let plan: StorePlan
+    let save: String?
     let isSelected: Bool
     let onSelect: () -> Void
     @Environment(\.theme) private var theme
 
     var body: some View {
         Button(action: onSelect) {
-            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+            HStack(spacing: 14) {
+                RadioMark(isSelected: isSelected)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(plan.title).textStyle(.bodyStrong)
-                    if let detail = plan.detail {
-                        Text(detail).textStyle(.secondary).foregroundStyle(theme.colors.muted)
+                    HStack(spacing: 6) {
+                        Text(plan.title).textStyle(.bodyStrong).fontWeight(.bold)
+                        if let save { SaveBadge(text: save) }
                     }
+                    Text(plan.detail).textStyle(.secondary).foregroundStyle(theme.colors.muted)
                 }
-                Spacer()
-                Text(plan.priceLabel).textStyle(.bodyStrong)
+                Spacer(minLength: Space.xs)
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text(plan.price).textStyle(.bodyStrong).fontWeight(.bold)
+                    Text(plan.priceUnit).textStyle(.caption).foregroundStyle(theme.colors.muted)
+                }
             }
             .padding(.horizontal, Space.l)
             .padding(.vertical, Space.m)
             .background(theme.colors.surface, in: .rect(cornerRadius: Radius.l))
             .overlay(RoundedRectangle(cornerRadius: Radius.l).stroke(isSelected ? theme.colors.accent : theme.colors.line, lineWidth: isSelected ? 2 : 1))
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+private struct RadioMark: View {
+    let isSelected: Bool
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Circle()
+            .strokeBorder(isSelected ? theme.colors.accent : theme.colors.muted, lineWidth: 2)
+            .frame(width: 22, height: 22)
+            .overlay { if isSelected { Circle().fill(theme.colors.accent).frame(width: 10, height: 10) } }
+    }
+}
+
+private struct SaveBadge: View {
+    let text: String
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Text(text.uppercased())
+            .font(.custom(TextToken.caption.fontFamily, size: 10.5).weight(.heavy))
+            .foregroundStyle(theme.colors.onAccent)
+            .padding(.horizontal, Space.xs)
+            .padding(.vertical, 3)
+            .background(theme.colors.accent, in: Capsule())
     }
 }

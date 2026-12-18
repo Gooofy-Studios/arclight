@@ -35,6 +35,7 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 enum class ButtonStyle { Primary, Secondary, Ghost }
 
 private const val DISABLED_ALPHA = 0.45f
+private val CompactButtonHeight = 46.dp
 
 @Composable
 fun ArclightButton(
@@ -45,18 +46,19 @@ fun ArclightButton(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     isLoading: Boolean = false,
+    isCompact: Boolean = false,
 ) {
     val colors = ArclightTheme.colors
     val content = style.contentColor(colors)
     Row(
         modifier
             .alpha(if (enabled) 1f else DISABLED_ALPHA)
-            .height(ArclightControl.button)
+            .height(if (isCompact) CompactButtonHeight else ArclightControl.button)
             .then(if (style == ButtonStyle.Primary) Modifier.shadow(12.dp, CircleShape, spotColor = colors.shadow) else Modifier)
             .clip(CircleShape)
             .background(style.containerColor(colors))
             .clickable(enabled = enabled && !isLoading, role = Role.Button, onClick = onClick)
-            .padding(horizontal = ArclightSpace.xl),
+            .padding(horizontal = if (isCompact) ArclightSpace.s else ArclightSpace.xl),
         horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xs, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {

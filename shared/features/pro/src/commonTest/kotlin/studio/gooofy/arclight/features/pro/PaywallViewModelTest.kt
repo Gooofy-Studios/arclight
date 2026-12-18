@@ -17,6 +17,7 @@ import studio.gooofy.arclight.features.pro.presentation.PaywallMessage
 import studio.gooofy.arclight.features.pro.presentation.PaywallViewModel
 import studio.gooofy.arclight.features.pro.presentation.buttonLabel
 import studio.gooofy.arclight.features.pro.presentation.detail
+import studio.gooofy.arclight.features.pro.presentation.saveLabel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -30,10 +31,12 @@ class PaywallViewModelTest {
     fun plansAreOrderedWithYearlyPicked() = runViewModelTest {
         val state = paywall().state.value
 
-        assertEquals(listOf(PlanPeriod.Yearly, PlanPeriod.Monthly, PlanPeriod.Lifetime), state.plans.map { it.period })
+        assertEquals(listOf(PlanPeriod.Monthly, PlanPeriod.Yearly, PlanPeriod.Lifetime), state.plans.map { it.period })
         assertEquals(PlanPeriod.Yearly, state.selected)
         assertEquals("Start free trial", state.buttonLabel)
-        assertEquals("14 days free, $1.25 a month", state.selectedPlan?.detail)
+        assertEquals("14 days free, then $14.99 a year", state.selectedPlan?.detail)
+        assertEquals("Save 37%", state.saveLabel(state.plans.first { it.period == PlanPeriod.Yearly }))
+        assertNull(state.saveLabel(state.plans.first { it.period == PlanPeriod.Monthly }))
     }
 
     @Test

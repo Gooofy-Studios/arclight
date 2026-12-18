@@ -32,14 +32,14 @@ struct ListRow<Leading: View, Trailing: View>: View {
         HStack(spacing: Space.s) {
             leading()
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).textStyle(.bodyStrong).lineLimit(1)
+                Text(title).textStyle(.bodyStrong).lineLimit(2)
                 if let subtitle {
-                    Text(subtitle).textStyle(.secondary).foregroundStyle(theme.colors.muted).lineLimit(2)
+                    Text(subtitle).textStyle(.secondary).foregroundStyle(theme.colors.muted).lineLimit(3)
                 }
             }
             Spacer(minLength: Space.xs)
             if let value {
-                Text(value).textStyle(.body).foregroundStyle(theme.colors.muted)
+                Text(value).textStyle(.body).foregroundStyle(theme.colors.muted).multilineTextAlignment(.trailing)
             }
             trailing()
             if showsChevron {
@@ -63,9 +63,9 @@ struct IconTile: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        IconImage(icon, size: 20)
+        IconImage(icon, size: 18)
             .foregroundStyle(theme.colors.accent)
-            .frame(width: 36, height: 36)
+            .frame(width: 32, height: 32)
             .background(theme.colors.accent.opacity(0.16), in: .rect(cornerRadius: 10))
     }
 }

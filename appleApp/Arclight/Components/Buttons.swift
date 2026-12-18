@@ -4,7 +4,10 @@ import SwiftUI
 enum ButtonKind { case primary, secondary, ghost }
 
 struct ArclightButtonStyle: ButtonStyle {
+    private static var compactHeight: CGFloat { 46 }
+
     var kind: ButtonKind = .primary
+    var isCompact = false
     @Environment(\.theme) private var theme
     @Environment(\.isEnabled) private var isEnabled
 
@@ -12,8 +15,8 @@ struct ArclightButtonStyle: ButtonStyle {
         configuration.label
             .textStyle(.button)
             .foregroundStyle(content)
-            .frame(maxWidth: .infinity, minHeight: Control.button)
-            .padding(.horizontal, Space.xl)
+            .frame(maxWidth: .infinity, minHeight: isCompact ? Self.compactHeight : Control.button)
+            .padding(.horizontal, isCompact ? Space.s : Space.xl)
             .background(container, in: Capsule())
             .shadow(color: kind == .primary ? theme.colors.shadow : .clear, radius: 12, y: 8)
             .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.45)

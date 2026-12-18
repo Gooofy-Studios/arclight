@@ -12,11 +12,6 @@ struct CollectionView: View {
         WithViewModel(make: { ViewModelStore(ArclightShared.shared.collectionViewModel(sourceId: sourceId, itemId: itemId), state: \.state) }) { store in
             ScrollView {
                 VStack(spacing: Space.l) {
-                    HStack {
-                        CircleButton(icon: .back, label: "Back") { dismiss() }
-                        Spacer()
-                    }
-                    .padding(.horizontal, Space.l)
                     switch onEnum(of: store.state) {
                     case .loading: ProgressView().frame(maxWidth: .infinity).padding(.top, Space.xxl)
                     case .failed(let failed): Text(failed.error.userMessage).textStyle(.body).foregroundStyle(theme.colors.muted)
@@ -26,6 +21,7 @@ struct CollectionView: View {
                 .padding(.top, Space.xs)
                 .padding(.bottom, Space.xl)
             }
+            .backBar(inset: Space.l) { dismiss() }
             .background(alignment: .top) { backdrop(store.state) }
         }
         .denScreen()

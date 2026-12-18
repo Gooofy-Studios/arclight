@@ -1,20 +1,25 @@
 package studio.gooofy.arclight.features.pro.presentation
 
 import studio.gooofy.arclight.features.pro.domain.PlanPeriod
+import studio.gooofy.arclight.features.pro.domain.ProStatus
 import studio.gooofy.arclight.features.pro.domain.StoreError
 import studio.gooofy.arclight.features.pro.domain.StorePlan
 
 object PaywallCopy {
     const val TITLE = "Arclight Pro"
-    const val SUBTITLE = "Picture and sound quality are free, always. Pro is for bigger setups, and it keeps Arclight going."
+    const val SUBTITLE = "Picture and sound quality are always free. Pro adds room for more."
     val features = listOf(
-        "Add as many servers as you like",
+        "Unlimited servers and shared folders",
+        "Profiles, PINs and kid profiles",
+        "Sync your setup across every device",
         "Skip intros and credits automatically",
-        "Every Pro feature we add next",
+        "Custom home screen and Trakt",
     )
+    const val ENTER_ACCOUNT = "Enter account number"
     const val RESTORE = "Restore purchases"
     const val RETRY = "Try again"
     const val RENEWAL_NOTE = "Subscriptions renew automatically until you cancel them in your store account."
+    const val MANAGE = "Manage subscription"
 }
 
 val StorePlan.title: String
@@ -24,19 +29,32 @@ val StorePlan.title: String
         PlanPeriod.Lifetime -> "Lifetime"
     }
 
-val StorePlan.priceLabel: String
+val StorePlan.priceUnit: String
     get() = when (period) {
-        PlanPeriod.Yearly -> "$price a year"
-        PlanPeriod.Monthly -> "$price a month"
-        PlanPeriod.Lifetime -> "$price once"
+        PlanPeriod.Yearly -> "per year"
+        PlanPeriod.Monthly -> "per month"
+        PlanPeriod.Lifetime -> "once"
     }
 
-val StorePlan.detail: String?
-    get() = listOfNotNull(
-        trialDays.takeIf { it > 0 }?.let { "$it days free" },
-        monthlyPrice?.takeIf { period == PlanPeriod.Yearly }?.let { "$it a month" },
-        "Pay once, keep it".takeIf { period == PlanPeriod.Lifetime },
-    ).joinToString(", ").ifEmpty { null }
+val StorePlan.detail: String
+    get() = when (period) {
+        PlanPeriod.Monthly -> "Cancel any time"
+        PlanPeriod.Lifetime -> "Pay once, every platform"
+        PlanPeriod.Yearly -> when {
+            trialDays > 0 -> "$trialDays days free, then $price a year"
+            monthlyPrice != null -> "$monthlyPrice a month"
+            else -> "Billed once a year"
+        }
+    }
+
+fun PaywallState.saveLabel(plan: StorePlan): String? {
+    if (plan.period != PlanPeriod.Yearly) return null
+    val monthly = plans.firstOrNull { it.period == PlanPeriod.Monthly }?.takeIf { it.amount > 0 } ?: return null
+    val percent = ((1 - plan.amount / (monthly.amount * MONTHS_IN_YEAR)) * 100).toInt()
+    return "Save $percent%".takeIf { percent > 0 }
+}
+
+private const val MONTHS_IN_YEAR = 12
 
 val PaywallState.buttonLabel: String
     get() = when (activity) {
@@ -70,6 +88,20 @@ private val StoreError.text: String
 val ProState.settingsValue: String
     get() = when {
         status.isLifetime -> "Lifetime"
-        status.isActive -> "Active"
-        else -> "Not active"
+        !status.isActive -> "Not active"
+        else -> listOfNotNull(status.period?.let(::periodName), status.renewal).joinToString(", ").ifEmpty { "Active" }
     }
+
+fun ProState.summary(profileCount: Int): String {
+    val plan = if (isPro) PaywallCopy.TITLE else "Free"
+    return if (profileCount > 1) "$plan, $profileCount profiles" else plan
+}
+
+private val ProStatus.renewal: String?
+    get() = endsOn?.let { if (willRenew) "renews $it" else "ends $it" }
+
+private fun periodName(period: PlanPeriod) = when (period) {
+    PlanPeriod.Yearly -> "Yearly"
+    PlanPeriod.Monthly -> "Monthly"
+    PlanPeriod.Lifetime -> "Lifetime"
+}

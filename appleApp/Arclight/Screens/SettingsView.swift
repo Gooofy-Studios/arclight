@@ -1,151 +1,99 @@
 import Shared
 import SwiftUI
 
-let settingsMaxWidth: CGFloat = 640
-
 struct SettingsView: View {
     let appearance: AppearanceStore
     let pro: ProStore
     let profiles: ProfilesStore
-    let onAddServer: () -> Void
 
     var body: some View {
-        WithViewModel(make: { ViewModelStore(ArclightShared.shared.homeViewModel(), state: \.state) }) { store in
-            SettingsList(store: store, appearance: appearance, pro: pro, profiles: profiles, onAddServer: onAddServer)
+        WithViewModel(make: { ViewModelStore(ArclightShared.shared.homeViewModel(), state: \.state) }) { home in
+            WithViewModel(make: { ViewModelStore(ArclightShared.shared.accountViewModel(), state: \.state) }) { account in
+                SettingsList(serverCount: home.state.servers.count, account: account.state, appearance: appearance, pro: pro, profiles: profiles)
+            }
         }
         .denScreen()
     }
 }
 
 private struct SettingsList: View {
-    let store: ViewModelStore<HomeViewModel, HomeState>
+    let serverCount: Int
+    let account: AccountState
     let appearance: AppearanceStore
     let pro: ProStore
     let profiles: ProfilesStore
-    let onAddServer: () -> Void
     @Environment(\.openPaywall) private var openPaywall
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xl) {
                 LargeTitle(text: "Settings").padding(.horizontal, Space.xl - Space.l)
-                if pro.state.isAvailable {
-                    ProCard(state: pro.state)
-                }
-                AccountCard()
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    FieldLabel(text: "Servers")
-                    ListCard {
-                        ForEach(store.state.servers, id: \.sourceIdValue) { server in
-                            ServerRow(server: server) {
-                                store.viewModel.onAction(action: HomeActionRemoveServer(sourceId: server.sourceId))
-                            }
-                            ListDivider()
-                        }
-                        Button(action: addServer) { ListRow("Add a server", icon: .plus) }.buttonStyle(.plain)
-                    }
+                profileCard
+                ListCard {
+                    NavigationRow(route: .servers, title: "Servers and shares", icon: .server, value: "\(serverCount)")
+                    ListDivider()
+                    NavigationRow(route: .playbackSettings, title: "Playback", icon: .play)
+                    ListDivider()
+                    NavigationRow(route: .subtitleSettings, title: "Subtitles", icon: .cc)
+                    ListDivider()
+                    proRow(route: .homeLayout, title: "Home screen", icon: .layout)
+                    ListDivider()
+                    NavigationRow(route: .appearance, title: "Appearance", icon: .palette, value: appearance.state.theme.name)
                 }
                 ListCard {
-                    profilesRow
+                    proRow(route: .profile(.manage), title: "Profiles", icon: .users)
                     ListDivider()
-                    homeScreenRow
+                    NavigationRow(route: .account, title: AccountCopy.shared.TITLE, icon: .key, value: account.isAvailable ? account.settingsValue : nil)
                     ListDivider()
-                    NavigationLink(value: Route.appearance) {
-                        ListRow("Appearance", icon: .palette, value: appearance.state.theme.name)
-                    }
-                    .buttonStyle(.plain)
+                    NavigationRow(route: .trakt, title: TraktCopy.shared.TITLE, icon: .trakt)
+                    ListDivider()
+                    NavigationRow(route: .about, title: AboutCopy.shared.TITLE, icon: .info)
                 }
-                PlaybackSettingsCard()
-                SubtitleStyleCard()
-                EpisodeSettingsCard()
             }
             .frame(maxWidth: settingsMaxWidth, alignment: .leading)
             .padding(.horizontal, Space.l)
             .padding(.top, Space.xs)
         }
     }
-}
 
-private extension SettingsList {
-    @ViewBuilder var homeScreenRow: some View {
+    private var profileCard: some View {
+        gated(route: .profile(.manage)) {
+            ProfileCard(profile: profiles.state.active, summary: pro.state.summary(profileCount: Int32(profiles.state.tiles.count)))
+        }
+    }
+
+    @ViewBuilder private func proRow(route: Route, title: String, icon: ArclightIcon) -> some View {
+        gated(route: route) { ListRow(title, icon: icon) }
+    }
+
+    @ViewBuilder private func gated<Label: View>(route: Route, @ViewBuilder label: () -> Label) -> some View {
         if pro.state.isPro {
-            NavigationLink(value: Route.homeLayout) { ListRow("Home screen", icon: .layout) }.buttonStyle(.plain)
+            NavigationLink(value: route, label: label).buttonStyle(.plain)
         } else {
-            Button { openPaywall() } label: { ListRow("Home screen", icon: .layout) }.buttonStyle(.plain)
-        }
-    }
-
-    @ViewBuilder var profilesRow: some View {
-        let value = profiles.state.hasProfiles ? profiles.state.active?.name : nil
-        if pro.state.isPro {
-            NavigationLink(value: Route.profile(.manage)) { ListRow("Profiles", icon: .users, value: value) }.buttonStyle(.plain)
-        } else {
-            Button { openPaywall() } label: { ListRow("Profiles", icon: .users) }.buttonStyle(.plain)
-        }
-    }
-
-    func addServer() {
-        if pro.state.canAddServer(serverCount: Int32(store.state.servers.count)) { onAddServer() } else { openPaywall() }
-    }
-}
-
-private struct ProCard: View {
-    let state: ProState
-    @State private var managesSubscription = false
-    @Environment(\.openPaywall) private var openPaywall
-
-    var body: some View {
-        ListCard {
-            if state.status.isActive {
-                ListRow(title: PaywallCopy.shared.TITLE, value: state.settingsValue, showsChevron: false, leading: { IconTile(icon: .sparkle) }, trailing: { EmptyView() })
-                if !state.status.isLifetime {
-                    ListDivider()
-                    Button { managesSubscription = true } label: { ListRow("Manage subscription", icon: .pencil) }.buttonStyle(.plain)
-                }
-            } else {
-                Button(action: openPaywall.callAsFunction) {
-                    ListRow("Get Arclight Pro", icon: .sparkle, subtitle: "Unlimited servers and automatic skip")
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .manageSubscriptionsSheet(isPresented: $managesSubscription)
-    }
-}
-
-private struct AccountCard: View {
-    var body: some View {
-        WithViewModel(make: { ViewModelStore(ArclightShared.shared.accountViewModel(), state: \.state) }) { store in
-            if store.state.isAvailable {
-                ListCard {
-                    NavigationLink(value: Route.account) {
-                        ListRow(AccountCopy.shared.TITLE, icon: .user, value: store.state.settingsValue)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
+            Button(action: openPaywall.callAsFunction, label: label).buttonStyle(.plain)
         }
     }
 }
 
-private struct ServerRow: View {
-    let server: ServerSection
-    let onRemove: () -> Void
+private struct ProfileCard: View {
+    let profile: ProfileTile?
+    let summary: String
     @Environment(\.theme) private var theme
 
     var body: some View {
-        ListRow(
-            title: server.name,
-            subtitle: server.error?.userMessage ?? libraryCount,
-            showsChevron: false,
-            leading: { Avatar(name: server.name, size: 36) },
-            trailing: {
-                CircleButton(icon: .trash, label: "Remove \(server.name)", size: 36, container: theme.colors.raised, tint: theme.colors.muted, action: onRemove)
+        HStack(spacing: 14) {
+            ProfileFace(initial: profile?.initial ?? "", avatar: Int32(profile?.avatar ?? 0))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(profile?.name ?? "").textStyle(.bodyStrong)
+                Text(summary).textStyle(.secondary).foregroundStyle(theme.colors.muted)
             }
-        )
-    }
-
-    private var libraryCount: String {
-        server.libraries.count == 1 ? "1 library" : "\(server.libraries.count) libraries"
+            Spacer()
+            IconImage(.chev, size: 18).foregroundStyle(theme.colors.muted)
+        }
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, 14)
+        .background(theme.colors.surface, in: .rect(cornerRadius: 24))
+        .overlay(RoundedRectangle(cornerRadius: 24).stroke(theme.colors.line))
+        .contentShape(.rect)
     }
 }

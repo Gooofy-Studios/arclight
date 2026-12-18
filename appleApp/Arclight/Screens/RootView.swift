@@ -60,7 +60,7 @@ struct RootView: View {
                 SearchView()
             }
             stack(.settings, path: $settingsPath) {
-                SettingsView(appearance: appearance, pro: pro, profiles: profiles, onAddServer: { addServer = .adding })
+                SettingsView(appearance: appearance, pro: pro, profiles: profiles)
             }
         }
         .overlay(alignment: isWide ? .top : .bottom) {
@@ -74,7 +74,7 @@ struct RootView: View {
                 .interactiveDismissDisabled(sheet == .onboarding)
         }
         .sheet(isPresented: $showsPaywall) {
-            PaywallView { showsPaywall = false }
+            PaywallView(pro: pro) { showsPaywall = false }
         }
         .fullScreenCover(item: $player) { route in
             destination(route)
@@ -170,6 +170,18 @@ struct RootView: View {
             FavoritesView(showsMediaBadges: appearance.state.showsMediaBadges)
         case .player(let sourceId, let itemId, let start):
             DarkThemed { PlayerView(sourceId: sourceId, itemId: itemId, start: start) }.id(route)
+        case .servers:
+            ServersView(pro: pro, onAddServer: { addServer = .adding })
+        case .server(let sourceId):
+            ServerView(sourceId: sourceId)
+        case .playbackSettings:
+            PlaybackSettingsView()
+        case .subtitleSettings:
+            SubtitleSettingsView()
+        case .trakt:
+            TraktView()
+        case .about:
+            AboutView()
         case .appearance:
             AppearanceView(appearance: appearance)
         case .homeLayout:
@@ -177,7 +189,7 @@ struct RootView: View {
         case .addHomeRow:
             AddHomeRowView()
         case .account:
-            AccountView()
+            AccountView(pro: pro)
         case .audioLanguage:
             AudioLanguageView()
         case .profile(let route):

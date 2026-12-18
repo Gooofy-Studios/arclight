@@ -21,10 +21,16 @@ private struct HomeLayoutList: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xl) {
                 VStack(alignment: .leading, spacing: Space.xs) {
-                    LargeTitle(text: "Home screen", onBack: onBack)
+                    LargeTitle(text: "Home screen")
                     Text("Drag to reorder. Turn off what you don't need.").textStyle(.body).foregroundStyle(theme.colors.muted)
                 }
                 .padding(.horizontal, Space.xl - Space.l)
+                ListCard {
+                    NavigationLink(value: Route.addHomeRow) {
+                        ListRow("Add a row", icon: .plus, subtitle: "A genre, collection, playlist or filter")
+                    }
+                    .buttonStyle(.plain)
+                }
                 if store.state.isLoading {
                     ProgressView().frame(maxWidth: .infinity)
                 } else {
@@ -35,17 +41,12 @@ private struct HomeLayoutList: View {
                         }
                     }
                 }
-                ListCard {
-                    NavigationLink(value: Route.addHomeRow) {
-                        ListRow("Add a row", icon: .plus, subtitle: "A genre, collection, playlist or filter")
-                    }
-                    .buttonStyle(.plain)
-                }
             }
             .frame(maxWidth: settingsMaxWidth, alignment: .leading)
             .padding(.horizontal, Space.l)
             .padding(.top, Space.xs)
         }
+        .backBar(onBack: onBack)
     }
 
     private func send(_ action: HomeLayoutAction) {

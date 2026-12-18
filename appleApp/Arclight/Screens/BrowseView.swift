@@ -12,11 +12,12 @@ struct BrowseView: View {
     var body: some View {
         WithViewModel(make: { BrowseStore(ArclightShared.shared.browseViewModel(target: target), state: \.state) }) { store in
             ScrollView {
-                LargeTitle(text: title, detail: store.state.isFilterable ? nil : store.state.countLabel, onBack: { dismiss() })
+                LargeTitle(text: title, detail: store.state.isFilterable ? nil : store.state.countLabel)
                     .padding(.horizontal, Space.xl)
                     .padding(.bottom, Space.xs)
                 BrowseContent(store: store, showsMediaBadges: showsMediaBadges)
             }
+            .backBar { dismiss() }
             .filterSheet(store)
         }
         .denScreen()

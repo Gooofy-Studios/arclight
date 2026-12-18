@@ -4,20 +4,19 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,19 +25,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import studio.gooofy.arclight.features.settings.domain.Appearance
 import studio.gooofy.arclight.features.settings.domain.ThemeName
 import studio.gooofy.arclight.features.settings.presentation.AppearanceAction
 import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
-import studio.gooofy.arclight.ui.components.ArclightToggle
-import studio.gooofy.arclight.ui.components.FieldLabel
-import studio.gooofy.arclight.ui.components.LargeTitle
-import studio.gooofy.arclight.ui.components.ListCard
 import studio.gooofy.arclight.ui.components.ListDivider
 import studio.gooofy.arclight.ui.components.ListRow
 import studio.gooofy.arclight.ui.components.SegmentedControl
+import studio.gooofy.arclight.ui.components.SettingsGroup
+import studio.gooofy.arclight.ui.components.SettingsGroupFooter
+import studio.gooofy.arclight.ui.components.SettingsGroupHeader
+import studio.gooofy.arclight.ui.components.SettingsPage
+import studio.gooofy.arclight.ui.components.ToggleRow
 import studio.gooofy.arclight.ui.theme.ArclightColors
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightPalettes
@@ -57,13 +58,9 @@ private val appearanceOptions = listOf(Appearance.Dark to "Dark", Appearance.Lig
 @Composable
 fun AppearanceScreen(viewModel: AppearanceViewModel, onBack: () -> Unit, contentPadding: PaddingValues) {
     val settings by viewModel.state.collectAsStateWithLifecycle()
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding).widthIn(max = SettingsMaxWidth),
-        verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl),
-    ) {
-        LargeTitle("Appearance", onBack = onBack)
-        Column(Modifier.padding(horizontal = ArclightSpace.l)) {
-            FieldLabel("Theme")
+    SettingsPage("Appearance", onBack, contentPadding) {
+        Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
+            SettingsGroupHeader("Theme")
             Row(horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
                 ThemeName.entries.forEach { theme ->
                     ThemeCard(theme, isSelected = theme == settings.theme, Modifier.weight(1f)) {
@@ -71,15 +68,25 @@ fun AppearanceScreen(viewModel: AppearanceViewModel, onBack: () -> Unit, content
                     }
                 }
             }
+            SettingsGroupFooter("More themes are coming.")
         }
-        ListCard(Modifier.padding(horizontal = ArclightSpace.l)) {
+        SettingsGroup {
             ListRow("Mode", showsChevron = false, trailing = {
-                SegmentedControl(appearanceOptions, settings.appearance, { viewModel.onAction(AppearanceAction.SelectAppearance(it)) }, Modifier.width(220.dp))
+                SegmentedControl(
+                    appearanceOptions,
+                    settings.appearance,
+                    { viewModel.onAction(AppearanceAction.SelectAppearance(it)) },
+                    fillsWidth = false,
+                    isCompact = true,
+                )
             })
             ListDivider()
-            ListRow("Show media badges", subtitle = "4K and Dolby Vision on posters", showsChevron = false, trailing = {
-                ArclightToggle(settings.showsMediaBadges, { viewModel.onAction(AppearanceAction.ShowMediaBadges(it)) })
-            })
+            ToggleRow(
+                "Show media badges",
+                settings.showsMediaBadges,
+                { viewModel.onAction(AppearanceAction.ShowMediaBadges(it)) },
+                subtitle = "4K and Dolby Vision on posters",
+            )
         }
     }
 }
@@ -95,27 +102,32 @@ private fun ThemeCard(theme: ThemeName, isSelected: Boolean, modifier: Modifier,
             .background(colors.surface)
             .border(if (isSelected) 2.dp else 1.dp, if (isSelected) colors.accent else colors.line, shape)
             .selectable(selected = isSelected, role = Role.RadioButton, onClick = onSelect)
-            .padding(ArclightSpace.m),
-        verticalArrangement = Arrangement.spacedBy(ArclightSpace.xxs),
+            .padding(10.dp)
+            .padding(bottom = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(1.dp),
     ) {
         ThemeSwatch(preview)
-        Row(Modifier.fillMaxWidth().padding(top = ArclightSpace.s), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 10.dp).padding(horizontal = ArclightSpace.xxs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(theme.name, style = ArclightTheme.typography.bodyStrong, modifier = Modifier.weight(1f))
-            if (isSelected) Icon(ArclightIcons.CheckCircle, contentDescription = "Selected", tint = colors.accent, modifier = Modifier.size(20.dp))
+            if (isSelected) Icon(ArclightIcons.CheckCircle, contentDescription = "Selected", tint = colors.accent, modifier = Modifier.size(18.dp))
         }
-        Text(themeDescriptions.getValue(theme), style = ArclightTheme.typography.secondary, color = colors.muted)
+        Text(
+            themeDescriptions.getValue(theme),
+            style = ArclightTheme.typography.caption.copy(fontWeight = FontWeight.Normal),
+            color = colors.muted,
+            modifier = Modifier.padding(horizontal = ArclightSpace.xxs),
+        )
     }
 }
 
 @Composable
 private fun ThemeSwatch(preview: ArclightColors) {
-    Column(
-        Modifier.width(44.dp).height(88.dp).clip(RoundedCornerShape(ArclightSpace.s)).background(preview.bg).padding(6.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        Box(Modifier.fillMaxWidth().height(7.dp).background(preview.raised, RoundedCornerShape(4.dp)))
-        Box(Modifier.width(18.dp).height(7.dp).background(preview.raised, RoundedCornerShape(4.dp)))
-        Box(Modifier.weight(1f))
-        Box(Modifier.fillMaxWidth().height(20.dp).background(preview.accent, RoundedCornerShape(6.dp)))
+    BoxWithConstraints(Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(15.dp)).background(preview.bg)) {
+        Box(Modifier.offset(10.dp, 12.dp).width(maxWidth * 0.6f).height(8.dp).background(preview.raised, RoundedCornerShape(4.dp)))
+        Box(Modifier.offset(10.dp, 28.dp).width(maxWidth * 0.4f).height(8.dp).background(preview.raised.copy(alpha = 0.6f), RoundedCornerShape(4.dp)))
+        Box(Modifier.offset(10.dp, maxHeight - 30.dp).width(60.dp).height(20.dp).background(preview.accent, CircleShape))
     }
 }

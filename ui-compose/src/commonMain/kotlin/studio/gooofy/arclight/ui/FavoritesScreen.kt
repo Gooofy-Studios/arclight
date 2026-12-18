@@ -11,8 +11,8 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -20,6 +20,7 @@ import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.features.library.presentation.FavoritesSection
 import studio.gooofy.arclight.features.library.presentation.FavoritesState
 import studio.gooofy.arclight.features.library.presentation.FavoritesViewModel
+import studio.gooofy.arclight.ui.components.BackBarScreen
 import studio.gooofy.arclight.ui.components.EmptyState
 import studio.gooofy.arclight.ui.components.LargeTitle
 import studio.gooofy.arclight.ui.components.SectionHeader
@@ -36,9 +37,11 @@ fun FavoritesScreen(
     contentPadding: PaddingValues,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LazyColumn(contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl)) {
-        item { LargeTitle("Favorites", onBack = onBack) }
-        favorites(state, showsMediaBadges, onOpenItem)
+    BackBarScreen(onBack, contentPadding) { padding ->
+        LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl)) {
+            item { LargeTitle("Favorites") }
+            favorites(state, showsMediaBadges, onOpenItem)
+        }
     }
 }
 

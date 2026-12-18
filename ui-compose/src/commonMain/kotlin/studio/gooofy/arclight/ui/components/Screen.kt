@@ -4,8 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -21,6 +21,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import studio.gooofy.arclight.ui.theme.ArclightControl
 import androidx.compose.ui.unit.dp
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
@@ -52,17 +57,58 @@ fun LargeTitle(
     text: String,
     modifier: Modifier = Modifier,
     detail: String? = null,
-    onBack: (() -> Unit)? = null,
     inset: Dp = ArclightSpace.xl,
 ) {
-    Column(modifier.fillMaxWidth().padding(horizontal = inset)) {
-        onBack?.let { CircleButton(ArclightIcons.ArrowBack, "Back", it, Modifier.padding(bottom = ArclightSpace.s)) }
-        Row(horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s), verticalAlignment = Alignment.Bottom) {
-            Text(text, style = ArclightTheme.typography.largeTitle, modifier = Modifier.weight(1f, fill = false))
-            detail?.let { Text(it, style = ArclightTheme.typography.secondary, color = ArclightTheme.colors.muted, modifier = Modifier.padding(bottom = 5.dp)) }
+    Row(modifier.fillMaxWidth().padding(horizontal = inset), horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s), verticalAlignment = Alignment.Bottom) {
+        Text(text, style = ArclightTheme.typography.largeTitle, modifier = Modifier.weight(1f, fill = false))
+        detail?.let { Text(it, style = ArclightTheme.typography.secondary, color = ArclightTheme.colors.muted, modifier = Modifier.padding(bottom = 5.dp)) }
+    }
+}
+
+@Composable
+fun BackBarScreen(
+    onBack: () -> Unit,
+    contentPadding: PaddingValues,
+    title: String? = null,
+    action: TitleAction? = null,
+    inset: Dp = ArclightSpace.xl,
+    content: @Composable (PaddingValues) -> Unit,
+) {
+    val top = contentPadding.calculateTopPadding()
+    Box(Modifier.fillMaxSize()) {
+        content(contentPadding.withTop(top + BackBarHeight))
+        BackBar(onBack, title, action, Modifier.padding(top = top + ArclightSpace.xs).padding(horizontal = inset))
+    }
+}
+
+@Composable
+private fun BackBar(onBack: () -> Unit, title: String?, action: TitleAction?, modifier: Modifier) {
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            CircleButton(ArclightIcons.ArrowBack, "Back", onBack)
+            Spacer(Modifier.weight(1f))
+            action?.let {
+                Text(
+                    it.label,
+                    style = ArclightTheme.typography.bodyStrong,
+                    color = ArclightTheme.colors.accent,
+                    modifier = Modifier.clickable(role = Role.Button, onClick = it.onClick),
+                )
+            }
+        }
+        title?.let {
+            Text(
+                it,
+                style = ArclightTheme.typography.bodyStrong,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = ArclightControl.iconButton + ArclightSpace.xs),
+            )
         }
     }
 }
+
+private val BackBarHeight = ArclightSpace.xs + ArclightControl.iconButton + ArclightSpace.s
 
 @Composable
 fun SectionHeader(text: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
@@ -79,6 +125,17 @@ fun SeeAllLink(onClick: () -> Unit) {
         style = ArclightTheme.typography.bodyStrong,
         color = ArclightTheme.colors.accent,
         modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
+    )
+}
+
+@Composable
+private fun PaddingValues.withTop(top: Dp): PaddingValues {
+    val direction = LocalLayoutDirection.current
+    return PaddingValues(
+        start = calculateStartPadding(direction),
+        end = calculateEndPadding(direction),
+        top = top,
+        bottom = calculateBottomPadding(),
     )
 }
 

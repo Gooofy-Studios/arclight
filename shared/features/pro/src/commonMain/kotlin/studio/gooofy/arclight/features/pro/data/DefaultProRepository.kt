@@ -72,6 +72,9 @@ class DefaultProRepository(
     private fun update(status: ProStatus) {
         store.putString(ACTIVE_KEY, status.isActive.toString())
         store.putString(LIFETIME_KEY, status.isLifetime.toString())
+        store.putString(PERIOD_KEY, status.period?.name.orEmpty())
+        store.putString(ENDS_ON_KEY, status.endsOn.orEmpty())
+        store.putString(WILL_RENEW_KEY, status.willRenew.toString())
         _status.value = status
         if (status.isActive) _hasIntroOffer.value = false
     }
@@ -79,6 +82,9 @@ class DefaultProRepository(
     private fun loadStatus() = ProStatus(
         isActive = store.getString(ACTIVE_KEY).toBoolean(),
         isLifetime = store.getString(LIFETIME_KEY).toBoolean(),
+        period = PlanPeriod.entries.firstOrNull { it.name == store.getString(PERIOD_KEY) },
+        endsOn = store.getString(ENDS_ON_KEY)?.ifEmpty { null },
+        willRenew = store.getString(WILL_RENEW_KEY)?.toBoolean() ?: true,
     )
 
     private suspend fun <T> awaitResult(request: ((T) -> Unit) -> Unit): T =
@@ -87,6 +93,9 @@ class DefaultProRepository(
     private companion object {
         const val ACTIVE_KEY = "pro_active"
         const val LIFETIME_KEY = "pro_lifetime"
+        const val PERIOD_KEY = "pro_period"
+        const val ENDS_ON_KEY = "pro_ends_on"
+        const val WILL_RENEW_KEY = "pro_will_renew"
         const val INTRO_OFFER_KEY = "pro_intro_offer_shown"
     }
 }

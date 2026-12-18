@@ -14,7 +14,7 @@ final class RevenueCatBilling: NSObject, StoreBilling {
     func start(onStatusChanged: @escaping (ProStatus) -> Void) {
         Task {
             for await info in Purchases.shared.customerInfoStream {
-                onStatusChanged(info.proStatus)
+                onStatusChanged(await info.proStatus())
             }
         }
     }
@@ -41,7 +41,7 @@ final class RevenueCatBilling: NSObject, StoreBilling {
                     return onResult(PurchaseResultFailed(error: .unavailable))
                 }
                 let result = try await Purchases.shared.purchase(package: package)
-                onResult(result.userCancelled ? PurchaseResultCancelled.shared : PurchaseResultPurchased(status: result.customerInfo.proStatus))
+                onResult(result.userCancelled ? PurchaseResultCancelled.shared : PurchaseResultPurchased(status: await result.customerInfo.proStatus()))
             } catch ErrorCode.purchaseCancelledError {
                 onResult(PurchaseResultCancelled.shared)
             } catch ErrorCode.paymentPendingError {
@@ -55,7 +55,8 @@ final class RevenueCatBilling: NSObject, StoreBilling {
     func restore(onResult: @escaping (RestoreResult) -> Void) {
         Task {
             do {
-                onResult(RestoreResultRestored(status: try await Purchases.shared.restorePurchases().proStatus))
+                let info = try await Purchases.shared.restorePurchases()
+                onResult(RestoreResultRestored(status: await info.proStatus()))
             } catch {
                 onResult(RestoreResultFailed(error: error.storeError))
             }
@@ -77,6 +78,7 @@ final class RevenueCatBilling: NSObject, StoreBilling {
         return StorePlan(
             period: period,
             price: product.localizedPriceString,
+            amount: product.priceDecimalNumber.doubleValue,
             monthlyPrice: product.localizedPricePerMonth,
             trialDays: Int32(await trialDays(for: product))
         )
@@ -89,10 +91,24 @@ final class RevenueCatBilling: NSObject, StoreBilling {
     }
 }
 
+private let endDateFormat: DateFormatter = {
+    let formatter = DateFormatter()
+    formatter.setLocalizedDateFormatFromTemplate("d MMM yyyy")
+    return formatter
+}()
+
 private extension CustomerInfo {
-    var proStatus: ProStatus {
+    func proStatus() async -> ProStatus {
         guard let pro = entitlements[entitlement], pro.isActive else { return ProStatus.companion.Inactive }
-        return ProStatus(isActive: true, isLifetime: pro.expirationDate == nil)
+        guard let endDate = pro.expirationDate else {
+            return ProStatus(isActive: true, isLifetime: true, period: .lifetime, endsOn: nil, willRenew: false)
+        }
+        return ProStatus(isActive: true, isLifetime: false, period: await period(of: pro.productIdentifier), endsOn: endDateFormat.string(from: endDate), willRenew: pro.willRenew)
+    }
+
+    private func period(of productIdentifier: String) async -> PlanPeriod? {
+        let packages = (try? await Purchases.shared.offerings().current?.availablePackages) ?? []
+        return packages.first { $0.storeProduct.productIdentifier == productIdentifier }?.planPeriod
     }
 }
 

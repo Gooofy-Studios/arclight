@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import studio.gooofy.arclight.ui.theme.ArclightIcons
@@ -73,10 +74,10 @@ fun ListRow(
     ) {
         leading?.invoke()
         Column(Modifier.weight(1f)) {
-            Text(title, style = ArclightTheme.typography.bodyStrong, color = titleColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            subtitle?.let { Text(it, style = ArclightTheme.typography.secondary, color = colors.muted, maxLines = 2) }
+            Text(title, style = ArclightTheme.typography.bodyStrong, color = titleColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            subtitle?.let { Text(it, style = ArclightTheme.typography.secondary, color = colors.muted, maxLines = 3) }
         }
-        value?.let { Text(it, style = ArclightTheme.typography.body, color = colors.muted) }
+        value?.let { Text(it, style = ArclightTheme.typography.body, color = colors.muted, textAlign = TextAlign.End) }
         trailing?.invoke(this)
         if (showsChevron && onClick != null) {
             Icon(ArclightIcons.Chev, contentDescription = null, tint = colors.muted, modifier = Modifier.size(18.dp))
@@ -85,12 +86,12 @@ fun ListRow(
 }
 
 @Composable
-private fun IconTile(icon: ImageVector) {
+fun IconTile(icon: ImageVector) {
     val accent = ArclightTheme.colors.accent
     Box(
-        Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(accent.copy(alpha = ICON_TILE_ALPHA)),
+        Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(accent.copy(alpha = ICON_TILE_ALPHA)),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
     }
 }

@@ -3,29 +3,31 @@ import SwiftUI
 
 typealias AccountStore = ViewModelStore<AccountViewModel, AccountState>
 
+private let storeName = "App Store"
+
 struct AccountView: View {
-    @Environment(\.dismiss) private var dismiss
+    let pro: ProStore
 
     var body: some View {
         WithViewModel(make: { ViewModelStore(ArclightShared.shared.accountViewModel(), state: \.state) }) { store in
-            ScrollView {
-                VStack(alignment: .leading, spacing: Space.xl) {
-                    LargeTitle(text: AccountCopy.shared.TITLE, onBack: { dismiss() }).padding(.horizontal, Space.xl - Space.l)
+            if let account = store.state.account, store.state.isNew {
+                NewAccountNumber(store: store, number: account.number)
+            } else {
+                SettingsPage(title: AccountCopy.shared.TITLE) {
                     if let account = store.state.account {
-                        SignedInAccount(store: store, number: account.number)
-                    } else {
+                        SignedInAccount(store: store, pro: pro, number: account.number)
+                    } else if store.state.isAvailable {
                         SignedOutAccount(store: store)
                     }
                     if let error = store.state.error {
                         AccountMessage(text: error.text, isError: true)
                     }
+                    ProStatusGroup(pro: pro) {
+                        if store.state.account != nil { SignOutRow(store: store) }
+                    }
                 }
-                .frame(maxWidth: settingsMaxWidth, alignment: .leading)
-                .padding(.horizontal, Space.l)
-                .padding(.top, Space.xs)
             }
         }
-        .denScreen()
     }
 }
 
@@ -55,32 +57,151 @@ private struct SignedOutAccount: View {
 
 private struct SignedInAccount: View {
     let store: AccountStore
+    let pro: ProStore
     let number: AccountNumber
-    @State private var confirmsSignOut = false
+    @State private var showsNumber = false
+    @Environment(\.openPaywall) private var openPaywall
+
+    var body: some View {
+        AccountNumberCard(header: AccountCopy.shared.NUMBER_HEADER) {
+            Text(showsNumber ? number.formatted : number.masked)
+        } buttons: {
+            Button(showsNumber ? AccountCopy.shared.HIDE : AccountCopy.shared.SHOW) { showsNumber.toggle() }
+                .buttonStyle(ArclightButtonStyle(kind: .secondary, isCompact: true))
+            CopyNumberButton(number: number)
+        }
+        SettingsGroup(header: AccountCopy.shared.SYNC_HEADER, footer: AccountCopy.shared.SYNC_NOTE) {
+            syncRow(.servers, icon: .server)
+            ListDivider()
+            syncRow(.settings, icon: .gear)
+        }
+    }
+
+    private func syncRow(_ group: SyncGroup, icon: ArclightIcon) -> some View {
+        ToggleRow(title: group.title, icon: icon, isOn: Binding(
+            get: { pro.state.isPro && store.state.syncGroups.contains(group) },
+            set: { enabled in
+                guard pro.state.isPro else { return openPaywall() }
+                store.viewModel.onAction(action: AccountActionSetSync(group: group, enabled: enabled))
+            }
+        ))
+    }
+}
+
+private struct NewAccountNumber: View {
+    let store: AccountStore
+    let number: AccountNumber
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.l) {
-            VStack(alignment: .leading, spacing: Space.xs) {
-                FieldLabel(text: AccountCopy.shared.NUMBER_HEADER)
-                Text(number.formatted)
-                    .textStyle(.title)
-                    .monospacedDigit()
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(Space.l)
-                    .background(theme.colors.surface, in: RoundedRectangle(cornerRadius: Radius.l))
+        SettingsPage(title: AccountCopy.shared.NEW_TITLE) {
+            Text(AccountCopy.shared.NEW_SUMMARY)
+                .textStyle(.body)
+                .foregroundStyle(theme.colors.muted)
+                .padding(.horizontal, Space.xl - Space.l)
+                .padding(.top, -Space.s)
+            AccountNumberCard {
+                Text(number.twoLines).multilineTextAlignment(.center)
+            } buttons: {
+                CopyNumberButton(number: number)
             }
-            AccountMessage(text: store.state.isNew ? AccountCopy.shared.SAVE_NOTE : AccountCopy.shared.SIGNED_IN_NOTE)
-            Button(AccountCopy.shared.COPY) { UIPasteboard.general.string = number.digits }
-                .buttonStyle(ArclightButtonStyle(kind: .secondary))
-            BusyButton(title: AccountCopy.shared.SIGN_OUT, store: store, activity: .signingOut, kind: .ghost) { confirmsSignOut = true }
-                .confirmationDialog(AccountCopy.shared.SIGN_OUT, isPresented: $confirmsSignOut) {
-                    Button(AccountCopy.shared.SIGN_OUT, role: .destructive) { store.viewModel.onAction(action: AccountActionSignOut.shared) }
-                } message: {
-                    Text(AccountCopy.shared.SIGN_OUT_NOTE)
-                }
+            (Text(AccountCopy.shared.LOSS_LEAD).bold().foregroundStyle(theme.colors.accent) + Text(" " + AccountCopy.shared.lossNote(storeName: storeName)))
+                .textStyle(.secondary)
+                .padding(.horizontal, Space.m)
+                .padding(.vertical, 14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(theme.colors.accent.opacity(0.11), in: .rect(cornerRadius: 20))
+            Button(AccountCopy.shared.SAVED) { store.viewModel.onAction(action: AccountActionSavedNumber.shared) }
+                .buttonStyle(ArclightButtonStyle())
+                .padding(.top, Space.xxs)
         }
+    }
+}
+
+private struct AccountNumberCard<Number: View, Buttons: View>: View {
+    var header: String?
+    @ViewBuilder let number: () -> Number
+    @ViewBuilder let buttons: () -> Buttons
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let header {
+                Text(header).textStyle(.secondary).foregroundStyle(theme.colors.muted).padding(.bottom, 10)
+            }
+            number()
+                .font(.token(.title))
+                .tracking(1)
+                .monospacedDigit()
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+                .textSelection(.enabled)
+            HStack(spacing: 10, content: buttons).padding(.top, Space.l)
+        }
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.xl)
+        .frame(maxWidth: .infinity)
+        .background(theme.colors.surface, in: .rect(cornerRadius: 26))
+        .overlay(RoundedRectangle(cornerRadius: 26).stroke(theme.colors.accent.opacity(0.45), lineWidth: 1.5))
+    }
+}
+
+private struct CopyNumberButton: View {
+    let number: AccountNumber
+
+    var body: some View {
+        Button(AccountCopy.shared.COPY) { UIPasteboard.general.string = number.digits }
+            .buttonStyle(ArclightButtonStyle(kind: .secondary, isCompact: true))
+    }
+}
+
+private struct ProStatusGroup<Extra: View>: View {
+    let pro: ProStore
+    @ViewBuilder let extra: () -> Extra
+    @State private var managesSubscription = false
+    @Environment(\.openPaywall) private var openPaywall
+
+    var body: some View {
+        SettingsGroup {
+            if pro.state.isAvailable {
+                Button(action: open) {
+                    ListRow(title: PaywallCopy.shared.TITLE, value: pro.state.settingsValue, showsChevron: !pro.state.status.isLifetime, leading: { IconTile(icon: .sparkle) }, trailing: { EmptyView() })
+                }
+                .buttonStyle(.plain)
+                ListDivider()
+            }
+            extra()
+        }
+        .manageSubscriptionsSheet(isPresented: $managesSubscription)
+    }
+
+    private func open() {
+        if pro.state.status.isLifetime { return }
+        if pro.state.status.isActive { managesSubscription = true } else { openPaywall() }
+    }
+}
+
+private struct SignOutRow: View {
+    let store: AccountStore
+    @State private var confirms = false
+
+    var body: some View {
+        DangerRow(title: store.state.activity == .signingOut ? store.state.buttonLabel : AccountCopy.shared.SIGN_OUT) { confirms = true }
+            .disabled(store.state.isBusy)
+            .denDialog(isPresented: $confirms) {
+                DenDialog(
+                    icon: .user,
+                    title: AccountCopy.shared.SIGN_OUT + "?",
+                    message: AccountCopy.shared.SIGN_OUT_NOTE,
+                    confirm: AccountCopy.shared.SIGN_OUT_CONFIRM,
+                    onConfirm: {
+                        confirms = false
+                        store.viewModel.onAction(action: AccountActionSignOut.shared)
+                    },
+                    onCancel: { confirms = false }
+                )
+            }
     }
 }
 

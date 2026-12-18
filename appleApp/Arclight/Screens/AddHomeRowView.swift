@@ -22,18 +22,23 @@ private struct AddHomeRowContent: View {
                 if let draft = store.state.draft {
                     FilteredRowForm(draft: draft, send: send)
                 } else {
-                    RowChoices(state: store.state, onBack: onFinished, send: send)
+                    RowChoices(state: store.state, send: send)
                 }
             }
             .frame(maxWidth: settingsMaxWidth, alignment: .leading)
             .padding(.horizontal, Space.l)
             .padding(.top, Space.xs)
         }
+        .backBar(onBack: back)
         .task {
             for await effect in store.viewModel.effects where effect is AddHomeRowEffectAdded {
                 onFinished()
             }
         }
+    }
+
+    private func back() {
+        if store.state.draft == nil { onFinished() } else { send(AddHomeRowActionCloseLibrary.shared) }
     }
 
     private func send(_ action: AddHomeRowAction) {
@@ -43,12 +48,11 @@ private struct AddHomeRowContent: View {
 
 private struct RowChoices: View {
     let state: AddHomeRowState
-    let onBack: () -> Void
     let send: (AddHomeRowAction) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xl) {
-            LargeTitle(text: "Add a row", onBack: onBack).padding(.horizontal, Space.xl - Space.l)
+            LargeTitle(text: "Add a row").padding(.horizontal, Space.xl - Space.l)
             if state.isLoading {
                 ProgressView().frame(maxWidth: .infinity)
             } else {
@@ -85,7 +89,7 @@ private struct FilteredRowForm: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xl) {
             VStack(alignment: .leading, spacing: Space.xs) {
-                LargeTitle(text: draft.library.name, onBack: { send(AddHomeRowActionCloseLibrary.shared) })
+                LargeTitle(text: draft.library.name)
                 Text("Pick what this row shows. New additions come first.").textStyle(.body).foregroundStyle(theme.colors.muted)
             }
             .padding(.horizontal, Space.xl - Space.l)

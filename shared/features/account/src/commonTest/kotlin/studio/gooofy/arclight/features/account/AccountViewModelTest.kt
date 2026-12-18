@@ -3,10 +3,13 @@ package studio.gooofy.arclight.features.account
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import studio.gooofy.arclight.core.common.AccountLink
+import studio.gooofy.arclight.core.testing.InMemoryPreferenceStore
 import studio.gooofy.arclight.core.testing.InMemorySecureStore
 import studio.gooofy.arclight.core.testing.runViewModelTest
 import studio.gooofy.arclight.features.account.data.DefaultAccountRepository
+import studio.gooofy.arclight.features.account.data.StoredSyncChoices
 import studio.gooofy.arclight.features.account.domain.AccountError
+import studio.gooofy.arclight.features.account.domain.SyncGroup
 import studio.gooofy.arclight.features.account.presentation.AccountAction
 import studio.gooofy.arclight.features.account.presentation.AccountViewModel
 import kotlin.test.Test
@@ -21,7 +24,7 @@ class AccountViewModelTest {
 
     @Test
     fun aNewAccountShowsItsNumber() = runViewModelTest {
-        val viewModel = AccountViewModel(repository)
+        val viewModel = AccountViewModel(repository, StoredSyncChoices(InMemoryPreferenceStore()))
 
         viewModel.onAction(AccountAction.Create)
         advanceUntilIdle()
@@ -33,9 +36,30 @@ class AccountViewModelTest {
     }
 
     @Test
+    fun savingTheNumberLeavesTheNewAccountScreen() = runViewModelTest {
+        val viewModel = AccountViewModel(repository, StoredSyncChoices(InMemoryPreferenceStore()))
+        viewModel.onAction(AccountAction.Create)
+        advanceUntilIdle()
+
+        viewModel.onAction(AccountAction.SavedNumber)
+
+        assertFalse(viewModel.state.value.isNew)
+    }
+
+    @Test
+    fun syncCanBeTurnedOffPerGroup() = runViewModelTest {
+        val viewModel = AccountViewModel(repository, StoredSyncChoices(InMemoryPreferenceStore()))
+
+        viewModel.onAction(AccountAction.SetSync(SyncGroup.Servers, enabled = false))
+        advanceUntilIdle()
+
+        assertEquals(setOf(SyncGroup.Settings), viewModel.state.value.syncGroups)
+    }
+
+    @Test
     fun aRefusedCreateShowsWhy() = runViewModelTest {
         backend.error = AccountError.TooManyAttempts
-        val viewModel = AccountViewModel(repository)
+        val viewModel = AccountViewModel(repository, StoredSyncChoices(InMemoryPreferenceStore()))
 
         viewModel.onAction(AccountAction.Create)
         advanceUntilIdle()
@@ -47,7 +71,7 @@ class AccountViewModelTest {
 
     @Test
     fun signInWaitsForAFullNumber() = runViewModelTest {
-        val viewModel = AccountViewModel(repository)
+        val viewModel = AccountViewModel(repository, StoredSyncChoices(InMemoryPreferenceStore()))
 
         viewModel.onAction(AccountAction.EntryChanged("1234 5678"))
         assertFalse(viewModel.state.value.canSignIn)
@@ -58,7 +82,7 @@ class AccountViewModelTest {
 
     @Test
     fun aFailedSignInShowsWhy() = runViewModelTest {
-        val viewModel = AccountViewModel(repository)
+        val viewModel = AccountViewModel(repository, StoredSyncChoices(InMemoryPreferenceStore()))
 
         signIn(viewModel, "1234 5678 1234 5678")
 
@@ -69,7 +93,7 @@ class AccountViewModelTest {
     @Test
     fun signingInOnAnotherDeviceFindsTheAccount() = runViewModelTest {
         backend.accounts["1234567812345678@test"] = "user-9"
-        val viewModel = AccountViewModel(repository)
+        val viewModel = AccountViewModel(repository, StoredSyncChoices(InMemoryPreferenceStore()))
 
         signIn(viewModel, "1234 5678 1234 5678")
 

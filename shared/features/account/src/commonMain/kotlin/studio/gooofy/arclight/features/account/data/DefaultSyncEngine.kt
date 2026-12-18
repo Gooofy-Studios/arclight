@@ -25,6 +25,7 @@ import studio.gooofy.arclight.features.account.domain.AccountCrypto
 import studio.gooofy.arclight.features.account.domain.AccountRepository
 import studio.gooofy.arclight.features.account.domain.Exported
 import studio.gooofy.arclight.features.account.domain.SyncBackend
+import studio.gooofy.arclight.features.account.domain.SyncChoices
 import studio.gooofy.arclight.features.account.domain.SyncCipher
 import studio.gooofy.arclight.features.account.domain.SyncCollection
 import studio.gooofy.arclight.features.account.domain.SyncEngine
@@ -38,6 +39,7 @@ class DefaultSyncEngine(
     private val backend: SyncBackend?,
     private val crypto: AccountCrypto,
     private val collections: List<SyncCollection>,
+    private val choices: SyncChoices,
     private val edits: PendingEdits,
     private val store: PreferenceStore,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
@@ -59,6 +61,7 @@ class DefaultSyncEngine(
                     edits.edits.drop(1).filter { it.isNotEmpty() }.debounce(PUSH_DELAY_MS).collect { sync() }
                 }
         }
+        scope.launch { rejoinTurnedOnGroups() }
     }
 
     override fun resume() {
@@ -84,9 +87,27 @@ class DefaultSyncEngine(
     private fun prepare(account: Account) {
         if (store.getString(ACCOUNT_KEY) == account.userId) return
         store.putString(ACCOUNT_KEY, account.userId)
-        store.putString(CURSOR_KEY, "")
-        edits.include(collections.flatMap { collection -> collection.localKeys().map { SyncItemKey(collection.name, it) } })
+        catchUp(collections)
     }
+
+    private suspend fun rejoinTurnedOnGroups() {
+        var previous = choices.enabled.value
+        choices.enabled.collect { enabled ->
+            val turnedOn = enabled - previous
+            previous = enabled
+            if (turnedOn.isEmpty() || active == null) return@collect
+            catchUp(collections.filter { it.group in turnedOn })
+            sync()
+        }
+    }
+
+    private fun catchUp(rejoining: List<SyncCollection>) {
+        store.putString(CURSOR_KEY, "")
+        edits.include(rejoining.flatMap { collection -> collection.localKeys().map { SyncItemKey(collection.name, it) } })
+    }
+
+    private fun enabled(name: String): SyncCollection? =
+        collections.firstOrNull { it.name == name }?.takeIf { it.group in choices.enabled.value }
 
     private suspend fun pull(backend: SyncBackend, cipher: SyncCipher) {
         collections.forEach { it.retry() }
@@ -96,7 +117,7 @@ class DefaultSyncEngine(
     }
 
     private suspend fun apply(row: SyncRow, cipher: SyncCipher) {
-        val collection = collections.firstOrNull { it.name == row.collection } ?: return
+        val collection = enabled(row.collection) ?: return
         val payload = runCatching { json.decodeFromString(Payload.serializer(), cipher.open(row.payload)) }.getOrNull() ?: return
         val key = SyncItemKey(row.collection, payload.key)
         val editedAt = edits.edits.value[key]
@@ -114,7 +135,7 @@ class DefaultSyncEngine(
     }
 
     private fun upload(key: SyncItemKey, cipher: SyncCipher): SyncUpload? {
-        val collection = collections.firstOrNull { it.name == key.collection } ?: return null
+        val collection = enabled(key.collection) ?: return null
         val value = when (val exported = collection.export(key.key)) {
             is Exported.Present -> exported.value
             Exported.Absent -> null

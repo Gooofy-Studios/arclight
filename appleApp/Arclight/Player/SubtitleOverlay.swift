@@ -13,20 +13,41 @@ struct SubtitleOverlay<Engine: PlaybackEngine>: View {
     let bottomInset: CGFloat
 
     var body: some View {
-        GeometryReader { geometry in
-            TimelineView(.periodic(from: .now, by: Self.refreshInterval)) { _ in
-                let cues = subtitles.cuesAt(seconds: sync.subtitleTime(playbackSeconds: engine.playbackTime))
-                ZStack {
-                    CaptionStack(cues: cues, style: style, row: .top, alignment: .top)
-                    CaptionStack(cues: cues, style: style, row: .middle, alignment: .center)
-                    CaptionStack(cues: cues, style: style, row: .bottom, alignment: .bottom)
-                }
-                .padding(.horizontal)
-                .padding(.top, topInset)
-                .padding(.bottom, bottomInset + geometry.size.height * CGFloat(style.position.lift))
-            }
+        TimelineView(.periodic(from: .now, by: Self.refreshInterval)) { _ in
+            CaptionLayer(
+                cues: subtitles.cuesAt(seconds: sync.subtitleTime(playbackSeconds: engine.playbackTime)),
+                style: style,
+                topInset: topInset,
+                bottomInset: bottomInset
+            )
         }
         .allowsHitTesting(false)
+    }
+}
+
+enum SubtitleInset {
+    static var resting: CGFloat { 24 }
+    static var withControls: CGFloat { 120 }
+    static var topWithControls: CGFloat { 72 }
+}
+
+struct CaptionLayer: View {
+    let cues: [SubtitleCue]
+    let style: SubtitleStyle
+    let topInset: CGFloat
+    let bottomInset: CGFloat
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                CaptionStack(cues: cues, style: style, row: .top, alignment: .top)
+                CaptionStack(cues: cues, style: style, row: .middle, alignment: .center)
+                CaptionStack(cues: cues, style: style, row: .bottom, alignment: .bottom)
+            }
+            .padding(.horizontal)
+            .padding(.top, topInset)
+            .padding(.bottom, bottomInset + geometry.size.height * CGFloat(style.position.lift))
+        }
     }
 }
 
@@ -56,7 +77,7 @@ struct SubtitleCaption: View {
             .font(.system(size: baseSize * CGFloat(cue.sizeScale * style.size.scale), weight: .semibold))
             .multilineTextAlignment(cue.placement.column.textAlignment)
             .foregroundStyle(Color(rgb: Int(style.color.rgb)))
-            .modifier(CaptionBackground(background: style.background))
+            .modifier(CaptionBackground(background: style.background, boxOpacity: Double(style.boxOpacity.alpha)))
     }
 
     private func styled(_ span: SubtitleSpan) -> Text {
@@ -70,10 +91,10 @@ struct SubtitleCaption: View {
 }
 
 private struct CaptionBackground: ViewModifier {
-    private static var boxOpacity: Double { 0.5 }
     private static var outlineWidth: CGFloat { 1.2 }
 
     let background: SubtitleBackground
+    let boxOpacity: Double
 
     func body(content: Content) -> some View {
         switch background {
@@ -88,9 +109,9 @@ private struct CaptionBackground: ViewModifier {
         case .box:
             content
                 .shadow(color: .black, radius: 2)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(.black.opacity(Self.boxOpacity), in: .rect(cornerRadius: 6))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 3)
+                .background(.black.opacity(boxOpacity), in: .rect(cornerRadius: 6))
         }
     }
 }
@@ -113,7 +134,7 @@ private extension SubtitleColumn {
     }
 }
 
-private extension Color {
+extension Color {
     init(rgb: Int) {
         self.init(red: Double(rgb >> 16 & 0xFF) / 255, green: Double(rgb >> 8 & 0xFF) / 255, blue: Double(rgb & 0xFF) / 255)
     }

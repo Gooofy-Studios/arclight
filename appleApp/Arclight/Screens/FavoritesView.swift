@@ -25,11 +25,12 @@ private struct FavoritesContent: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xl) {
-                LargeTitle(text: "Favorites", onBack: { dismiss() }).padding(.horizontal, Space.xl)
+                LargeTitle(text: "Favorites").padding(.horizontal, Space.xl)
                 content
             }
             .padding(.bottom, Space.xl)
         }
+        .backBar { dismiss() }
     }
 
     @ViewBuilder private var content: some View {

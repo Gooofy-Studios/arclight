@@ -28,7 +28,7 @@ private struct PlaylistContent: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.s) {
-                LargeTitle(text: title, detail: ready?.summary, onBack: { dismiss() })
+                LargeTitle(text: title, detail: ready?.summary)
                     .padding(.horizontal, Space.xl - Space.l)
                     .padding(.bottom, Space.xs)
                 switch onEnum(of: store.state) {
@@ -41,6 +41,7 @@ private struct PlaylistContent: View {
             .padding(.horizontal, Space.l)
             .frame(maxWidth: .infinity)
         }
+        .backBar { dismiss() }
         .onAppear {
             if hasAppeared { store.viewModel.onAction(action: PlaylistActionRefresh.shared) }
             hasAppeared = true

@@ -13,7 +13,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import studio.gooofy.arclight.ui.theme.ArclightSpace
@@ -27,15 +29,16 @@ fun <T> SegmentedControl(
     modifier: Modifier = Modifier,
     fillsWidth: Boolean = true,
     position: (() -> Float)? = null,
+    isCompact: Boolean = false,
 ) {
     val colors = ArclightTheme.colors
     val pills = rememberPillTracker()
     Row(
         modifier
             .clip(CircleShape)
-            .background(colors.surface)
-            .border(1.dp, colors.line, CircleShape)
-            .padding(5.dp)
+            .background(if (isCompact) colors.raised else colors.surface)
+            .border(1.dp, if (isCompact) Color.Transparent else colors.line, CircleShape)
+            .padding(if (isCompact) 4.dp else 5.dp)
             .slidingPill(pills, selected, colors.accent, position?.let { PillTrack(options.map { it.first }, it) })
             .selectableGroup(),
     ) {
@@ -47,10 +50,14 @@ fun <T> SegmentedControl(
                     .pillSlot(pills, value)
                     .clip(CircleShape)
                     .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(value) }
-                    .padding(horizontal = if (fillsWidth) ArclightSpace.s else ArclightSpace.l, vertical = 10.dp),
+                    .padding(
+                        horizontal = if (isCompact) 10.dp else if (fillsWidth) ArclightSpace.s else ArclightSpace.l,
+                        vertical = if (isCompact) 7.dp else 10.dp,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, style = ArclightTheme.typography.bodyStrong, color = if (isSelected) colors.onAccent else colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val textStyle = if (isCompact) ArclightTheme.typography.secondary.copy(fontWeight = FontWeight.SemiBold) else ArclightTheme.typography.bodyStrong
+                Text(label, style = textStyle, color = if (isSelected) colors.onAccent else colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

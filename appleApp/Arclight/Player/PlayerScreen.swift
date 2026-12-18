@@ -5,10 +5,7 @@ import SwiftUI
 struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     private static var controlsTimeout: Duration { .seconds(3) }
     private static var feedbackTimeout: Duration { .milliseconds(800) }
-    private static var subtitleInsetWithControls: CGFloat { 120 }
     private static var promptInsetWithControls: CGFloat { 112 }
-    private static var subtitleInset: CGFloat { 24 }
-    private static var subtitleTopInsetWithControls: CGFloat { 72 }
     private static var seekJumpSeconds: Double { 2 }
     private static var pictureInPictureStartGrace: Duration { .milliseconds(500) }
     private static var audioOffsetSettle: Duration { .milliseconds(400) }
@@ -46,7 +43,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
                 if let prompt = context.prompt {
                     PromptOverlay(prompt: prompt, actions: context.actions, onStop: close)
                         .padding(.horizontal, Space.xl)
-                        .padding(.bottom, showsControls || isCasting ? Self.promptInsetWithControls : Self.subtitleInset)
+                        .padding(.bottom, showsControls || isCasting ? Self.promptInsetWithControls : SubtitleInset.resting)
                 }
                 if let notice = context.castNotice {
                     CastNotice(text: notice)
@@ -125,8 +122,8 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
             style: context.subtitleStyle,
             sync: context.sync,
             engine: engine,
-            topInset: showsControls ? Self.subtitleTopInsetWithControls : Self.subtitleInset,
-            bottomInset: showsControls ? Self.subtitleInsetWithControls : Self.subtitleInset
+            topInset: showsControls ? SubtitleInset.topWithControls : SubtitleInset.resting,
+            bottomInset: showsControls ? SubtitleInset.withControls : SubtitleInset.resting
         )
     }
 

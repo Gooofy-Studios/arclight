@@ -1,0 +1,200 @@
+import Shared
+import SwiftUI
+
+struct PlaybackSettingsView: View {
+    var body: some View {
+        WithViewModel(make: makePlaybackSettingsStore) { store in
+            SettingsPage(title: "Playback") {
+                SettingsGroup(header: "Language") {
+                    NavigationRow(route: .audioLanguage, title: "Audio", value: store.state.label)
+                }
+                if DeviceCapabilities.current.convertsProfileSeven {
+                    SettingsGroup(header: "Picture") {
+                        PrefersHdr10Row()
+                    }
+                }
+                EpisodeSettingsGroup()
+                SettingsGroup {
+                    WatchedThresholdRow()
+                }
+                SettingsGroup {
+                    DownloadsWholeVideoRow()
+                    ListDivider()
+                    WarnsAwayFromServerRow()
+                    ListDivider()
+                    PlaysTrailersInAppRow()
+                }
+            }
+        }
+    }
+}
+
+struct AudioLanguageView: View {
+    var body: some View {
+        WithViewModel(make: makePlaybackSettingsStore) { store in
+            SettingsPage(title: "Audio language") {
+                SettingsGroup {
+                    LanguageRow(title: store.state.deviceOptionLabel, isSelected: store.state.chosen == nil) {
+                        select(nil, in: store)
+                    }
+                    ForEach(store.viewModel.languages, id: \.code) { language in
+                        ListDivider()
+                        LanguageRow(title: language.name, isSelected: store.state.chosen?.code == language.code) {
+                            select(language, in: store)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func select(_ language: AudioLanguage?, in store: PlaybackSettingsStore) {
+        store.viewModel.onAction(action: PlaybackSettingsActionSelectAudioLanguage(language: language))
+    }
+}
+
+private typealias PlaybackSettingsStore = ViewModelStore<PlaybackSettingsViewModel, AudioLanguageSetting>
+
+private func makePlaybackSettingsStore() -> PlaybackSettingsStore {
+    ViewModelStore(ArclightShared.shared.playbackSettingsViewModel(), state: \.audioLanguage)
+}
+
+private struct WatchedThresholdRow: View {
+    @State private var isPicking = false
+
+    var body: some View {
+        WithViewModel(make: { ViewModelStore(ArclightShared.shared.playbackSettingsViewModel(), state: \.watchedThreshold) }) { store in
+            Button { isPicking = true } label: {
+                ListRow(title: "Mark as watched at", value: store.state.label, leading: { EmptyView() }, trailing: { EmptyView() })
+            }
+            .buttonStyle(.plain)
+            .bottomSheet(isPresented: $isPicking) {
+                let thresholds = store.viewModel.watchedThresholds
+                PickerSheet(
+                    title: "Mark as watched at",
+                    options: thresholds.map { PickerOption(title: $0.label, isSelected: $0.percent == store.state.percent) }
+                ) { index in
+                    store.viewModel.onAction(action: PlaybackSettingsActionSelectWatchedThreshold(threshold: thresholds[index]))
+                    isPicking = false
+                }
+            }
+        }
+    }
+}
+
+private struct PrefersHdr10Row: View {
+    var body: some View {
+        PlaybackToggleRow(
+            title: "Prefer HDR10 for converted Dolby Vision",
+            detail: "Some profile 7 files look better this way",
+            state: \.prefersHdr10,
+            action: { PlaybackSettingsActionSetPrefersHdr10(enabled: $0) }
+        )
+    }
+}
+
+private struct DownloadsWholeVideoRow: View {
+    var body: some View {
+        PlaybackToggleRow(
+            title: "Preload whole video",
+            detail: "Makes skipping instant on your home network. Cleared when you close the player.",
+            state: \.downloadsWholeVideo,
+            action: { PlaybackSettingsActionSetDownloadsWholeVideo(enabled: $0) }
+        )
+    }
+}
+
+private struct WarnsAwayFromServerRow: View {
+    var body: some View {
+        PlaybackToggleRow(
+            title: "Warn when away from your server",
+            detail: "Asks before a video plays over the internet.",
+            state: \.warnsAwayFromServer,
+            action: { PlaybackSettingsActionSetWarnsAwayFromServer(enabled: $0) }
+        )
+    }
+}
+
+private struct PlaysTrailersInAppRow: View {
+    var body: some View {
+        PlaybackToggleRow(
+            title: "Play trailers in Arclight",
+            detail: "When off, trailers open in the YouTube app or your browser.",
+            state: \.playsTrailersInApp,
+            action: { PlaybackSettingsActionSetPlaysTrailersInApp(enabled: $0) }
+        )
+    }
+}
+
+private struct PlaybackToggleRow: View {
+    let title: String
+    let detail: String
+    let state: KeyPath<PlaybackSettingsViewModel, SkieSwiftStateFlow<KotlinBoolean>>
+    let action: (Bool) -> PlaybackSettingsAction
+
+    var body: some View {
+        WithViewModel(make: { ViewModelStore(ArclightShared.shared.playbackSettingsViewModel(), state: state) }) { store in
+            ToggleRow(title: title, subtitle: detail, isOn: Binding(
+                get: { store.state.boolValue },
+                set: { store.viewModel.onAction(action: action($0)) }
+            ))
+        }
+    }
+}
+
+private struct LanguageRow: View {
+    let title: String
+    let isSelected: Bool
+    let onSelect: () -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Button(action: onSelect) {
+            ListRow(title: title, showsChevron: false, leading: { EmptyView() }, trailing: {
+                if isSelected { IconImage(.check, size: 20).foregroundStyle(theme.colors.accent) }
+            })
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+private struct EpisodeSettingsGroup: View {
+    @Environment(\.openPaywall) private var openPaywall
+
+    var body: some View {
+        WithViewModel(make: { ViewModelStore(ArclightShared.shared.playbackSettingsViewModel(), state: \.episodes) }) { store in
+            SettingsGroup(header: "Episodes") {
+                skipRow("Skip intro", mode: store.state.introSkip, store: store) { PlaybackSettingsActionSelectIntroSkip(mode: $0) }
+                ListDivider()
+                skipRow("Skip credits", mode: store.state.creditsSkip, store: store) { PlaybackSettingsActionSelectCreditsSkip(mode: $0) }
+                ListDivider()
+                ToggleRow(title: "Play next episode", subtitle: "Asks if you're still watching after 3", isOn: Binding(
+                    get: { store.state.playsNextEpisode },
+                    set: { store.viewModel.onAction(action: PlaybackSettingsActionSetPlaysNextEpisode(enabled: $0)) }
+                ))
+            }
+            .task {
+                for await effect in store.viewModel.effects where effect is PlaybackSettingsEffectShowPaywall {
+                    openPaywall()
+                }
+            }
+        }
+    }
+
+    private func skipRow(
+        _ title: String,
+        mode: SkipMode,
+        store: ViewModelStore<PlaybackSettingsViewModel, EpisodeSettings>,
+        action: @escaping (SkipMode) -> PlaybackSettingsAction
+    ) -> some View {
+        ListRow(title: title, showsChevron: false, leading: { EmptyView() }) {
+            SegmentedControl(
+                options: store.viewModel.skipModes.map { (value: $0, label: $0.label) },
+                selection: Binding(get: { mode }, set: { store.viewModel.onAction(action: action($0)) }),
+                fillsWidth: false,
+                style: .compact
+            )
+        }
+    }
+}

@@ -11,9 +11,9 @@ import studio.gooofy.arclight.features.pro.domain.StorePlan
 class FakeStoreBilling : StoreBilling {
     var plans: PlansResult = PlansResult.Loaded(
         listOf(
-            StorePlan(PlanPeriod.Monthly, "$1.99", null, trialDays = 0),
-            StorePlan(PlanPeriod.Lifetime, "$59.99", null, trialDays = 0),
-            StorePlan(PlanPeriod.Yearly, "$14.99", "$1.25", trialDays = 14),
+            StorePlan(PlanPeriod.Monthly, "$1.99", 1.99, null, trialDays = 0),
+            StorePlan(PlanPeriod.Lifetime, "$59.99", 59.99, null, trialDays = 0),
+            StorePlan(PlanPeriod.Yearly, "$14.99", 14.99, "$1.25", trialDays = 14),
         ),
     )
     var purchaseResult: PurchaseResult = PurchaseResult.Purchased(ProStatus(isActive = true, isLifetime = false))

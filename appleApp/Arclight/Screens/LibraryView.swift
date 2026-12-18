@@ -78,10 +78,13 @@ private struct LibraryContent: View {
         }
     }
 
+    @ViewBuilder
     private func segmentPage(_ index: Int) -> some View {
-        ScrollToTopScrollView {
-            SegmentContent(segment: state.segments[index], showsMediaBadges: showsMediaBadges)
-                .padding(.bottom, Space.xl)
+        if state.segments.indices.contains(index) {
+            ScrollToTopScrollView {
+                SegmentContent(segment: state.segments[index], showsMediaBadges: showsMediaBadges)
+                    .padding(.bottom, Space.xl)
+            }
         }
     }
 

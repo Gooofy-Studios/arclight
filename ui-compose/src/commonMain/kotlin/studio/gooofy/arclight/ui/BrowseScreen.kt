@@ -28,14 +28,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -56,6 +56,7 @@ import studio.gooofy.arclight.features.library.presentation.directionLabel
 import studio.gooofy.arclight.features.library.presentation.isCollection
 import studio.gooofy.arclight.features.library.presentation.label
 import studio.gooofy.arclight.features.library.presentation.qualityBadge
+import studio.gooofy.arclight.ui.components.BackBarScreen
 import studio.gooofy.arclight.ui.components.ArclightButton
 import studio.gooofy.arclight.ui.components.ArclightTextField
 import studio.gooofy.arclight.ui.components.ButtonStyle
@@ -90,15 +91,16 @@ fun BrowseScreen(
     contentPadding: PaddingValues,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    BrowseGrid(state, viewModel::onAction, showsMediaBadges, onOpenItem, contentPadding) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            LargeTitle(
-                title,
-                Modifier.padding(bottom = ArclightSpace.xs),
-                detail = state.countLabel.takeUnless { state.isFilterable },
-                onBack = onBack,
-                inset = TitleInset,
-            )
+    BackBarScreen(onBack, contentPadding) { padding ->
+        BrowseGrid(state, viewModel::onAction, showsMediaBadges, onOpenItem, padding) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                LargeTitle(
+                    title,
+                    Modifier.padding(bottom = ArclightSpace.xs),
+                    detail = state.countLabel.takeUnless { state.isFilterable },
+                    inset = TitleInset,
+                )
+            }
         }
     }
 }

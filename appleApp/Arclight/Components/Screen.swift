@@ -19,25 +19,48 @@ struct DenBackground: View {
     }
 }
 
+struct TitleAction {
+    let label: String
+    let run: () -> Void
+}
+
 struct LargeTitle: View {
     let text: String
     var detail: String?
-    var onBack: (() -> Void)?
     @Environment(\.theme) private var theme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            if let onBack {
-                CircleButton(icon: .back, label: "Back", action: onBack)
-            }
-            HStack(alignment: .lastTextBaseline, spacing: Space.s) {
-                Text(text).textStyle(.largeTitle)
-                if let detail {
-                    Text(detail).textStyle(.secondary).foregroundStyle(theme.colors.muted)
-                }
+        HStack(alignment: .lastTextBaseline, spacing: Space.s) {
+            Text(text).textStyle(.largeTitle)
+            if let detail {
+                Text(detail).textStyle(.secondary).foregroundStyle(theme.colors.muted)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct BackBar: View {
+    var title: String?
+    var action: TitleAction?
+    let onBack: () -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack {
+            CircleButton(icon: .back, label: "Back", action: onBack)
+            Spacer()
+            if let action {
+                Button(action.label, action: action.run)
+                    .textStyle(.bodyStrong)
+                    .foregroundStyle(theme.colors.accent)
+            }
+        }
+        .overlay {
+            if let title {
+                Text(title).textStyle(.bodyStrong).lineLimit(1).padding(.horizontal, Control.iconButton + Space.xs)
+            }
+        }
     }
 }
 
@@ -60,6 +83,15 @@ struct SectionHeader: View {
 }
 
 extension View {
+    func backBar(title: String? = nil, action: TitleAction? = nil, inset: CGFloat = Space.xl, onBack: @escaping () -> Void) -> some View {
+        ZStack(alignment: .top) {
+            safeAreaPadding(.top, Space.xs + Control.iconButton + Space.s)
+            BackBar(title: title, action: action, onBack: onBack)
+                .padding(.horizontal, inset)
+                .padding(.top, Space.xs)
+        }
+    }
+
     func denScreen() -> some View {
         frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background { DenBackground() }

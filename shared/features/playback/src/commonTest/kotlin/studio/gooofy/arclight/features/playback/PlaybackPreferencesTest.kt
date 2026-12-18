@@ -11,6 +11,7 @@ import studio.gooofy.arclight.features.playback.domain.AudioLanguage
 import studio.gooofy.arclight.features.playback.domain.SkipMode
 import studio.gooofy.arclight.features.playback.domain.SubtitleBackground
 import studio.gooofy.arclight.features.playback.domain.SubtitleColor
+import studio.gooofy.arclight.features.playback.domain.SubtitleOpacity
 import studio.gooofy.arclight.features.playback.domain.SubtitlePosition
 import studio.gooofy.arclight.features.playback.domain.SubtitleSize
 import studio.gooofy.arclight.features.playback.domain.SubtitleStyle
@@ -85,7 +86,7 @@ class PlaybackPreferencesTest {
 
     @Test
     fun keepsTheSubtitleStyle() {
-        val style = SubtitleStyle(SubtitleSize.Large, SubtitleColor.Yellow, SubtitleBackground.Outline, SubtitlePosition.Higher)
+        val style = SubtitleStyle(SubtitleSize.Large, SubtitleColor.Yellow, SubtitleBackground.Box, SubtitleOpacity(80), SubtitlePosition.Higher)
 
         preferences().setSubtitleStyle(style)
 

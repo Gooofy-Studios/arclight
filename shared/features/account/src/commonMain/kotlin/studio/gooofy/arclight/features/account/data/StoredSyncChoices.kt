@@ -1,0 +1,26 @@
+package studio.gooofy.arclight.features.account.data
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import studio.gooofy.arclight.core.storage.PreferenceStore
+import studio.gooofy.arclight.features.account.domain.SyncChoices
+import studio.gooofy.arclight.features.account.domain.SyncGroup
+
+class StoredSyncChoices(private val store: PreferenceStore) : SyncChoices {
+    private val _enabled = MutableStateFlow<Set<SyncGroup>>(SyncGroup.entries.filterTo(mutableSetOf()) { store.getString(key(it)) != OFF })
+
+    override val enabled: StateFlow<Set<SyncGroup>> = _enabled.asStateFlow()
+
+    override fun set(group: SyncGroup, enabled: Boolean) {
+        store.putString(key(group), if (enabled) ON else OFF)
+        _enabled.value = if (enabled) _enabled.value + group else _enabled.value - group
+    }
+
+    private fun key(group: SyncGroup) = "sync_${group.name.lowercase()}"
+
+    private companion object {
+        const val ON = "on"
+        const val OFF = "off"
+    }
+}

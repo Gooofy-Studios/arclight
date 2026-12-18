@@ -2,6 +2,7 @@ package studio.gooofy.arclight.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -25,9 +27,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import studio.gooofy.arclight.features.pro.domain.StorePlan
 import studio.gooofy.arclight.features.pro.presentation.PaywallAction
@@ -38,69 +43,94 @@ import studio.gooofy.arclight.features.pro.presentation.PaywallState
 import studio.gooofy.arclight.features.pro.presentation.PaywallViewModel
 import studio.gooofy.arclight.features.pro.presentation.buttonLabel
 import studio.gooofy.arclight.features.pro.presentation.detail
-import studio.gooofy.arclight.features.pro.presentation.priceLabel
+import studio.gooofy.arclight.features.pro.presentation.priceUnit
+import studio.gooofy.arclight.features.pro.presentation.saveLabel
 import studio.gooofy.arclight.features.pro.presentation.text
 import studio.gooofy.arclight.features.pro.presentation.title
+import studio.gooofy.arclight.ui.components.AppTile
 import studio.gooofy.arclight.ui.components.ArclightButton
-import studio.gooofy.arclight.ui.components.ButtonStyle
 import studio.gooofy.arclight.ui.components.CircleButton
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightRadius
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
+private val PaywallMaxWidth = 520.dp
+
 @Composable
-fun PaywallScreen(viewModel: PaywallViewModel, onClose: () -> Unit, contentPadding: PaddingValues) {
+fun PaywallScreen(
+    viewModel: PaywallViewModel,
+    isPro: Boolean,
+    onClose: () -> Unit,
+    onEnterAccount: (() -> Unit)?,
+    contentPadding: PaddingValues,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { if (it == PaywallEffect.Unlocked) onClose() }
     }
+    LaunchedEffect(isPro) { if (isPro) onClose() }
     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding), contentAlignment = Alignment.TopCenter) {
         Column(
-            Modifier.widthIn(max = FormMaxWidth).fillMaxWidth().padding(horizontal = ArclightSpace.xl + 2.dp, vertical = ArclightSpace.xl),
-            verticalArrangement = Arrangement.spacedBy(ArclightSpace.l),
+            Modifier.widthIn(max = PaywallMaxWidth).fillMaxWidth().padding(horizontal = ArclightSpace.l, vertical = ArclightSpace.xs),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            CircleButton(ArclightIcons.X, "Close", onClose)
-            Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
-                Text(PaywallCopy.TITLE, style = ArclightTheme.typography.largeTitle)
-                Text(PaywallCopy.SUBTITLE, style = ArclightTheme.typography.body, color = ArclightTheme.colors.muted)
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { CircleButton(ArclightIcons.X, "Close", onClose) }
+            PaywallHeader()
+            FeatureList(Modifier.padding(top = ArclightSpace.xl).padding(horizontal = ArclightSpace.xs))
+            Plans(state, Modifier.padding(top = ArclightSpace.xl)) { viewModel.onAction(PaywallAction.Select(it.period)) }
+            state.message?.let {
+                Text(it.text, style = ArclightTheme.typography.secondary, color = ArclightTheme.colors.accent, modifier = Modifier.padding(top = ArclightSpace.xs))
             }
-            FeatureList()
-            Plans(state) { viewModel.onAction(PaywallAction.Select(it.period)) }
-            state.message?.let { Text(it.text, style = ArclightTheme.typography.secondary, color = ArclightTheme.colors.accent) }
-            PaywallActions(state, viewModel::onAction)
+            PaywallActions(state, onEnterAccount, viewModel::onAction)
         }
     }
 }
 
 @Composable
-private fun FeatureList() {
-    Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
+private fun PaywallHeader() {
+    AppTile(84.dp)
+    Text(PaywallCopy.TITLE, style = ArclightTheme.typography.largeTitle, modifier = Modifier.padding(top = ArclightSpace.l))
+    Text(
+        PaywallCopy.SUBTITLE,
+        style = ArclightTheme.typography.body,
+        color = ArclightTheme.colors.muted,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(horizontal = ArclightSpace.s).padding(top = 6.dp),
+    )
+}
+
+@Composable
+private fun FeatureList(modifier: Modifier) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         PaywallCopy.features.forEach { feature ->
             Row(horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s), verticalAlignment = Alignment.CenterVertically) {
-                Icon(ArclightIcons.Check, contentDescription = null, tint = ArclightTheme.colors.accent, modifier = Modifier.size(18.dp))
-                Text(feature, style = ArclightTheme.typography.bodyStrong)
+                Icon(ArclightIcons.CheckCircle, contentDescription = null, tint = ArclightTheme.colors.accent, modifier = Modifier.size(18.dp))
+                Text(feature, style = ArclightTheme.typography.body)
             }
         }
     }
 }
 
 @Composable
-private fun Plans(state: PaywallState, onSelect: (StorePlan) -> Unit) {
+private fun Plans(state: PaywallState, modifier: Modifier, onSelect: (StorePlan) -> Unit) {
     if (state.activity == PaywallActivity.Loading && state.plans.isEmpty()) {
-        Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
+        Box(modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(color = ArclightTheme.colors.accent)
         }
         return
     }
-    Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
-        state.plans.forEach { plan -> PlanOption(plan, isSelected = plan.period == state.selected) { onSelect(plan) } }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        state.plans.forEach { plan ->
+            PlanOption(plan, state.saveLabel(plan), isSelected = plan.period == state.selected) { onSelect(plan) }
+        }
     }
 }
 
 @Composable
-private fun PlanOption(plan: StorePlan, isSelected: Boolean, onSelect: () -> Unit) {
+private fun PlanOption(plan: StorePlan, save: String?, isSelected: Boolean, onSelect: () -> Unit) {
     val colors = ArclightTheme.colors
+    val typography = ArclightTheme.typography
     val shape = RoundedCornerShape(ArclightRadius.l)
     Row(
         Modifier
@@ -109,19 +139,54 @@ private fun PlanOption(plan: StorePlan, isSelected: Boolean, onSelect: () -> Uni
             .border(if (isSelected) 2.dp else 1.dp, if (isSelected) colors.accent else colors.line, shape)
             .selectable(selected = isSelected, role = Role.RadioButton, onClick = onSelect)
             .padding(horizontal = ArclightSpace.l, vertical = ArclightSpace.m),
-        horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        RadioMark(isSelected)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(plan.title, style = ArclightTheme.typography.bodyStrong)
-            plan.detail?.let { Text(it, style = ArclightTheme.typography.secondary, color = colors.muted) }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(plan.title, style = typography.bodyStrong.copy(fontWeight = FontWeight.Bold))
+                save?.let { SaveBadge(it) }
+            }
+            Text(plan.detail, style = typography.secondary, color = colors.muted)
         }
-        Text(plan.priceLabel, style = ArclightTheme.typography.bodyStrong)
+        Column(horizontalAlignment = Alignment.End) {
+            Text(plan.price, style = typography.bodyStrong.copy(fontWeight = FontWeight.Bold))
+            Text(plan.priceUnit, style = typography.caption, color = colors.muted)
+        }
     }
 }
 
 @Composable
-private fun PaywallActions(state: PaywallState, onAction: (PaywallAction) -> Unit) {
-    Column(Modifier.padding(top = ArclightSpace.xs), verticalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
+private fun RadioMark(isSelected: Boolean) {
+    val colors = ArclightTheme.colors
+    Box(
+        Modifier.size(22.dp).border(2.dp, if (isSelected) colors.accent else colors.muted, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (isSelected) Box(Modifier.size(10.dp).background(colors.accent, CircleShape))
+    }
+}
+
+@Composable
+private fun SaveBadge(text: String) {
+    val colors = ArclightTheme.colors
+    Text(
+        text.uppercase(),
+        style = ArclightTheme.typography.caption.copy(fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold),
+        color = colors.onAccent,
+        modifier = Modifier.background(colors.accent, CircleShape).padding(horizontal = ArclightSpace.xs, vertical = 3.dp),
+    )
+}
+
+@Composable
+private fun PaywallActions(state: PaywallState, onEnterAccount: (() -> Unit)?, onAction: (PaywallAction) -> Unit) {
+    val colors = ArclightTheme.colors
+    Column(
+        Modifier.padding(top = ArclightSpace.xs),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         if (state.plans.isEmpty() && state.activity == null) {
             ArclightButton(PaywallCopy.RETRY, onClick = { onAction(PaywallAction.Retry) }, modifier = Modifier.fillMaxWidth())
         } else {
@@ -132,19 +197,26 @@ private fun PaywallActions(state: PaywallState, onAction: (PaywallAction) -> Uni
                 enabled = !state.isBusy && state.selectedPlan != null,
             )
         }
-        ArclightButton(
-            PaywallCopy.RESTORE,
-            onClick = { onAction(PaywallAction.Restore) },
-            modifier = Modifier.fillMaxWidth(),
-            style = ButtonStyle.Ghost,
-            enabled = !state.isBusy,
-        )
-        Text(
-            PaywallCopy.RENEWAL_NOTE,
-            style = ArclightTheme.typography.caption,
-            color = ArclightTheme.colors.muted,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(ArclightSpace.l)) {
+            onEnterAccount?.let { LinkText(PaywallCopy.ENTER_ACCOUNT, colors.accent, FontWeight.SemiBold, onClick = it) }
+            LinkText(PaywallCopy.RESTORE, colors.muted, enabled = !state.isBusy) { onAction(PaywallAction.Restore) }
+        }
+        Text(PaywallCopy.RENEWAL_NOTE, style = ArclightTheme.typography.caption, color = colors.muted, textAlign = TextAlign.Center)
     }
+}
+
+@Composable
+private fun LinkText(
+    text: String,
+    color: Color,
+    weight: FontWeight? = null,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Text(
+        text,
+        style = ArclightTheme.typography.secondary.copy(fontWeight = weight),
+        color = color,
+        modifier = Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+    )
 }

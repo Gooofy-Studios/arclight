@@ -11,7 +11,7 @@ struct ManageProfilesView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xl) {
-                LargeTitle(text: "Profiles", onBack: { dismiss() }).padding(.horizontal, Space.xl - Space.l)
+                LargeTitle(text: "Profiles").padding(.horizontal, Space.xl - Space.l)
                 ListCard {
                     ForEach(state.tiles, id: \.id) { tile in
                         Button { open(route(for: tile)) } label: {
@@ -31,6 +31,7 @@ struct ManageProfilesView: View {
             .padding(.horizontal, Space.l)
             .padding(.top, Space.xs)
         }
+        .backBar { dismiss() }
         .denScreen()
     }
 

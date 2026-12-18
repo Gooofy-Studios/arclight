@@ -17,6 +17,7 @@ import studio.gooofy.arclight.features.playback.domain.PlayerControlSettings
 import studio.gooofy.arclight.features.playback.domain.SkipMode
 import studio.gooofy.arclight.features.playback.domain.SubtitleBackground
 import studio.gooofy.arclight.features.playback.domain.SubtitleColor
+import studio.gooofy.arclight.features.playback.domain.SubtitleOpacity
 import studio.gooofy.arclight.features.playback.domain.SubtitlePosition
 import studio.gooofy.arclight.features.playback.domain.SubtitleSize
 import studio.gooofy.arclight.features.playback.domain.SubtitleStyle
@@ -78,6 +79,7 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         store.putString(SUBTITLE_SIZE_KEY, style.size.name)
         store.putString(SUBTITLE_COLOR_KEY, style.color.name)
         store.putString(SUBTITLE_BACKGROUND_KEY, style.background.name)
+        store.putString(SUBTITLE_BOX_OPACITY_KEY, style.boxOpacity.percent.toString())
         store.putString(SUBTITLE_POSITION_KEY, style.position.name)
         _subtitleStyle.value = style
     }
@@ -146,7 +148,8 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
     private fun storedSubtitleStyle() = SubtitleStyle(
         size = stored(SUBTITLE_SIZE_KEY) ?: SubtitleSize.Medium,
         color = stored(SUBTITLE_COLOR_KEY) ?: SubtitleColor.White,
-        background = stored(SUBTITLE_BACKGROUND_KEY) ?: SubtitleBackground.Box,
+        background = stored(SUBTITLE_BACKGROUND_KEY) ?: SubtitleBackground.None,
+        boxOpacity = SubtitleOpacity.options.firstOrNull { it.percent.toString() == store.getString(SUBTITLE_BOX_OPACITY_KEY) } ?: SubtitleOpacity.Default,
         position = stored(SUBTITLE_POSITION_KEY) ?: SubtitlePosition.Bottom,
     )
 
@@ -186,6 +189,7 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         private const val SUBTITLE_COLOR_KEY = "playback_subtitle_color"
         private const val SUBTITLE_BACKGROUND_KEY = "playback_subtitle_background"
         private const val SUBTITLE_POSITION_KEY = "playback_subtitle_position"
+        private const val SUBTITLE_BOX_OPACITY_KEY = "playback_subtitle_box_opacity"
         private const val PREFERS_HDR10_KEY = "playback_prefers_hdr10"
         private const val DOWNLOADS_WHOLE_VIDEO_KEY = "playback_downloads_whole_video"
         private const val WARNS_AWAY_KEY = "playback_warns_away_from_server"
@@ -202,7 +206,7 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
 
         val SYNCED_KEYS = setOf(
             AUDIO_LANGUAGE_KEY, WATCHED_PERCENT_KEY, INTRO_SKIP_KEY, CREDITS_SKIP_KEY, PLAYS_NEXT_KEY,
-            SUBTITLE_SIZE_KEY, SUBTITLE_COLOR_KEY, SUBTITLE_BACKGROUND_KEY, SUBTITLE_POSITION_KEY, PREFERS_HDR10_KEY,
+            SUBTITLE_SIZE_KEY, SUBTITLE_COLOR_KEY, SUBTITLE_BACKGROUND_KEY, SUBTITLE_POSITION_KEY, SUBTITLE_BOX_OPACITY_KEY, PREFERS_HDR10_KEY,
             EPISODE_BUTTONS_KEY, SKIP_BUTTONS_KEY, SKIP_SECONDS_KEY, DOUBLE_TAP_KEY, SWIPE_KEY, SWIPE_SEEK_KEY, HOLD_SPEED_KEY, DOWNLOAD_SPEED_KEY,
             TRAILERS_IN_APP_KEY,
         )

@@ -106,14 +106,3 @@ private struct DiscoveredServers: View {
         }
     }
 }
-
-private struct AppTile: View {
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        ArclightMark(height: 48)
-            .frame(width: 92, height: 92)
-            .background(LinearGradient(colors: [theme.colors.tileTop, theme.colors.tileBottom], startPoint: .top, endPoint: .bottom), in: .rect(cornerRadius: Space.xl))
-            .shadow(color: theme.colors.shadow, radius: 14, y: 10)
-    }
-}

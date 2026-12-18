@@ -13,14 +13,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -32,6 +32,9 @@ import kotlin.math.roundToInt
 import studio.gooofy.arclight.features.library.presentation.HomeLayoutAction
 import studio.gooofy.arclight.features.library.presentation.HomeLayoutRow
 import studio.gooofy.arclight.features.library.presentation.HomeLayoutViewModel
+import studio.gooofy.arclight.features.library.presentation.HomeLayoutState
+import studio.gooofy.arclight.ui.components.BackBarScreen
+import studio.gooofy.arclight.ui.components.SettingsMaxWidth
 import studio.gooofy.arclight.ui.components.ArclightToggle
 import studio.gooofy.arclight.ui.components.CircleButton
 import studio.gooofy.arclight.ui.components.LargeTitle
@@ -45,12 +48,17 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 @Composable
 fun HomeLayoutScreen(viewModel: HomeLayoutViewModel, onBack: () -> Unit, onAddRow: () -> Unit, contentPadding: PaddingValues) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    BackBarScreen(onBack, contentPadding) { padding -> HomeLayoutList(state, viewModel::onAction, onAddRow, padding) }
+}
+
+@Composable
+private fun HomeLayoutList(state: HomeLayoutState, onAction: (HomeLayoutAction) -> Unit, onAddRow: () -> Unit, contentPadding: PaddingValues) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding).widthIn(max = SettingsMaxWidth),
         verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
-            LargeTitle("Home screen", onBack = onBack)
+            LargeTitle("Home screen")
             Text(
                 "Drag to reorder. Turn off what you don't need.",
                 Modifier.padding(horizontal = ArclightSpace.xl),
@@ -58,18 +66,18 @@ fun HomeLayoutScreen(viewModel: HomeLayoutViewModel, onBack: () -> Unit, onAddRo
                 color = ArclightTheme.colors.muted,
             )
         }
+        ListCard(Modifier.padding(horizontal = ArclightSpace.l)) {
+            ListRow("Add a row", subtitle = "A genre, collection, playlist or filter", icon = ArclightIcons.Plus, onClick = onAddRow)
+        }
         if (!state.isLoading) {
             ListCard(Modifier.padding(horizontal = ArclightSpace.l)) {
                 state.rows.forEachIndexed { index, row ->
                     key(row.id) {
                         if (index > 0) ListDivider()
-                        LayoutRow(row, index, state.rows.size, viewModel::onAction)
+                        LayoutRow(row, index, state.rows.size, onAction)
                     }
                 }
             }
-        }
-        ListCard(Modifier.padding(horizontal = ArclightSpace.l)) {
-            ListRow("Add a row", subtitle = "A genre, collection, playlist or filter", icon = ArclightIcons.Plus, onClick = onAddRow)
         }
     }
 }

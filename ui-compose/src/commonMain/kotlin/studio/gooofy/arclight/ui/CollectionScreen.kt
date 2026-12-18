@@ -17,8 +17,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -30,14 +30,13 @@ import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.features.library.presentation.CollectionState
 import studio.gooofy.arclight.features.library.presentation.CollectionViewModel
 import studio.gooofy.arclight.features.library.presentation.qualityBadge
+import studio.gooofy.arclight.ui.components.BackBarScreen
 import studio.gooofy.arclight.ui.components.ArclightButton
 import studio.gooofy.arclight.ui.components.Artwork
-import studio.gooofy.arclight.ui.components.CircleButton
 import studio.gooofy.arclight.ui.components.PosterCard
 import studio.gooofy.arclight.ui.components.PosterFan
 import studio.gooofy.arclight.ui.components.withHorizontal
 import studio.gooofy.arclight.ui.theme.ArclightIcons
-import studio.gooofy.arclight.ui.theme.ArclightRadius
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
@@ -59,22 +58,23 @@ fun CollectionScreen(
         (state as? CollectionState.Ready)?.backdropUrl?.let { url ->
             Artwork(url, null, Modifier.fillMaxWidth().aspectRatio(3f / 4f).blur(30.dp).alpha(BACKDROP_ALPHA), radius = 0.dp)
         }
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(PosterMinWidth),
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = contentPadding.withHorizontal(ArclightSpace.l),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl),
-        ) {
-            item(span = { GridItemSpan(maxLineSpan) }) { Row { CircleButton(ArclightIcons.ArrowBack, "Back", onBack) } }
-            when (val current = state) {
-                CollectionState.Loading -> item(span = { GridItemSpan(maxLineSpan) }) {
-                    Box(Modifier.padding(top = ArclightSpace.xxl), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = ArclightTheme.colors.accent) }
+        BackBarScreen(onBack, contentPadding, inset = ArclightSpace.l) { padding ->
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(PosterMinWidth),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = padding.withHorizontal(ArclightSpace.l),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl),
+            ) {
+                when (val current = state) {
+                    CollectionState.Loading -> item(span = { GridItemSpan(maxLineSpan) }) {
+                        Box(Modifier.padding(top = ArclightSpace.xxl), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = ArclightTheme.colors.accent) }
+                    }
+                    is CollectionState.Failed -> item(span = { GridItemSpan(maxLineSpan) }) {
+                        Text(current.error.userMessage, style = ArclightTheme.typography.body, color = ArclightTheme.colors.muted)
+                    }
+                    is CollectionState.Ready -> collection(current, showsMediaBadges, onOpenItem, onPlay)
                 }
-                is CollectionState.Failed -> item(span = { GridItemSpan(maxLineSpan) }) {
-                    Text(current.error.userMessage, style = ArclightTheme.typography.body, color = ArclightTheme.colors.muted)
-                }
-                is CollectionState.Ready -> collection(current, showsMediaBadges, onOpenItem, onPlay)
             }
         }
     }
