@@ -16,6 +16,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import studio.gooofy.arclight.ui.components.FieldLabel
+import studio.gooofy.arclight.ui.components.ServerAddressFields
+import studio.gooofy.arclight.core.model.ServerUser
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -62,22 +65,24 @@ fun AddServerScreen(viewModel: AddServerViewModel, onServerAdded: () -> Unit, on
                 modifier = Modifier.padding(bottom = ArclightSpace.s),
             )
             DiscoveredServers(state.isSearching, state.discovered) { viewModel.onAction(AddServerAction.ChooseDiscovered(it)) }
-            ArclightTextField(
-                value = state.serverUrl,
-                onValueChange = { viewModel.onAction(AddServerAction.ServerUrlChanged(it)) },
-                label = "Server address",
-                placeholder = "192.168.1.20:8096",
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            ServerAddressFields(
+                state.address,
+                onSchemeChange = { viewModel.onAction(AddServerAction.SchemeChanged(it)) },
+                onHostChange = { viewModel.onAction(AddServerAction.HostChanged(it)) },
+                onPathChange = { viewModel.onAction(AddServerAction.PathChanged(it)) },
             )
+            if (state.users.isNotEmpty()) ServerUsers(state.users) { viewModel.onAction(AddServerAction.PickUser(it)) }
             ArclightTextField(
                 value = state.username,
                 onValueChange = { viewModel.onAction(AddServerAction.UsernameChanged(it)) },
                 label = "Username",
+                placeholder = "Leave empty to pick from a list",
             )
             ArclightTextField(
                 value = state.password,
                 onValueChange = { viewModel.onAction(AddServerAction.PasswordChanged(it)) },
                 label = "Password",
+                placeholder = "Optional",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 isSecret = true,
             )
@@ -89,6 +94,24 @@ fun AddServerScreen(viewModel: AddServerViewModel, onServerAdded: () -> Unit, on
                 enabled = state.canSubmit,
                 isLoading = state.isSubmitting,
             )
+        }
+    }
+}
+
+@Composable
+private fun ServerUsers(users: List<ServerUser>, onPick: (ServerUser) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
+        FieldLabel("Who's signing in?")
+        ListCard {
+            users.forEachIndexed { index, user ->
+                if (index > 0) ListDivider()
+                ListRow(
+                    title = user.name,
+                    subtitle = "Needs a password".takeIf { user.hasPassword },
+                    onClick = { onPick(user) },
+                    leading = { Avatar(user.name, size = 36.dp) },
+                )
+            }
         }
     }
 }

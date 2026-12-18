@@ -1,9 +1,13 @@
 package studio.gooofy.arclight.features.sources.data
 
+import studio.gooofy.arclight.core.common.AppError
+import studio.gooofy.arclight.core.common.AppException
 import studio.gooofy.arclight.core.model.AuthRequest
 import studio.gooofy.arclight.core.model.DiscoveredServer
 import studio.gooofy.arclight.core.model.ServerDiscovery
+import studio.gooofy.arclight.core.model.ServerUser
 import studio.gooofy.arclight.core.model.SourceConnectors
+import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceKind
 import studio.gooofy.arclight.core.model.SourceSession
 import studio.gooofy.arclight.core.storage.SessionStore
@@ -17,13 +21,61 @@ internal class DefaultServerRepository(
     override suspend fun addServer(baseUrl: String, username: String, password: String): SourceSession {
         val profileId = sessionStore.activeProfileId
         val request = AuthRequest(baseUrl, username, password, sessionStore.deviceId(profileId))
-        return connectors[SourceKind.Emby].authenticate(request)
+        val session = connectors[SourceKind.Emby].authenticate(request)
             .copy(username = username, password = password, profileId = profileId)
-            .also(sessionStore::save)
+        refuseIfAdded(session.serverId)
+        return session.also(sessionStore::save)
+    }
+
+    override suspend fun checkNotAdded(baseUrl: String) {
+        refuseIfAdded(connectors[SourceKind.Emby].probe(baseUrl)?.serverId)
+    }
+
+    private fun refuseIfAdded(serverId: String?) {
+        if (serverId != null && sessionStore.sessions.value.any { it.serverId == serverId }) throw AppException(AppError.AlreadyAdded)
     }
 
     override suspend fun discover(): List<DiscoveredServer> {
         val added = sessionStore.sessions.value.mapNotNull { it.serverId }.toSet()
         return discovery.discover().filterNot { it.serverId in added }
     }
+
+    override suspend fun reachableAddress(candidates: List<String>): String =
+        candidates.dropLast(1).firstOrNull { connectors[SourceKind.Emby].probe(it) != null } ?: candidates.last()
+
+    override suspend fun publicUsers(baseUrl: String): List<ServerUser> = connectors[SourceKind.Emby].publicUsers(baseUrl)
+
+    override fun server(id: SourceId): SourceSession? = sessionStore.sessions.value.firstOrNull { it.sourceId == id }
+
+    override suspend fun switchUser(id: SourceId, username: String, password: String): SourceSession {
+        val current = sessionStore.session(id)
+        val request = AuthRequest(current.baseUrl, username, password, sessionStore.deviceId(current.profileId))
+        val switched = connectors[current.kind].authenticate(request).copy(
+            username = username,
+            password = password,
+            profileId = current.profileId,
+            addresses = (current.addresses + current.baseUrl).distinct(),
+        )
+        if (switched.sourceId != current.sourceId) sessionStore.remove(current)
+        sessionStore.save(switched)
+        return switched
+    }
+
+    override suspend fun addAddress(id: SourceId, candidates: List<String>): SourceSession {
+        val current = sessionStore.session(id)
+        val address = candidates.firstOrNull { answersAsServer(current, it) } ?: throw AppException(AppError.Unreachable)
+        sessionStore.allSessions
+            .filter { it.serverKey == current.serverKey && address !in it.addresses }
+            .forEach { sessionStore.save(it.copy(addresses = it.addresses + address)) }
+        return sessionStore.session(id)
+    }
+
+    private suspend fun answersAsServer(session: SourceSession, address: String): Boolean {
+        val probe = connectors[session.kind].probe(address) ?: return false
+        return session.serverId == null || probe.serverId == session.serverId
+    }
 }
+
+private val SourceSession.serverKey: String
+    get() = serverId ?: baseUrl
+

@@ -13,24 +13,29 @@ import kotlinx.coroutines.launch
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.AppException
 import studio.gooofy.arclight.core.model.DiscoveredServer
+import studio.gooofy.arclight.core.model.ServerUser
 import studio.gooofy.arclight.features.sources.domain.ServerRepository
 
 data class AddServerState(
-    val serverUrl: String = "",
+    val address: ServerAddressInput = ServerAddressInput(),
     val username: String = "",
     val password: String = "",
+    val users: List<ServerUser> = emptyList(),
     val isSubmitting: Boolean = false,
     val error: AppError? = null,
     val isSearching: Boolean = true,
     val discovered: List<DiscoveredServer> = emptyList(),
 ) {
-    val canSubmit: Boolean get() = serverUrl.isNotBlank() && username.isNotBlank() && !isSubmitting
+    val canSubmit: Boolean get() = address.isComplete && !isSubmitting
 }
 
 sealed interface AddServerAction {
-    data class ServerUrlChanged(val value: String) : AddServerAction
+    data class SchemeChanged(val scheme: ServerScheme) : AddServerAction
+    data class HostChanged(val value: String) : AddServerAction
+    data class PathChanged(val value: String) : AddServerAction
     data class UsernameChanged(val value: String) : AddServerAction
     data class PasswordChanged(val value: String) : AddServerAction
+    data class PickUser(val user: ServerUser) : AddServerAction
     data object Submit : AddServerAction
     data class ChooseDiscovered(val server: DiscoveredServer) : AddServerAction
 }
@@ -55,12 +60,24 @@ class AddServerViewModel(private val repository: ServerRepository) : ViewModel()
 
     fun onAction(action: AddServerAction) {
         when (action) {
-            is AddServerAction.ServerUrlChanged -> _state.update { it.copy(serverUrl = action.value, error = null) }
+            is AddServerAction.SchemeChanged -> edit { copy(address = address.copy(scheme = action.scheme)) }
+            is AddServerAction.HostChanged -> edit { copy(address = address.withHost(action.value)) }
+            is AddServerAction.PathChanged -> edit { copy(address = address.copy(path = action.value)) }
             is AddServerAction.UsernameChanged -> _state.update { it.copy(username = action.value, error = null) }
             is AddServerAction.PasswordChanged -> _state.update { it.copy(password = action.value, error = null) }
+            is AddServerAction.PickUser -> pick(action.user)
             AddServerAction.Submit -> submit()
-            is AddServerAction.ChooseDiscovered -> _state.update { it.copy(serverUrl = action.server.address, error = null) }
+            is AddServerAction.ChooseDiscovered -> edit { copy(address = address.withHost(action.server.address)) }
         }
+    }
+
+    private fun edit(change: AddServerState.() -> AddServerState) {
+        _state.update { it.change().copy(users = emptyList(), error = null) }
+    }
+
+    private fun pick(user: ServerUser) {
+        _state.update { it.copy(username = user.name, password = "", users = emptyList(), error = null) }
+        if (!user.hasPassword) submit()
     }
 
     private fun submit() {
@@ -69,12 +86,23 @@ class AddServerViewModel(private val repository: ServerRepository) : ViewModel()
         _state.update { it.copy(isSubmitting = true, error = null) }
         viewModelScope.launch {
             try {
-                repository.addServer(current.serverUrl, current.username, current.password)
-                _state.update { it.copy(isSubmitting = false) }
-                _effects.send(AddServerEffect.ServerAdded)
+                val address = repository.reachableAddress(current.address.candidates)
+                repository.checkNotAdded(address)
+                if (current.username.isBlank()) listUsers(address) else signIn(address, current)
             } catch (e: AppException) {
                 _state.update { it.copy(isSubmitting = false, error = e.error) }
             }
         }
+    }
+
+    private suspend fun listUsers(address: String) {
+        val users = repository.publicUsers(address)
+        _state.update { it.copy(isSubmitting = false, users = users, error = AppError.UsernameRequired.takeIf { users.isEmpty() }) }
+    }
+
+    private suspend fun signIn(address: String, current: AddServerState) {
+        repository.addServer(address, current.username, current.password)
+        _state.update { it.copy(isSubmitting = false) }
+        _effects.send(AddServerEffect.ServerAdded)
     }
 }

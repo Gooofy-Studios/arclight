@@ -42,6 +42,11 @@ import studio.gooofy.arclight.features.profiles.presentation.EditProfileState
 import studio.gooofy.arclight.features.profiles.presentation.EditProfileViewModel
 import studio.gooofy.arclight.features.profiles.presentation.LinkStep
 import studio.gooofy.arclight.features.profiles.presentation.PinSetup
+import studio.gooofy.arclight.ui.components.PasswordSignIn
+import studio.gooofy.arclight.ui.components.ServerUserList
+import studio.gooofy.arclight.ui.components.StepColumn
+import studio.gooofy.arclight.ui.components.StepError
+import studio.gooofy.arclight.ui.components.StepHeader
 import studio.gooofy.arclight.ui.components.SettingsMaxWidth
 import studio.gooofy.arclight.ui.components.ArclightButton
 import studio.gooofy.arclight.ui.components.ArclightTextField
@@ -195,38 +200,12 @@ private fun Restrictions(state: EditProfileState, onAction: (EditProfileAction) 
 }
 
 @Composable
-private fun StepColumn(contentPadding: PaddingValues, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding).widthIn(max = SettingsMaxWidth).padding(horizontal = ArclightSpace.xl),
-        verticalArrangement = Arrangement.spacedBy(ArclightSpace.l),
-    ) {
-        CircleButton(ArclightIcons.X, "Close", onClose)
-        content()
-    }
-}
-
-@Composable
 private fun ColumnScope.LinkServerStep(step: LinkStep, onAction: (EditProfileAction) -> Unit) {
-    val colors = ArclightTheme.colors
-    Text(step.server.name, style = ArclightTheme.typography.title)
-    Text("Pick the server user this profile watches as.", style = ArclightTheme.typography.body, color = colors.muted)
+    StepHeader(step.server.name, "Pick the server user this profile watches as.")
     if (step.isLoading) {
-        CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally), color = colors.accent)
+        CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally), color = ArclightTheme.colors.accent)
     } else {
-        ListCard {
-            step.users.forEachIndexed { index, user ->
-                if (index > 0) ListDivider()
-                ListRow(
-                    user.name,
-                    showsChevron = false,
-                    onClick = { onAction(EditProfileAction.ChooseUser(user)) },
-                    leading = { ProfileFace(user.name.take(1).uppercase(), index, size = 36.dp) },
-                    trailing = {
-                        if (user.id == step.chosen?.id) Icon(ArclightIcons.Check, contentDescription = "Chosen", tint = colors.accent, modifier = Modifier.size(18.dp))
-                    },
-                )
-            }
-            if (step.users.isNotEmpty()) ListDivider()
+        ServerUserList(step.users, step.chosen, { onAction(EditProfileAction.ChooseUser(it)) }) {
             ListRow(
                 "Don't use this server",
                 subtitle = "Its libraries are hidden for this profile",
@@ -235,24 +214,10 @@ private fun ColumnScope.LinkServerStep(step: LinkStep, onAction: (EditProfileAct
             )
         }
     }
-    val chosen = step.chosen
-    if (chosen != null && chosen.hasPassword) {
-        ArclightTextField(
-            step.password,
-            { onAction(EditProfileAction.PasswordChanged(it)) },
-            label = "${chosen.name}'s password",
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            isSecret = true,
-        )
-        ArclightButton(
-            "Sign in",
-            { onAction(EditProfileAction.SignIn) },
-            Modifier.fillMaxWidth(),
-            enabled = step.password.isNotEmpty(),
-            isLoading = step.isSigningIn,
-        )
+    step.chosen?.takeIf { it.hasPassword }?.let { chosen ->
+        PasswordSignIn(chosen, step.password, step.isSigningIn, { onAction(EditProfileAction.PasswordChanged(it)) }) { onAction(EditProfileAction.SignIn) }
     }
-    step.error?.let { Text(it.userMessage, style = ArclightTheme.typography.secondary, color = colors.accent) }
+    StepError(step.error)
 }
 
 @Composable

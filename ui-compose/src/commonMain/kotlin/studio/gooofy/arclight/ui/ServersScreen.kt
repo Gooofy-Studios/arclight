@@ -1,6 +1,24 @@
 package studio.gooofy.arclight.ui
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import studio.gooofy.arclight.features.sources.presentation.AddressStep
+import studio.gooofy.arclight.features.sources.presentation.ServerSettingsAction
+import studio.gooofy.arclight.features.sources.presentation.ServerSettingsState
+import studio.gooofy.arclight.features.sources.presentation.ServerSettingsViewModel
+import studio.gooofy.arclight.features.sources.presentation.UserStep
+import studio.gooofy.arclight.ui.components.ArclightButton
+import studio.gooofy.arclight.ui.components.PasswordSignIn
+import studio.gooofy.arclight.ui.components.ServerAddressFields
+import studio.gooofy.arclight.ui.components.ServerUserList
+import studio.gooofy.arclight.ui.components.StepColumn
+import studio.gooofy.arclight.ui.components.StepError
+import studio.gooofy.arclight.ui.components.StepHeader
+import studio.gooofy.arclight.ui.theme.ArclightTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,13 +69,53 @@ fun ServersScreen(
 }
 
 @Composable
-fun ServerScreen(viewModel: HomeViewModel, sourceId: String, onBack: () -> Unit, contentPadding: PaddingValues) {
+fun ServerScreen(homeViewModel: HomeViewModel, viewModel: ServerSettingsViewModel, onBack: () -> Unit, contentPadding: PaddingValues) {
+    val home by homeViewModel.state.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val server = state.servers.firstOrNull { it.sourceId.value == sourceId } ?: return
+    val server = home.servers.firstOrNull { it.sourceId.value == state.sourceId } ?: return
+    val userStep = state.userStep
+    val addressStep = state.addressStep
+    when {
+        userStep != null -> StepColumn(contentPadding, onClose = { viewModel.onAction(ServerSettingsAction.CloseUsers) }) {
+            UserStepContent(server.name, userStep, viewModel::onAction)
+        }
+        addressStep != null -> StepColumn(contentPadding, onClose = { viewModel.onAction(ServerSettingsAction.CloseAddress) }) {
+            AddressStepContent(addressStep, viewModel::onAction)
+        }
+        else -> ServerSettings(server, state, viewModel::onAction, onRemove = {
+            homeViewModel.onAction(HomeAction.RemoveServer(server.sourceId))
+            onBack()
+        }, onBack, contentPadding)
+    }
+}
+
+@Composable
+private fun ServerSettings(
+    server: ServerSection,
+    state: ServerSettingsState,
+    onAction: (ServerSettingsAction) -> Unit,
+    onRemove: () -> Unit,
+    onBack: () -> Unit,
+    contentPadding: PaddingValues,
+) {
     var confirmsRemove by remember { mutableStateOf(false) }
     SettingsPage(server.name, onBack, contentPadding, isInline = true) {
         SettingsGroup {
             ListRow(ServersCopy.NAME, value = server.name, showsChevron = false)
+            ListDivider()
+            ListRow(ServersCopy.SIGNED_IN_AS, value = state.username, onClick = { onAction(ServerSettingsAction.OpenUsers) })
+        }
+        SettingsGroup(header = ServersCopy.ADDRESSES, footer = ServersCopy.ADDRESSES_NOTE) {
+            state.addresses.forEach { address ->
+                ListRow(
+                    if (address.isHome) ServersCopy.AT_HOME else ServersCopy.AWAY,
+                    subtitle = address.url,
+                    showsChevron = false,
+                    trailing = { if (address.isCurrent) StatusDot(isHealthy = server.error == null) },
+                )
+                ListDivider()
+            }
+            ListRow(ServersCopy.ADD_ADDRESS, icon = ArclightIcons.Plus, showsChevron = false, onClick = { onAction(ServerSettingsAction.OpenAddAddress) })
         }
         if (server.libraries.isNotEmpty()) {
             SettingsGroup(header = ServersCopy.LIBRARIES) {
@@ -79,12 +137,44 @@ fun ServerScreen(viewModel: HomeViewModel, sourceId: String, onBack: () -> Unit,
             confirm = ServersCopy.REMOVE_CONFIRM,
             onConfirm = {
                 confirmsRemove = false
-                viewModel.onAction(HomeAction.RemoveServer(server.sourceId))
-                onBack()
+                onRemove()
             },
             onDismiss = { confirmsRemove = false },
         )
     }
+}
+
+@Composable
+private fun ColumnScope.UserStepContent(serverName: String, step: UserStep, onAction: (ServerSettingsAction) -> Unit) {
+    StepHeader(serverName, ServersCopy.USERS_MESSAGE)
+    if (step.isLoading) {
+        CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally), color = ArclightTheme.colors.accent)
+    } else {
+        ServerUserList(step.users, step.marked, { onAction(ServerSettingsAction.ChooseUser(it)) })
+    }
+    step.chosen?.takeIf { it.hasPassword }?.let { chosen ->
+        PasswordSignIn(chosen, step.password, step.isSigningIn, { onAction(ServerSettingsAction.PasswordChanged(it)) }) { onAction(ServerSettingsAction.SignIn) }
+    }
+    StepError(step.error)
+}
+
+@Composable
+private fun AddressStepContent(step: AddressStep, onAction: (ServerSettingsAction) -> Unit) {
+    StepHeader(ServersCopy.ADD_ADDRESS, ServersCopy.ADD_ADDRESS_MESSAGE)
+    ServerAddressFields(
+        step.address,
+        onSchemeChange = { onAction(ServerSettingsAction.AddressSchemeChanged(it)) },
+        onHostChange = { onAction(ServerSettingsAction.AddressHostChanged(it)) },
+        onPathChange = { onAction(ServerSettingsAction.AddressPathChanged(it)) },
+    )
+    StepError(step.error)
+    ArclightButton(
+        ServersCopy.ADD_ADDRESS_CONFIRM,
+        { onAction(ServerSettingsAction.SaveAddress) },
+        Modifier.fillMaxWidth(),
+        enabled = step.canSave,
+        isLoading = step.isSaving,
+    )
 }
 
 private val ServerSection.summary: String

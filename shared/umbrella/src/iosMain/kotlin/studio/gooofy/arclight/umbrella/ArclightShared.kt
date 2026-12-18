@@ -46,6 +46,7 @@ import studio.gooofy.arclight.features.profiles.presentation.PinViewModel
 import studio.gooofy.arclight.features.profiles.presentation.ProfilesViewModel
 import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
 import studio.gooofy.arclight.features.sources.presentation.AddServerViewModel
+import studio.gooofy.arclight.features.sources.presentation.ServerSettingsViewModel
 
 object ArclightShared {
     private lateinit var koin: Koin
@@ -67,6 +68,7 @@ object ArclightShared {
     fun castSignInViewModel(): CastSignInViewModel = koin.get()
 
     fun addServerViewModel(): AddServerViewModel = koin.get()
+    fun serverSettingsViewModel(sourceId: String): ServerSettingsViewModel = koin.get { parametersOf(sourceId) }
 
     fun homeViewModel(): HomeViewModel = koin.get()
 

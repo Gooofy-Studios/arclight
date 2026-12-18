@@ -51,43 +51,137 @@ private struct ServerRow: View {
 
 struct ServerView: View {
     let sourceId: String
-    @State private var confirmsRemove = false
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         WithViewModel(make: makeHomeStore) { home in
-            if let server = home.state.servers.first(where: { $0.sourceIdValue == sourceId }) {
-                SettingsPage(title: server.name, isInline: true) {
-                    SettingsGroup {
-                        ListRow(title: ServersCopy.shared.NAME, value: server.name, showsChevron: false, leading: { EmptyView() }, trailing: { EmptyView() })
+            WithViewModel(make: { ViewModelStore(ArclightShared.shared.serverSettingsViewModel(sourceId: sourceId), state: \.state) }) { settings in
+                if let server = home.state.servers.first(where: { $0.sourceIdValue == settings.state.sourceId }) {
+                    ServerSettings(server: server, settings: settings) {
+                        home.viewModel.onAction(action: HomeActionRemoveServer(sourceId: server.sourceId))
                     }
-                    if !server.libraries.isEmpty {
-                        SettingsGroup(header: ServersCopy.shared.LIBRARIES) {
-                            ForEach(Array(server.libraries.enumerated()), id: \.offset) { index, library in
-                                if index > 0 { ListDivider() }
-                                ListRow(title: library.name, showsChevron: false, leading: { EmptyView() }, trailing: { EmptyView() })
-                            }
-                        }
-                    }
-                    SettingsGroup {
-                        DangerRow(title: ServersCopy.shared.REMOVE) { confirmsRemove = true }
-                    }
-                }
-                .denDialog(isPresented: $confirmsRemove) {
-                    DenDialog(
-                        icon: .trash,
-                        title: ServersCopy.shared.removeTitle(name: server.name),
-                        message: ServersCopy.shared.REMOVE_MESSAGE,
-                        confirm: ServersCopy.shared.REMOVE_CONFIRM,
-                        onConfirm: {
-                            confirmsRemove = false
-                            home.viewModel.onAction(action: HomeActionRemoveServer(sourceId: server.sourceId))
-                            dismiss()
-                        },
-                        onCancel: { confirmsRemove = false }
-                    )
                 }
             }
+        }
+    }
+}
+
+private typealias SettingsStore = ViewModelStore<ServerSettingsViewModel, ServerSettingsState>
+
+private struct ServerSettings: View {
+    let server: ServerSection
+    let settings: SettingsStore
+    let onRemove: () -> Void
+    @State private var confirmsRemove = false
+    @Environment(\.dismiss) private var dismiss
+
+    private var state: ServerSettingsState { settings.state }
+
+    var body: some View {
+        SettingsPage(title: server.name, isInline: true) {
+            SettingsGroup {
+                ListRow(title: ServersCopy.shared.NAME, value: server.name, showsChevron: false, leading: { EmptyView() }, trailing: { EmptyView() })
+                ListDivider()
+                Button { send(ServerSettingsActionOpenUsers.shared) } label: {
+                    ListRow(title: ServersCopy.shared.SIGNED_IN_AS, value: state.username, leading: { EmptyView() }, trailing: { EmptyView() })
+                }
+                .buttonStyle(.plain)
+            }
+            SettingsGroup(header: ServersCopy.shared.ADDRESSES, footer: ServersCopy.shared.ADDRESSES_NOTE) {
+                ForEach(state.addresses, id: \.url) { address in
+                    ListRow(title: address.isHome ? ServersCopy.shared.AT_HOME : ServersCopy.shared.AWAY, subtitle: address.url, showsChevron: false, leading: { EmptyView() }, trailing: {
+                        if address.isCurrent { StatusDot(isHealthy: server.error == nil) }
+                    })
+                    ListDivider()
+                }
+                Button { send(ServerSettingsActionOpenAddAddress.shared) } label: {
+                    ListRow(title: ServersCopy.shared.ADD_ADDRESS, showsChevron: false, leading: { IconTile(icon: .plus) }, trailing: { EmptyView() })
+                }
+                .buttonStyle(.plain)
+            }
+            if !server.libraries.isEmpty {
+                SettingsGroup(header: ServersCopy.shared.LIBRARIES) {
+                    ForEach(Array(server.libraries.enumerated()), id: \.offset) { index, library in
+                        if index > 0 { ListDivider() }
+                        ListRow(title: library.name, showsChevron: false, leading: { EmptyView() }, trailing: { EmptyView() })
+                    }
+                }
+            }
+            SettingsGroup {
+                DangerRow(title: ServersCopy.shared.REMOVE) { confirmsRemove = true }
+            }
+        }
+        .denDialog(isPresented: $confirmsRemove) {
+            DenDialog(
+                icon: .trash,
+                title: ServersCopy.shared.removeTitle(name: server.name),
+                message: ServersCopy.shared.REMOVE_MESSAGE,
+                confirm: ServersCopy.shared.REMOVE_CONFIRM,
+                onConfirm: {
+                    confirmsRemove = false
+                    onRemove()
+                    dismiss()
+                },
+                onCancel: { confirmsRemove = false }
+            )
+        }
+        .sheet(isPresented: Binding(get: { state.userStep != nil }, set: { if !$0 { send(ServerSettingsActionCloseUsers.shared) } })) {
+            if let step = state.userStep { UserStepSheet(serverName: server.name, step: step, send: send) }
+        }
+        .sheet(isPresented: Binding(get: { state.addressStep != nil }, set: { if !$0 { send(ServerSettingsActionCloseAddress.shared) } })) {
+            if let step = state.addressStep { AddressStepSheet(step: step, send: send) }
+        }
+    }
+
+    private func send(_ action: ServerSettingsAction) {
+        settings.viewModel.onAction(action: action)
+    }
+}
+
+private struct UserStepSheet: View {
+    let serverName: String
+    let step: UserStep
+    let send: (ServerSettingsAction) -> Void
+
+    var body: some View {
+        StepSheet(onClose: { send(ServerSettingsActionCloseUsers.shared) }) {
+            StepHeader(title: serverName, message: ServersCopy.shared.USERS_MESSAGE)
+            if step.isLoading {
+                ProgressView().frame(maxWidth: .infinity)
+            } else {
+                ServerUserList(users: step.users, chosen: step.marked, onChoose: { send(ServerSettingsActionChooseUser(user: $0)) })
+            }
+            if let chosen = step.chosen, chosen.hasPassword {
+                PasswordSignIn(
+                    user: chosen,
+                    password: Binding(get: { step.password }, set: { send(ServerSettingsActionPasswordChanged(value: $0)) }),
+                    isSigningIn: step.isSigningIn
+                ) { send(ServerSettingsActionSignIn.shared) }
+            }
+            StepError(error: step.error)
+        }
+    }
+}
+
+private struct AddressStepSheet: View {
+    let step: AddressStep
+    let send: (ServerSettingsAction) -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        StepSheet(onClose: { send(ServerSettingsActionCloseAddress.shared) }) {
+            StepHeader(title: ServersCopy.shared.ADD_ADDRESS, message: ServersCopy.shared.ADD_ADDRESS_MESSAGE)
+            ServerAddressFields(
+                address: step.address,
+                onSchemeChange: { send(ServerSettingsActionAddressSchemeChanged(scheme: $0)) },
+                onHostChange: { send(ServerSettingsActionAddressHostChanged(value: $0)) },
+                onPathChange: { send(ServerSettingsActionAddressPathChanged(value: $0)) }
+            )
+            StepError(error: step.error)
+            Button { send(ServerSettingsActionSaveAddress.shared) } label: {
+                if step.isSaving { ProgressView().tint(theme.colors.onAccent) } else { Text(ServersCopy.shared.ADD_ADDRESS_CONFIRM) }
+            }
+            .buttonStyle(ArclightButtonStyle())
+            .disabled(!step.canSave)
         }
     }
 }
@@ -100,14 +194,8 @@ private extension ServerSection {
 }
 
 struct ServerLogo: View {
-    private static let emby = Color(red: 0.32, green: 0.71, blue: 0.29)
-
     var body: some View {
-        Text("E")
-            .font(.token(.bodyStrong))
-            .foregroundStyle(.white)
-            .frame(width: 38, height: 38)
-            .background(Self.emby, in: .rect(cornerRadius: Radius.s))
+        Image("EmbyLogo").resizable().frame(width: 38, height: 38)
     }
 }
 

@@ -14,6 +14,14 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import studio.gooofy.arclight.ui.theme.ArclightIcons
+import androidx.compose.material3.Icon
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -35,6 +43,7 @@ fun ArclightTextField(
     placeholder: String? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     isSecret: Boolean = false,
+    prefix: FieldPrefix? = null,
 ) {
     val colors = ArclightTheme.colors
     val interaction = remember { MutableInteractionSource() }
@@ -60,14 +69,35 @@ fun ArclightTextField(
                         .padding(horizontal = 20.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    if (value.isEmpty() && placeholder != null) {
-                        Text(placeholder, style = ArclightTheme.typography.body, color = colors.muted)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
+                        prefix?.let { PrefixButton(it) }
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                            if (value.isEmpty() && placeholder != null) {
+                                Text(placeholder, style = ArclightTheme.typography.body, color = colors.muted)
+                            }
+                            field()
+                        }
                     }
-                    field()
                 }
             },
         )
     }
+}
+
+data class FieldPrefix(val label: String, val onClick: () -> Unit)
+
+@Composable
+private fun PrefixButton(prefix: FieldPrefix) {
+    val colors = ArclightTheme.colors
+    Row(
+        Modifier.clickable(role = Role.Button, onClick = prefix.onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xxs),
+    ) {
+        Text(prefix.label, style = ArclightTheme.typography.bodyStrong, color = colors.accent)
+        Icon(ArclightIcons.Down, contentDescription = null, tint = colors.accent, modifier = Modifier.size(14.dp))
+    }
+    Box(Modifier.width(1.dp).height(22.dp).background(colors.line))
 }
 
 @Composable

@@ -289,7 +289,7 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                     composable<AudioLanguageRoute> { AudioLanguageScreen(koinViewModel(), onBack = { navController.popBackStack() }, layout.contentPadding()) }
                     composable<ServersRoute> { ServersDestination(navController, pro, layout) }
                     composable<ServerRoute> { entry ->
-                        ServerScreen(koinViewModel(), entry.toRoute<ServerRoute>().sourceId, onBack = { navController.popBackStack() }, layout.contentPadding())
+                        ServerScreen(koinViewModel(), koinViewModel { parametersOf(entry.toRoute<ServerRoute>().sourceId) }, onBack = { navController.popBackStack() }, layout.contentPadding())
                     }
                     composable<PlaybackSettingsRoute> {
                         PlaybackSettingsScreen(

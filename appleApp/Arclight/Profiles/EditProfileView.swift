@@ -151,57 +151,28 @@ private struct EditProfileForm: View {
 private struct LinkServerSheet: View {
     let step: LinkStep
     let send: (EditProfileAction) -> Void
-    @Environment(\.theme) private var theme
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Space.l) {
-                CircleButton(icon: .x, label: "Close") { send(EditProfileActionCloseLink.shared) }
-                Text(step.server.name).textStyle(.title)
-                Text("Pick the server user this profile watches as.").textStyle(.body).foregroundStyle(theme.colors.muted)
-                if step.isLoading {
-                    ProgressView().frame(maxWidth: .infinity)
-                } else {
-                    users
-                }
-                if let chosen = step.chosen, chosen.hasPassword {
-                    ArclightTextField(label: "\(chosen.name)'s password", text: Binding(get: { step.password }, set: { send(EditProfileActionPasswordChanged(value: $0)) }), isSecret: true)
-                    Button {
-                        send(EditProfileActionSignIn.shared)
-                    } label: {
-                        if step.isSigningIn { ProgressView().tint(theme.colors.onAccent) } else { Text("Sign in") }
+        StepSheet(onClose: { send(EditProfileActionCloseLink.shared) }) {
+            StepHeader(title: step.server.name, message: "Pick the server user this profile watches as.")
+            if step.isLoading {
+                ProgressView().frame(maxWidth: .infinity)
+            } else {
+                ServerUserList(users: step.users, chosen: step.chosen, onChoose: { send(EditProfileActionChooseUser(user: $0)) }) {
+                    Button { send(EditProfileActionUnlink.shared) } label: {
+                        ListRow(title: "Don't use this server", subtitle: "Its libraries are hidden for this profile", showsChevron: false, leading: { EmptyView() }, trailing: { EmptyView() })
                     }
-                    .buttonStyle(ArclightButtonStyle())
-                    .disabled(step.password.isEmpty || step.isSigningIn)
-                }
-                if let error = step.error {
-                    Text(error.userMessage).textStyle(.secondary).foregroundStyle(theme.colors.accent)
+                    .buttonStyle(.plain)
                 }
             }
-            .padding(Space.xl)
-        }
-        .background { DenBackground() }
-        .presentationDetents([.large])
-    }
-
-    private var users: some View {
-        ListCard {
-            ForEach(Array(step.users.enumerated()), id: \.offset) { index, user in
-                if index > 0 { ListDivider() }
-                Button { send(EditProfileActionChooseUser(user: user)) } label: {
-                    ListRow(title: user.name, showsChevron: false, leading: {
-                        ProfileFace(initial: String(user.name.prefix(1)).uppercased(), avatar: Int32(index), size: 36)
-                    }, trailing: {
-                        if user.id == step.chosen?.id { IconImage(.check, size: 18).foregroundStyle(theme.colors.accent) }
-                    })
-                }
-                .buttonStyle(.plain)
+            if let chosen = step.chosen, chosen.hasPassword {
+                PasswordSignIn(
+                    user: chosen,
+                    password: Binding(get: { step.password }, set: { send(EditProfileActionPasswordChanged(value: $0)) }),
+                    isSigningIn: step.isSigningIn
+                ) { send(EditProfileActionSignIn.shared) }
             }
-            if !step.users.isEmpty { ListDivider() }
-            Button { send(EditProfileActionUnlink.shared) } label: {
-                ListRow(title: "Don't use this server", subtitle: "Its libraries are hidden for this profile", showsChevron: false, leading: { EmptyView() }, trailing: { EmptyView() })
-            }
-            .buttonStyle(.plain)
+            StepError(error: step.error)
         }
     }
 }

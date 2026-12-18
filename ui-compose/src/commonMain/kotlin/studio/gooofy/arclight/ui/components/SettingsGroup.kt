@@ -106,12 +106,7 @@ fun DangerRow(title: String, enabled: Boolean = true, onClick: () -> Unit) {
 
 @Composable
 fun ServerLogo() {
-    Box(
-        Modifier.size(38.dp).background(EmbyGreen, RoundedCornerShape(ArclightSpace.s)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text("E", style = ArclightTheme.typography.bodyStrong, color = Color.White)
-    }
+    EmbyLogo(38.dp)
 }
 
 @Composable
@@ -119,6 +114,5 @@ fun StatusDot(isHealthy: Boolean) {
     Box(Modifier.size(8.dp).background(if (isHealthy) HealthyGreen else WarningAmber, CircleShape))
 }
 
-private val EmbyGreen = Color(0xFF52B54B)
 private val HealthyGreen = Color(0xFF8FD19A)
 private val WarningAmber = Color(0xFFE7B35C)

@@ -20,6 +20,8 @@ private struct AddServerForm: View {
     let onFinished: () -> Void
     @Environment(\.theme) private var theme
 
+    private var state: AddServerState { store.state }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -35,15 +37,20 @@ private struct AddServerForm: View {
                 DiscoveredServers(isSearching: store.state.isSearching, servers: store.state.discovered) { server in
                     store.viewModel.onAction(action: AddServerActionChooseDiscovered(server: server))
                 }
-                ArclightTextField(label: "Server address", text: binding(\.serverUrl) { AddServerActionServerUrlChanged(value: $0) }, placeholder: "192.168.1.20:8096")
-                    .keyboardType(.URL)
+                ServerAddressFields(
+                    address: state.address,
+                    onSchemeChange: { send(AddServerActionSchemeChanged(scheme: $0)) },
+                    onHostChange: { send(AddServerActionHostChanged(value: $0)) },
+                    onPathChange: { send(AddServerActionPathChanged(value: $0)) }
+                )
+                if !state.users.isEmpty {
+                    ServerUsers(users: state.users) { store.viewModel.onAction(action: AddServerActionPickUser(user: $0)) }
+                }
+                ArclightTextField(label: "Username", text: binding(\.username) { AddServerActionUsernameChanged(value: $0) }, placeholder: "Leave empty to pick from a list")
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                ArclightTextField(label: "Username", text: binding(\.username) { AddServerActionUsernameChanged(value: $0) })
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                ArclightTextField(label: "Password", text: binding(\.password) { AddServerActionPasswordChanged(value: $0) }, isSecret: true)
-                if let error = store.state.error {
+                ArclightTextField(label: "Password", text: binding(\.password) { AddServerActionPasswordChanged(value: $0) }, placeholder: "Optional", isSecret: true)
+                if let error = state.error {
                     Text(error.userMessage).textStyle(.secondary).foregroundStyle(theme.colors.accent)
                 }
                 Button {
@@ -67,8 +74,37 @@ private struct AddServerForm: View {
         }
     }
 
+    private func send(_ action: AddServerAction) {
+        store.viewModel.onAction(action: action)
+    }
+
     private func binding(_ value: KeyPath<AddServerState, String>, action: @escaping (String) -> AddServerAction) -> Binding<String> {
         Binding(get: { store.viewModel.state.value[keyPath: value] }, set: { store.viewModel.onAction(action: action($0)) })
+    }
+}
+
+private struct ServerUsers: View {
+    let users: [ServerUser]
+    let onPick: (ServerUser) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            FieldLabel(text: "Who's signing in?")
+            ListCard {
+                ForEach(Array(users.enumerated()), id: \.offset) { index, user in
+                    if index > 0 { ListDivider() }
+                    Button { onPick(user) } label: {
+                        ListRow(
+                            title: user.name,
+                            subtitle: user.hasPassword ? "Needs a password" : nil,
+                            leading: { Avatar(name: user.name, size: 36) },
+                            trailing: { EmptyView() }
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
     }
 }
 
