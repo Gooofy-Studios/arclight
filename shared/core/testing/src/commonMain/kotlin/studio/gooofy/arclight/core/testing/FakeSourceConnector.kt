@@ -41,6 +41,9 @@ class FakeSourceConnector : SourceConnector {
     val nextUp = mutableMapOf<SourceId, List<MediaItem>>()
     val seriesNextUp = mutableMapOf<ItemId, List<MediaItem>>()
     val seasonEpisodes = mutableMapOf<ItemId, List<MediaItem>>()
+    val seriesEpisodes = mutableMapOf<ItemId, List<MediaItem>>()
+    val catalog = mutableMapOf<SourceId, List<MediaItem>>()
+    val providerLookups = mutableListOf<SourceId>()
     val items = mutableMapOf<ItemId, MediaItem>()
     val nextEpisodes = mutableMapOf<ItemId, MediaItem>()
     val previousEpisodes = mutableMapOf<ItemId, MediaItem>()
@@ -81,8 +84,9 @@ class FakeSourceConnector : SourceConnector {
         passwords[request.username]?.let { if (it != request.password) throw AppException(AppError.Unauthorized) }
         val users = publicUsers[request.baseUrl].orEmpty()
         val user = users.firstOrNull { it.name == request.username }
-        return if (user == null) testSession(baseUrl = request.baseUrl, deviceId = request.deviceId)
-        else testSession(id = "${request.baseUrl}:${user.id}", baseUrl = request.baseUrl, deviceId = request.deviceId).copy(userId = user.id)
+        val serverId = probes[request.baseUrl]?.serverId
+        return if (user == null) testSession(baseUrl = request.baseUrl, deviceId = request.deviceId).copy(serverId = serverId)
+        else testSession(id = "${request.baseUrl}:${user.id}", baseUrl = request.baseUrl, deviceId = request.deviceId).copy(userId = user.id, serverId = serverId)
     }
 
     override suspend fun publicUsers(baseUrl: String): List<ServerUser> {
@@ -118,10 +122,19 @@ class FakeSourceConnector : SourceConnector {
 
     override suspend fun personItems(session: SourceSession, id: ItemId) = answer(session) { personItems[id].orEmpty() }
 
-    override suspend fun item(session: SourceSession, id: ItemId) = answer(session) { items[id] ?: item }
+    override suspend fun item(session: SourceSession, id: ItemId) = answer(session) { items[id] ?: listedItem(id) ?: item }
+
+    private fun listedItem(id: ItemId): MediaItem? = (catalog.values.flatten() + seriesEpisodes.values.flatten()).firstOrNull { it.id == id }
+
+    override suspend fun itemsWithProviderIds(session: SourceSession, type: MediaItemType, providerIds: Map<String, String>) = answer(session) {
+        providerLookups += session.sourceId
+        catalog[session.sourceId].orEmpty().filter { item ->
+            item.type == type && providerIds.any { (name, id) -> item.providerIds[name] == id }
+        }
+    }
 
     override suspend fun episodes(session: SourceSession, seriesId: ItemId, seasonId: ItemId?) = answer(session) {
-        seasonId?.let { seasonEpisodes[it].orEmpty() } ?: seasonEpisodes.values.flatten()
+        seasonId?.let { seasonEpisodes[it].orEmpty() } ?: seriesEpisodes[seriesId] ?: seasonEpisodes.values.flatten()
     }
 
     override suspend fun continueWatching(session: SourceSession, limit: Int) = answer(session) {

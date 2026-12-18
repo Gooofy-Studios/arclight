@@ -1,5 +1,7 @@
 package studio.gooofy.arclight.android.player
 
+import studio.gooofy.arclight.ui.components.PanelOptionRow
+import studio.gooofy.arclight.ui.components.PanelTag
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -126,10 +128,16 @@ private fun QualityNote() {
 private fun VersionPanel(ready: PlayerState.Ready, isSheet: Boolean, onAction: (PlayerAction) -> Unit, close: () -> Unit) {
     PlayerPanel("Version", isSheet, close) {
         ready.plan.versions.forEach { option ->
-            PanelOptionRow(option.label, option == ready.plan.selectedVersion, onClick = {
-                onAction(PlayerAction.SelectVersion(option.id))
-                close()
-            })
+            PanelOptionRow(
+                option.label,
+                option == ready.plan.selectedVersion,
+                onClick = {
+                    onAction(PlayerAction.SelectVersion(option))
+                    close()
+                },
+                subtitle = option.detail.ifEmpty { null },
+                tag = "Best here".takeIf { option.isBest },
+            )
         }
     }
 }

@@ -83,9 +83,11 @@ private struct PanelSurface: ViewModifier {
 
 struct PanelOptionRow: View {
     let title: String
+    var subtitle: String?
     var tag: String?
     let isSelected: Bool
     var isEnabled = true
+    var inset = PlayerPanelLayout.rowInset
     let action: () -> Void
     @Environment(\.theme) private var theme
 
@@ -95,14 +97,19 @@ struct PanelOptionRow: View {
                 IconImage(.check, size: 20)
                     .foregroundStyle(theme.colors.accent)
                     .opacity(isSelected ? 1 : 0)
-                Text(title)
-                    .textStyle(.bodyStrong)
-                    .foregroundStyle(isSelected ? theme.colors.accent : theme.colors.text)
-                    .multilineTextAlignment(.leading)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .textStyle(.bodyStrong)
+                        .foregroundStyle(isSelected ? theme.colors.accent : theme.colors.text)
+                    if let subtitle {
+                        Text(subtitle).textStyle(.caption).foregroundStyle(theme.colors.muted)
+                    }
+                }
+                .multilineTextAlignment(.leading)
                 Spacer(minLength: Space.xs)
                 if let tag { PanelTag(text: tag) }
             }
-            .padding(.horizontal, PlayerPanelLayout.rowInset)
+            .padding(.horizontal, inset)
             .padding(.vertical, 11)
             .contentShape(.rect)
         }

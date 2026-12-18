@@ -10,6 +10,12 @@ import studio.gooofy.arclight.core.storage.SyncedSettings
 import studio.gooofy.arclight.features.library.data.DefaultHomeLayoutRepository
 import studio.gooofy.arclight.features.library.data.DefaultLibraryRepository
 import studio.gooofy.arclight.features.library.data.DefaultSearchHistory
+import studio.gooofy.arclight.features.library.data.DefaultUnifiedLibraryRepository
+import studio.gooofy.arclight.features.library.data.UnifiedCopyFinder
+import studio.gooofy.arclight.features.library.domain.UnifiedLibraryRepository
+import studio.gooofy.arclight.features.library.domain.UnifiedTitles
+import studio.gooofy.arclight.features.library.presentation.UnifiedLibraryViewModel
+import studio.gooofy.arclight.core.player.TitleCopyFinder
 import studio.gooofy.arclight.features.library.domain.HomeLayoutRepository
 import studio.gooofy.arclight.features.library.domain.LibraryRepository
 import studio.gooofy.arclight.features.library.domain.LibrarySorts
@@ -31,6 +37,11 @@ val libraryFeatureModule = module {
     singleOf(::DefaultLibraryRepository) bind LibraryRepository::class
     singleOf(::DefaultSearchHistory) bind SearchHistory::class
     singleOf(::DefaultHomeLayoutRepository) bind HomeLayoutRepository::class
+    singleOf(::DefaultUnifiedLibraryRepository) bind UnifiedLibraryRepository::class
+    single(named<DefaultUnifiedLibraryRepository>()) { SyncedSettings(DefaultUnifiedLibraryRepository.SYNCED_KEYS, isPerProfile = true) { get<DefaultUnifiedLibraryRepository>().reload() } }
+    singleOf(::UnifiedTitles)
+    singleOf(::UnifiedCopyFinder) bind TitleCopyFinder::class
+    viewModelOf(::UnifiedLibraryViewModel)
     single(named<DefaultHomeLayoutRepository>()) { SyncedSettings(DefaultHomeLayoutRepository.SYNCED_KEYS, isPerProfile = true) { get<DefaultHomeLayoutRepository>().reload() } }
     viewModelOf(::HomeViewModel)
     viewModelOf(::SearchViewModel)
@@ -40,8 +51,8 @@ val libraryFeatureModule = module {
     viewModelOf(::ItemMenuViewModel)
     viewModelOf(::LibraryTabViewModel)
     singleOf(::LibrarySorts)
-    viewModel { params -> BrowseViewModel(params.get(), get(), get()) }
-    viewModel { params -> DetailViewModel(params.get(), params.get(), params.get(), get(), get()) }
+    viewModel { params -> BrowseViewModel(params.get(), get(), get(), get()) }
+    viewModel { params -> DetailViewModel(params.get(), params.get(), params.get(), get(), get(), get()) }
     viewModel { params -> PlaylistViewModel(params.get(), params.get(), get()) }
     viewModel { params -> CollectionViewModel(params.get(), params.get(), get()) }
     viewModel { params -> PersonViewModel(params.get(), params.get(), get()) }

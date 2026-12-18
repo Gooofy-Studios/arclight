@@ -32,6 +32,8 @@ import studio.gooofy.arclight.features.library.domain.HomeRow
 import studio.gooofy.arclight.features.library.domain.HomeRowSetting
 import studio.gooofy.arclight.features.library.domain.LibraryGroup
 import studio.gooofy.arclight.features.library.domain.LibraryRepository
+import studio.gooofy.arclight.features.library.domain.UnifiedLibraryRepository
+import studio.gooofy.arclight.features.library.domain.UnifiedTitles
 import studio.gooofy.arclight.features.library.domain.withoutHidden
 import studio.gooofy.arclight.features.library.domain.itemId
 
@@ -86,17 +88,19 @@ class HomeViewModel(
     private val repository: LibraryRepository,
     private val layout: HomeLayoutRepository,
     private val pro: ProAccess,
+    private val titles: UnifiedTitles,
+    private val unified: UnifiedLibraryRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(HomeState())
-    private var input = HomeInput(emptyList(), null)
+    private var input = HomeInput(emptyList(), null, mergesTitles = true)
     private var loaded: List<HomeSection> = emptyList()
 
     val state: StateFlow<HomeState> = _state.asStateFlow()
 
     init {
         viewModelScope.launch {
-            combine(repository.sessions, layout.saved, pro.isPro.distinctUntilChanged()) { sessions, saved, isPro ->
-                HomeInput(sessions, saved.takeIf { isPro })
+            combine(repository.sessions, layout.saved, pro.isPro.distinctUntilChanged(), unified.settings) { sessions, saved, isPro, settings ->
+                HomeInput(sessions, saved.takeIf { isPro }, settings.mergesTitles)
             }.collectLatest {
                 input = it
                 load(it)
@@ -116,7 +120,7 @@ class HomeViewModel(
     private suspend fun load(input: HomeInput) {
         _state.update { it.copy(isLoading = true, hasServers = input.sessions.isNotEmpty()) }
         val servers = coroutineScope { input.sessions.map { async { serverHome(it) } }.awaitAll() }
-        val content = HomeContent(servers, input.sessions)
+        val content = HomeContent(servers, input.sessions, continueWatching(servers))
         val rows = HomeLayout.rows(input.saved, content.libraries).filter(HomeRowSetting::shown).map(HomeRowSetting::row)
         _state.update { it.copy(servers = servers.map(ServerHome::section)) }
         publish(rows.mapNotNull { row -> content.fixedSection(row) ?: loaded.firstOrNull { it.row == row } })
@@ -159,7 +163,13 @@ class HomeViewModel(
     }
 
     private suspend fun newest(library: LibraryGroup, load: suspend (Library) -> List<MediaItem>): List<MediaItem> = coroutineScope {
-        library.libraries.map { async { load(it) } }.awaitAll().flatten().sortedByDescending { it.addedAt }.take(ROW_SIZE)
+        titles.merge(library.libraries.map { async { load(it) } }.awaitAll().flatten().sortedByDescending { it.addedAt }).take(ROW_SIZE)
+    }
+
+    private suspend fun continueWatching(servers: List<ServerHome>): List<MediaItem> {
+        val resume = servers.flatMap { it.continueWatching }.sortedByDescending { it.userData.lastPlayedAt }
+        val all = (resume + servers.flatMap { it.nextUp }).distinctBy { it.sourceId to it.id }
+        return titles.merge(all, onePerShow = true).take(CONTINUE_WATCHING_SIZE)
     }
 
     private suspend fun serverHome(session: SourceSession): ServerHome = coroutineScope {
@@ -180,11 +190,13 @@ class HomeViewModel(
         emptyList()
     }
 
-    private data class HomeInput(val sessions: List<SourceSession>, val saved: List<HomeRowSetting>?)
+    private data class HomeInput(val sessions: List<SourceSession>, val saved: List<HomeRowSetting>?, val mergesTitles: Boolean)
 
-    private class HomeContent(servers: List<ServerHome>, private val sessions: List<SourceSession>) {
-        private val resume = servers.flatMap { it.continueWatching }.sortedByDescending { it.userData.lastPlayedAt }
-        val continueWatching = (resume + servers.flatMap { it.nextUp }).distinctBy { it.sourceId to it.id }.take(CONTINUE_WATCHING_SIZE)
+    private class HomeContent(
+        servers: List<ServerHome>,
+        private val sessions: List<SourceSession>,
+        private val continueWatching: List<MediaItem>,
+    ) {
         val libraries = LibraryGroup.group(servers.flatMap { it.section.libraries })
 
         fun fixedSection(row: HomeRow): HomeSection? = when (row) {

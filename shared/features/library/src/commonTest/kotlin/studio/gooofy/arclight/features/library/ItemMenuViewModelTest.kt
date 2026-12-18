@@ -189,5 +189,5 @@ class ItemMenuViewModelTest {
         viewModel.clear()
     }
 
-    private fun TestScope.itemMenu() = ItemMenuViewModel(DefaultLibraryRepository(sources.access, sources.sessionStore), layout)
+    private fun TestScope.itemMenu() = DefaultLibraryRepository(sources.access, sources.sessionStore).let { ItemMenuViewModel(it, layout, Unified(it).finder) }
 }

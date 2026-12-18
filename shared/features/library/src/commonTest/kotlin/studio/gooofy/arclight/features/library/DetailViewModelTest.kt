@@ -176,7 +176,7 @@ class DetailViewModelTest {
         testItem(id, type = MediaItemType.Video).let { it.copy(details = it.details.copy(extraKind = kind)) }
 
     private fun TestScope.detailViewModel(id: String = "item"): DetailViewModel =
-        DetailViewModel(session.sourceId, ItemId(id), appleCapabilities, DefaultLibraryRepository(sources.access, sources.sessionStore), FirstVersionChoices)
+        DefaultLibraryRepository(sources.access, sources.sessionStore).let { DetailViewModel(session.sourceId, ItemId(id), appleCapabilities, it, FirstVersionChoices, Unified(it).finder) }
             .also { testScheduler.advanceUntilIdle() }
 
     private fun season(id: String) = testItem(id, type = MediaItemType.Season, versions = emptyList())
@@ -187,15 +187,17 @@ class DetailViewModelTest {
         details = MediaDetails(seasonId = ItemId(seasonId)),
     ).copy(seasonNumber = 2, episodeNumber = 5)
 
-    private object FirstVersionChoices : TrackChoiceProvider {
-        override fun choices(item: MediaItem, capabilities: DeviceCapabilities, versionId: VersionId?): TrackChoices? {
-            val version = item.versions.firstOrNull { it.id == versionId } ?: item.versions.firstOrNull() ?: return null
+    internal object FirstVersionChoices : TrackChoiceProvider {
+        override fun choices(item: MediaItem, capabilities: DeviceCapabilities, version: VersionOption?): TrackChoices? {
+            val chosen = item.versions.firstOrNull { it.id == version?.id } ?: item.versions.firstOrNull() ?: return null
             return TrackChoices(
-                versions = item.versions.map { VersionOption(it.id, it.container) },
+                versions = item.versions.map { VersionOption(it.id, it.container, item.sourceId, item.id) },
                 audioTracks = emptyList(),
                 subtitles = emptyList(),
-                selection = TrackSelection(version.id, version.audio.firstOrNull()?.index, null),
+                selection = TrackSelection(chosen.id, chosen.audio.firstOrNull()?.index, null),
             )
         }
+
+        override fun remember(item: MediaItem, version: VersionOption?) = Unit
     }
 }

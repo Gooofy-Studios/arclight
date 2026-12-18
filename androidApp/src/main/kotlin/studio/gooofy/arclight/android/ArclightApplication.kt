@@ -18,6 +18,7 @@ class ArclightApplication : Application() {
                 arclightAndroidModules(
                     this@ArclightApplication,
                     BuildConfig.VERSION_NAME,
+                    BuildConfig.DEBUG,
                     RevenueCatBilling.make(this@ArclightApplication, BuildConfig.REVENUECAT_KEY),
                     AccountServer.of(BuildConfig.SUPABASE_PROJECT, BuildConfig.SUPABASE_KEY),
                 ),

@@ -32,6 +32,11 @@ val MediaItem.searchDetail: String?
 
 internal fun MediaItem.isSameAs(other: MediaItem): Boolean = sourceId == other.sourceId && id == other.id
 
+internal fun List<SearchHit>.keeping(merged: List<MediaItem>): List<SearchHit> {
+    val primaries = merged.associateBy { it.sourceId to it.id }
+    return mapNotNull { hit -> primaries[hit.item.sourceId to hit.item.id]?.let { hit.copy(item = it) } }
+}
+
 internal fun matchName(name: String, term: String): TextMatch? = matchTitle(name, term)?.highlight
 
 internal class SearchIndex {

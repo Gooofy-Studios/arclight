@@ -23,6 +23,7 @@ import studio.gooofy.arclight.features.library.domain.BrowseTarget
 import studio.gooofy.arclight.features.library.domain.LibraryRepository
 import studio.gooofy.arclight.features.library.domain.LibrarySorts
 import studio.gooofy.arclight.features.library.domain.MergedPager
+import studio.gooofy.arclight.features.library.domain.UnifiedTitles
 import studio.gooofy.arclight.features.library.domain.order
 
 data class FilterSheet(
@@ -38,6 +39,7 @@ data class FilterSheet(
 data class BrowseState(
     val items: List<MediaItem> = emptyList(),
     val totalCount: Int? = null,
+    val loadedCount: Int = 0,
     val isLoading: Boolean = false,
     val error: AppError? = null,
     val isFilterable: Boolean = false,
@@ -47,8 +49,9 @@ data class BrowseState(
     val isSortOpen: Boolean = false,
 ) {
     val sortOptions: List<SortOption> get() = sortOptions(sort)
-    val canLoadMore: Boolean get() = !isLoading && error == null && totalCount?.let { items.size < it } ?: true
-    val countLabel: String? get() = totalCount?.let { CountNoun.of(items).label(it) }
+    val canLoadMore: Boolean get() = !isLoading && error == null && totalCount?.let { loadedCount < it } ?: true
+    val countLabel: String? get() = totalCount?.let { CountNoun.of(items).label(it - mergedCopies) }
+    private val mergedCopies: Int get() = loadedCount - items.size
 }
 
 sealed interface BrowseAction {
@@ -69,11 +72,13 @@ class BrowseViewModel(
     private val target: BrowseTarget,
     private val repository: LibraryRepository,
     private val sorts: LibrarySorts,
+    private val titles: UnifiedTitles,
 ) : ViewModel() {
     private val isFilterable: Boolean = target.itemTypes.isNotEmpty() && target.defaultSort == null
     private var choices = FilterChoices(emptyList(), target.includesMediaFilters)
     private val _state = MutableStateFlow(BrowseState(isFilterable = isFilterable, sort = if (isFilterable) sorts.sort(target) else ItemSort(), filters = target.filters))
     private var pager = pager()
+    private var loaded: List<MediaItem> = emptyList()
     private var load: Job? = null
     private var count: Job? = null
 
@@ -152,7 +157,8 @@ class BrowseViewModel(
 
     private fun reload(change: (BrowseState) -> BrowseState) {
         load?.cancel()
-        _state.update { change(it).copy(items = emptyList(), totalCount = null, error = null) }
+        _state.update { change(it).copy(items = emptyList(), totalCount = null, loadedCount = 0, error = null) }
+        loaded = emptyList()
         pager = pager()
         loadMore()
     }
@@ -170,8 +176,9 @@ class BrowseViewModel(
         val current = pager
         load = viewModelScope.launch {
             try {
-                val items = current.next()
-                _state.update { it.copy(items = it.items + items, totalCount = current.totalCount, isLoading = false) }
+                loaded = loaded + current.next()
+                val items = titles.merge(loaded)
+                _state.update { it.copy(items = items, totalCount = current.totalCount, loadedCount = loaded.size, isLoading = false) }
             } catch (e: AppException) {
                 _state.update { it.copy(isLoading = false, error = e.error) }
             }
@@ -179,13 +186,15 @@ class BrowseViewModel(
     }
 
     private suspend fun refreshItem(id: ItemId) {
-        val stale = _state.value.items.firstOrNull { it.id == id } ?: return
+        val stale = loaded.firstOrNull { it.id == id } ?: return
         val fresh = try {
             repository.item(stale.sourceId, id)
         } catch (_: AppException) {
             return
         }
-        _state.update { state -> state.copy(items = state.items.map { if (it.id == id && it.sourceId == stale.sourceId) fresh else it }) }
+        loaded = loaded.map { if (it.id == id && it.sourceId == stale.sourceId) fresh else it }
+        val items = titles.merge(loaded)
+        _state.update { it.copy(items = items) }
     }
 
     private fun loadGenres() {

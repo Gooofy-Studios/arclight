@@ -13,6 +13,7 @@ import studio.gooofy.arclight.core.common.AppException
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.features.library.domain.HiddenItem
+import studio.gooofy.arclight.core.player.TitleCopyFinder
 import studio.gooofy.arclight.features.library.domain.HomeLayoutRepository
 import studio.gooofy.arclight.features.library.domain.HomeRow
 import studio.gooofy.arclight.features.library.domain.LibraryRepository
@@ -78,6 +79,7 @@ sealed interface ItemMenuAction {
 class ItemMenuViewModel(
     private val repository: LibraryRepository,
     private val layout: HomeLayoutRepository,
+    private val copies: TitleCopyFinder,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ItemMenuState())
     private var undo: (suspend () -> Unit)? = null
@@ -142,11 +144,28 @@ class ItemMenuViewModel(
         markPlayed(if (includeOthers) prompt.others + prompt.item else listOf(prompt.item), prompt.played)
     }
 
-    private fun markPlayed(items: List<MediaItem>, played: Boolean) = change(
-        notice = playedNotice(items.size, played),
-        apply = { items.forEach { repository.setPlayed(it.sourceId, it.id, played) } },
-        revert = { items.forEach { repository.setPlayed(it.sourceId, it.id, !played) } },
-    )
+    private fun markPlayed(items: List<MediaItem>, played: Boolean) {
+        val otherCopies = mutableListOf<MediaItem>()
+        change(
+            notice = playedNotice(items.size, played),
+            apply = {
+                items.forEach { repository.setPlayed(it.sourceId, it.id, played) }
+                otherCopies += items.flatMap { copies.copiesOf(it) }
+                setPlayedOnCopies(otherCopies, played)
+            },
+            revert = {
+                items.forEach { repository.setPlayed(it.sourceId, it.id, !played) }
+                setPlayedOnCopies(otherCopies, !played)
+            },
+        )
+    }
+
+    private suspend fun setPlayedOnCopies(items: List<MediaItem>, played: Boolean) = items.forEach {
+        try {
+            repository.setPlayed(it.sourceId, it.id, played)
+        } catch (_: AppException) {
+        }
+    }
 
     private fun setFavorite(item: MediaItem, favorite: Boolean) = change(
         notice = if (favorite) "Added to favorites" else "Removed from favorites",

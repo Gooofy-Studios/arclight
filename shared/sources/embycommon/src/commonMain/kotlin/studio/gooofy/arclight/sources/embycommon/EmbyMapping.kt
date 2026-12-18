@@ -75,6 +75,7 @@ internal fun BaseItemDto.toMediaItem(session: SourceSession) = MediaItem(
     details = details(session),
     sortName = sortName ?: name.orEmpty(),
     logoUrl = logoUrl(session),
+    providerIds = providerIds.filterValues(String::isNotBlank).mapKeys { it.key.lowercase() },
 )
 
 private fun BaseItemDto.details(session: SourceSession) = MediaDetails(

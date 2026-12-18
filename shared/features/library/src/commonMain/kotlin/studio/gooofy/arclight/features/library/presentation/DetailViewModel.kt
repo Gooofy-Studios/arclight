@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,12 +18,15 @@ import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.SourceId
-import studio.gooofy.arclight.core.model.VersionId
 import studio.gooofy.arclight.core.player.DeviceCapabilities
 import studio.gooofy.arclight.core.player.PlaybackStart
+import studio.gooofy.arclight.core.model.allCopies
+import studio.gooofy.arclight.core.model.withCopies
+import studio.gooofy.arclight.core.player.TitleCopyFinder
 import studio.gooofy.arclight.core.player.TrackChoiceProvider
 import studio.gooofy.arclight.core.player.TrackChoices
 import studio.gooofy.arclight.core.player.TrackSelection
+import studio.gooofy.arclight.core.player.VersionOption
 import studio.gooofy.arclight.features.library.domain.LibraryRepository
 
 data class DetailState(
@@ -52,11 +56,23 @@ data class DetailState(
         get() = if (seasonItems.any { it.episodeNumber != null }) seasonItems.filter { it.episodeNumber == null } else emptyList()
 
     val playTarget: MediaItem?
-        get() = if (item?.type == MediaItemType.Series) nextEpisode else item
+        get() = if (item?.type == MediaItemType.Series) nextEpisode else versionOwner
+
+    val versionOwner: MediaItem? get() = item?.let(::chosenCopy)
+
+    val versionNote: String get() = "Arclight picks the best one for this device. You can change it for this $titleNoun."
+    val remembersVersionLabel: String get() = "Remember for this $titleNoun"
+    private val titleNoun: String get() = if (item?.type == MediaItemType.Episode) "episode" else "movie"
 
     val canRestart: Boolean get() = playTarget?.isResumable == true
 
-    fun start(fromBeginning: Boolean = false) = PlaybackStart(tracks?.selection, fromBeginning)
+    fun start(fromBeginning: Boolean = false) = PlaybackStart(tracks?.selection, fromBeginning, keepsCopy = tracks?.isChosen == true)
+
+    private fun chosenCopy(item: MediaItem): MediaItem {
+        val version = tracks?.selectedVersion ?: return item
+        if (version.isOn(item)) return item
+        return item.allCopies.firstOrNull { version.isOn(it) }?.copy(userData = item.userData) ?: item
+    }
 
     val extraStart: PlaybackStart get() = PlaybackStart(isExtra = true)
 }
@@ -76,7 +92,8 @@ sealed interface DetailMoreEntry {
 sealed interface DetailAction {
     data object Refresh : DetailAction
     data class SelectSeason(val seasonId: ItemId) : DetailAction
-    data class SelectVersion(val versionId: VersionId) : DetailAction
+    data class SelectVersion(val version: VersionOption) : DetailAction
+    data class SetRemembersVersion(val remembers: Boolean) : DetailAction
     data class SelectAudio(val streamIndex: Int) : DetailAction
     data class SelectSubtitle(val streamIndex: Int?) : DetailAction
 }
@@ -87,10 +104,12 @@ class DetailViewModel(
     private val capabilities: DeviceCapabilities,
     private val repository: LibraryRepository,
     private val trackChoices: TrackChoiceProvider,
+    private val copies: TitleCopyFinder,
 ) : ViewModel() {
     private val _state = MutableStateFlow(DetailState())
     private var load: Job? = null
     private val seasonCache = mutableMapOf<ItemId, List<MediaItem>>()
+    private var copyEpisodes: List<MediaItem> = emptyList()
 
     val state: StateFlow<DetailState> = _state.asStateFlow()
 
@@ -103,7 +122,8 @@ class DetailViewModel(
         when (action) {
             DetailAction.Refresh -> reload()
             is DetailAction.SelectSeason -> selectSeason(action.seasonId)
-            is DetailAction.SelectVersion -> selectVersion(action.versionId)
+            is DetailAction.SelectVersion -> selectVersion(action.version)
+            is DetailAction.SetRemembersVersion -> setRemembersVersion(action.remembers)
             is DetailAction.SelectAudio -> updateSelection { it.copy(audioStreamIndex = action.streamIndex) }
             is DetailAction.SelectSubtitle -> updateSelection { it.copy(subtitleStreamIndex = action.streamIndex) }
         }
@@ -113,8 +133,10 @@ class DetailViewModel(
         load?.cancel()
         load = viewModelScope.launch {
             try {
-                val item = repository.item(sourceId, itemId)
-                _state.update { it.copy(item = item, error = null, tracks = it.tracks ?: trackChoices.choices(item, capabilities)) }
+                val primary = repository.item(sourceId, itemId)
+                _state.update { it.copy(item = primary, error = null, tracks = it.tracks ?: trackChoices.choices(primary, capabilities)) }
+                val item = primary.withCopies(copies.copiesOf(primary))
+                _state.update { it.copy(item = item, tracks = keptChoices(item, it.tracks)) }
                 when (item.type) {
                     MediaItemType.Series -> loadSeries(item)
                     MediaItemType.Episode -> loadSeriesLink(item)
@@ -129,13 +151,32 @@ class DetailViewModel(
 
     private suspend fun loadSeries(series: MediaItem) {
         val seasons = repository.items(sourceId, series.id, startIndex = 0).items.filter { it.type == MediaItemType.Season }
-        val nextEpisode = repository.nextEpisode(sourceId, series.id)
-        val seasonId = _state.value.seasonId ?: nextEpisode?.details?.seasonId ?: seasons.firstOrNull()?.id
+        copyEpisodes = series.copies.flatMap { orEmpty { repository.episodes(it.sourceId, it.id, seasonId = null) } }
+        val nextEpisode = furthestNextEpisode(series)
+        val seasonId = _state.value.seasonId ?: nextEpisode?.let { seasonOf(it, seasons) } ?: seasons.firstOrNull()?.id
         val seasonItems = seasonId?.let { episodes(it) }.orEmpty()
         _state.update { it.copy(seasons = seasons, seasonId = seasonId, seasonItems = seasonItems) }
-        _state.update { it.copy(nextEpisode = nextEpisode ?: it.episodes.firstOrNull()) }
+        _state.update { state -> state.copy(nextEpisode = nextEpisode?.let { state.episodes.sameEpisodeAs(it) ?: it } ?: state.episodes.firstOrNull()) }
         prefetch(seasons.map { it.id } - setOfNotNull(seasonId))
     }
+
+    private suspend fun furthestNextEpisode(series: MediaItem): MediaItem? = coroutineScope {
+        series.allCopies.map { copy -> async { nextEpisodeOrNull(copy) } }.awaitAll()
+            .filterNotNull()
+            .maxWithOrNull(compareBy({ it.seasonNumber ?: 0 }, { it.episodeNumber ?: 0 }))
+    }
+
+    private suspend fun nextEpisodeOrNull(series: MediaItem): MediaItem? = try {
+        repository.nextEpisode(series.sourceId, series.id)
+    } catch (e: AppException) {
+        if (series.sourceId == sourceId) throw e else null
+    }
+
+    private fun seasonOf(episode: MediaItem, seasons: List<MediaItem>): ItemId? =
+        episode.details.seasonId.takeIf { episode.sourceId == sourceId } ?: seasons.firstOrNull { it.episodeNumber == episode.seasonNumber }?.id
+
+    private fun List<MediaItem>.sameEpisodeAs(episode: MediaItem): MediaItem? =
+        firstOrNull { it.seasonNumber == episode.seasonNumber && it.episodeNumber == episode.episodeNumber }
 
     private fun prefetch(seasonIds: List<ItemId>) {
         seasonIds.forEach { viewModelScope.launch { orEmpty { episodes(it) } } }
@@ -165,7 +206,12 @@ class DetailViewModel(
     }
 
     private suspend fun episodes(seasonId: ItemId): List<MediaItem> =
-        repository.episodes(sourceId, itemId, seasonId).also { seasonCache[seasonId] = it }
+        repository.episodes(sourceId, itemId, seasonId).map(::withCopyEpisodes).also { seasonCache[seasonId] = it }
+
+    private fun withCopyEpisodes(episode: MediaItem): MediaItem {
+        if (episode.episodeNumber == null) return episode
+        return episode.withCopies(copyEpisodes.filter { it.seasonNumber == episode.seasonNumber && it.episodeNumber == episode.episodeNumber })
+    }
 
     private fun selectSeason(seasonId: ItemId) {
         if (seasonId == _state.value.seasonId) return
@@ -184,9 +230,22 @@ class DetailViewModel(
         }
     }
 
-    private fun selectVersion(versionId: VersionId) {
+    private fun keptChoices(item: MediaItem, current: TrackChoices?): TrackChoices? {
+        val fresh = trackChoices.choices(item, capabilities, current?.selectedVersion?.takeIf { current.isChosen })
+        return if (current != null && fresh?.versions == current.versions) current else fresh
+    }
+
+    private fun selectVersion(version: VersionOption) {
         val item = _state.value.item ?: return
-        _state.update { it.copy(tracks = trackChoices.choices(item, capabilities, versionId)) }
+        if (_state.value.tracks?.isRemembered == true) trackChoices.remember(item, version)
+        _state.update { it.copy(tracks = trackChoices.choices(item, capabilities, version)) }
+    }
+
+    private fun setRemembersVersion(remembers: Boolean) {
+        val item = _state.value.item ?: return
+        val version = _state.value.tracks?.selectedVersion ?: return
+        trackChoices.remember(item, version.takeIf { remembers })
+        _state.update { it.copy(tracks = trackChoices.choices(item, capabilities, version)) }
     }
 
     private fun updateSelection(change: (TrackSelection) -> TrackSelection) {

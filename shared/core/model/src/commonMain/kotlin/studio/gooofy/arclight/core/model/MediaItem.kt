@@ -27,6 +27,8 @@ data class MediaItem(
     val sortName: String = title,
     val collageUrls: List<String> = emptyList(),
     val logoUrl: String? = null,
+    val providerIds: Map<String, String> = emptyMap(),
+    val copies: List<MediaItem> = emptyList(),
 ) {
     val isPlayable: Boolean get() = type in setOf(MediaItemType.Movie, MediaItemType.Episode, MediaItemType.Video)
 }

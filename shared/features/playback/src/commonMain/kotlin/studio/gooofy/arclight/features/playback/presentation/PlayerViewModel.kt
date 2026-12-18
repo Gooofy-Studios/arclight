@@ -26,13 +26,17 @@ import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.MediaVersion
 import studio.gooofy.arclight.core.model.TranscodeRequest
 import studio.gooofy.arclight.core.model.VersionId
+import studio.gooofy.arclight.core.model.allCopies
+import studio.gooofy.arclight.core.model.withCopies
 import studio.gooofy.arclight.core.player.DeviceCapabilities
+import studio.gooofy.arclight.core.player.TitleCopyFinder
 import studio.gooofy.arclight.core.player.PlaybackPlan
 import studio.gooofy.arclight.core.player.PlaybackStart
 import studio.gooofy.arclight.core.player.PlaybackStream
 import studio.gooofy.arclight.core.player.QualityOption
 import studio.gooofy.arclight.core.player.SubtitleDelivery
 import studio.gooofy.arclight.core.player.TrackSelection
+import studio.gooofy.arclight.core.player.VersionOption
 import studio.gooofy.arclight.features.cast.domain.CastAccount
 import studio.gooofy.arclight.features.cast.domain.CastIdentity
 import studio.gooofy.arclight.features.cast.domain.CastInvitation
@@ -121,7 +125,7 @@ sealed interface PlayerAction {
     data class SelectSubtitle(val streamIndex: Int?) : PlayerAction
     data class SelectQuality(val quality: QualityOption) : PlayerAction
     data class SelectAudio(val streamIndex: Int) : PlayerAction
-    data class SelectVersion(val versionId: VersionId) : PlayerAction
+    data class SelectVersion(val version: VersionOption) : PlayerAction
     data object Skip : PlayerAction
     data object PlayNext : PlayerAction
     data object DismissUpNext : PlayerAction
@@ -140,7 +144,7 @@ sealed interface PlayerAction {
 }
 
 class PlayerViewModel(
-    private val sourceId: SourceId,
+    private var sourceId: SourceId,
     private var itemId: ItemId,
     private val start: PlaybackStart,
     private val capabilities: DeviceCapabilities,
@@ -153,6 +157,7 @@ class PlayerViewModel(
     private val milestones: PlaybackMilestones = PlaybackMilestones.None,
     private val casting: DeviceCasting = DeviceCasting.None,
     private val remote: CastRemote = CastRemote.None,
+    private val copyFinder: TitleCopyFinder = TitleCopyFinder.None,
 ) : ViewModel() {
     private val _state = MutableStateFlow<PlayerState>(PlayerState.Preparing)
     private val _commands = MutableSharedFlow<PlayerCommand>(extraBufferCapacity = COMMAND_BUFFER)
@@ -174,6 +179,7 @@ class PlayerViewModel(
     private var resumesAfterInvitation = false
     private var castAccount = CastAccount.Match
     private var lastPlay: CastMessage.Play? = null
+    private var copies: List<MediaItem> = emptyList()
 
     val state: StateFlow<PlayerState> = _state.asStateFlow()
     val commands: SharedFlow<PlayerCommand> = _commands.asSharedFlow()
@@ -192,7 +198,7 @@ class PlayerViewModel(
             is PlayerAction.SelectSubtitle -> selectSubtitle(action.streamIndex)
             is PlayerAction.SelectQuality -> selectQuality(action.quality)
             is PlayerAction.SelectAudio -> selectAudio(action.streamIndex)
-            is PlayerAction.SelectVersion -> selectVersion(action.versionId)
+            is PlayerAction.SelectVersion -> selectVersion(action.version)
             PlayerAction.Skip -> prompts.skip()
             PlayerAction.PlayNext -> prompts.playNow()
             PlayerAction.DismissUpNext -> prompts.dismissUpNext()
@@ -219,16 +225,39 @@ class PlayerViewModel(
 
     private fun finishItem() {
         tracker?.stop()?.let(::report)
-        if (isMarkedWatched) reporter.markPlayed(sourceId, itemId)
+        if (isMarkedWatched) reporter.markPlayed(sourceId, itemId, copies)
     }
 
     private suspend fun prepare(): PlayerState = try {
-        val item = repository.item(sourceId, itemId)
+        val item = playedCopy(repository.item(sourceId, itemId))
         val version = startVersion(item) ?: throw AppException(AppError.Unexpected("No playable version"))
         positionSeconds = start.positionSeconds ?: if (start.fromBeginning || start.isExtra) 0.0 else item.userData.positionSeconds
         ready(item, version, start.selection?.takeIf { it.versionId == version.id })
     } catch (e: AppException) {
         PlayerState.Failed(e.error)
+    }
+
+    private suspend fun playedCopy(requested: MediaItem): MediaItem {
+        if (!savesHistory || start.isCast) return requested
+        val all = requested.withCopies(copyFinder.copiesOf(requested)).allCopies
+        val chosen = if (copyFinder.picksBestVersion && !start.keepsCopy) bestCopy(all) ?: requested else requested
+        copies = all.filterNot { it.sourceId == chosen.sourceId && it.id == chosen.id }
+        sourceId = chosen.sourceId
+        itemId = chosen.id
+        val played = if (chosen.sourceId == requested.sourceId) requested else repository.item(chosen.sourceId, chosen.id)
+        return played.withCopies(copies)
+    }
+
+    private suspend fun bestCopy(all: List<MediaItem>): MediaItem? {
+        if (all.size < 2) return null
+        val atHome = all.map { it.sourceId }.distinct().filter { isOnServerNetwork(it) }.toSet()
+        return planner.bestCopy(all, activeCapabilities) { it.sourceId in atHome }
+    }
+
+    private suspend fun isOnServerNetwork(sourceId: SourceId): Boolean = try {
+        repository.isOnServerNetwork(sourceId) == true
+    } catch (e: AppException) {
+        false
     }
 
     private fun startVersion(item: MediaItem): MediaVersion? =
@@ -350,7 +379,7 @@ class PlayerViewModel(
             try {
                 if (ready.stream.isTranscoded) repository.stopTranscode(sourceId, playSessionId)
                 finishItem()
-                val item = repository.item(sourceId, next.id)
+                val item = playedCopy(repository.item(sourceId, next.id))
                 val version = planner.bestVersion(item, activeCapabilities) ?: return@launch
                 itemId = item.id
                 isMarkedWatched = false
@@ -392,7 +421,7 @@ class PlayerViewModel(
         val item = (_state.value as? PlayerState.Ready)?.plan?.item ?: return
         if (!savesHistory || isMarkedWatched || !preferences.watchedThreshold.value.isReached(item, positionSeconds)) return
         isMarkedWatched = true
-        reporter.markPlayed(sourceId, itemId)
+        reporter.markPlayed(sourceId, itemId, copies)
     }
 
     private fun selectQuality(quality: QualityOption) {
@@ -415,11 +444,28 @@ class PlayerViewModel(
         }
     }
 
-    private fun selectVersion(versionId: VersionId) {
+    private fun selectVersion(option: VersionOption) {
         val ready = _state.value as? PlayerState.Ready ?: return
-        val version = ready.plan.item.versions.firstOrNull { it.id == versionId } ?: return
+        if (!option.isOn(ready.plan.item)) return switchCopy(ready, option)
+        val version = ready.plan.item.versions.firstOrNull { it.id == option.id } ?: return
         if (version == ready.plan.version) return
         if (deviceLink.device != null) showOnDevice(ready.plan.item.id, sendsPlay = true, versionId = version.id) else restart(ready, version)
+    }
+
+    private fun switchCopy(ready: PlayerState.Ready, option: VersionOption) {
+        if (deviceLink.device != null || start.isCast) return
+        restart(ready) { playCopy(ready.plan.item, option) }
+    }
+
+    private suspend fun playCopy(current: MediaItem, option: VersionOption): Pair<MediaItem, MediaVersion> {
+        val all = current.allCopies
+        val chosen = repository.item(option.sourceId, option.itemId)
+        copies = all.filterNot { option.isOn(it) }
+        sourceId = option.sourceId
+        itemId = option.itemId
+        val item = chosen.withCopies(copies)
+        val version = item.versions.firstOrNull { it.id == option.id } ?: throw AppException(AppError.Unexpected("No playable version"))
+        return item to version
     }
 
     private fun castTo(receiver: CastReceiver?) {
@@ -636,14 +682,18 @@ class PlayerViewModel(
         remote.report(status)
     }
 
-    private fun restart(ready: PlayerState.Ready, version: MediaVersion, selection: TrackSelection? = null) {
+    private fun restart(ready: PlayerState.Ready, version: MediaVersion, selection: TrackSelection? = null) =
+        restart(ready, selection) { ready.plan.item to version }
+
+    private fun restart(ready: PlayerState.Ready, selection: TrackSelection? = null, target: suspend () -> Pair<MediaItem, MediaVersion>) {
         streamSwitch?.cancel()
         streamSwitch = viewModelScope.launch {
             try {
                 if (ready.stream.isTranscoded) repository.stopTranscode(sourceId, playSessionId)
                 tracker?.stop()?.let(::report)
                 playSessionId = newPlaySessionId()
-                _state.value = ready(ready.plan.item, version, selection)
+                val (item, version) = target()
+                _state.value = ready(item, version, selection)
                     .copy(prompt = ready.prompt, previousItem = ready.previousItem, nextItem = ready.nextItem, castNotice = ready.castNotice)
                 val switched = _state.value as PlayerState.Ready
                 selectSubtitle(switched.plan.subtitleStreamIndex)
@@ -723,7 +773,7 @@ class PlayerViewModel(
     }
 
     private fun report(report: PlaybackReport) {
-        if (savesHistory) reporter.report(sourceId, report)
+        if (savesHistory) reporter.report(sourceId, report, copies)
     }
 
     private val savesHistory: Boolean get() = !start.isExtra && start.savesHistory

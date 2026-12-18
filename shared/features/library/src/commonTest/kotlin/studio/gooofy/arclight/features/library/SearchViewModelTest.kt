@@ -205,6 +205,6 @@ class SearchViewModelTest {
     }
 
     private fun TestScope.searchViewModel() =
-        SearchViewModel(DefaultLibraryRepository(sources.access, sources.sessionStore), DefaultSearchHistory(preferences))
+        DefaultLibraryRepository(sources.access, sources.sessionStore).let { SearchViewModel(it, DefaultSearchHistory(preferences), Unified(it).titles) }
             .also { testScheduler.advanceUntilIdle() }
 }

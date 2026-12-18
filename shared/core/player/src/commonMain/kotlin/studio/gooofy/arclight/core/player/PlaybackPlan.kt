@@ -1,8 +1,10 @@
 package studio.gooofy.arclight.core.player
 
 import studio.gooofy.arclight.core.model.Conversion
+import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaVersion
+import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.StreamEndpoint
 import studio.gooofy.arclight.core.model.SubtitleFormat
 import studio.gooofy.arclight.core.model.VersionId
@@ -45,7 +47,13 @@ sealed interface SubtitleDelivery {
 data class VersionOption(
     val id: VersionId,
     val label: String,
-)
+    val sourceId: SourceId,
+    val itemId: ItemId,
+    val detail: String = "",
+    val isBest: Boolean = false,
+) {
+    fun isOn(item: MediaItem): Boolean = sourceId == item.sourceId && itemId == item.id
+}
 
 enum class StreamDelivery { Direct, Remux, Convert }
 
@@ -89,7 +97,7 @@ data class PlaybackPlan(
     val subtitleStreamIndex: Int?,
     val reasons: List<PlanReason>,
 ) {
-    val selectedVersion: VersionOption get() = versions.first { it.id == version.id }
+    val selectedVersion: VersionOption get() = versions.first { it.id == version.id && it.isOn(item) }
 
     val prefersBaseLayer: Boolean get() = reasons.any { it is PlanReason.Hdr10Preferred }
 

@@ -87,6 +87,7 @@ internal data class BaseItemDto(
     @SerialName("Chapters") val chapters: List<ChapterDto> = emptyList(),
     @SerialName("ExtraType") val extraType: String? = null,
     @SerialName("Genres") val genres: List<String> = emptyList(),
+    @SerialName("ProviderIds") val providerIds: Map<String, String> = emptyMap(),
 )
 
 @Serializable

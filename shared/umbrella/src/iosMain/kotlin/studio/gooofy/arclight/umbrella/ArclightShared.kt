@@ -1,6 +1,9 @@
 package studio.gooofy.arclight.umbrella
 
 import org.koin.core.Koin
+import kotlin.experimental.ExperimentalNativeApi
+import kotlin.native.Platform
+import studio.gooofy.arclight.features.library.presentation.UnifiedLibraryViewModel
 import org.koin.core.context.startKoin
 import org.koin.core.parameter.parametersOf
 import platform.Foundation.NSLocale
@@ -48,11 +51,12 @@ import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
 import studio.gooofy.arclight.features.sources.presentation.AddServerViewModel
 import studio.gooofy.arclight.features.sources.presentation.ServerSettingsViewModel
 
+@OptIn(ExperimentalNativeApi::class)
 object ArclightShared {
     private lateinit var koin: Koin
 
     fun start(appVersion: String, billing: StoreBilling?, accountServer: AccountServer?) {
-        val client = ClientInfo("Arclight", appVersion, UIDevice.currentDevice.name, NSLocale.currentLocale.languageCode)
+        val client = ClientInfo("Arclight", appVersion, UIDevice.currentDevice.name, NSLocale.currentLocale.languageCode, Platform.isDebugBinary)
         koin = startKoin { modules(arclightModules(client, ::KeychainSecureStore, ::UserDefaultsStore, billing, accountServer, ::IosNearbyNetwork)) }.koin
         koin.get<SyncEngine>().start()
     }
@@ -71,6 +75,8 @@ object ArclightShared {
     fun serverSettingsViewModel(sourceId: String): ServerSettingsViewModel = koin.get { parametersOf(sourceId) }
 
     fun homeViewModel(): HomeViewModel = koin.get()
+
+    fun unifiedLibraryViewModel(): UnifiedLibraryViewModel = koin.get()
 
     fun searchViewModel(): SearchViewModel = koin.get()
     fun favoritesViewModel(): FavoritesViewModel = koin.get()

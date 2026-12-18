@@ -504,6 +504,7 @@ private fun ServersDestination(navController: NavController, pro: ProViewModel, 
     val account by accountViewModel.state.collectAsStateWithLifecycle()
     ServersScreen(
         koinViewModel(),
+        koinViewModel(),
         syncsServers = account.syncsServers,
         onBack = { navController.popBackStack() },
         onAdd = { count -> navController.navigate(if (proState.canAddServer(count)) AddServerRoute(isOnboarding = false) else PaywallRoute) },
@@ -575,7 +576,7 @@ private fun DetailDestination(route: DetailRoute, navController: NavController, 
         onPlay = { item, start -> navController.play(item, start) },
         onOpenItem = { navController.open(it) },
         onOpenPerson = { navController.navigate(PersonRoute(route.sourceId, it.id.value)) },
-        onOpenMediaInfo = { navController.navigate(MediaInfoRoute(route.sourceId, route.itemId, it?.value)) },
+        onOpenMediaInfo = { owner, versionId -> navController.navigate(MediaInfoRoute(owner.sourceId.value, owner.id.value, versionId?.value)) },
         onOpenRemoteTrailer = { url, videoId ->
             if (playsTrailersInApp && videoId != null) navController.navigate(TrailerRoute(videoId)) else uriHandler.openUri(url)
         },

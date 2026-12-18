@@ -231,7 +231,7 @@ class PlaybackPlannerTest {
 
         val plan = planner.plan(testItem(versions = listOf(named, dv, plain)), named, emptyMap(), appleCapabilities)
 
-        assertEquals(listOf("Director's Cut", "4K Dolby Vision", "1080p"), plan.versions.map { it.label })
+        assertEquals(listOf("4K Dolby Vision", "1080p", "Director's Cut"), plan.versions.map { it.label })
     }
 
     @Test

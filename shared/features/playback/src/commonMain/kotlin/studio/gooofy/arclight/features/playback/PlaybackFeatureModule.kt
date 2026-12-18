@@ -7,6 +7,7 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.bind
 import org.koin.dsl.module
 import studio.gooofy.arclight.core.player.TrackChoiceProvider
+import studio.gooofy.arclight.core.storage.SessionStore
 import studio.gooofy.arclight.core.storage.SyncedSettings
 import studio.gooofy.arclight.features.playback.data.DefaultPlaybackPreferences
 import studio.gooofy.arclight.features.playback.data.DefaultPlaybackRepository
@@ -15,20 +16,23 @@ import studio.gooofy.arclight.features.playback.domain.PlaybackPreferences
 import studio.gooofy.arclight.features.playback.domain.PlaybackReporter
 import studio.gooofy.arclight.features.playback.domain.PlaybackRepository
 import studio.gooofy.arclight.features.playback.domain.PlannerTrackChoices
+import studio.gooofy.arclight.features.playback.domain.SourceNames
 import studio.gooofy.arclight.features.playback.presentation.MediaInfoViewModel
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsViewModel
 import studio.gooofy.arclight.features.playback.presentation.PlayerViewModel
 
 val playbackFeatureModule = module {
     singleOf(::DefaultPlaybackRepository) bind PlaybackRepository::class
-    singleOf(::PlaybackPlanner)
+    single { PlaybackPlanner(sessionSourceNames(get())) }
     singleOf(::DefaultPlaybackPreferences) bind PlaybackPreferences::class
     single(named<DefaultPlaybackPreferences>()) { SyncedSettings(DefaultPlaybackPreferences.SYNCED_KEYS, isPerProfile = true) { get<DefaultPlaybackPreferences>().reload() } }
     singleOf(::PlannerTrackChoices) bind TrackChoiceProvider::class
     single { PlaybackReporter(get()) }
     viewModel { params ->
-        PlayerViewModel(params.get(), params.get(), params.get(), params.get(), params.get(), get(), get(), get(), get(), get(), get(), get(), get())
+        PlayerViewModel(params.get(), params.get(), params.get(), params.get(), params.get(), get(), get(), get(), get(), get(), get(), get(), get(), get())
     }
     viewModelOf(::PlaybackSettingsViewModel)
     viewModel { params -> MediaInfoViewModel(params.get(), params.get(), params.getOrNull(), params.get(), get(), get(), get()) }
 }
+
+private fun sessionSourceNames(sessions: SessionStore) = SourceNames { sourceId -> sessions.sessions.value.firstOrNull { it.sourceId == sourceId }?.name }

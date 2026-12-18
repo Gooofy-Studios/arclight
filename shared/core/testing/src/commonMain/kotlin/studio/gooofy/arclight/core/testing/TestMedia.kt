@@ -52,10 +52,14 @@ fun testItem(
     played: Boolean = false,
     runtimeSeconds: Double? = null,
     details: MediaDetails = MediaDetails(),
+    providerIds: Map<String, String> = emptyMap(),
+    seasonNumber: Int? = null,
+    episodeNumber: Int? = null,
 ) = MediaItem(
     id = ItemId(id), sourceId = sourceId, type = type, title = title, year = 2024,
     overview = null, posterUrl = null, backdropUrl = null, userData = UserData(played, positionSeconds, lastPlayedAt), versions = versions,
-    runtimeSeconds = runtimeSeconds, addedAt = addedAt, details = details,
+    runtimeSeconds = runtimeSeconds, addedAt = addedAt, details = details, providerIds = providerIds,
+    seasonNumber = seasonNumber, episodeNumber = episodeNumber,
 )
 
 fun testVersion(

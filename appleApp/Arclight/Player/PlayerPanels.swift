@@ -86,7 +86,7 @@ struct PlayerPanelView<Engine: PlaybackEngine>: View {
     private var version: some View {
         PlayerPanel(title: "Version", isSheet: isSheet, onClose: close) {
             ForEach(context.plan.versions, id: \.self) { option in
-                PanelOptionRow(title: option.label, isSelected: option == context.plan.selectedVersion) {
+                PanelOptionRow(title: option.label, subtitle: option.detail.isEmpty ? nil : option.detail, tag: option.isBest ? "Best here" : nil, isSelected: option == context.plan.selectedVersion) {
                     context.actions.selectVersion(option)
                     close()
                 }

@@ -265,7 +265,7 @@ class PlayerViewModelTest {
         val viewModel = playerViewModel()
         viewModel.onAction(PlayerAction.Progressed(30.0, isPlaying = true))
 
-        viewModel.onAction(PlayerAction.SelectVersion(other.id))
+        viewModel.onAction(PlayerAction.SelectVersion(viewModel.ready().plan.versions.first { it.id == other.id }))
         testScheduler.advanceUntilIdle()
         testScheduler.runCurrent()
 
@@ -345,7 +345,7 @@ class PlayerViewModelTest {
         viewModel.onAction(PlayerAction.AdjustSync(SyncTarget.Subtitles, 5))
         viewModel.onAction(PlayerAction.AdjustSync(SyncTarget.Audio, -2))
 
-        viewModel.onAction(PlayerAction.SelectVersion(other.id))
+        viewModel.onAction(PlayerAction.SelectVersion(viewModel.ready().plan.versions.first { it.id == other.id }))
         testScheduler.advanceUntilIdle()
 
         assertEquals(SyncOffsets(audioSeconds = -0.2), viewModel.ready().sync)

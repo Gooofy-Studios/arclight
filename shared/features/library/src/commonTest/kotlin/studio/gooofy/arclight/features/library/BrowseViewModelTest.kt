@@ -97,7 +97,7 @@ class BrowseViewModelTest {
             setOf(MediaItemType.Movie),
         )
 
-        val viewModel = BrowseViewModel(target, DefaultLibraryRepository(merged.access, merged.sessionStore), sorts)
+        val viewModel = DefaultLibraryRepository(merged.access, merged.sessionStore).let { BrowseViewModel(target, it, sorts, Unified(it).titles) }
         testScheduler.advanceUntilIdle()
 
         assertEquals(listOf("Alien", "Brazil", "Heat", "Jaws", "Ronin"), viewModel.state.value.items.map { it.title })
@@ -229,7 +229,7 @@ class BrowseViewModelTest {
     @Test
     fun changedItemsAreRefreshedInPlace() = runViewModelTest {
         val repository = DefaultLibraryRepository(sources.access, sources.sessionStore)
-        val viewModel = BrowseViewModel(BrowseTarget(listOf(BrowseSource(session.sourceId, ItemId("folder")))), repository, sorts)
+        val viewModel = BrowseViewModel(BrowseTarget(listOf(BrowseSource(session.sourceId, ItemId("folder")))), repository, sorts, Unified(repository).titles)
         testScheduler.advanceUntilIdle()
         val first = viewModel.state.value.items.first()
         sources.connector.item = first.copy(title = "Fresh")
@@ -267,5 +267,5 @@ class BrowseViewModelTest {
     private val movies = BrowseTarget(listOf(BrowseSource(session.sourceId, ItemId("movies"))), setOf(MediaItemType.Movie))
 
     private fun browseViewModel(target: BrowseTarget = BrowseTarget(listOf(BrowseSource(session.sourceId, ItemId("folder"))))) =
-        BrowseViewModel(target, DefaultLibraryRepository(sources.access, sources.sessionStore), sorts)
+        DefaultLibraryRepository(sources.access, sources.sessionStore).let { BrowseViewModel(target, it, sorts, Unified(it).titles) }
 }

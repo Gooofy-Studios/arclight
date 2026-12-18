@@ -88,7 +88,10 @@ import studio.gooofy.arclight.ui.components.CircleButton
 import studio.gooofy.arclight.ui.components.EpisodeRow
 import studio.gooofy.arclight.ui.components.FilterChips
 import studio.gooofy.arclight.ui.components.ImdbMark
+import studio.gooofy.arclight.ui.components.DenSheet
 import studio.gooofy.arclight.ui.components.ListCard
+import studio.gooofy.arclight.ui.components.PanelOptionRow
+import studio.gooofy.arclight.ui.components.ToggleRow
 import studio.gooofy.arclight.ui.components.ListDivider
 import studio.gooofy.arclight.ui.components.PickerOption
 import studio.gooofy.arclight.ui.components.PickerSheet
@@ -118,7 +121,7 @@ fun DetailScreen(
     onPlay: (MediaItem, PlaybackStart) -> Unit,
     onOpenItem: (MediaItem) -> Unit,
     onOpenPerson: (Person) -> Unit,
-    onOpenMediaInfo: (VersionId?) -> Unit,
+    onOpenMediaInfo: (MediaItem, VersionId?) -> Unit,
     onOpenRemoteTrailer: (url: String, videoId: String?) -> Unit,
     onBack: () -> Unit,
     contentPadding: PaddingValues,
@@ -175,7 +178,7 @@ private fun DetailBody(
     onPlay: (MediaItem, PlaybackStart) -> Unit,
     onOpenItem: (MediaItem) -> Unit,
     onOpenPerson: (Person) -> Unit,
-    onOpenMediaInfo: (VersionId?) -> Unit,
+    onOpenMediaInfo: (MediaItem, VersionId?) -> Unit,
     onOpenRemoteTrailer: (url: String, videoId: String?) -> Unit,
 ) {
     var sheet by remember { mutableStateOf<DetailSheet?>(null) }
@@ -184,7 +187,7 @@ private fun DetailBody(
         verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl),
     ) {
         DetailHeader(item, state.badges)
-        PlayActions(state, onPlay, onOpenRemoteTrailer, onOpenMore = { sheet = DetailSheet.More }) { onOpenMediaInfo(state.tracks?.selection?.versionId) }
+        PlayActions(state, onPlay, onOpenRemoteTrailer, onOpenMore = { sheet = DetailSheet.More }) { state.versionOwner?.let { onOpenMediaInfo(it, state.tracks?.selection?.versionId) } }
         item.overview?.takeIf { it.isNotBlank() }?.let { Overview(it) }
         state.tracks?.let { TrackRows(it, state) { kind -> sheet = kind } }
         if (item.type == MediaItemType.Series) SeasonEpisodes(state, onAction, onOpenItem)
@@ -197,6 +200,7 @@ private fun DetailBody(
         val close = { sheet = null }
         when (kind) {
             DetailSheet.More -> MoreSheet(state, onOpenItem, close)
+            DetailSheet.Version -> state.tracks?.let { VersionSheet(state, it, onAction, close) }
             else -> state.tracks?.let { TrackSheet(kind, it, onAction, close) }
         }
     }
@@ -346,6 +350,30 @@ private fun TrackRow(title: String, value: String, onClick: () -> Unit) {
 }
 
 @Composable
+private fun VersionSheet(state: DetailState, tracks: TrackChoices, onAction: (DetailAction) -> Unit, onClose: () -> Unit) {
+    DenSheet("Choose a version", onClose, state.versionNote) {
+        Column {
+            tracks.versions.forEach { option ->
+                PanelOptionRow(
+                    option.label,
+                    option == tracks.selectedVersion,
+                    onClick = {
+                        onAction(DetailAction.SelectVersion(option))
+                        onClose()
+                    },
+                    subtitle = option.detail.ifEmpty { null },
+                    tag = "Best here".takeIf { option.isBest },
+                    inset = 0.dp,
+                )
+            }
+        }
+        ListCard {
+            ToggleRow(state.remembersVersionLabel, tracks.isRemembered, { onAction(DetailAction.SetRemembersVersion(it)) }, icon = ArclightIcons.CheckCircle)
+        }
+    }
+}
+
+@Composable
 private fun TrackSheet(kind: DetailSheet, tracks: TrackChoices, onAction: (DetailAction) -> Unit, onClose: () -> Unit) {
     val send = { action: DetailAction ->
         onAction(action)
@@ -353,12 +381,6 @@ private fun TrackSheet(kind: DetailSheet, tracks: TrackChoices, onAction: (Detai
     }
     val selection = tracks.selection
     when (kind) {
-        DetailSheet.Version -> PickerSheet(
-            "Choose a version",
-            tracks.versions.map { PickerOption(it.label, it.id == selection.versionId) },
-            onClose,
-            message = "Arclight picks the best one for this phone.",
-        ) { send(DetailAction.SelectVersion(tracks.versions[it].id)) }
         DetailSheet.Audio -> PickerSheet(
             "Audio",
             tracks.audioTracks.map {

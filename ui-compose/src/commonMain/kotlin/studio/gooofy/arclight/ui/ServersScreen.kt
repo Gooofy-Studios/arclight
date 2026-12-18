@@ -28,6 +28,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import studio.gooofy.arclight.features.library.presentation.HomeAction
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
 import studio.gooofy.arclight.features.library.presentation.ServerSection
+import studio.gooofy.arclight.features.library.domain.UnifiedLibrary
+import studio.gooofy.arclight.features.library.presentation.UnifiedLibraryAction
+import studio.gooofy.arclight.features.library.presentation.UnifiedLibraryViewModel
+import studio.gooofy.arclight.ui.components.ToggleRow
 import studio.gooofy.arclight.features.settings.presentation.ServersCopy
 import studio.gooofy.arclight.ui.components.DangerRow
 import studio.gooofy.arclight.ui.components.DenDialog
@@ -43,6 +47,7 @@ import studio.gooofy.arclight.ui.theme.ArclightIcons
 @Composable
 fun ServersScreen(
     viewModel: HomeViewModel,
+    unifiedViewModel: UnifiedLibraryViewModel,
     syncsServers: Boolean,
     onBack: () -> Unit,
     onAdd: (serverCount: Int) -> Unit,
@@ -50,6 +55,7 @@ fun ServersScreen(
     contentPadding: PaddingValues,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val unified by unifiedViewModel.state.collectAsStateWithLifecycle()
     SettingsPage(ServersCopy.TITLE, onBack, contentPadding, action = TitleAction(ServersCopy.ADD) { onAdd(state.servers.size) }) {
         if (state.servers.isNotEmpty()) {
             SettingsGroup(footer = ServersCopy.SYNCED_NOTE.takeIf { syncsServers }) {
@@ -65,6 +71,28 @@ fun ServersScreen(
                 }
             }
         }
+        UnifiedLibraryGroup(unified, unifiedViewModel::onAction)
+    }
+}
+
+@Composable
+private fun UnifiedLibraryGroup(settings: UnifiedLibrary, onAction: (UnifiedLibraryAction) -> Unit) {
+    SettingsGroup(header = ServersCopy.UNIFIED_LIBRARY) {
+        ToggleRow(
+            ServersCopy.MERGE_TITLES,
+            settings.mergesTitles,
+            { onAction(UnifiedLibraryAction.SetMergesTitles(it)) },
+            subtitle = ServersCopy.MERGE_TITLES_NOTE,
+            icon = ArclightIcons.Layout,
+        )
+        ListDivider()
+        ToggleRow(
+            ServersCopy.BEST_VERSION,
+            settings.picksBestVersion,
+            { onAction(UnifiedLibraryAction.SetPicksBestVersion(it)) },
+            subtitle = ServersCopy.BEST_VERSION_NOTE,
+            icon = ArclightIcons.Sparkle,
+        )
     }
 }
 

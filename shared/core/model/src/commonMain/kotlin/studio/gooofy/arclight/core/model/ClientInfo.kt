@@ -5,4 +5,5 @@ data class ClientInfo(
     val appVersion: String,
     val deviceName: String,
     val languageCode: String,
+    val isDebugBuild: Boolean = false,
 )

@@ -175,7 +175,7 @@ class HomeViewModelTest {
     @Test
     fun libraryChangesReloadTheHome() = runViewModelTest {
         val repository = DefaultLibraryRepository(sources.access, sources.sessionStore)
-        val viewModel = HomeViewModel(repository, layout, pro).also { testScheduler.advanceUntilIdle() }
+        val viewModel = Unified(repository).run { HomeViewModel(repository, layout, pro, titles, settings) }.also { testScheduler.advanceUntilIdle() }
         sources.connector.continueWatching[living.sourceId] = listOf(testItem("resume", positionSeconds = 30.0))
 
         repository.setPlayed(living.sourceId, ItemId("other"), played = true)
@@ -197,7 +197,7 @@ class HomeViewModelTest {
 
         val rows = viewModel.state.value.itemRows
         assertEquals(listOf("Recently added in Movies"), rows.map { it.title })
-        assertEquals(listOf("b", "b", "a", "a"), rows.single().items.map { it.id.value })
+        assertEquals(listOf("b", "a"), rows.single().items.map { it.id.value })
         val seeAll = rows.single().seeAll as HomeSeeAll.Browse
         assertEquals("Recently added in Movies", seeAll.title)
         assertEquals(ItemSort(SortField.DateAdded), seeAll.target.defaultSort)
@@ -275,7 +275,7 @@ class HomeViewModelTest {
     private var pro = ProAccess.Unlocked
 
     private fun TestScope.homeViewModel() =
-        HomeViewModel(DefaultLibraryRepository(sources.access, sources.sessionStore), layout, pro).also { testScheduler.advanceUntilIdle() }
+        DefaultLibraryRepository(sources.access, sources.sessionStore).let { Unified(it).run { HomeViewModel(it, layout, pro, titles, settings) } }.also { testScheduler.advanceUntilIdle() }
 }
 
 private val HomeState.continueWatching: List<MediaItem>

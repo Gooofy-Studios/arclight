@@ -24,6 +24,7 @@ struct ServersView: View {
                             }
                         }
                     }
+                    UnifiedLibraryGroup()
                 }
             }
         }
@@ -31,6 +32,24 @@ struct ServersView: View {
 
     private func add(serverCount: Int) {
         if pro.state.canAddServer(serverCount: Int32(serverCount)) { onAddServer() } else { openPaywall() }
+    }
+}
+
+private struct UnifiedLibraryGroup: View {
+    var body: some View {
+        WithViewModel(make: { ViewModelStore(ArclightShared.shared.unifiedLibraryViewModel(), state: \.state) }) { store in
+            SettingsGroup(header: ServersCopy.shared.UNIFIED_LIBRARY) {
+                ToggleRow(title: ServersCopy.shared.MERGE_TITLES, subtitle: ServersCopy.shared.MERGE_TITLES_NOTE, icon: .layout, isOn: Binding(
+                    get: { store.state.mergesTitles },
+                    set: { store.viewModel.onAction(action: UnifiedLibraryActionSetMergesTitles(merges: $0)) }
+                ))
+                ListDivider()
+                ToggleRow(title: ServersCopy.shared.BEST_VERSION, subtitle: ServersCopy.shared.BEST_VERSION_NOTE, icon: .sparkle, isOn: Binding(
+                    get: { store.state.picksBestVersion },
+                    set: { store.viewModel.onAction(action: UnifiedLibraryActionSetPicksBestVersion(picks: $0)) }
+                ))
+            }
+        }
     }
 }
 

@@ -45,7 +45,7 @@ enum Route: Hashable, Identifiable {
         }
     }
 
-    init(playing item: MediaItem, start: PlaybackStart = PlaybackStart(selection: nil, fromBeginning: false, isExtra: false, playlistId: nil, positionSeconds: nil, isCast: false, savesHistory: true)) {
+    init(playing item: MediaItem, start: PlaybackStart = PlaybackStart(selection: nil, fromBeginning: false, isExtra: false, playlistId: nil, positionSeconds: nil, isCast: false, savesHistory: true, keepsCopy: false)) {
         self = .player(sourceId: item.sourceIdValue, itemId: item.idValue, start: start)
     }
 }

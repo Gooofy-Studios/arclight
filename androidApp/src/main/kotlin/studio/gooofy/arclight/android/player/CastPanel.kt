@@ -1,5 +1,6 @@
 package studio.gooofy.arclight.android.player
 
+import studio.gooofy.arclight.ui.components.PanelOptionRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable

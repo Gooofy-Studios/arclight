@@ -44,4 +44,6 @@ interface PlaybackPreferences {
     fun setPlaysTrailersInApp(enabled: Boolean)
     fun dolbyVisionChoice(sourceId: SourceId, itemId: ItemId): DolbyVisionChoice
     fun setDolbyVisionChoice(sourceId: SourceId, itemId: ItemId, choice: DolbyVisionChoice)
+    fun rememberedVersion(titleKey: String): VersionKey?
+    fun setRememberedVersion(titleKey: String, version: VersionKey?)
 }

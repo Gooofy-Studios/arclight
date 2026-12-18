@@ -106,7 +106,7 @@ abstract class EmbyCompatibleConnector(
             parameter("ParentId", query.parentId?.value)
             parameter("StartIndex", query.startIndex)
             parameter("Limit", query.limit)
-            parameter("Fields", "Overview,ProductionYear,UserData,PremiereDate,SortName,DateCreated")
+            parameter("Fields", "Overview,ProductionYear,UserData,PremiereDate,SortName,DateCreated,ProviderIds")
             if (query.itemTypes.isNotEmpty()) {
                 parameter("Recursive", true)
                 parameter("IncludeItemTypes", query.itemTypes.embyTypes)
@@ -191,6 +191,15 @@ abstract class EmbyCompatibleConnector(
     override suspend fun item(session: SourceSession, id: ItemId): MediaItem = safeCall {
         get<BaseItemDto>(session, "Users/${session.userId}/Items/${id.value}").toMediaItem(session)
     }
+
+    override suspend fun itemsWithProviderIds(session: SourceSession, type: MediaItemType, providerIds: Map<String, String>): List<MediaItem> =
+        if (providerIds.isEmpty()) emptyList() else safeCall {
+            list(session, "Users/${session.userId}/Items", PROVIDER_MATCH_LIMIT) {
+                parameter("Recursive", true)
+                parameter("IncludeItemTypes", type.embyType)
+                parameter("AnyProviderIdEquals", providerIds.entries.joinToString(",") { (name, id) -> "$name.$id" })
+            }
+        }
 
     override suspend fun episodes(session: SourceSession, seriesId: ItemId, seasonId: ItemId?): List<MediaItem> = safeCall {
         get<ItemsResultDto>(session, "Shows/${seriesId.value}/Episodes") {
@@ -458,12 +467,13 @@ private const val TRICKPLAY_WIDTH = 320
 private const val PROBE_TIMEOUT = 2_000L
 private const val LOCAL_PROBE_TIMEOUT = 700L
 private const val COLLECTIONS_LIMIT = 10
+private const val PROVIDER_MATCH_LIMIT = 5
 private const val PERSON_ITEMS_LIMIT = 300
 private const val COLLAGE_SIZE = 4
 private const val NEXT_EPISODE_WINDOW = 30
 private const val SURROUND_LAYOUTS = "5.1,6.1,7.1"
-private const val TITLE_FIELDS = "ProductionYear,SortName,Genres,ChildCount,CommunityRating"
-private const val LIST_FIELDS = "Overview,ProductionYear,UserData,DateCreated,MediaSources"
+private const val TITLE_FIELDS = "ProductionYear,SortName,Genres,ChildCount,CommunityRating,ProviderIds"
+private const val LIST_FIELDS = "Overview,ProductionYear,UserData,DateCreated,MediaSources,ProviderIds"
 
 internal fun normalizeBaseUrl(input: String): String {
     val trimmed = input.trim().trimEnd('/')

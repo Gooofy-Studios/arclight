@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.update
 import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.SourceId
+import studio.gooofy.arclight.core.model.VersionId
 import studio.gooofy.arclight.features.playback.domain.DolbyVisionChoice
 import studio.gooofy.arclight.core.storage.PreferenceStore
 import studio.gooofy.arclight.features.playback.domain.AudioLanguage
@@ -21,6 +22,7 @@ import studio.gooofy.arclight.features.playback.domain.SubtitleOpacity
 import studio.gooofy.arclight.features.playback.domain.SubtitlePosition
 import studio.gooofy.arclight.features.playback.domain.SubtitleSize
 import studio.gooofy.arclight.features.playback.domain.SubtitleStyle
+import studio.gooofy.arclight.features.playback.domain.VersionKey
 import studio.gooofy.arclight.features.playback.domain.WatchedThreshold
 
 class DefaultPlaybackPreferences(private val store: PreferenceStore, private val client: ClientInfo) : PlaybackPreferences {
@@ -123,6 +125,19 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         store.putString(dolbyVisionKey(sourceId, itemId), choice.name)
     }
 
+    override fun rememberedVersion(titleKey: String): VersionKey? = storedRememberedVersions()[titleKey]
+
+    override fun setRememberedVersion(titleKey: String, version: VersionKey?) {
+        val versions = storedRememberedVersions().let { if (version == null) it - titleKey else it + (titleKey to version) }
+        store.putString(REMEMBERED_VERSIONS_KEY, versions.entries.joinToString(LINE) { (key, value) -> listOf(key, value.sourceId.value, value.versionId.value).joinToString(FIELD) })
+    }
+
+    private fun storedRememberedVersions(): Map<String, VersionKey> =
+        store.getString(REMEMBERED_VERSIONS_KEY).orEmpty().split(LINE).mapNotNull { line ->
+            val fields = line.split(FIELD)
+            if (fields.size == REMEMBERED_FIELDS) fields[0] to VersionKey(SourceId(fields[1]), VersionId(fields[2])) else null
+        }.toMap()
+
     fun reload() {
         _audioLanguage.value = storedAudioLanguage()
         _watchedThreshold.value = storedWatchedThreshold()
@@ -203,12 +218,16 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         private const val HOLD_SPEED_KEY = "playback_controls_hold_speed"
         private const val DOWNLOAD_SPEED_KEY = "playback_controls_download_speed"
         private const val DOLBY_VISION_KEY_PREFIX = "playback_dolby_vision_"
+        private const val REMEMBERED_VERSIONS_KEY = "playback_remembered_versions"
+        private const val LINE = "\n"
+        private const val FIELD = "\t"
+        private const val REMEMBERED_FIELDS = 3
 
         val SYNCED_KEYS = setOf(
             AUDIO_LANGUAGE_KEY, WATCHED_PERCENT_KEY, INTRO_SKIP_KEY, CREDITS_SKIP_KEY, PLAYS_NEXT_KEY,
             SUBTITLE_SIZE_KEY, SUBTITLE_COLOR_KEY, SUBTITLE_BACKGROUND_KEY, SUBTITLE_POSITION_KEY, SUBTITLE_BOX_OPACITY_KEY, PREFERS_HDR10_KEY,
             EPISODE_BUTTONS_KEY, SKIP_BUTTONS_KEY, SKIP_SECONDS_KEY, DOUBLE_TAP_KEY, SWIPE_KEY, SWIPE_SEEK_KEY, HOLD_SPEED_KEY, DOWNLOAD_SPEED_KEY,
-            TRAILERS_IN_APP_KEY,
+            TRAILERS_IN_APP_KEY, REMEMBERED_VERSIONS_KEY,
         )
     }
 }

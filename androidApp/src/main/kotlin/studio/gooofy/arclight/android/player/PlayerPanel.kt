@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -87,35 +86,6 @@ fun PanelCloseButton(onClose: () -> Unit) {
     Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) {
         Icon(ArclightIcons.X, contentDescription = "Close", tint = ArclightTheme.colors.text, modifier = Modifier.size(20.dp).alpha(0.7f))
     }
-}
-
-@Composable
-fun PanelOptionRow(title: String, isSelected: Boolean, onClick: () -> Unit, tag: String? = null, isEnabled: Boolean = true) {
-    val colors = ArclightTheme.colors
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .alpha(if (isEnabled) 1f else 0.45f)
-            .selectable(selected = isSelected, enabled = isEnabled, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = RowInset, vertical = 11.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(ArclightIcons.Check, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp).alpha(if (isSelected) 1f else 0f))
-        Text(title, style = ArclightTheme.typography.bodyStrong, color = if (isSelected) colors.accent else colors.text, modifier = Modifier.weight(1f))
-        tag?.let { PanelTag(it) }
-    }
-}
-
-@Composable
-fun PanelTag(text: String) {
-    val colors = ArclightTheme.colors
-    Text(
-        text,
-        style = ArclightTheme.typography.caption.copy(fontWeight = FontWeight.ExtraBold),
-        color = colors.accent,
-        modifier = Modifier.clip(CircleShape).background(colors.accent.copy(alpha = 0.22f)).padding(horizontal = 9.dp, vertical = 3.dp),
-    )
 }
 
 @Composable

@@ -2,12 +2,14 @@ package studio.gooofy.arclight.core.player
 
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.MediaItem
+import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.VersionId
 
 data class TrackSelection(
     val versionId: VersionId,
     val audioStreamIndex: Int?,
     val subtitleStreamIndex: Int?,
+    val sourceId: SourceId? = null,
 )
 
 data class SubtitleOption(
@@ -20,8 +22,10 @@ data class TrackChoices(
     val audioTracks: List<AudioTrack>,
     val subtitles: List<SubtitleOption>,
     val selection: TrackSelection,
+    val isChosen: Boolean = false,
+    val isRemembered: Boolean = false,
 ) {
-    val selectedVersion: VersionOption? get() = versions.firstOrNull { it.id == selection.versionId }
+    val selectedVersion: VersionOption? get() = versions.firstOrNull { it.id == selection.versionId && (selection.sourceId == null || it.sourceId == selection.sourceId) }
     val selectedAudio: AudioTrack? get() = audioTracks.firstOrNull { it.streamIndex == selection.audioStreamIndex }
     val selectedSubtitle: SubtitleOption? get() = subtitles.firstOrNull { it.streamIndex == selection.subtitleStreamIndex }
 }
@@ -34,8 +38,11 @@ data class PlaybackStart(
     val positionSeconds: Double? = null,
     val isCast: Boolean = false,
     val savesHistory: Boolean = true,
+    val keepsCopy: Boolean = false,
 )
 
 interface TrackChoiceProvider {
-    fun choices(item: MediaItem, capabilities: DeviceCapabilities, versionId: VersionId? = null): TrackChoices?
+    fun choices(item: MediaItem, capabilities: DeviceCapabilities, version: VersionOption? = null): TrackChoices?
+
+    fun remember(item: MediaItem, version: VersionOption?)
 }

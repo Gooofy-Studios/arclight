@@ -97,7 +97,14 @@ private struct DetailContent: View {
     @ViewBuilder
     private func sheetContent(_ sheet: DetailSheet) -> some View {
         switch sheet {
-        case .version, .audio, .subtitles:
+        case .version:
+            if let tracks = state.tracks {
+                VersionSheet(tracks: tracks, note: state.versionNote, remembersLabel: state.remembersVersionLabel) { action in
+                    store.viewModel.onAction(action: action)
+                    if action is DetailActionSelectVersion { self.sheet = nil }
+                }
+            }
+        case .audio, .subtitles:
             if let tracks = state.tracks {
                 TrackSheet(kind: sheet, tracks: tracks, state: state) { action in
                     store.viewModel.onAction(action: action)
@@ -110,7 +117,7 @@ private struct DetailContent: View {
                 self.sheet = nil
             }
         case .mediaInfo:
-            if let item = state.item {
+            if let item = state.versionOwner {
                 MediaInfoSheet(sourceId: item.sourceIdValue, itemId: item.idValue, versionId: state.tracks?.selection.versionIdValue) {
                     self.sheet = nil
                 }
@@ -352,6 +359,43 @@ private struct TrackRow: View {
     }
 }
 
+private struct VersionSheet: View {
+    let tracks: TrackChoices
+    let note: String
+    let remembersLabel: String
+    let send: (DetailAction) -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.l) {
+            VStack(alignment: .leading, spacing: Space.s) {
+                Text("Choose a version").textStyle(.title)
+                Text(note)
+                    .textStyle(.body)
+                    .foregroundStyle(theme.colors.muted)
+            }
+            VStack(spacing: 0) {
+                ForEach(Array(tracks.versions.enumerated()), id: \.offset) { _, option in
+                    PanelOptionRow(
+                        title: option.label,
+                        subtitle: option.detail.isEmpty ? nil : option.detail,
+                        tag: option.isBest ? "Best here" : nil,
+                        isSelected: option == tracks.selectedVersion,
+                        inset: 0
+                    ) { send(DetailActionSelectVersion(version: option)) }
+                }
+            }
+            ListCard {
+                ToggleRow(title: remembersLabel, icon: .checkCircle, isOn: Binding(
+                    get: { tracks.isRemembered },
+                    set: { send(DetailActionSetRemembersVersion(remembers: $0)) }
+                ))
+            }
+        }
+        .fittedSheet()
+    }
+}
+
 private struct TrackSheet: View {
     let kind: DetailSheet
     let tracks: TrackChoices
@@ -360,12 +404,6 @@ private struct TrackSheet: View {
 
     var body: some View {
         switch kind {
-        case .version:
-            PickerSheet(
-                title: "Choose a version",
-                message: "Arclight picks the best one for this phone.",
-                options: tracks.versions.map { PickerOption(title: $0.label, isSelected: $0.idValue == tracks.selection.versionIdValue) }
-            ) { send(DetailActionSelectVersion(versionId: tracks.versions[$0].id)) }
         case .audio:
             PickerSheet(
                 title: "Audio",

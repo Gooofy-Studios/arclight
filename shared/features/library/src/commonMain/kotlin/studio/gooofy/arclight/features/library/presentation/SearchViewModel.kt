@@ -21,6 +21,7 @@ import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceSession
 import studio.gooofy.arclight.features.library.domain.LibraryRepository
 import studio.gooofy.arclight.features.library.domain.SearchHistory
+import studio.gooofy.arclight.features.library.domain.UnifiedTitles
 
 enum class SearchFilter(val label: String) { All("All"), Movies("Movies"), Shows("Shows"), People("People") }
 
@@ -76,6 +77,7 @@ sealed interface SearchAction {
 class SearchViewModel(
     private val repository: LibraryRepository,
     private val history: SearchHistory,
+    private val unified: UnifiedTitles,
 ) : ViewModel() {
     private val _state = MutableStateFlow(SearchState())
     private val index = SearchIndex()
@@ -145,9 +147,10 @@ class SearchViewModel(
             _state.update { it.copy(isSearching = true) }
             val outcome = searchEverywhere(term)
             showTitles(index.match(term, outcome.items))
+            val episodeHits = index.matchEpisodes(term, outcome.items).let { hits -> hits.keeping(unified.merge(hits.map { it.item })) }
             _state.update {
                 it.copy(
-                    episodeHits = index.matchEpisodes(term, outcome.items),
+                    episodeHits = episodeHits,
                     people = outcome.people.map { (sourceId, person) -> PersonHit(person, sourceId, matchName(person.name, term)) },
                     searchedQuery = term,
                     isSearching = false,
@@ -157,7 +160,8 @@ class SearchViewModel(
         }
     }
 
-    private fun showTitles(titles: List<SearchHit>) {
+    private fun showTitles(matches: List<SearchHit>) {
+        val titles = matches.keeping(unified.mergeKnown(matches.map { it.item }))
         val top = titles.firstOrNull()
         val kept = _state.value.bestMatch?.takeIf { top != null && it.hit.item.isSameAs(top.item) }
         val best = top?.let { hit -> kept?.copy(hit = hit.copy(item = kept.hit.item)) ?: BestMatch(hit) }

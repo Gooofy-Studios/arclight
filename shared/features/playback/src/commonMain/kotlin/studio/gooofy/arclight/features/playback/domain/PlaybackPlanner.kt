@@ -4,8 +4,8 @@ import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaStream
 import studio.gooofy.arclight.core.model.MediaVersion
 import studio.gooofy.arclight.core.model.StreamEndpoint
+import studio.gooofy.arclight.core.model.allCopies
 import studio.gooofy.arclight.core.model.SubtitleFormat
-import studio.gooofy.arclight.core.model.VersionId
 import studio.gooofy.arclight.core.player.AudioTrack
 import studio.gooofy.arclight.core.player.DeviceCapabilities
 import studio.gooofy.arclight.core.player.PlanReason
@@ -21,7 +21,7 @@ import studio.gooofy.arclight.core.player.VideoDecoderLimit
 import studio.gooofy.arclight.core.player.VersionOption
 import studio.gooofy.arclight.core.player.VideoPath
 
-class PlaybackPlanner {
+class PlaybackPlanner(private val sourceNames: SourceNames = SourceNames { null }) {
     fun plan(
         item: MediaItem,
         version: MediaVersion,
@@ -36,7 +36,7 @@ class PlaybackPlanner {
         return PlaybackPlan(
             item = item,
             version = version,
-            versions = versionOptions(item),
+            versions = versionOptions(item, capabilities),
             method = if (assessment.isDirectPlayable) PlaybackMethod.DirectPlay else PlaybackMethod.Transcode,
             videoPath = assessment.videoPath,
             startSeconds = item.userData.positionSeconds,
@@ -49,23 +49,50 @@ class PlaybackPlanner {
         )
     }
 
-    fun choices(item: MediaItem, capabilities: DeviceCapabilities, audioLanguage: AudioLanguage?, versionId: VersionId? = null): TrackChoices? {
-        val version = item.versions.firstOrNull { it.id == versionId } ?: bestVersion(item, capabilities) ?: return null
+    fun choices(item: MediaItem, capabilities: DeviceCapabilities, audioLanguage: AudioLanguage?, pick: VersionPick = VersionPick.Default): TrackChoices? {
+        val options = versionOptions(item, capabilities)
+        val chosen = pick.key?.let { key -> options.firstOrNull(key::matches) }
+        val selected = chosen ?: defaultOption(item, options, capabilities, pick.prefersBestCopy) ?: return null
+        val version = versionOf(item, selected) ?: return null
         val audioTracks = audioTracks(version, capabilities)
         return TrackChoices(
-            versions = versionOptions(item),
+            versions = options,
             audioTracks = audioTracks,
             subtitles = version.playableSubtitles.map { SubtitleOption(it.index, it.label) },
-            selection = TrackSelection(version.id, preferredAudioIndex(version, audioTracks, audioLanguage), defaultSubtitleIndex(version)),
+            selection = TrackSelection(version.id, preferredAudioIndex(version, audioTracks, audioLanguage), defaultSubtitleIndex(version), selected.sourceId),
+            isChosen = chosen != null,
+            isRemembered = chosen != null && pick.isRemembered,
         )
     }
+
+    private fun defaultOption(item: MediaItem, options: List<VersionOption>, capabilities: DeviceCapabilities, prefersBestCopy: Boolean): VersionOption? {
+        if (prefersBestCopy) return options.firstOrNull()
+        val best = bestVersion(item, capabilities) ?: return null
+        return options.firstOrNull { it.id == best.id && it.isOn(item) }
+    }
+
+    private fun versionOf(item: MediaItem, option: VersionOption): MediaVersion? =
+        item.allCopies.firstOrNull { option.isOn(it) }?.versions?.firstOrNull { it.id == option.id }
 
     fun bestVersion(item: MediaItem, capabilities: DeviceCapabilities): MediaVersion? = item.versions
         .map { it to assess(it, capabilities) }
         .filter { (_, assessment) -> assessment.isDirectPlayable }
-        .maxWithOrNull(compareBy({ (version, _) -> version.video?.width ?: 0 }, { it.second.rangeRank }, { (version, _) -> version.bitrate ?: 0 }))
+        .maxWithOrNull(byQuality)
         ?.first
         ?: item.versions.firstOrNull()
+
+    fun bestCopy(copies: List<MediaItem>, capabilities: DeviceCapabilities, isAtHome: (MediaItem) -> Boolean): MediaItem? = copies
+        .mapNotNull { copy -> bestVersion(copy, capabilities)?.let { version -> CopyChoice(copy, version, assess(version, capabilities)) } }
+        .maxWithOrNull(byPlayability.thenBy { isAtHome(it.copy) })
+        ?.copy
+
+    private val byPlayability: Comparator<CopyChoice>
+        get() = compareBy<CopyChoice> { it.assessment.isDirectPlayable }.thenBy(byQuality) { it.version to it.assessment }
+
+    private val byQuality: Comparator<Pair<MediaVersion, Assessment>> =
+        compareBy({ (version, _) -> version.video?.width ?: 0 }, { it.second.rangeRank }, { (version, _) -> version.bitrate ?: 0 })
+
+    private inner class CopyChoice(val copy: MediaItem, val version: MediaVersion, val assessment: Assessment)
 
     fun convertsDolbyVision(version: MediaVersion, capabilities: DeviceCapabilities): Boolean =
         assess(version, capabilities).videoPath == VideoPath.DolbyVisionConverted && version.video?.hasHdrBaseLayer == true
@@ -143,7 +170,21 @@ class PlaybackPlanner {
         return (best ?: candidates.firstOrNull { it.isDefault } ?: candidates.firstOrNull())?.index
     }
 
-    private fun versionOptions(item: MediaItem): List<VersionOption> = item.versions.map { VersionOption(it.id, it.label) }
+    private fun versionOptions(item: MediaItem, capabilities: DeviceCapabilities): List<VersionOption> {
+        val ranked = item.allCopies
+            .flatMap { copy -> copy.versions.map { CopyChoice(copy, it, assess(it, capabilities)) } }
+            .sortedWith(byPlayability.reversed())
+        return ranked.mapIndexed { index, choice ->
+            VersionOption(
+                id = choice.version.id,
+                label = choice.version.optionLabel,
+                sourceId = choice.copy.sourceId,
+                itemId = choice.copy.id,
+                detail = listOfNotNull(choice.version.bitrateLabel, sourceNames.nameOf(choice.copy.sourceId)?.let { "on $it" }).joinToString(", "),
+                isBest = index == 0 && ranked.size > 1,
+            )
+        }
+    }
 
     private fun defaultSubtitleIndex(version: MediaVersion): Int? = version.playableSubtitles.firstOrNull { it.isForced }?.index
 

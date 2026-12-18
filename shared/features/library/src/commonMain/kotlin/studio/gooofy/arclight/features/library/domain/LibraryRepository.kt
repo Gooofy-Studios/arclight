@@ -30,6 +30,7 @@ interface LibraryRepository {
     suspend fun count(sourceId: SourceId, parentId: ItemId, itemTypes: Set<MediaItemType>, filters: ItemFilters): Int
     suspend fun genres(sourceId: SourceId, parentId: ItemId, itemTypes: Set<MediaItemType>): List<String>
     suspend fun item(sourceId: SourceId, itemId: ItemId): MediaItem
+    suspend fun itemsWithProviderIds(sourceId: SourceId, type: MediaItemType, providerIds: Map<String, String>): List<MediaItem>
     suspend fun extras(sourceId: SourceId, itemId: ItemId): List<MediaItem>
     suspend fun collectionsContaining(sourceId: SourceId, itemId: ItemId): List<MediaItem>
     suspend fun playlistItems(sourceId: SourceId, playlistId: ItemId): List<MediaItem>

@@ -16,6 +16,7 @@ import studio.gooofy.arclight.features.sources.domain.ServerRepository
 internal class DefaultServerRepository(
     private val connectors: SourceConnectors,
     private val sessionStore: SessionStore,
+    private val allowsOtherUsersOfAddedServers: Boolean = false,
     private val discovery: ServerDiscovery,
 ) : ServerRepository {
     override suspend fun addServer(baseUrl: String, username: String, password: String): SourceSession {
@@ -23,21 +24,24 @@ internal class DefaultServerRepository(
         val request = AuthRequest(baseUrl, username, password, sessionStore.deviceId(profileId))
         val session = connectors[SourceKind.Emby].authenticate(request)
             .copy(username = username, password = password, profileId = profileId)
-        refuseIfAdded(session.serverId)
+        refuseIfAdded(session.serverId, session.userId)
         return session.also(sessionStore::save)
     }
 
     override suspend fun checkNotAdded(baseUrl: String) {
-        refuseIfAdded(connectors[SourceKind.Emby].probe(baseUrl)?.serverId)
+        if (allowsOtherUsersOfAddedServers) return
+        refuseIfAdded(connectors[SourceKind.Emby].probe(baseUrl)?.serverId, userId = null)
     }
 
-    private fun refuseIfAdded(serverId: String?) {
-        if (serverId != null && sessionStore.sessions.value.any { it.serverId == serverId }) throw AppException(AppError.AlreadyAdded)
+    private fun refuseIfAdded(serverId: String?, userId: String?) {
+        if (serverId == null) return
+        val isAdded = sessionStore.sessions.value.any { it.serverId == serverId && (!allowsOtherUsersOfAddedServers || it.userId == userId) }
+        if (isAdded) throw AppException(AppError.AlreadyAdded)
     }
 
     override suspend fun discover(): List<DiscoveredServer> {
         val added = sessionStore.sessions.value.mapNotNull { it.serverId }.toSet()
-        return discovery.discover().filterNot { it.serverId in added }
+        return discovery.discover().filterNot { !allowsOtherUsersOfAddedServers && it.serverId in added }
     }
 
     override suspend fun reachableAddress(candidates: List<String>): String =

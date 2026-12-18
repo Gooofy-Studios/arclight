@@ -45,6 +45,9 @@ internal class DefaultLibraryRepository(
     override suspend fun item(sourceId: SourceId, itemId: ItemId) =
         sources.withSource(sourceId) { item(it, itemId) }
 
+    override suspend fun itemsWithProviderIds(sourceId: SourceId, type: MediaItemType, providerIds: Map<String, String>) =
+        sources.withSource(sourceId) { itemsWithProviderIds(it, type, providerIds) }
+
     override suspend fun extras(sourceId: SourceId, itemId: ItemId) =
         sources.withSource(sourceId) { extras(it, itemId) }
 
