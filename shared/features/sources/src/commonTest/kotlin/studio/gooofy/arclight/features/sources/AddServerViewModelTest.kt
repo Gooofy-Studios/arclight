@@ -49,6 +49,15 @@ class AddServerViewModelTest {
     }
 
     @Test
+    fun aFoundServerBehindAPathKeepsThePathApart() = runViewModelTest {
+        viewModel.onAction(AddServerAction.ChooseDiscovered(home.copy(address = "https://192.168.1.222/emby")))
+
+        assertEquals(ServerScheme.Https, viewModel.state.value.address.scheme)
+        assertEquals("192.168.1.222", viewModel.state.value.address.host)
+        assertEquals("emby", viewModel.state.value.address.path)
+    }
+
+    @Test
     fun needsOnlyAnAddressToSubmit() = runViewModelTest {
         assertFalse(viewModel.state.value.canSubmit)
 

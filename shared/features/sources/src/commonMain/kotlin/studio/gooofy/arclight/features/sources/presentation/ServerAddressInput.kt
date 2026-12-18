@@ -26,6 +26,11 @@ data class ServerAddressInput(
     private val pathSuffix: String
         get() = path.trim().trim('/').takeIf { it.isNotEmpty() }?.let { "/$it" }.orEmpty()
 
+    fun withAddress(address: String): ServerAddressInput {
+        val typed = withHost(address)
+        return typed.copy(host = typed.host.substringBefore('/'), path = typed.host.substringAfter('/', missingDelimiterValue = ""))
+    }
+
     fun withHost(address: String): ServerAddressInput {
         val typed = ServerScheme.entries.firstOrNull { it != ServerScheme.Auto && address.startsWith(it.prefix, ignoreCase = true) }
             ?: return copy(host = address)

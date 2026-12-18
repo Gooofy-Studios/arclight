@@ -67,7 +67,7 @@ class AddServerViewModel(private val repository: ServerRepository) : ViewModel()
             is AddServerAction.PasswordChanged -> _state.update { it.copy(password = action.value, error = null) }
             is AddServerAction.PickUser -> pick(action.user)
             AddServerAction.Submit -> submit()
-            is AddServerAction.ChooseDiscovered -> edit { copy(address = address.withHost(action.server.address)) }
+            is AddServerAction.ChooseDiscovered -> edit { copy(address = address.withAddress(action.server.address)) }
         }
     }
 
