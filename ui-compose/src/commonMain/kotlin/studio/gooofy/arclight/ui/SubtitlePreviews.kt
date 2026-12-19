@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import studio.gooofy.arclight.features.playback.domain.FrameGuide
@@ -57,6 +58,7 @@ import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.SettingsGroupFooter
 import studio.gooofy.arclight.ui.components.SettingsGroupHeader
 import studio.gooofy.arclight.ui.components.SubtitleInsets
+import studio.gooofy.arclight.ui.components.bottomInset
 import studio.gooofy.arclight.ui.components.SubtitleLayer
 import studio.gooofy.arclight.ui.components.WindowTier
 import studio.gooofy.arclight.ui.theme.ArclightSpace
@@ -120,7 +122,7 @@ private fun ActualSizeSection(
         PreviewFrame(scene, onScene) {
             Spacer(area)
             PlayerScreenCaptions(
-                style.copy(position = SubtitlePosition.Bottom),
+                style.copy(position = SubtitlePosition.Default),
                 screen,
                 Modifier.matchParentSize().clipToBounds().wrapContentSize(Alignment.BottomCenter, unbounded = true).size(screen.width, screen.height),
             )
@@ -170,7 +172,7 @@ private fun PlayerScreenCaptions(style: SubtitleStyle, screen: PlayerScreenShape
         listOf(subtitlePreviewCue),
         style,
         SubtitleInsets.Resting,
-        SubtitleInsets.Resting,
+        style.position.bottomInset(DpSize(screen.width, screen.height)),
         modifier.padding(horizontal = screen.sideInset),
     )
 }

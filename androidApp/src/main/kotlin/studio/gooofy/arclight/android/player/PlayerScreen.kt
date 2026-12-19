@@ -44,10 +44,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -70,6 +72,7 @@ import studio.gooofy.arclight.features.playback.presentation.PlayerState
 import studio.gooofy.arclight.features.playback.presentation.PlayerViewModel
 import studio.gooofy.arclight.features.playback.presentation.SwipeSeek
 import studio.gooofy.arclight.features.playback.presentation.VideoFit
+import studio.gooofy.arclight.features.playback.presentation.VideoZoom
 import studio.gooofy.arclight.ui.components.CastingBackdrop
 import studio.gooofy.arclight.ui.components.SubtitleInsets
 import studio.gooofy.arclight.ui.theme.ArclightIcons
@@ -98,6 +101,7 @@ fun PlayerScreen(sourceId: SourceId, itemId: ItemId, start: PlaybackStart, onBac
     var isPortrait by rememberSaveable { mutableStateOf(false) }
     var speed by rememberSaveable { mutableDoubleStateOf(PlaybackSpeed.NORMAL) }
     var fit by rememberSaveable { mutableStateOf(VideoFit.Fit) }
+    var zoom by remember { mutableStateOf(VideoZoom.None) }
     val restoreOrientation = rememberPlayerOrientation(isPortrait)
     val close = {
         restoreOrientation()
@@ -123,6 +127,8 @@ fun PlayerScreen(sourceId: SourceId, itemId: ItemId, start: PlaybackStart, onBac
                         onSpeed = { speed = it },
                         fit = fit,
                         onFit = { fit = it },
+                        zoom = zoom,
+                        onZoom = { zoom = it },
                         onRotate = { isPortrait = !isPortrait },
                     ),
                 )
@@ -136,6 +142,8 @@ private class PlayerViewState(
     val onSpeed: (Double) -> Unit,
     val fit: VideoFit,
     val onFit: (VideoFit) -> Unit,
+    val zoom: VideoZoom,
+    val onZoom: (VideoZoom) -> Unit,
     val onRotate: () -> Unit,
 )
 
@@ -168,6 +176,7 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
 
     fun setFit(value: VideoFit) {
         view.onFit(value)
+        view.onZoom(VideoZoom.None)
         showFeedback(PlayerFeedback.Fit(value.label))
     }
 
@@ -272,6 +281,12 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
             interactions++
         },
         onPinch = { setFit(view.fit.pinched(it)) },
+        onZoom = { change, size ->
+            val zoomed = view.zoom.pinched(change, size.width.toDouble(), size.height.toDouble())
+            view.onZoom(zoomed)
+            showFeedback(PlayerFeedback.Fit(zoomed.label))
+        },
+        onZoomEnd = { view.onZoom(view.zoom.settled()) },
     )
     val controlActions = PlayerControlActions(
         close = onBack,
@@ -304,17 +319,23 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
         holdSpeeds = ready.controls.holdSpeed.rate != null,
         swipeAdjusts = ready.controls.swipeAdjusts,
         swipeSeeks = ready.controls.swipeSeeks,
+        freeZoom = ready.controls.freeZoom,
     )
+    LaunchedEffect(ready.controls.freeZoom) {
+        if (!ready.controls.freeZoom) view.onZoom(VideoZoom.None)
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize().playerGestures(gestureOptions, gestures)) {
         val isPortrait = maxHeight > maxWidth
-        ContentFrame(engine.player, Modifier.align(Alignment.Center), contentScale = view.fit.contentScale)
         val castingLabel = ready.castingLabel
+        Box(Modifier.fillMaxSize().zoomed(view.zoom), contentAlignment = Alignment.Center) {
+            ContentFrame(engine.player, contentScale = view.fit.contentScale)
+            if (castingLabel == null) ImageSubtitleOverlay(engine, ready.subtitleStyle.position)
+        }
         if (castingLabel != null) {
             CastingBackdrop(ready.plan.item)
             CastingControls(engine, ready, castingLabel, showsChapters, onAction, controlActions)
         } else {
-            ImageSubtitleOverlay(engine, ready.subtitleStyle.position)
             AnimatedVisibility(showsChrome, Modifier.onEveryTouch { interactions++ }, enter = fadeIn(), exit = fadeOut()) {
                 PlayerControls(
                     engine = engine,
@@ -338,8 +359,7 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
             SubtitleOverlay(
                 ready = ready,
                 engine = engine,
-                topInset = if (showsChrome) SubtitleInsets.TopWithControls else SubtitleInsets.Resting,
-                bottomInset = if (showsChrome) SubtitleInsets.WithControls else SubtitleInsets.Resting,
+                screen = DpSize(maxWidth, maxHeight),
                 showsSample = panel == PlayerPanelKind.SubtitleStyle,
             )
         }
@@ -469,6 +489,13 @@ private fun ImmersiveMode(showsSystemBars: Boolean) {
             controller.show(WindowInsetsCompat.Type.systemBars())
         }
     }
+}
+
+private fun Modifier.zoomed(zoom: VideoZoom): Modifier = graphicsLayer {
+    scaleX = zoom.scale.toFloat()
+    scaleY = zoom.scale.toFloat()
+    translationX = zoom.offsetX.toFloat()
+    translationY = zoom.offsetY.toFloat()
 }
 
 private val VideoFit.contentScale: ContentScale

@@ -59,13 +59,14 @@ class PlaybackSettingsViewModelTest {
     }
 
     @Test
-    fun aHiddenFrameGuideStaysHiddenOnTheNextVisit() = runViewModelTest {
+    fun onlyTheWidescreenGuideShowsUntilOthersAreTurnedOn() = runViewModelTest {
         val settings = PlaybackSettingsViewModel(preferences, ProAccess.Locked)
-        assertEquals(FrameGuide.entries.toSet(), settings.frameGuides.value)
+        assertEquals(setOf(FrameGuide.Widescreen), settings.frameGuides.value)
 
         settings.onAction(PlaybackSettingsAction.ToggleFrameGuide(FrameGuide.Scope))
+        settings.onAction(PlaybackSettingsAction.ToggleFrameGuide(FrameGuide.Widescreen))
 
-        assertEquals(FrameGuide.entries.toSet() - FrameGuide.Scope, DefaultPlaybackPreferences(store, client).frameGuides.value)
+        assertEquals(setOf(FrameGuide.Scope), DefaultPlaybackPreferences(store, client).frameGuides.value)
     }
 
     @Test

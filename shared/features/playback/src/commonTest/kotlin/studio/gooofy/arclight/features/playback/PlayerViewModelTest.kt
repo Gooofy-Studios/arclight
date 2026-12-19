@@ -364,7 +364,7 @@ class PlayerViewModelTest {
     @Test
     fun changingTheSubtitleStyleInThePlayerSavesItForEveryVideo() = runViewModelTest {
         val viewModel = playerViewModel()
-        val style = SubtitleStyle(background = SubtitleBackground.Box, position = SubtitlePosition.Higher)
+        val style = SubtitleStyle(background = SubtitleBackground.Box, position = SubtitlePosition(15))
 
         viewModel.onAction(PlayerAction.UpdateSubtitleStyle(style))
 

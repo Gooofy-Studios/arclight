@@ -110,7 +110,8 @@ extension PlayerControlSettings {
         swipeAdjusts: Bool? = nil,
         swipeSeeks: Bool? = nil,
         holdSpeed: HoldSpeed? = nil,
-        showsDownloadSpeed: Bool? = nil
+        showsDownloadSpeed: Bool? = nil,
+        freeZoom: Bool? = nil
     ) -> PlayerControlSettings {
         doCopy(
             showsEpisodeButtons: showsEpisodeButtons ?? self.showsEpisodeButtons,
@@ -120,7 +121,8 @@ extension PlayerControlSettings {
             swipeAdjusts: swipeAdjusts ?? self.swipeAdjusts,
             swipeSeeks: swipeSeeks ?? self.swipeSeeks,
             holdSpeed: holdSpeed ?? self.holdSpeed,
-            showsDownloadSpeed: showsDownloadSpeed ?? self.showsDownloadSpeed
+            showsDownloadSpeed: showsDownloadSpeed ?? self.showsDownloadSpeed,
+            freeZoom: freeZoom ?? self.freeZoom
         )
     }
 }
@@ -129,6 +131,7 @@ extension PlayerControlSettings {
 final class PlayerViewState: ObservableObject {
     @Published var speed = PlaybackSpeed.shared.NORMAL
     @Published var fit = VideoFit.fit
+    @Published var zoom = VideoZoom.companion.None
     @Published var isPortrait = false
     let levels = SystemLevels()
     let seekHaptics = SteppedHaptics(step: 10)

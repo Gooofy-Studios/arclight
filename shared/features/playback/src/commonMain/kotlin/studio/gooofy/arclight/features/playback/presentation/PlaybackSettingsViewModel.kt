@@ -19,7 +19,6 @@ import studio.gooofy.arclight.features.playback.domain.SkipMode
 import studio.gooofy.arclight.features.playback.domain.SubtitleBackground
 import studio.gooofy.arclight.features.playback.domain.SubtitleColor
 import studio.gooofy.arclight.features.playback.domain.SubtitleOpacity
-import studio.gooofy.arclight.features.playback.domain.SubtitlePosition
 import studio.gooofy.arclight.features.playback.domain.SubtitleSize
 import studio.gooofy.arclight.features.playback.domain.SubtitleStyle
 import studio.gooofy.arclight.features.playback.domain.WatchedThreshold
@@ -81,7 +80,6 @@ class PlaybackSettingsViewModel(private val preferences: PlaybackPreferences, pr
     val subtitleColors: List<SubtitleColor> = SubtitleColor.entries
     val subtitleBackgrounds: List<SubtitleBackground> = SubtitleBackground.entries
     val subtitleOpacities: List<SubtitleOpacity> = SubtitleOpacity.options
-    val subtitlePositions: List<SubtitlePosition> = SubtitlePosition.entries
     val frameGuides: StateFlow<Set<FrameGuide>> = preferences.frameGuides
     val allFrameGuides: List<FrameGuide> = FrameGuide.entries
     val previewBackground: StateFlow<PreviewBackground> = preferences.previewBackground

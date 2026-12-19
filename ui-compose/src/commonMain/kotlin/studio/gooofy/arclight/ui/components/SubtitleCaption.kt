@@ -3,13 +3,13 @@ package studio.gooofy.arclight.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import studio.gooofy.arclight.core.model.SubtitleRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +34,7 @@ import studio.gooofy.arclight.core.model.SubtitleColumn
 import studio.gooofy.arclight.core.model.SubtitleCue
 import studio.gooofy.arclight.core.model.SubtitleSpan
 import studio.gooofy.arclight.features.playback.domain.SubtitleBackground
+import studio.gooofy.arclight.features.playback.domain.SubtitlePosition
 import studio.gooofy.arclight.features.playback.domain.SubtitleStyle
 
 private const val OUTLINE_WIDTH = 5f
@@ -41,8 +42,6 @@ private val SoftShadow = Shadow(Color.Black, blurRadius = 4f)
 
 object SubtitleInsets {
     val Resting = 24.dp
-    val WithControls = 120.dp
-    val TopWithControls = 72.dp
 }
 
 private val SideInset = 16.dp
@@ -50,15 +49,15 @@ private val CaptionSpacing = 4.dp
 
 @Composable
 fun SubtitleLayer(cues: List<SubtitleCue>, style: SubtitleStyle, topInset: Dp, bottomInset: Dp, modifier: Modifier = Modifier) {
-    BoxWithConstraints(Modifier.fillMaxSize().then(modifier)) {
-        val lift = maxHeight * style.position.lift
-        Box(Modifier.fillMaxSize().padding(start = SideInset, end = SideInset, top = topInset, bottom = bottomInset + lift)) {
-            CaptionStack(cues, style, SubtitleRow.Top, Alignment.TopCenter)
-            CaptionStack(cues, style, SubtitleRow.Middle, Alignment.Center)
-            CaptionStack(cues, style, SubtitleRow.Bottom, Alignment.BottomCenter)
-        }
+    Box(Modifier.fillMaxSize().then(modifier).padding(start = SideInset, end = SideInset, top = topInset, bottom = bottomInset)) {
+        CaptionStack(cues, style, SubtitleRow.Top, Alignment.TopCenter)
+        CaptionStack(cues, style, SubtitleRow.Middle, Alignment.Center)
+        CaptionStack(cues, style, SubtitleRow.Bottom, Alignment.BottomCenter)
     }
 }
+
+fun SubtitlePosition.bottomInset(screen: DpSize, safeBottom: Dp = 0.dp): Dp =
+    bottomInset(screen.width.value.toDouble(), screen.height.value.toDouble(), safeBottom.value.toDouble()).dp
 
 @Composable
 private fun CaptionStack(cues: List<SubtitleCue>, style: SubtitleStyle, row: SubtitleRow, alignment: Alignment) {

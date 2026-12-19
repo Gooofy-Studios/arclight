@@ -109,7 +109,7 @@ private struct ActualSizePreview: View {
             .previewSize(screen: screen, matchesWholeScreen: matchesWholeScreen, visibleHeight: Self.visibleHeight)
             .background(Color(rgb: Int(scene.rgb)))
             .overlay(alignment: .bottom) {
-                PlayerScreenCaptions(style: store.state.with(position: .bottom), screen: screen)
+                PlayerScreenCaptions(style: store.state.with(position: SubtitlePosition.companion.Default), screen: screen)
                     .allowsHitTesting(false)
             }
             .previewFrame(scene: $scene)
@@ -144,7 +144,7 @@ private struct PlayerScreenCaptions: View {
             cues: [SubtitleStyleLabelsKt.subtitlePreviewCue],
             style: style,
             topInset: SubtitleInset.resting,
-            bottomInset: SubtitleInset.resting
+            bottomInset: style.position.bottomInset(screen: screen.size, safeBottom: screen.safeArea.bottom)
         )
         .padding(screen.safeArea)
         .frame(width: screen.size.width, height: screen.size.height)

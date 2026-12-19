@@ -86,7 +86,7 @@ class PlaybackPreferencesTest {
 
     @Test
     fun keepsTheSubtitleStyle() {
-        val style = SubtitleStyle(SubtitleSize.Large, SubtitleColor.Yellow, SubtitleBackground.Box, SubtitleOpacity(80), SubtitlePosition.Higher)
+        val style = SubtitleStyle(SubtitleSize.Large, SubtitleColor.Yellow, SubtitleBackground.Box, SubtitleOpacity(80), SubtitlePosition(15))
 
         preferences().setSubtitleStyle(style)
 

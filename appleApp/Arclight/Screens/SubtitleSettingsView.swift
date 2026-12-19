@@ -11,7 +11,6 @@ struct SubtitleSettingsView: View {
 
 private struct SubtitleSettingsContent: View {
     let store: SubtitleStyleStore
-    @State private var picksPosition = false
 
     private var style: SubtitleStyle { store.state }
     private var options: PlaybackSettingsViewModel { store.viewModel }
@@ -55,17 +54,9 @@ private struct SubtitleSettingsContent: View {
                 }
             }
             SettingsGroup(footer: SubtitleStyleLabelsKt.SUBTITLE_IMAGE_NOTE) {
-                Button { picksPosition = true } label: {
-                    ListRow(title: "Position", value: style.position.label, leading: { EmptyView() }, trailing: { EmptyView() })
+                ListRow(title: "Position", showsChevron: false, leading: { EmptyView() }) {
+                    PositionSlider(selection: binding(\.position) { style.with(position: $0) })
                 }
-                .buttonStyle(.plain)
-            }
-        }
-        .bottomSheet(isPresented: $picksPosition) {
-            let positions = options.subtitlePositions
-            PickerSheet(title: "Position", options: positions.map { PickerOption(title: $0.label, isSelected: $0 == style.position) }) { index in
-                select(style.with(position: positions[index]))
-                picksPosition = false
             }
         }
     }

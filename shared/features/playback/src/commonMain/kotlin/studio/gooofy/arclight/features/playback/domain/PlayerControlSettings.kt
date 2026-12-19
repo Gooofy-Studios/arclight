@@ -9,6 +9,7 @@ data class PlayerControlSettings(
     val swipeSeeks: Boolean = true,
     val holdSpeed: HoldSpeed = HoldSpeed.Twice,
     val showsDownloadSpeed: Boolean = true,
+    val freeZoom: Boolean = false,
 ) {
     companion object {
         const val DEFAULT_SKIP_SECONDS = 10

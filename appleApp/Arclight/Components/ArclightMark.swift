@@ -59,12 +59,21 @@ private nonisolated func mark(_ point: CGPoint, in rect: CGRect) -> CGPoint {
 }
 
 struct Wordmark: View {
+    var height: CGFloat = 36
+    @Environment(\.theme) private var theme
+
     var body: some View {
-        HStack(spacing: 9) {
-            ArclightMark()
-            Text("arclight").textStyle(.wordmark)
+        Image(imageName)
+            .resizable()
+            .scaledToFit()
+            .frame(height: height)
+            .accessibilityLabel("Arclight")
+    }
+
+    private var imageName: String {
+        switch theme.name {
+        case .charcoal: "WordmarkCharcoal"
+        case .storm: "WordmarkStorm"
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Arclight")
     }
 }

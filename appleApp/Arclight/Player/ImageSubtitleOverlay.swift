@@ -26,7 +26,7 @@ struct ImageSubtitleOverlay: View {
         let scale = frame.width / max(subtitle.canvas.width, 1)
         for bitmap in subtitle.bitmaps {
             let isLower = bitmap.rect.midY > subtitle.canvas.height / 2
-            let lift = isLower ? frame.height * CGFloat(position.lift) : 0
+            let lift = isLower ? frame.height * CGFloat(position.imageLift) : 0
             let rect = CGRect(
                 x: frame.minX + bitmap.rect.minX * scale,
                 y: frame.minY + bitmap.rect.minY * scale - lift,

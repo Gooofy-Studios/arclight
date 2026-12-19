@@ -5,7 +5,7 @@ data class SubtitleStyle(
     val color: SubtitleColor = SubtitleColor.White,
     val background: SubtitleBackground = SubtitleBackground.None,
     val boxOpacity: SubtitleOpacity = SubtitleOpacity.Default,
-    val position: SubtitlePosition = SubtitlePosition.Bottom,
+    val position: SubtitlePosition = SubtitlePosition.Default,
 )
 
 enum class SubtitleSize(val scale: Float) {
@@ -35,9 +35,22 @@ data class SubtitleOpacity(val percent: Int) {
     }
 }
 
-enum class SubtitlePosition(val lift: Float) {
-    Bottom(0f),
-    Raised(0.06f),
-    Higher(0.12f),
-    Highest(0.18f),
+data class SubtitlePosition(val percent: Int) {
+    val lift: Float get() = percent / PERCENT
+    val imageLift: Float get() = maxOf(lift, 0f)
+
+    fun bottomInset(screenWidth: Double, screenHeight: Double, safeBottom: Double): Double {
+        val scopeLine = (screenHeight - FrameGuide.Scope.fittedIn(screenWidth, screenHeight).height) / 2
+        val fromScreenBottom = scopeLine + ABOVE_SCOPE_LINE + screenHeight * lift
+        return maxOf(MIN_BOTTOM_INSET, fromScreenBottom - safeBottom)
+    }
+
+    companion object {
+        val options: List<SubtitlePosition> = (-15..15 step 5).map(::SubtitlePosition)
+        val Default = SubtitlePosition(0)
+
+        private const val PERCENT = 100f
+        private const val ABOVE_SCOPE_LINE = 12.0
+        private const val MIN_BOTTOM_INSET = 24.0
+    }
 }

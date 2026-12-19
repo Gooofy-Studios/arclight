@@ -9,7 +9,6 @@ struct SubtitleOverlay<Engine: PlaybackEngine>: View {
     let style: SubtitleStyle
     let sync: SyncOffsets
     let engine: Engine
-    let topInset: CGFloat
     let bottomInset: CGFloat
     var showsSample = false
 
@@ -18,7 +17,7 @@ struct SubtitleOverlay<Engine: PlaybackEngine>: View {
             CaptionLayer(
                 cues: cues,
                 style: style,
-                topInset: topInset,
+                topInset: SubtitleInset.resting,
                 bottomInset: bottomInset
             )
         }
@@ -33,8 +32,12 @@ struct SubtitleOverlay<Engine: PlaybackEngine>: View {
 
 enum SubtitleInset {
     static var resting: CGFloat { 24 }
-    static var withControls: CGFloat { 120 }
-    static var topWithControls: CGFloat { 72 }
+}
+
+extension SubtitlePosition {
+    func bottomInset(screen: CGSize, safeBottom: CGFloat) -> CGFloat {
+        CGFloat(bottomInset(screenWidth: screen.width, screenHeight: screen.height, safeBottom: safeBottom))
+    }
 }
 
 struct CaptionLayer: View {
@@ -44,16 +47,14 @@ struct CaptionLayer: View {
     let bottomInset: CGFloat
 
     var body: some View {
-        GeometryReader { geometry in
-            ZStack {
-                CaptionStack(cues: cues, style: style, row: .top, alignment: .top)
-                CaptionStack(cues: cues, style: style, row: .middle, alignment: .center)
-                CaptionStack(cues: cues, style: style, row: .bottom, alignment: .bottom)
-            }
-            .padding(.horizontal)
-            .padding(.top, topInset)
-            .padding(.bottom, bottomInset + geometry.size.height * CGFloat(style.position.lift))
+        ZStack {
+            CaptionStack(cues: cues, style: style, row: .top, alignment: .top)
+            CaptionStack(cues: cues, style: style, row: .middle, alignment: .center)
+            CaptionStack(cues: cues, style: style, row: .bottom, alignment: .bottom)
         }
+        .padding(.horizontal)
+        .padding(.top, topInset)
+        .padding(.bottom, bottomInset)
     }
 }
 

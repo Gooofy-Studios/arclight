@@ -31,6 +31,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextAlign
+import studio.gooofy.arclight.features.playback.domain.SubtitlePosition
 import studio.gooofy.arclight.features.playback.domain.SubtitleSize
 import studio.gooofy.arclight.features.playback.presentation.label
 import studio.gooofy.arclight.ui.theme.ArclightSpace
@@ -40,6 +43,7 @@ private val SliderWidth = 120.dp
 private val SliderTrack = 6.dp
 private val SliderKnob = 24.dp
 private val SliderNotch = 4.dp
+private val PositionLabelWidth = 44.dp
 
 @Composable
 fun SizeSlider(sizes: List<SubtitleSize>, selected: SubtitleSize, onSelect: (SubtitleSize) -> Unit) {
@@ -47,6 +51,22 @@ fun SizeSlider(sizes: List<SubtitleSize>, selected: SubtitleSize, onSelect: (Sub
         SliderLetter(12)
         StepSlider(sizes, selected, "Size", { it.label }, onSelect)
         SliderLetter(19)
+    }
+}
+
+@Composable
+fun PositionSlider(selected: SubtitlePosition, onSelect: (SubtitlePosition) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
+        StepSlider(SubtitlePosition.options, selected, "Position", { it.label }, onSelect)
+        Text(
+            selected.label,
+            Modifier.width(PositionLabelWidth).clearAndSetSemantics {},
+            style = ArclightTheme.typography.body.copy(fontSize = 13.sp),
+            color = ArclightTheme.colors.muted,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 

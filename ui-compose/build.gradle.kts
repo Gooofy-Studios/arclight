@@ -15,10 +15,15 @@ kotlin {
         api(project(":shared:features:profiles"))
         implementation(compose.runtime)
         implementation(compose.foundation)
+        implementation(compose.components.resources)
         api(compose.material3)
         implementation(libs.compose.ui.backhandler)
         implementation(libs.lifecycle.runtime.compose)
         implementation(libs.coil.compose)
         implementation(libs.coil.network.ktor)
     }
+}
+
+compose.resources {
+    packageOfResClass = "studio.gooofy.arclight.ui.resources"
 }

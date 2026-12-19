@@ -48,7 +48,7 @@ private fun Cue.bounds(video: Rect, image: ImageBitmap): Rect {
 }
 
 private fun Rect.lifted(video: Rect, position: SubtitlePosition): Rect =
-    if (center.y > video.center.y) translate(0f, -video.height * position.lift) else this
+    if (center.y > video.center.y) translate(0f, -video.height * position.imageLift) else this
 
 private fun Float.orWhenUnset(fallback: Float): Float = if (this == Cue.DIMEN_UNSET) fallback else this
 

@@ -2,6 +2,8 @@ package studio.gooofy.arclight.android.player
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -12,6 +14,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.center
+import androidx.compose.ui.unit.toOffset
+import studio.gooofy.arclight.features.playback.presentation.PinchChange
 import studio.gooofy.arclight.features.playback.presentation.SwipeSeek
 import kotlin.math.abs
 
@@ -36,6 +42,8 @@ class PlayerGestureHandlers(
     val onScrub: (widthFraction: Float) -> Unit,
     val onScrubEnd: () -> Unit,
     val onPinch: (zoomsIn: Boolean) -> Unit,
+    val onZoom: (PinchChange, IntSize) -> Unit,
+    val onZoomEnd: () -> Unit,
 )
 
 data class PlayerGestureOptions(
@@ -44,6 +52,7 @@ data class PlayerGestureOptions(
     val holdSpeeds: Boolean,
     val swipeAdjusts: Boolean,
     val swipeSeeks: Boolean,
+    val freeZoom: Boolean,
 )
 
 @Composable
@@ -52,7 +61,13 @@ fun Modifier.playerGestures(options: PlayerGestureOptions, handlers: PlayerGestu
     return this
         .pointerInput(options) { detectTaps(options) { current } }
         .then(if ((options.swipeAdjusts || options.swipeSeeks) && !options.isLocked) Modifier.pointerInput(options) { detectDrags(options) { current } } else Modifier)
-        .then(if (!options.isLocked) Modifier.pointerInput(Unit) { detectPinch { current } } else Modifier)
+        .then(
+            when {
+                options.isLocked -> Modifier
+                options.freeZoom -> Modifier.pointerInput(Unit) { detectZoom { current } }
+                else -> Modifier.pointerInput(Unit) { detectPinch { current } }
+            },
+        )
 }
 
 private suspend fun PointerInputScope.detectTaps(options: PlayerGestureOptions, handlers: () -> PlayerGestureHandlers) {
@@ -139,6 +154,23 @@ private suspend fun PointerInputScope.detectPinch(handlers: () -> PlayerGestureH
             }
             event.changes.forEach { it.consume() }
         } while (event.changes.any { it.pressed })
+    }
+}
+
+private suspend fun PointerInputScope.detectZoom(handlers: () -> PlayerGestureHandlers) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false)
+        var hasZoomed = false
+        do {
+            val event = awaitPointerEvent()
+            if (event.changes.count { it.pressed } < 2) continue
+            val focus = event.calculateCentroid() - size.center.toOffset()
+            val pan = event.calculatePan()
+            handlers().onZoom(PinchChange(event.calculateZoom().toDouble(), focus.x.toDouble(), focus.y.toDouble(), pan.x.toDouble(), pan.y.toDouble()), size)
+            hasZoomed = true
+            event.changes.forEach { it.consume() }
+        } while (event.changes.any { it.pressed })
+        if (hasZoomed) handlers().onZoomEnd()
     }
 }
 

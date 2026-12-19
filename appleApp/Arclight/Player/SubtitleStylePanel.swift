@@ -41,11 +41,8 @@ struct SubtitleStylePanel: View {
                     )
                 }
             }
-            PanelSectionHeader(title: "Position")
-            ForEach(SubtitlePosition.allCases, id: \.self) { position in
-                PanelOptionRow(title: position.label, isSelected: position == style.position) {
-                    context.actions.updateSubtitleStyle(style.with(position: position))
-                }
+            PanelControlRow(title: "Position") {
+                PositionSlider(selection: binding(\.position) { style.with(position: $0) })
             }
         }
     }

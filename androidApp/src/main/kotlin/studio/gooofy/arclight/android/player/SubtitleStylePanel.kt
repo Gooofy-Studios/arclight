@@ -4,14 +4,13 @@ import androidx.compose.runtime.Composable
 import studio.gooofy.arclight.features.playback.domain.SubtitleBackground
 import studio.gooofy.arclight.features.playback.domain.SubtitleColor
 import studio.gooofy.arclight.features.playback.domain.SubtitleOpacity
-import studio.gooofy.arclight.features.playback.domain.SubtitlePosition
 import studio.gooofy.arclight.features.playback.domain.SubtitleSize
 import studio.gooofy.arclight.features.playback.domain.SubtitleStyle
 import studio.gooofy.arclight.features.playback.presentation.PlayerAction
 import studio.gooofy.arclight.features.playback.presentation.PlayerState
 import studio.gooofy.arclight.features.playback.presentation.label
 import studio.gooofy.arclight.ui.components.ColorSwatches
-import studio.gooofy.arclight.ui.components.PanelOptionRow
+import studio.gooofy.arclight.ui.components.PositionSlider
 import studio.gooofy.arclight.ui.components.SegmentedControl
 import studio.gooofy.arclight.ui.components.SizeSlider
 import studio.gooofy.arclight.ui.components.StepSlider
@@ -43,9 +42,8 @@ fun SubtitleStylePanel(ready: PlayerState.Ready, isSheet: Boolean, onAction: (Pl
                 StepSlider(SubtitleOpacity.options, style.boxOpacity, "Opacity", { it.label }) { select(style.copy(boxOpacity = it)) }
             }
         }
-        PanelSectionHeader("Position")
-        SubtitlePosition.entries.forEach { position ->
-            PanelOptionRow(position.label, isSelected = position == style.position, onClick = { select(style.copy(position = position)) })
+        PanelControlRow("Position") {
+            PositionSlider(style.position) { select(style.copy(position = it)) }
         }
     }
 }

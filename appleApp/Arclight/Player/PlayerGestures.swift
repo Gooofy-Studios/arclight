@@ -15,6 +15,8 @@ struct PlayerGestureHandlers {
     var onHold: (Bool) -> Void
     var onSwipe: (SwipeAxis, SwipePhase) -> Void
     var onPinch: (Bool) -> Void
+    var onZoom: (PinchChange, CGSize) -> Void
+    var onZoomEnd: () -> Void
 }
 
 enum SwipeAxis: Equatable {
@@ -31,6 +33,7 @@ struct PlayerGestureOptions: Equatable {
     var holdSpeeds = true
     var swipeAdjusts = true
     var swipeSeeks = true
+    var freeZoom = false
 }
 
 struct PlayerGestureSurface: View {
@@ -83,6 +86,7 @@ private struct PlayerGestureLayer: UIViewRepresentable {
         private let pan = UIPanGestureRecognizer()
         private let pinch = UIPinchGestureRecognizer()
         private var swipeAxis = SwipeAxis.horizontal
+        private var pinchLocation = CGPoint.zero
 
         init(handlers: PlayerGestureHandlers) {
             self.handlers = handlers
@@ -140,8 +144,38 @@ private struct PlayerGestureLayer: UIViewRepresentable {
         }
 
         @objc private func pinched(_ recognizer: UIPinchGestureRecognizer) {
-            guard recognizer.state == .ended, abs(recognizer.scale - 1) > 0.1 else { return }
-            handlers.onPinch(recognizer.scale > 1)
+            if options.freeZoom {
+                zoomed(recognizer)
+            } else if recognizer.state == .ended, abs(recognizer.scale - 1) > 0.1 {
+                handlers.onPinch(recognizer.scale > 1)
+            }
+        }
+
+        private func zoomed(_ recognizer: UIPinchGestureRecognizer) {
+            guard let view = recognizer.view else { return }
+            let location = recognizer.location(in: view)
+            switch recognizer.state {
+            case .began:
+                pinchLocation = location
+            case .changed where recognizer.numberOfTouches == 2:
+                handlers.onZoom(pinchChange(recognizer, at: location, in: view), view.bounds.size)
+                recognizer.scale = 1
+                pinchLocation = location
+            case .changed:
+                pinchLocation = location
+            default:
+                handlers.onZoomEnd()
+            }
+        }
+
+        private func pinchChange(_ recognizer: UIPinchGestureRecognizer, at location: CGPoint, in view: UIView) -> PinchChange {
+            PinchChange(
+                factor: recognizer.scale,
+                focusX: location.x - view.bounds.midX,
+                focusY: location.y - view.bounds.midY,
+                panX: location.x - pinchLocation.x,
+                panY: location.y - pinchLocation.y
+            )
         }
 
         private func axis(of recognizer: UIPanGestureRecognizer, in view: UIView) -> SwipeAxis {

@@ -145,6 +145,7 @@ private struct PlayerSettingsPanel: View {
             PanelToggleRow(title: "Double tap to skip", isOn: binding(\.doubleTapSkips) { $0.with(doubleTapSkips: $1) })
             PanelToggleRow(title: "Swipe for volume and brightness", isOn: binding(\.swipeAdjusts) { $0.with(swipeAdjusts: $1) })
             PanelToggleRow(title: "Swipe sideways to seek", isOn: binding(\.swipeSeeks) { $0.with(swipeSeeks: $1) })
+            PanelToggleRow(title: "Pinch to zoom freely", isOn: binding(\.freeZoom) { $0.with(freeZoom: $1) })
             PanelChoiceRow(
                 title: "Hold to speed up",
                 options: HoldSpeed.allCases.map { (value: $0, label: $0.label) },

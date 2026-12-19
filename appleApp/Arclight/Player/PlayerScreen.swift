@@ -33,12 +33,16 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         GeometryReader { proxy in
             let isPortrait = proxy.size.height > proxy.size.width
             ZStack {
-                video().ignoresSafeArea().allowsHitTesting(false)
+                video()
+                    .scaleEffect(viewState.zoom.scale)
+                    .offset(x: viewState.zoom.offsetX, y: viewState.zoom.offsetY)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
                 if let castingLabel = context.castingLabel {
                     CastingBackdrop(item: context.plan.item).ignoresSafeArea()
                     CastingControls(engine: engine, context: context, label: castingLabel, showsChapters: showsChapters, actions: controlActions)
                 } else {
-                    localPlayback(isPortrait: isPortrait)
+                    localPlayback(isPortrait: isPortrait, captionInset: captionInset(proxy))
                 }
                 if let prompt = context.prompt {
                     PromptOverlay(prompt: prompt, actions: context.actions, onStop: close)
@@ -82,6 +86,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         .onChange(of: engine.duration) { playbackStateChanged() }
         .onChange(of: viewState.speed, initial: true) { engine.setRate(viewState.speed) }
         .onChange(of: viewState.fit, initial: true) { engine.setVideoGravity(viewState.fit.gravity) }
+        .onChange(of: context.controls.freeZoom) { if !context.controls.freeZoom { viewState.zoom = .companion.None } }
         .task(id: context.sync.audioSeconds) { await applyAudioOffset() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
             Task { await pauseUnlessInPictureInPicture() }
@@ -93,7 +98,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         .onDisappear(perform: stopPlayback)
     }
 
-    @ViewBuilder private func localPlayback(isPortrait: Bool) -> some View {
+    @ViewBuilder private func localPlayback(isPortrait: Bool, captionInset: CGFloat) -> some View {
         VolumeHost(levels: viewState.levels).frame(width: 0, height: 0)
         PlayerGestureSurface(options: gestureOptions, handlers: gestureHandlers).ignoresSafeArea()
         if showsControls, !isLocked {
@@ -122,8 +127,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
             style: context.subtitleStyle,
             sync: context.sync,
             engine: engine,
-            topInset: showsControls ? SubtitleInset.topWithControls : SubtitleInset.resting,
-            bottomInset: showsControls ? SubtitleInset.withControls : SubtitleInset.resting,
+            bottomInset: captionInset,
             showsSample: panel == .subtitleStyle
         )
     }
@@ -172,7 +176,8 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
             doubleTapSkips: context.controls.doubleTapSkips,
             holdSpeeds: context.controls.holdSpeed.rate != nil,
             swipeAdjusts: context.controls.swipeAdjusts,
-            swipeSeeks: context.controls.swipeSeeks
+            swipeSeeks: context.controls.swipeSeeks,
+            freeZoom: context.controls.freeZoom
         )
     }
 
@@ -186,8 +191,19 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
             },
             onHold: held,
             onSwipe: swiped,
-            onPinch: { setFit(viewState.fit.pinched(zoomsIn: $0)) }
+            onPinch: { setFit(viewState.fit.pinched(zoomsIn: $0)) },
+            onZoom: zoom,
+            onZoomEnd: { viewState.zoom = viewState.zoom.settled() }
         )
+    }
+
+    private func captionInset(_ proxy: GeometryProxy) -> CGFloat {
+        let insets = proxy.safeAreaInsets
+        let screen = CGSize(
+            width: proxy.size.width + insets.leading + insets.trailing,
+            height: proxy.size.height + insets.top + insets.bottom
+        )
+        return context.subtitleStyle.position.bottomInset(screen: screen, safeBottom: insets.bottom)
     }
 
     private func tapped() {
@@ -255,8 +271,14 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         lastInteraction = .now
     }
 
+    private func zoom(_ change: PinchChange, in size: CGSize) {
+        viewState.zoom = viewState.zoom.pinched(change: change, width: size.width, height: size.height)
+        showFeedback(.fit(label: viewState.zoom.label))
+    }
+
     private func setFit(_ fit: VideoFit) {
         viewState.fit = fit
+        viewState.zoom = .companion.None
         showFeedback(.fit(label: fit.label))
     }
 

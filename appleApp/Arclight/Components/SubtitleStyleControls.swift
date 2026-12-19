@@ -37,6 +37,25 @@ struct SizeSlider: View {
     }
 }
 
+struct PositionSlider: View {
+    @Binding var selection: SubtitlePosition
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(spacing: Space.xs) {
+            StepSlider(steps: SubtitlePosition.companion.options, selection: $selection, label: "Position", valueLabel: { $0.label })
+            Text(selection.label)
+                .font(.custom(TextToken.body.fontFamily, size: 13))
+                .monospacedDigit()
+                .lineLimit(1)
+                .fixedSize()
+                .foregroundStyle(theme.colors.muted)
+                .frame(width: 44, alignment: .trailing)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
 struct StepSlider<Value: Hashable>: View {
     private static var width: CGFloat { 120 }
     private static var knob: CGFloat { 24 }

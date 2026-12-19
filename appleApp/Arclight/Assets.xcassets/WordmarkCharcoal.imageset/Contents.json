@@ -1,0 +1,9 @@
+{
+  "images" : [
+    { "filename" : "charcoal-light@2x.png", "idiom" : "universal", "scale" : "2x" },
+    { "appearances" : [ { "appearance" : "luminosity", "value" : "dark" } ], "filename" : "charcoal-dark@2x.png", "idiom" : "universal", "scale" : "2x" },
+    { "filename" : "charcoal-light@3x.png", "idiom" : "universal", "scale" : "3x" },
+    { "appearances" : [ { "appearance" : "luminosity", "value" : "dark" } ], "filename" : "charcoal-dark@3x.png", "idiom" : "universal", "scale" : "3x" }
+  ],
+  "info" : { "author" : "xcode", "version" : 1 }
+}

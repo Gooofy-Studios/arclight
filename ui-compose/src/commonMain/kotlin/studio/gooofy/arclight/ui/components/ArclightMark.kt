@@ -1,14 +1,13 @@
 package studio.gooofy.arclight.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.shadow
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,8 +16,17 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
+import studio.gooofy.arclight.features.settings.domain.ThemeName
+import studio.gooofy.arclight.ui.resources.Res
+import studio.gooofy.arclight.ui.resources.wordmark_charcoal_dark
+import studio.gooofy.arclight.ui.resources.wordmark_charcoal_light
+import studio.gooofy.arclight.ui.resources.wordmark_storm_dark
+import studio.gooofy.arclight.ui.resources.wordmark_storm_light
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 private const val VIEW_LEFT = 14f
@@ -51,11 +59,14 @@ fun ArclightMark(modifier: Modifier = Modifier, height: Dp = 26.dp) {
 }
 
 @Composable
-fun Wordmark(modifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
-        ArclightMark()
-        Text("arclight", style = ArclightTheme.typography.wordmark)
-    }
+fun Wordmark(modifier: Modifier = Modifier, height: Dp = 36.dp) {
+    Image(painterResource(wordmarkImage()), "Arclight", modifier.height(height), contentScale = ContentScale.FillHeight)
+}
+
+@Composable
+private fun wordmarkImage(): DrawableResource = when (ArclightTheme.name) {
+    ThemeName.Charcoal -> if (ArclightTheme.isDark) Res.drawable.wordmark_charcoal_dark else Res.drawable.wordmark_charcoal_light
+    ThemeName.Storm -> if (ArclightTheme.isDark) Res.drawable.wordmark_storm_dark else Res.drawable.wordmark_storm_light
 }
 
 @Composable

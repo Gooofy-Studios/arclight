@@ -25,7 +25,11 @@ val SubtitleOpacity.label: String
     get() = "$percent%"
 
 val SubtitlePosition.label: String
-    get() = name
+    get() = when {
+        percent > 0 -> "+$percent%"
+        percent < 0 -> "\u2212${-percent}%"
+        else -> "0%"
+    }
 
 val SubtitleStyle.summary: String
     get() = "${size.label}, ${color.label}"
