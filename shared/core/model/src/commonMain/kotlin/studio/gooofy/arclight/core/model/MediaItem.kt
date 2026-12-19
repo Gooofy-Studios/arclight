@@ -29,7 +29,10 @@ data class MediaItem(
     val logoUrl: String? = null,
     val providerIds: Map<String, String> = emptyMap(),
     val copies: List<MediaItem> = emptyList(),
+    val seriesPosterUrl: String? = null,
 ) {
+    val portraitArtUrl: String? get() = seriesPosterUrl ?: posterUrl
+
     val isPlayable: Boolean get() = type in setOf(MediaItemType.Movie, MediaItemType.Episode, MediaItemType.Video)
 }
 

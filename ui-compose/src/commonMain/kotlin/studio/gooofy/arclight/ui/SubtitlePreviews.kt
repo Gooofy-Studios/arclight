@@ -1,13 +1,16 @@
 package studio.gooofy.arclight.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.displayCutout
@@ -15,9 +18,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -34,7 +37,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
@@ -45,9 +47,10 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import studio.gooofy.arclight.features.playback.domain.SubtitleStyle
 import studio.gooofy.arclight.features.playback.domain.FrameGuide
 import studio.gooofy.arclight.features.playback.domain.PreviewBackground
+import studio.gooofy.arclight.features.playback.domain.SubtitlePosition
+import studio.gooofy.arclight.features.playback.domain.SubtitleStyle
 import studio.gooofy.arclight.features.playback.presentation.subtitlePreviewCue
 import studio.gooofy.arclight.ui.components.ColorSwatches
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
@@ -62,7 +65,7 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 private val PreviewRadius = 24.dp
 private val PreviewMaxWidth = 480.dp
 private val WholeScreenGuideWidth = 1.5.dp
-private val ActualSizeGuideWidth = 2.dp
+private val ScreenInset = ArclightSpace.s
 private const val ACTUAL_SIZE_VISIBLE_HEIGHT = 0.5f
 
 @Composable
@@ -77,11 +80,11 @@ fun SubtitlePreviews(
     if (LocalWindowLayout.current.tier >= WindowTier.Medium) {
         Row(horizontalArrangement = Arrangement.spacedBy(ArclightSpace.l)) {
             WholeScreenSection(style, screen, scene, onScene, guides, onToggle, Modifier.weight(1f))
-            ActualSizeSection(style, screen, scene, onScene, guides, matchesWholeScreen = true, Modifier.weight(1f))
+            ActualSizeSection(style, screen, scene, onScene, matchesWholeScreen = true, Modifier.weight(1f))
         }
     } else {
         WholeScreenSection(style, screen, scene, onScene, guides, onToggle, Modifier)
-        ActualSizeSection(style, screen, scene, onScene, guides, matchesWholeScreen = false, Modifier)
+        ActualSizeSection(style, screen, scene, onScene, matchesWholeScreen = false, Modifier)
     }
 }
 
@@ -95,9 +98,9 @@ private fun WholeScreenSection(
     onToggle: (FrameGuide) -> Unit,
     modifier: Modifier,
 ) {
-    PreviewSection("Whole screen", modifier = modifier) {
-        PreviewFrame(scene, onScene, Modifier.aspectRatio(screen.aspectRatio)) {
-            WholeScreen(style, screen, guides)
+    PreviewSection("Full screen, scaled down", modifier = modifier) {
+        PreviewFrame(scene, onScene) {
+            WholeScreen(style, screen, guides, Modifier.screenArea(screen))
         }
         FrameGuideLegend(guides, onToggle)
     }
@@ -109,23 +112,23 @@ private fun ActualSizeSection(
     screen: PlayerScreenShape,
     scene: PreviewBackground,
     onScene: (PreviewBackground) -> Unit,
-    guides: Set<FrameGuide>,
     matchesWholeScreen: Boolean,
     modifier: Modifier,
 ) {
-    val shape = if (matchesWholeScreen) Modifier.aspectRatio(screen.aspectRatio) else Modifier.height(screen.height * ACTUAL_SIZE_VISIBLE_HEIGHT)
-    PreviewSection("Actual size", footer = "Text appears at the same size as in the player on this device.", modifier = modifier) {
-        PreviewFrame(scene, onScene, shape) {
-            PlayerScreenCanvas(
-                style,
+    val area = if (matchesWholeScreen) Modifier.screenArea(screen) else Modifier.fillMaxWidth().height(screen.height * ACTUAL_SIZE_VISIBLE_HEIGHT)
+    PreviewSection("Close-up, real size", footer = "Text appears at the same size as in the player on this device.", modifier = modifier) {
+        PreviewFrame(scene, onScene) {
+            Spacer(area)
+            PlayerScreenCaptions(
+                style.copy(position = SubtitlePosition.Bottom),
                 screen,
-                guides,
-                ActualSizeGuideWidth,
-                Modifier.fillMaxSize().clipToBounds().wrapContentSize(Alignment.BottomCenter, unbounded = true).size(screen.width, screen.height),
+                Modifier.matchParentSize().clipToBounds().wrapContentSize(Alignment.BottomCenter, unbounded = true).size(screen.width, screen.height),
             )
         }
     }
 }
+
+private fun Modifier.screenArea(screen: PlayerScreenShape) = fillMaxWidth().padding(ScreenInset).aspectRatio(screen.aspectRatio)
 
 @Composable
 private fun PreviewSection(header: String, footer: String? = null, modifier: Modifier, content: @Composable () -> Unit) {
@@ -137,12 +140,11 @@ private fun PreviewSection(header: String, footer: String? = null, modifier: Mod
 }
 
 @Composable
-private fun PreviewFrame(scene: PreviewBackground, onScene: (PreviewBackground) -> Unit, shape: Modifier, content: @Composable () -> Unit) {
+private fun PreviewFrame(scene: PreviewBackground, onScene: (PreviewBackground) -> Unit, content: @Composable BoxScope.() -> Unit) {
     Box(Modifier.fillMaxWidth().wrapContentWidth().widthIn(max = PreviewMaxWidth)) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .then(shape)
                 .clip(RoundedCornerShape(PreviewRadius))
                 .background(Color(0xFF000000 or scene.rgb.toLong())),
         ) { content() }
@@ -151,28 +153,26 @@ private fun PreviewFrame(scene: PreviewBackground, onScene: (PreviewBackground) 
 }
 
 @Composable
-private fun WholeScreen(style: SubtitleStyle, screen: PlayerScreenShape, guides: Set<FrameGuide>) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+private fun WholeScreen(style: SubtitleStyle, screen: PlayerScreenShape, guides: Set<FrameGuide>, modifier: Modifier) {
+    BoxWithConstraints(modifier) {
         val scale = maxWidth / screen.width
         val density = LocalDensity.current
+        FrameGuideOutlines(guides, WholeScreenGuideWidth)
         CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale)) {
-            PlayerScreenCanvas(style, screen, guides, WholeScreenGuideWidth / scale, Modifier.fillMaxSize())
+            PlayerScreenCaptions(style, screen, Modifier.fillMaxSize())
         }
     }
 }
 
 @Composable
-private fun PlayerScreenCanvas(style: SubtitleStyle, screen: PlayerScreenShape, guides: Set<FrameGuide>, guideWidth: Dp, modifier: Modifier) {
-    Box(modifier) {
-        FrameGuideOutlines(guides, guideWidth)
-        SubtitleLayer(
-            listOf(subtitlePreviewCue),
-            style,
-            SubtitleInsets.Resting,
-            SubtitleInsets.Resting,
-            Modifier.padding(horizontal = screen.sideInset),
-        )
-    }
+private fun PlayerScreenCaptions(style: SubtitleStyle, screen: PlayerScreenShape, modifier: Modifier) {
+    SubtitleLayer(
+        listOf(subtitlePreviewCue),
+        style,
+        SubtitleInsets.Resting,
+        SubtitleInsets.Resting,
+        modifier.padding(horizontal = screen.sideInset),
+    )
 }
 
 @Composable

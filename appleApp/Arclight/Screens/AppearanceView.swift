@@ -40,7 +40,7 @@ struct AppearanceView: View {
                 ListDivider()
                 ToggleRow(
                     title: "Blur backgrounds",
-                    subtitle: "Softens the artwork behind titles and people",
+                    subtitle: "Softens the artwork behind movies and shows",
                     isOn: binding(\.blursBackdrops) { AppearanceActionBlurBackdrops(blurs: $0) }
                 )
             }

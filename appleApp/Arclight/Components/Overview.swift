@@ -8,23 +8,28 @@ struct Overview: View {
     @Environment(\.theme) private var theme
 
     private var isTruncated: Bool { fullHeight > shownHeight + 1 }
+    private var canToggle: Bool { isExpanded || isTruncated }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             Text(text)
                 .textStyle(.body)
                 .lineLimit(isExpanded ? nil : collapsedLines)
+                .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { shownHeight = $0 }
                 .background(alignment: .topLeading) { fullText }
-            if isExpanded || isTruncated {
+            if canToggle {
                 Text(isExpanded ? "Less" : "More")
                     .textStyle(.bodyStrong)
                     .foregroundStyle(theme.colors.accent)
             }
         }
         .contentShape(.rect)
-        .onTapGesture { withAnimation(.snappy) { isExpanded.toggle() } }
-        .accessibilityAddTraits(.isButton)
+        .onTapGesture {
+            guard canToggle else { return }
+            withAnimation(.snappy) { isExpanded.toggle() }
+        }
+        .accessibilityAddTraits(canToggle ? .isButton : [])
     }
 
     private var fullText: some View {

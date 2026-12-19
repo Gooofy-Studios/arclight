@@ -123,33 +123,40 @@ private struct ContinueWatching: View {
     private var heroInGrid: Bool { isWide && visibleColumns >= 3 }
     private var cards: [MediaItem] { Array(items.dropFirst()) }
     private var rows: Int { heroInGrid || cards.count > visibleColumns ? 2 : 1 }
-    private var heroCardCount: Int { (visibleColumns - 2) * rows }
+    private var pageColumns: Int { heroInGrid ? visibleColumns - 2 : visibleColumns }
+    private var pages: [[MediaItem]] { chunks(cards) }
 
-    private var pages: [[MediaItem]] {
-        guard heroInGrid, let hero = items.first else { return chunks(cards) }
-        return [[hero] + cards.prefix(heroCardCount)] + chunks(Array(cards.dropFirst(heroCardCount)))
-    }
-
-    private var gridHeroRatio: CGFloat {
+    private var gridCell: CGFloat {
         let width = layout.size.width - (tabletInset - Space.xxs) * 2
-        let cell = (width - resumeSpacing * CGFloat(visibleColumns - 1)) / CGFloat(visibleColumns)
-        return (cell * 2 + resumeSpacing) / (cell / wideRatio * 2 + resumeSpacing)
+        return (width - resumeSpacing * CGFloat(visibleColumns - 1)) / CGFloat(visibleColumns)
     }
+
+    private var gridHeroWidth: CGFloat { gridCell * 2 + resumeSpacing }
+    private var gridHeroRatio: CGFloat { gridHeroWidth / (gridCell / wideRatio * 2 + resumeSpacing) }
 
     var body: some View {
-        VStack(spacing: resumeSpacing) {
-            if !heroInGrid, let hero = items.first {
-                heroButton(hero, ratio: wideRatio)
+        if heroInGrid {
+            HStack(alignment: .top, spacing: resumeSpacing) {
+                if let hero = items.first {
+                    heroButton(hero, ratio: gridHeroRatio).frame(width: gridHeroWidth)
+                }
+                pagedCards.clipShape(TrailingOpenClip())
             }
-            PagedRow(pageCount: pages.count, spacing: resumeSpacing) { index in
-                ResumeGrid(columns: visibleColumns, rows: rows, spansHero: heroInGrid && index == 0, spacing: resumeSpacing) {
-                    ForEach(Array(pages[index].enumerated()), id: \.element.listId) { position, item in
-                        if heroInGrid, index == 0, position == 0 {
-                            heroButton(item, ratio: gridHeroRatio)
-                        } else {
-                            ItemButton(item: item, row: row, route: Route(playing: item)) { ResumeCard(item: item) }
-                        }
-                    }
+        } else {
+            VStack(spacing: resumeSpacing) {
+                if let hero = items.first {
+                    heroButton(hero, ratio: wideRatio)
+                }
+                pagedCards
+            }
+        }
+    }
+
+    private var pagedCards: some View {
+        PagedRow(pageCount: pages.count, spacing: resumeSpacing) { index in
+            ResumeGrid(columns: pageColumns, rows: rows, spacing: resumeSpacing) {
+                ForEach(pages[index], id: \.listId) { item in
+                    ItemButton(item: item, row: row, route: Route(playing: item)) { ResumeCard(item: item) }
                 }
             }
         }
@@ -162,7 +169,7 @@ private struct ContinueWatching: View {
     }
 
     private func chunks(_ items: [MediaItem]) -> [[MediaItem]] {
-        let size = visibleColumns * rows
+        let size = pageColumns * rows
         return stride(from: 0, to: items.count, by: size).map { Array(items[$0..<min($0 + size, items.count)]) }
     }
 }
@@ -170,7 +177,6 @@ private struct ContinueWatching: View {
 private struct ResumeGrid: Layout {
     let columns: Int
     let rows: Int
-    let spansHero: Bool
     let spacing: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -182,16 +188,9 @@ private struct ResumeGrid: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let cell = cellSize(bounds.width)
         for (index, subview) in subviews.enumerated() {
-            if spansHero, index == 0 {
-                let size = CGSize(width: cell.width * 2 + spacing, height: cell.height * 2 + spacing)
-                subview.place(at: bounds.origin, proposal: ProposedViewSize(size))
-                continue
-            }
-            let slot = spansHero ? index - 1 : index
-            let column = (spansHero ? 2 : 0) + slot / rows
             let origin = CGPoint(
-                x: bounds.minX + CGFloat(column) * (cell.width + spacing),
-                y: bounds.minY + CGFloat(slot % rows) * (cell.height + spacing)
+                x: bounds.minX + CGFloat(index / rows) * (cell.width + spacing),
+                y: bounds.minY + CGFloat(index % rows) * (cell.height + spacing)
             )
             subview.place(at: origin, proposal: ProposedViewSize(cell))
         }
@@ -204,6 +203,14 @@ private struct ResumeGrid: Layout {
 }
 
 private let resumeSpacing: CGFloat = 14
+
+nonisolated private struct TrailingOpenClip: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(x: rect.minX, y: rect.minY - openReach, width: rect.width + openReach, height: rect.height + openReach * 2))
+    }
+}
+
+nonisolated private let openReach: CGFloat = 1000
 
 private struct ResumeHero: View {
     let item: MediaItem
@@ -242,6 +249,9 @@ private struct ResumeCard: View {
                     artShade
                     VStack(alignment: .leading, spacing: 1) {
                         Text(item.headline).textStyle(.bodyStrong).foregroundStyle(.white).lineLimit(1)
+                        if let episode = item.episodeLabel {
+                            Text(episode).textStyle(.secondary).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
+                        }
                         if let label = item.timeLeftLabel {
                             Text(label).textStyle(.secondary).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
                         }

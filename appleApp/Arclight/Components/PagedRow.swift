@@ -6,6 +6,7 @@ struct PagedRow<Page: View>: View {
     var initialPage = 0
     @ViewBuilder let page: (Int) -> Page
     @State private var current: Int?
+    @State private var settled = SettledPage()
 
     var body: some View {
         VStack(spacing: spacing) {
@@ -20,11 +21,14 @@ struct PagedRow<Page: View>: View {
                     }
                     .scrollTargetLayout()
                 }
-                .scrollTargetBehavior(.viewAligned)
+                .scrollTargetBehavior(PageSnap(settled: settled, pageCount: pageCount, spacing: spacing))
                 .scrollPosition(id: $current)
                 .scrollClipDisabled()
                 .fixedSize(horizontal: false, vertical: true)
-                .onAppear { proxy.scrollTo(min(initialPage, max(pageCount - 1, 0)), anchor: .leading) }
+                .onAppear {
+                    settled.page = min(initialPage, max(pageCount - 1, 0))
+                    proxy.scrollTo(settled.page, anchor: .leading)
+                }
             }
             if pageCount > 1 {
                 PageDots(count: pageCount, current: current ?? initialPage)
@@ -32,3 +36,24 @@ struct PagedRow<Page: View>: View {
         }
     }
 }
+
+nonisolated private final class SettledPage {
+    var page = 0
+}
+
+nonisolated private struct PageSnap: ScrollTargetBehavior {
+    let settled: SettledPage
+    let pageCount: Int
+    let spacing: CGFloat
+
+    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+        let stride = context.containerSize.width + spacing
+        guard stride > 0, pageCount > 0 else { return }
+        let drift = target.rect.minX / stride - CGFloat(settled.page)
+        let step = drift > pageTurnThreshold ? 1 : drift < -pageTurnThreshold ? -1 : 0
+        settled.page = min(max(settled.page + step, 0), pageCount - 1)
+        target.rect.origin.x = CGFloat(settled.page) * stride
+    }
+}
+
+nonisolated private let pageTurnThreshold: CGFloat = 0.02

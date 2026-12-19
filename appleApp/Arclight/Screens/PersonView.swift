@@ -28,10 +28,10 @@ private struct PersonContent: View {
             case .failed(let failed):
                 Text(failed.error.userMessage).textStyle(.body).foregroundStyle(theme.colors.muted).padding(.top, 160).frame(maxWidth: .infinity)
             case .ready(let ready):
-                PersonDetails(ready: ready, showsMediaBadges: showsMediaBadges)
+                PersonDetails(ready: ready, showsMediaBadges: showsMediaBadges).locksTopBounce()
             }
         }
-        .background(alignment: .top) { Backdrop(imageUrl: readyState?.person.imageUrl) }
+        .background(alignment: .top) { Backdrop(imageUrl: readyState?.person.imageUrl, alwaysBlurs: true) }
         .overlay(alignment: .topLeading) {
             CircleButton(icon: .back, label: "Back") { dismiss() }.padding(.horizontal, Space.l)
         }

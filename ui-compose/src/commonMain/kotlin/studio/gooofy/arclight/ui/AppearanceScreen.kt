@@ -92,7 +92,7 @@ fun AppearanceScreen(viewModel: AppearanceViewModel, onBack: () -> Unit, content
                 "Blur backgrounds",
                 settings.blursBackdrops,
                 { viewModel.onAction(AppearanceAction.BlurBackdrops(it)) },
-                subtitle = "Softens the artwork behind titles and people",
+                subtitle = "Softens the artwork behind movies and shows",
             )
         }
     }

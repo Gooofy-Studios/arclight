@@ -24,21 +24,18 @@ struct TabletDetail: View {
                     sections(item).padding(.horizontal, tabletInset)
                 }
                 .padding(.bottom, Space.xxl)
+                .locksTopBounce()
             } else if let error = state.error {
                 Text(error.userMessage).textStyle(.body).foregroundStyle(theme.colors.muted).padding(.top, 120)
             }
         }
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { viewport = $0 }
         .background(alignment: .top) {
-            Backdrop(imageUrl: state.item?.backdropUrl ?? state.item?.thumbUrl, height: backdropHeight, opacity: 1, fadesLeading: true)
+            Backdrop(imageUrl: state.item?.backdropUrl ?? state.item?.thumbUrl, height: nil, opacity: 1, fadesLeading: true, fadesBottom: false, alwaysBlurs: state.item?.type == .episode)
         }
         .overlay(alignment: .topLeading) {
             CircleButton(icon: .back, label: "Back") { dismiss() }.padding(.horizontal, tabletInset)
         }
-    }
-
-    private var backdropHeight: CGFloat {
-        state.item?.type == .series ? viewport : min(viewport * 0.8, movieBackdropMaxHeight)
     }
 
     private func showOpening(_ item: MediaItem) -> some View {
@@ -149,11 +146,10 @@ private struct TabletSeasonEpisodes: View {
             EpisodeStrip(
                 episodes: state.episodes,
                 currentId: state.playTarget?.idValue,
-                perPage: layout.fitColumns(minWidth: episodeMinWidth, spacing: tabletGridSpacing)
+                perPage: layout.fitColumns(minWidth: episodeMinWidth, spacing: tabletGridSpacing),
+                startKey: "\(state.seasonIdValue ?? "")/\(state.playTarget?.idValue ?? "")"
             )
-            .id("\(state.seasonIdValue ?? "")/\(state.playTarget?.idValue ?? "")")
         }
-        .animation(.snappy, value: state.seasonIdValue)
     }
 
     private var seasonPicker: some View {
@@ -181,29 +177,41 @@ private struct EpisodeStrip: View {
     let episodes: [MediaItem]
     let currentId: String?
     let perPage: Int
+    let startKey: String
+    @State private var leadingIndex: Int?
 
-    private var pages: [[MediaItem]] {
-        stride(from: 0, to: episodes.count, by: perPage).map { Array(episodes[$0..<min($0 + perPage, episodes.count)]) }
+    private var startIndex: Int {
+        let current = episodes.first { $0.idValue == currentId }?.id
+        return Int(EpisodeStripKt.episodeStripStart(episodes: episodes, currentId: current))
+    }
+
+    private var pageCount: Int {
+        Int(EpisodeStripKt.episodeStripPageCount(episodeCount: Int32(episodes.count), perPage: Int32(perPage)))
     }
 
     private var currentPage: Int {
-        (episodes.firstIndex { $0.idValue == currentId } ?? 0) / perPage
+        Int(EpisodeStripKt.episodeStripPage(leadingIndex: Int32(leadingIndex ?? startIndex), episodeCount: Int32(episodes.count), perPage: Int32(perPage)))
     }
 
     var body: some View {
-        PagedRow(pageCount: pages.count, spacing: tabletGridSpacing, initialPage: currentPage) { index in
-            HStack(alignment: .top, spacing: tabletGridSpacing) {
-                ForEach(0..<perPage, id: \.self) { slot in
-                    if slot < pages[index].count {
-                        let episode = pages[index][slot]
+        VStack(spacing: tabletGridSpacing) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: tabletGridSpacing) {
+                    ForEach(Array(episodes.enumerated()), id: \.offset) { _, episode in
                         ItemButton(item: episode, route: Route(opening: episode)) {
                             EpisodeCard(item: episode, isCurrent: episode.idValue == currentId)
                         }
-                        .frame(maxWidth: .infinity)
-                    } else {
-                        Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                        .containerRelativeFrame(.horizontal, count: perPage, spacing: tabletGridSpacing)
                     }
                 }
+                .scrollTargetLayout()
+            }
+            .scrollPosition(id: $leadingIndex, anchor: .leading)
+            .scrollClipDisabled()
+            .onAppear { leadingIndex = startIndex }
+            .onChange(of: startKey) { leadingIndex = startIndex }
+            if pageCount > 1 {
+                PageDots(count: pageCount, current: currentPage)
             }
         }
     }
@@ -214,5 +222,4 @@ private let heroInset: CGFloat = 60
 private let heroTop: CGFloat = 72
 private let infoWidth: CGFloat = 500
 private let trackCardWidth: CGFloat = 400
-private let movieBackdropMaxHeight: CGFloat = 640
 private let episodeMinWidth: CGFloat = 240

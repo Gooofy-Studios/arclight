@@ -37,13 +37,13 @@ private struct PreviewSections: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            SettingsGroupHeader(text: "Whole screen")
+            SettingsGroupHeader(text: "Full screen, scaled down")
             WholeScreenPreview(store: store, screen: screen, scene: $scene, shownGuides: $shownGuides)
             FrameGuideLegend(shown: shownGuides) { store.viewModel.onAction(action: PlaybackSettingsActionToggleFrameGuide(guide: $0.guide)) }
         }
         VStack(alignment: .leading, spacing: Space.xs) {
-            SettingsGroupHeader(text: "Actual size")
-            ActualSizePreview(store: store, screen: screen, matchesWholeScreen: isSideBySide, scene: $scene, shownGuides: $shownGuides)
+            SettingsGroupHeader(text: "Close-up, real size")
+            ActualSizePreview(store: store, screen: screen, matchesWholeScreen: isSideBySide, scene: $scene)
             SettingsGroupFooter(text: "Text appears at the same size as in the player on this device.")
         }
         .task {
@@ -68,6 +68,7 @@ private struct GuideLine: Hashable {
 
 private let previewMaxWidth: CGFloat = 480
 private let previewRadius: CGFloat = 24
+private let screenInset = Space.s
 
 private struct WholeScreenPreview: View {
     private static var guideWidth: CGFloat { 1.5 }
@@ -79,13 +80,14 @@ private struct WholeScreenPreview: View {
 
     var body: some View {
         GeometryReader { proxy in
-            Color(rgb: Int(scene.rgb))
             FrameGuideOutlines(guides: GuideLine.shown(in: shownGuides), lineWidth: Self.guideWidth)
             PlayerScreenCaptions(style: store.state, screen: screen)
                 .scaleEffect(scale(toFit: proxy.size.width), anchor: .topLeading)
                 .allowsHitTesting(false)
         }
         .aspectRatio(screen.aspectRatio, contentMode: .fit)
+        .padding(screenInset)
+        .background(Color(rgb: Int(scene.rgb)))
         .previewFrame(scene: $scene)
     }
 
@@ -96,20 +98,18 @@ private struct WholeScreenPreview: View {
 
 private struct ActualSizePreview: View {
     private static var visibleHeight: CGFloat { 0.5 }
-    private static var guideWidth: CGFloat { 2 }
 
     let store: SubtitleStyleStore
     let screen: PlayerScreenShape
     let matchesWholeScreen: Bool
     @Binding var scene: PreviewBackground
-    @Binding var shownGuides: Set<String>
 
     var body: some View {
-        Color(rgb: Int(scene.rgb))
+        Color.clear
             .previewSize(screen: screen, matchesWholeScreen: matchesWholeScreen, visibleHeight: Self.visibleHeight)
+            .background(Color(rgb: Int(scene.rgb)))
             .overlay(alignment: .bottom) {
-                PlayerScreenCaptions(style: store.state, screen: screen)
-                    .background { FrameGuideOutlines(guides: GuideLine.shown(in: shownGuides), lineWidth: Self.guideWidth) }
+                PlayerScreenCaptions(style: store.state.with(position: .bottom), screen: screen)
                     .allowsHitTesting(false)
             }
             .previewFrame(scene: $scene)
@@ -120,7 +120,7 @@ private extension View {
     @ViewBuilder
     func previewSize(screen: PlayerScreenShape, matchesWholeScreen: Bool, visibleHeight: CGFloat) -> some View {
         if matchesWholeScreen {
-            aspectRatio(screen.aspectRatio, contentMode: .fit)
+            aspectRatio(screen.aspectRatio, contentMode: .fit).padding(screenInset)
         } else {
             frame(height: screen.size.height * visibleHeight)
         }

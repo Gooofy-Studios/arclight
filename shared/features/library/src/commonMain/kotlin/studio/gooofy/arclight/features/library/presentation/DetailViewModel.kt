@@ -2,6 +2,7 @@ package studio.gooofy.arclight.features.library.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -108,6 +109,7 @@ class DetailViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow(DetailState())
     private var load: Job? = null
+    private var seasonLoad: Job? = null
     private val seasonCache = mutableMapOf<ItemId, List<MediaItem>>()
     private var copyEpisodes: List<MediaItem> = emptyList()
 
@@ -135,30 +137,44 @@ class DetailViewModel(
             try {
                 val primary = repository.item(sourceId, itemId)
                 _state.update { it.copy(item = primary, error = null, tracks = it.tracks ?: trackChoices.choices(primary, capabilities)) }
-                val item = primary.withCopies(copies.copiesOf(primary))
-                _state.update { it.copy(item = item, tracks = keptChoices(item, it.tracks)) }
-                when (item.type) {
-                    MediaItemType.Series -> loadSeries(item)
-                    MediaItemType.Episode -> loadSeriesLink(item)
-                    else -> Unit
+                coroutineScope {
+                    val item = async { loadCopies(primary) }
+                    when (primary.type) {
+                        MediaItemType.Series -> launch { loadSeries(primary, item) }
+                        MediaItemType.Episode -> launch { loadSeriesLink(primary) }
+                        else -> Unit
+                    }
+                    if (primary.type != MediaItemType.Episode) launch { loadExtras(primary) }
                 }
-                if (item.type != MediaItemType.Episode) loadExtras(item)
             } catch (e: AppException) {
                 _state.update { it.copy(error = e.error) }
             }
         }
     }
 
-    private suspend fun loadSeries(series: MediaItem) {
-        val seasons = repository.items(sourceId, series.id, startIndex = 0).items.filter { it.type == MediaItemType.Season }
-        copyEpisodes = series.copies.flatMap { orEmpty { repository.episodes(it.sourceId, it.id, seasonId = null) } }
-        val nextEpisode = furthestNextEpisode(series)
-        val seasonId = _state.value.seasonId ?: nextEpisode?.let { seasonOf(it, seasons) } ?: seasons.firstOrNull()?.id
-        val seasonItems = seasonId?.let { episodes(it) }.orEmpty()
-        _state.update { it.copy(seasons = seasons, seasonId = seasonId, seasonItems = seasonItems) }
-        _state.update { state -> state.copy(nextEpisode = nextEpisode?.let { state.episodes.sameEpisodeAs(it) ?: it } ?: state.episodes.firstOrNull()) }
-        prefetch(seasons.map { it.id } - setOfNotNull(seasonId))
+    private suspend fun loadCopies(primary: MediaItem): MediaItem {
+        val item = primary.withCopies(copies.copiesOf(primary))
+        _state.update { it.copy(item = item, tracks = keptChoices(item, it.tracks)) }
+        return item
     }
+
+    private suspend fun loadSeries(primary: MediaItem, withCopies: Deferred<MediaItem>) = coroutineScope {
+        val nextEpisode = async { furthestNextEpisode(withCopies.await()) }
+        val copyEpisodes = async { copyEpisodesOf(withCopies.await()) }
+        val seasons = repository.items(sourceId, primary.id, startIndex = 0).items.filter { it.type == MediaItemType.Season }
+        val seasonEpisodes = seasons.associate { season -> season.id to async { orEmpty { repository.episodes(sourceId, itemId, season.id) } } }
+        this@DetailViewModel.copyEpisodes = copyEpisodes.await()
+        val next = nextEpisode.await()
+        val seasonId = _state.value.seasonId ?: next?.let { seasonOf(it, seasons) } ?: seasons.firstOrNull()?.id
+        val seasonItems = seasonEpisodes[seasonId]?.await().orEmpty().map(::withCopyEpisodes)
+        seasonId?.let { seasonCache[it] = seasonItems }
+        _state.update { it.copy(seasons = seasons, seasonId = seasonId, seasonItems = seasonItems) }
+        _state.update { state -> state.copy(nextEpisode = next?.let { state.episodes.sameEpisodeAs(it) ?: it } ?: state.episodes.firstOrNull()) }
+        seasonEpisodes.filterKeys { it != seasonId }.forEach { (id, episodes) -> launch { seasonCache[id] = episodes.await().map(::withCopyEpisodes) } }
+    }
+
+    private suspend fun copyEpisodesOf(series: MediaItem): List<MediaItem> =
+        series.copies.flatMap { orEmpty { repository.episodes(it.sourceId, it.id, seasonId = null) } }
 
     private suspend fun furthestNextEpisode(series: MediaItem): MediaItem? = coroutineScope {
         series.allCopies.map { copy -> async { nextEpisodeOrNull(copy) } }.awaitAll()
@@ -177,10 +193,6 @@ class DetailViewModel(
 
     private fun List<MediaItem>.sameEpisodeAs(episode: MediaItem): MediaItem? =
         firstOrNull { it.seasonNumber == episode.seasonNumber && it.episodeNumber == episode.episodeNumber }
-
-    private fun prefetch(seasonIds: List<ItemId>) {
-        seasonIds.forEach { viewModelScope.launch { orEmpty { episodes(it) } } }
-    }
 
     private suspend fun loadSeriesLink(episode: MediaItem) {
         val seriesId = episode.details.seriesId ?: return
@@ -219,8 +231,8 @@ class DetailViewModel(
             _state.update { it.copy(seasonId = seasonId, seasonItems = cached) }
             return
         }
-        load?.cancel()
-        load = viewModelScope.launch {
+        seasonLoad?.cancel()
+        seasonLoad = viewModelScope.launch {
             try {
                 val items = episodes(seasonId)
                 _state.update { it.copy(seasonId = seasonId, seasonItems = items) }

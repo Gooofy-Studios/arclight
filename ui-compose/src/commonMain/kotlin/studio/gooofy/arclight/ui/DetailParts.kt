@@ -9,10 +9,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
@@ -31,7 +31,7 @@ private const val OVERVIEW_LINES = 5
 internal fun Overview(text: String) {
     var isExpanded by remember { mutableStateOf(false) }
     var overflows by remember { mutableStateOf(false) }
-    val toggle = Modifier.clickable(role = Role.Button) { isExpanded = !isExpanded }
+    val toggle = Modifier.clickable(enabled = overflows || isExpanded, role = Role.Button) { isExpanded = !isExpanded }
     Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
         Text(
             text,
@@ -68,5 +68,5 @@ internal fun PosterRow(title: String, items: List<MediaItem>, showsMediaBadges: 
 
 @Composable
 internal fun BlurredBackdrop(imageUrl: String?) {
-    Backdrop(imageUrl, Modifier.fillMaxWidth().height(BackdropHeight), alpha = BACKDROP_ALPHA)
+    Backdrop(imageUrl, Modifier.fillMaxWidth().height(BackdropHeight), alpha = BACKDROP_ALPHA, alwaysBlurs = true)
 }

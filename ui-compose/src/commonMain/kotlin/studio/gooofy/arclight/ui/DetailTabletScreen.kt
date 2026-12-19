@@ -14,7 +14,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -26,8 +29,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import studio.gooofy.arclight.ui.components.PageDots
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.Person
@@ -36,13 +42,15 @@ import studio.gooofy.arclight.core.player.PlaybackStart
 import studio.gooofy.arclight.features.library.presentation.DetailAction
 import studio.gooofy.arclight.features.library.presentation.DetailState
 import studio.gooofy.arclight.features.library.presentation.badges
+import studio.gooofy.arclight.features.library.presentation.episodeStripPage
+import studio.gooofy.arclight.features.library.presentation.episodeStripPageCount
+import studio.gooofy.arclight.features.library.presentation.episodeStripStart
 import studio.gooofy.arclight.features.library.presentation.episodeHeading
 import studio.gooofy.arclight.features.library.presentation.seasonExtrasTitle
 import studio.gooofy.arclight.ui.components.Backdrop
 import studio.gooofy.arclight.ui.components.CircleButton
 import studio.gooofy.arclight.ui.components.EpisodeCard
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
-import studio.gooofy.arclight.ui.components.PagedRow
 import studio.gooofy.arclight.ui.components.WindowTier
 import studio.gooofy.arclight.ui.components.Pills
 import studio.gooofy.arclight.ui.components.SegmentedControl
@@ -60,9 +68,7 @@ private val HeroTop = ArclightControl.iconButton + ArclightSpace.l
 private val TrackCardWidth = 400.dp
 private val TabletLogoWidth = 400.dp
 private val TabletLogoHeight = 120.dp
-private val MaxBackdropHeight = 640.dp
 private val EpisodeMinWidth = 240.dp
-private const val BACKDROP_SHARE = 0.8f
 
 @Composable
 internal fun TabletDetail(
@@ -83,9 +89,15 @@ internal fun TabletDetail(
         val viewport = maxHeight
         val top = contentPadding.calculateTopPadding()
         val bottom = contentPadding.calculateBottomPadding()
-        Backdrop(item?.let { it.backdropUrl ?: it.thumbUrl }, Modifier.fillMaxWidth().height(minOf(viewport * BACKDROP_SHARE, MaxBackdropHeight)), fadesLeading = true)
+        Backdrop(
+            item?.let { it.backdropUrl ?: it.thumbUrl },
+            Modifier.fillMaxSize(),
+            fadesLeading = true,
+            fades = false,
+            alwaysBlurs = item?.type == MediaItemType.Episode,
+        )
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = top, bottom = bottom + ArclightSpace.xxl),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState(), overscrollEffect = null).padding(top = top, bottom = bottom + ArclightSpace.xxl),
             verticalArrangement = Arrangement.spacedBy(SectionSpacing),
         ) {
             if (item != null) {
@@ -184,29 +196,44 @@ private fun TabletSections(
 
 @Composable
 private fun TabletSeasonEpisodes(state: DetailState, onAction: (DetailAction) -> Unit, onOpenItem: (MediaItem) -> Unit, modifier: Modifier) {
-    val columns = LocalWindowLayout.current.fitColumns(EpisodeMinWidth, TabletGridSpacing)
-    val pages = state.episodes.chunked(columns)
-    val currentIndex = state.episodes.indexOfFirst { it.id == state.playTarget?.id }
-    val currentPage = if (currentIndex < 0) 0 else currentIndex / columns
+    val perPage = LocalWindowLayout.current.fitColumns(EpisodeMinWidth, TabletGridSpacing)
+    val startIndex = episodeStripStart(state.episodes, state.playTarget?.id)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(ArclightSpace.l)) {
         if (state.seasons.size > 1) SeasonPicker(state, onAction)
-        key(state.seasonId, columns, currentPage, pages.isEmpty()) {
-            val pagerState = rememberPagerState(initialPage = currentPage) { pages.size }
-            PagedRow(pagerState, TabletInset, TabletGridSpacing) { page ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TabletGridSpacing)) {
-                    pages[page].forEach { episode ->
-                        EpisodeCard(
-                            episode,
-                            onClick = { onOpenItem(episode) },
-                            modifier = Modifier.weight(1f),
-                            isCurrent = episode.id == state.playTarget?.id,
-                            onLongClick = itemMenuOpener(episode),
-                        )
-                    }
-                    repeat(columns - pages[page].size) { Spacer(Modifier.weight(1f)) }
+        key(state.seasonId, startIndex) {
+            EpisodeStrip(state.episodes, perPage, startIndex, state.playTarget?.id, onOpenItem)
+        }
+    }
+}
+
+@Composable
+private fun EpisodeStrip(episodes: List<MediaItem>, perPage: Int, startIndex: Int, currentId: ItemId?, onOpenItem: (MediaItem) -> Unit) {
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = startIndex)
+    val pageCount = episodeStripPageCount(episodes.size, perPage)
+    val currentPage by remember(episodes.size, perPage) {
+        derivedStateOf { episodeStripPage(listState.firstVisibleItemIndex, episodes.size, perPage) }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(TabletGridSpacing), horizontalAlignment = Alignment.CenterHorizontally) {
+        BoxWithConstraints {
+            val episodeWidth = (maxWidth - TabletInset * 2 - TabletGridSpacing * (perPage - 1)) / perPage
+            LazyRow(
+                state = listState,
+                contentPadding = PaddingValues(horizontal = TabletInset),
+                horizontalArrangement = Arrangement.spacedBy(TabletGridSpacing),
+                verticalAlignment = Alignment.Top,
+            ) {
+                items(episodes, key = { it.id.value }) { episode ->
+                    EpisodeCard(
+                        episode,
+                        onClick = { onOpenItem(episode) },
+                        modifier = Modifier.width(episodeWidth),
+                        isCurrent = episode.id == currentId,
+                        onLongClick = itemMenuOpener(episode),
+                    )
                 }
             }
         }
+        if (pageCount > 1) PageDots(pageCount, currentPage)
     }
 }
 

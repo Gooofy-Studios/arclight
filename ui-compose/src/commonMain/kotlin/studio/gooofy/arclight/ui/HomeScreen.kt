@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -36,6 +35,7 @@ import studio.gooofy.arclight.features.library.presentation.HomeAction
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
 import studio.gooofy.arclight.features.library.presentation.HomeSection
 import studio.gooofy.arclight.features.library.presentation.HomeSeeAll
+import studio.gooofy.arclight.features.library.presentation.episodeLabel
 import studio.gooofy.arclight.features.library.presentation.headline
 import studio.gooofy.arclight.features.library.presentation.progressFraction
 import studio.gooofy.arclight.features.library.presentation.resumeLabel
@@ -151,14 +151,17 @@ private fun ContinueWatching(items: List<MediaItem>, row: HomeRow, onPlayItem: (
     val cards = items.drop(1)
     Box(Modifier.padding(top = ArclightSpace.xxl)) {
         if (window.isTablet && columns > HERO_SPAN) {
-            val beside = cards.take((columns - HERO_SPAN) * HERO_SPAN)
-            val pages = cards.drop(beside.size).chunked(HERO_SPAN).chunked(columns)
-            val pagerState = rememberPagerState { pages.size + 1 }
-            PagedRow(pagerState, inset, ResumeSpacing) { page ->
-                if (page == 0) {
-                    HeroPage(hero, beside.chunked(HERO_SPAN), row, columns, onPlayItem)
-                } else {
-                    ResumePage(pages[page - 1], row, columns, onPlayItem)
+            val pageColumns = columns - HERO_SPAN
+            val pages = cards.chunked(HERO_SPAN).chunked(pageColumns)
+            val pagerState = rememberPagerState { pages.size }
+            BoxWithConstraints {
+                val cardWidth = (maxWidth - inset * 2 - ResumeSpacing * (columns - 1)) / columns
+                val heroSize = cardWidth * HERO_SPAN + ResumeSpacing
+                Row(Modifier.padding(start = inset), horizontalArrangement = Arrangement.spacedBy(ResumeSpacing)) {
+                    ResumeHero(hero, row, Modifier.size(heroSize, cardWidth / WIDE_RATIO * HERO_SPAN + ResumeSpacing)) { onPlayItem(hero) }
+                    PagedRow(pagerState, inset, ResumeSpacing, Modifier.weight(1f), leadingInset = 0.dp) { page ->
+                        ResumePage(pages[page], row, pageColumns, onPlayItem)
+                    }
                 }
             }
         } else {
@@ -171,22 +174,6 @@ private fun ContinueWatching(items: List<MediaItem>, row: HomeRow, onPlayItem: (
                 }
                 PagedRow(pagerState, inset, ResumeSpacing) { page ->
                     ResumePage(pages[page], row, columns, onPlayItem)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HeroPage(hero: MediaItem, columns: List<List<MediaItem>>, row: HomeRow, columnCount: Int, onPlayItem: (MediaItem) -> Unit) {
-    BoxWithConstraints {
-        val cardWidth = (maxWidth - ResumeSpacing * (columnCount - 1)) / columnCount
-        val cardHeight = cardWidth / WIDE_RATIO
-        Row(horizontalArrangement = Arrangement.spacedBy(ResumeSpacing)) {
-            ResumeHero(hero, row, Modifier.size(cardWidth * HERO_SPAN + ResumeSpacing, cardHeight * HERO_SPAN + ResumeSpacing)) { onPlayItem(hero) }
-            repeat(columnCount - HERO_SPAN) { index ->
-                Column(Modifier.width(cardWidth), verticalArrangement = Arrangement.spacedBy(ResumeSpacing)) {
-                    columns.getOrNull(index)?.forEach { item -> ResumeCard(item, row, Modifier.fillMaxWidth()) { onPlayItem(item) } }
                 }
             }
         }
@@ -241,10 +228,16 @@ private fun ResumeCard(item: MediaItem, row: HomeRow, modifier: Modifier, onClic
         Box(Modifier.fillMaxSize().background(ArtShade))
         Column(Modifier.align(Alignment.BottomStart).padding(start = ArclightSpace.s, end = ArclightSpace.s, bottom = ArclightSpace.s)) {
             Text(item.headline, style = ArclightTheme.typography.bodyStrong, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            item.timeLeftLabel?.let { Text(it, style = ArclightTheme.typography.secondary, color = Color.White.copy(alpha = 0.85f), maxLines = 1) }
+            item.episodeLabel?.let { CardCaption(it) }
+            item.timeLeftLabel?.let { CardCaption(it) }
         }
         item.progressFraction?.let { ProgressBar(it, Modifier.align(Alignment.BottomStart)) }
     }
+}
+
+@Composable
+private fun CardCaption(text: String) {
+    Text(text, style = ArclightTheme.typography.secondary, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable

@@ -2,7 +2,6 @@ package studio.gooofy.arclight.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -18,10 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,20 +27,16 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -101,13 +93,10 @@ import studio.gooofy.arclight.ui.components.TomatoMark
 import studio.gooofy.arclight.ui.components.WIDE_RATIO
 import studio.gooofy.arclight.ui.theme.ArclightControl
 import studio.gooofy.arclight.ui.theme.ArclightIcons
-import studio.gooofy.arclight.ui.theme.ArclightRadius
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 private val DetailMaxWidth = 640.dp
-private val PosterWidth = 176.dp
-private val HeaderClearance = 64.dp
 private val CastSize = 72.dp
 private val ExtraWidth = 220.dp
 private val WideLogoHeight = 80.dp
@@ -149,24 +138,19 @@ private fun PhoneDetail(
     onBack: () -> Unit,
     contentPadding: PaddingValues,
 ) {
-    Box(Modifier.fillMaxSize()) {
-        BlurredBackdrop(state.item?.let { it.backdropUrl ?: it.thumbUrl })
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            state.item?.let { item ->
-                DetailBody(item, state, showsMediaBadges, onAction, onPlay, onOpenItem, onOpenPerson, onOpenMediaInfo, onOpenRemoteTrailer)
-            } ?: state.error?.let { error ->
-                Text(error.userMessage, style = ArclightTheme.typography.body, color = ArclightTheme.colors.muted, modifier = Modifier.padding(top = 120.dp))
-            }
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(top = contentPadding.calculateTopPadding()).padding(horizontal = ArclightSpace.l),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
+    DetailHeroScroll(
+        state.item?.let { it.portraitArtUrl ?: it.backdropUrl ?: it.thumbUrl },
+        contentPadding,
+        showsWholeImage = state.item?.type == MediaItemType.Episode,
+        buttons = {
             CircleButton(ArclightIcons.ArrowBack, "Back", onBack)
             state.item?.let { FavoriteButton(it) }
+        },
+    ) {
+        state.item?.let { item ->
+            DetailBody(item, state, showsMediaBadges, onAction, onPlay, onOpenItem, onOpenPerson, onOpenMediaInfo, onOpenRemoteTrailer)
+        } ?: state.error?.let { error ->
+            Text(error.userMessage, style = ArclightTheme.typography.body, color = ArclightTheme.colors.muted)
         }
     }
 }
@@ -206,7 +190,7 @@ private fun DetailBody(
 ) {
     var sheet by remember { mutableStateOf<DetailSheet?>(null) }
     Column(
-        Modifier.widthIn(max = DetailMaxWidth).fillMaxWidth().padding(horizontal = ArclightSpace.l).padding(top = HeaderClearance, bottom = ArclightSpace.xxl),
+        Modifier.widthIn(max = DetailMaxWidth).fillMaxWidth().padding(horizontal = ArclightSpace.l).padding(bottom = ArclightSpace.xxl),
         verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl),
     ) {
         DetailHeader(item, state.badges)
@@ -239,11 +223,6 @@ private fun DetailHeader(item: MediaItem, badges: List<String>) {
     val isLeading = item.type == MediaItemType.Episode
     val alignment = if (isLeading) Alignment.Start else Alignment.CenterHorizontally
     Column(Modifier.fillMaxWidth(), horizontalAlignment = alignment, verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
-        if (isWide) {
-            Artwork(item.thumbUrl ?: item.backdropUrl, item.title, Modifier.fillMaxWidth().aspectRatio(WIDE_RATIO), radius = ArclightRadius.xl)
-        } else {
-            Artwork(item.posterUrl, item.title, Modifier.width(PosterWidth).aspectRatio(2f / 3f), radius = ArclightRadius.l)
-        }
         item.episodeHeading?.let { Text(it, style = ArclightTheme.typography.bodyStrong, color = ArclightTheme.colors.accent) }
         val logo = item.logoUrl.takeIf { item.type != MediaItemType.Episode }
         if (logo != null) {

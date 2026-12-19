@@ -20,8 +20,8 @@ val LocalBlursBackdrops = staticCompositionLocalOf { true }
 private val BackdropBlur = 26.dp
 
 @Composable
-fun Backdrop(imageUrl: String?, modifier: Modifier = Modifier, alpha: Float = 1f, fadesLeading: Boolean = false) {
-    val blur = if (LocalBlursBackdrops.current) Modifier.blur(BackdropBlur, BlurredEdgeTreatment.Rectangle) else Modifier
+fun Backdrop(imageUrl: String?, modifier: Modifier = Modifier, alpha: Float = 1f, fadesLeading: Boolean = false, fades: Boolean = true, alwaysBlurs: Boolean = false) {
+    val blur = if (LocalBlursBackdrops.current || alwaysBlurs) Modifier.blur(BackdropBlur, BlurredEdgeTreatment.Rectangle) else Modifier
     AsyncImage(
         imageUrl,
         contentDescription = null,
@@ -30,7 +30,7 @@ fun Backdrop(imageUrl: String?, modifier: Modifier = Modifier, alpha: Float = 1f
             .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen, alpha = alpha)
             .drawWithContent {
                 drawContent()
-                drawRect(Brush.verticalGradient(0f to Color.Black, 0.45f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                if (fades) drawRect(Brush.verticalGradient(0f to Color.Black, 0.45f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
                 if (fadesLeading) drawRect(leadingFade, blendMode = BlendMode.DstIn)
             }
             .then(blur),

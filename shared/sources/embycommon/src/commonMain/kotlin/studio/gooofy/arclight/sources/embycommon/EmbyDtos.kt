@@ -82,6 +82,7 @@ internal data class BaseItemDto(
     @SerialName("Status") val status: String? = null,
     @SerialName("ChildCount") val childCount: Int? = null,
     @SerialName("SeriesId") val seriesId: String? = null,
+    @SerialName("SeriesPrimaryImageTag") val seriesPrimaryImageTag: String? = null,
     @SerialName("SeasonId") val seasonId: String? = null,
     @SerialName("People") val people: List<PersonDto> = emptyList(),
     @SerialName("Chapters") val chapters: List<ChapterDto> = emptyList(),

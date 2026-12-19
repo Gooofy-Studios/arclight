@@ -6,15 +6,17 @@ extension EnvironmentValues {
 
 struct Backdrop: View {
     let imageUrl: String?
-    var height: CGFloat = 470
+    var height: CGFloat? = 470
     var opacity: Double = 0.7
     var fadesLeading = false
+    var fadesBottom = true
+    var alwaysBlurs = false
     @Environment(\.blursBackdrops) private var blurs
 
     var body: some View {
         RemoteImage(url: imageUrl)
             .frame(height: height)
-            .blur(radius: blurs ? blurRadius : 0, opaque: true)
+            .blur(radius: blurs || alwaysBlurs ? backdropBlurRadius : 0, opaque: true)
             .clipped()
             .opacity(opacity)
             .mask { fade }
@@ -23,7 +25,7 @@ struct Backdrop: View {
     }
 
     private var fade: some View {
-        LinearGradient(stops: [.init(color: .black, location: 0.45), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
+        LinearGradient(stops: [.init(color: .black, location: 0.45), .init(color: fadesBottom ? .clear : .black, location: 1)], startPoint: .top, endPoint: .bottom)
             .mask {
                 if fadesLeading {
                     LinearGradient(
@@ -43,4 +45,4 @@ struct Backdrop: View {
     }
 }
 
-private let blurRadius: CGFloat = 28
+let backdropBlurRadius: CGFloat = 28

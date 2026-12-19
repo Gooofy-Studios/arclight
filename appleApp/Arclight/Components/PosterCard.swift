@@ -100,7 +100,8 @@ enum FanShape {
 
 struct RemoteImage: View {
     let url: String?
-    @State private var loaded: UIImage?
+    var contentMode: ContentMode = .fill
+    @State private var loaded: LoadedImage?
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
@@ -108,12 +109,16 @@ struct RemoteImage: View {
             let maxPixelSize = pixelSize(for: proxy.size)
             Color.clear
                 .overlay {
-                    if let image = loaded ?? cached(maxPixelSize) {
-                        Image(uiImage: image).resizable().scaledToFill()
+                    if let image = cached(maxPixelSize) ?? loadedForURL {
+                        Image(uiImage: image).resizable().aspectRatio(contentMode: contentMode)
                     }
                 }
                 .task(id: "\(url ?? "")#\(maxPixelSize)") { await load(maxPixelSize) }
         }
+    }
+
+    private var loadedForURL: UIImage? {
+        loaded?.url == url ? loaded?.image : nil
     }
 
     private func cached(_ maxPixelSize: Int) -> UIImage? {
@@ -122,13 +127,20 @@ struct RemoteImage: View {
 
     private func load(_ maxPixelSize: Int) async {
         guard let url, maxPixelSize > 0, cached(maxPixelSize) == nil else { return }
-        loaded = await ImageStore.shared.image(url, maxPixelSize: maxPixelSize)
+        let image = await ImageStore.shared.image(url, maxPixelSize: maxPixelSize)
+        guard !Task.isCancelled else { return }
+        loaded = image.map { LoadedImage(url: url, image: $0) }
     }
 
     private func pixelSize(for size: CGSize) -> Int {
         let longest = max(size.width, size.height) * displayScale
         return Int((longest / pixelStep).rounded(.up) * pixelStep)
     }
+}
+
+private struct LoadedImage {
+    let url: String
+    let image: UIImage
 }
 
 private let pixelStep: CGFloat = 200

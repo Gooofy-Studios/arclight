@@ -44,7 +44,7 @@ fun PersonScreen(
     Box(Modifier.fillMaxSize()) {
         BlurredBackdrop((state as? PersonState.Ready)?.person?.imageUrl)
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState(), overscrollEffect = null).padding(contentPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             when (val current = state) {

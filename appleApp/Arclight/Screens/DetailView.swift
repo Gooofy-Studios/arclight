@@ -55,7 +55,7 @@ private struct DetailContent: View {
     }
 
     private var phoneDetail: some View {
-        ScrollView {
+        DetailHeroScroll(imageUrl: state.item.flatMap { $0.portraitArtUrl ?? $0.backdropUrl ?? $0.thumbUrl }, showsWholeImage: state.item?.type == .episode) {
             if let item = state.item {
                 VStack(alignment: .leading, spacing: Space.xl) {
                     DetailHeader(item: item, badges: state.badges)
@@ -87,21 +87,17 @@ private struct DetailContent: View {
                 }
                 .frame(maxWidth: detailMaxWidth)
                 .padding(.horizontal, Space.l)
-                .padding(.top, 64)
                 .padding(.bottom, Space.xxl)
                 .frame(maxWidth: .infinity)
             } else if let error = state.error {
-                Text(error.userMessage).textStyle(.body).foregroundStyle(theme.colors.muted).padding(.top, 120)
+                Text(error.userMessage).textStyle(.body).foregroundStyle(theme.colors.muted)
             }
-        }
-        .background(alignment: .top) { Backdrop(imageUrl: state.item?.backdropUrl ?? state.item?.thumbUrl) }
-        .overlay(alignment: .top) {
+        } buttons: {
             HStack {
                 CircleButton(icon: .back, label: "Back") { dismiss() }
                 Spacer()
                 if let item = state.item { FavoriteButton(item: item) }
             }
-            .padding(.horizontal, Space.l)
         }
     }
 
@@ -180,11 +176,6 @@ private struct DetailHeader: View {
 
     var body: some View {
         VStack(alignment: isLeading ? .leading : .center, spacing: Space.s) {
-            if isWide {
-                Artwork(imageUrl: item.thumbUrl ?? item.backdropUrl, aspectRatio: 16 / 9, radius: Radius.xl)
-            } else {
-                Artwork(imageUrl: item.posterUrl, radius: Radius.l).frame(width: 176)
-            }
             if let heading = item.episodeHeading {
                 Text(heading).textStyle(.bodyStrong).foregroundStyle(theme.colors.accent)
             }
