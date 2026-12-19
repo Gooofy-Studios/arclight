@@ -2,7 +2,6 @@ package studio.gooofy.arclight.features.playback
 
 import kotlinx.coroutines.test.TestScope
 import studio.gooofy.arclight.core.common.AppError
-import studio.gooofy.arclight.core.common.PlaybackMilestones
 import studio.gooofy.arclight.core.common.ProAccess
 import studio.gooofy.arclight.core.model.MarkerKind
 import studio.gooofy.arclight.core.model.MediaMarker
@@ -53,7 +52,6 @@ internal fun TestScope.playerViewModel(
     sources: TestSources,
     preferences: DefaultPlaybackPreferences,
     start: PlaybackStart = PlaybackStart(),
-    milestones: PlaybackMilestones = PlaybackMilestones.None,
     isOnMobileData: Boolean = false,
     casting: DeviceCasting = DeviceCasting.None,
     remote: CastRemote = CastRemote.None,
@@ -61,7 +59,7 @@ internal fun TestScope.playerViewModel(
     val repository = DefaultPlaybackRepository(sources.access, sources.serverNetwork)
     val reporter = PlaybackReporter(repository, backgroundScope)
     val sourceId = sources.sessionStore.sessions.value.first().sourceId
-    return PlayerViewModel(sourceId, ItemId("item"), start, appleCapabilities, isOnMobileData, repository, PlaybackPlanner(), reporter, preferences, ProAccess.Unlocked, milestones, casting, remote)
+    return PlayerViewModel(sourceId, ItemId("item"), start, appleCapabilities, isOnMobileData, repository, PlaybackPlanner(), reporter, preferences, ProAccess.Unlocked, casting, remote)
         .also { testScheduler.advanceUntilIdle() }
 }
 
@@ -424,18 +422,6 @@ class PlayerViewModelTest {
     }
 
     @Test
-    fun theFirstPlaybackIsReportedOnce() = runViewModelTest {
-        var starts = 0
-        val viewModel = playerViewModel(milestones = { starts++ })
-
-        viewModel.onAction(PlayerAction.Progressed(0.0, isPlaying = false))
-        viewModel.onAction(PlayerAction.Progressed(1.0, isPlaying = true))
-        viewModel.onAction(PlayerAction.Progressed(2.0, isPlaying = true))
-
-        assertEquals(1, starts)
-    }
-
-    @Test
     fun onTheServersNetworkTheWholeVideoDownloads() = runViewModelTest {
         val ready = playerViewModel().ready()
 
@@ -582,8 +568,7 @@ class PlayerViewModelTest {
 
     private fun TestScope.playerViewModel(
         start: PlaybackStart = PlaybackStart(),
-        milestones: PlaybackMilestones = PlaybackMilestones.None,
         isOnMobileData: Boolean = false,
-    ): PlayerViewModel = playerViewModel(sources, preferences, start, milestones, isOnMobileData)
+    ): PlayerViewModel = playerViewModel(sources, preferences, start, isOnMobileData)
 
 }

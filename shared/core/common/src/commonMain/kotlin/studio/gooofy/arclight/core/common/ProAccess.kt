@@ -21,11 +21,3 @@ private class FixedProAccess(private val pro: Boolean) : ProAccess {
 
     override fun allows(feature: ProFeature): Boolean = pro
 }
-
-fun interface PlaybackMilestones {
-    fun playbackStarted()
-
-    companion object {
-        val None = PlaybackMilestones {}
-    }
-}

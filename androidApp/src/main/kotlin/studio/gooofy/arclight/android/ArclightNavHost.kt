@@ -78,7 +78,6 @@ import studio.gooofy.arclight.features.library.presentation.PlaylistAction
 import studio.gooofy.arclight.features.library.presentation.PlaylistViewModel
 import studio.gooofy.arclight.features.playback.presentation.MediaInfoViewModel
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsViewModel
-import studio.gooofy.arclight.features.pro.presentation.ProAction
 import studio.gooofy.arclight.features.pro.presentation.ProViewModel
 import studio.gooofy.arclight.features.profiles.presentation.ProfilesAction
 import studio.gooofy.arclight.features.profiles.presentation.ProfilesEffect
@@ -241,7 +240,6 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
     val pro: ProViewModel = koinViewModel()
     val profiles: ProfilesViewModel = koinViewModel()
     val profilesState by profiles.state.collectAsStateWithLifecycle()
-    IntroOffer(pro, isPlaying = entry?.destination?.hasRoute<PlayerRoute>() == true) { navController.navigate(PaywallRoute) }
     ProfileNavigation(profiles, navController)
     CastRequests(navController)
     val appearanceSettings by appearance.state.collectAsStateWithLifecycle()
@@ -491,17 +489,6 @@ private fun PinDestination(route: PinRoute, navController: NavController, profil
         onBack = { navController.popBackStack() },
         contentPadding = layout.contentPadding(),
     )
-}
-
-@Composable
-private fun IntroOffer(pro: ProViewModel, isPlaying: Boolean, onShow: () -> Unit) {
-    val state by pro.state.collectAsStateWithLifecycle()
-    val isDue = state.hasIntroOffer && !isPlaying
-    LaunchedEffect(isDue) {
-        if (!isDue) return@LaunchedEffect
-        pro.onAction(ProAction.IntroOfferShown)
-        onShow()
-    }
 }
 
 @Composable

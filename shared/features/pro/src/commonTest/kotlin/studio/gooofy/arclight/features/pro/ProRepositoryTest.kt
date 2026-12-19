@@ -49,8 +49,8 @@ class ProRepositoryTest {
         billing.report(ProStatus(isActive = true, isLifetime = false, period = PlanPeriod.Yearly, endsOn = "12 Dec 2027"))
 
         val status = DefaultProRepository(FakeStoreBilling(), store).status.value
-        assertEquals("Yearly, renews 12 Dec 2027", ProState(isAvailable = true, status, hasIntroOffer = false).settingsValue)
-        assertEquals("Yearly, ends 12 Dec 2027", ProState(isAvailable = true, status.copy(willRenew = false), hasIntroOffer = false).settingsValue)
+        assertEquals("Yearly, renews 12 Dec 2027", ProState(isAvailable = true, status).settingsValue)
+        assertEquals("Yearly, ends 12 Dec 2027", ProState(isAvailable = true, status.copy(willRenew = false)).settingsValue)
     }
 
     @Test
@@ -65,31 +65,8 @@ class ProRepositoryTest {
     }
 
     @Test
-    fun theIntroOfferComesOnceAfterTheFirstPlayback() {
-        val repository = DefaultProRepository(billing, store)
-        assertFalse(repository.hasIntroOffer.value)
-
-        repository.playbackStarted()
-        assertTrue(repository.hasIntroOffer.value)
-
-        repository.introOfferShown()
-        repository.playbackStarted()
-        assertFalse(repository.hasIntroOffer.value)
-    }
-
-    @Test
-    fun proUsersGetNoIntroOffer() {
-        val repository = DefaultProRepository(billing, store)
-        billing.report(active)
-
-        repository.playbackStarted()
-
-        assertFalse(repository.hasIntroOffer.value)
-    }
-
-    @Test
     fun theFirstServerIsFreeAndMoreNeedPro() {
-        val free = ProState(isAvailable = true, status = ProStatus.Inactive, hasIntroOffer = false)
+        val free = ProState(isAvailable = true, status = ProStatus.Inactive)
 
         assertTrue(free.canAddServer(serverCount = 0))
         assertFalse(free.canAddServer(serverCount = 1))

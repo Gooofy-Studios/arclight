@@ -113,6 +113,20 @@ class EmbyMappingTest {
     }
 
     @Test
+    fun episodesCarryTheShowsWideArt() {
+        val item = BaseItemDto(
+            id = "ep",
+            type = "Episode",
+            imageTags = mapOf("Primary" to "still"),
+            seriesId = "series",
+            parentThumbItemId = "series",
+            parentThumbImageTag = "thumb",
+        ).toMediaItem(testSession)
+
+        assertEquals("http://emby.local/Items/series/Images/Thumb?tag=thumb&maxWidth=1280&quality=90", item.wideArtUrl)
+    }
+
+    @Test
     fun movieThumbFallsBackToParentBackdrop() {
         val item = BaseItemDto(id = "m", type = "Movie", parentBackdropItemId = "series", parentBackdropImageTags = listOf("bd"))
             .toMediaItem(testSession)

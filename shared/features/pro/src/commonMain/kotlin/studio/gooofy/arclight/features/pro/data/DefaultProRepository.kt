@@ -7,7 +7,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.suspendCancellableCoroutine
 import studio.gooofy.arclight.core.common.AccountLink
-import studio.gooofy.arclight.core.common.PlaybackMilestones
 import studio.gooofy.arclight.core.common.ProAccess
 import studio.gooofy.arclight.core.common.ProFeature
 import studio.gooofy.arclight.core.storage.PreferenceStore
@@ -24,13 +23,11 @@ import kotlin.coroutines.resume
 class DefaultProRepository(
     private val billing: StoreBilling?,
     private val store: PreferenceStore,
-) : ProRepository, ProAccess, PlaybackMilestones, AccountLink {
+) : ProRepository, ProAccess, AccountLink {
     private val _status = MutableStateFlow(loadStatus())
-    private val _hasIntroOffer = MutableStateFlow(false)
 
     override val isAvailable: Boolean = billing != null
     override val status: StateFlow<ProStatus> = _status.asStateFlow()
-    override val hasIntroOffer: StateFlow<Boolean> = _hasIntroOffer.asStateFlow()
     override val isPro: Flow<Boolean> = status.map { isUnlocked(it) }
 
     init {
@@ -39,17 +36,8 @@ class DefaultProRepository(
 
     override fun allows(feature: ProFeature): Boolean = isUnlocked(_status.value)
 
-    override fun playbackStarted() {
-        if (isAvailable && !_status.value.isActive && store.getString(INTRO_OFFER_KEY) == null) _hasIntroOffer.value = true
-    }
-
     override fun accountChanged(userId: String?) {
         if (userId != null) billing?.logIn(userId) else billing?.logOut()
-    }
-
-    override fun introOfferShown() {
-        store.putString(INTRO_OFFER_KEY, true.toString())
-        _hasIntroOffer.value = false
     }
 
     override suspend fun plans(): PlansResult {
@@ -76,7 +64,6 @@ class DefaultProRepository(
         store.putString(ENDS_ON_KEY, status.endsOn.orEmpty())
         store.putString(WILL_RENEW_KEY, status.willRenew.toString())
         _status.value = status
-        if (status.isActive) _hasIntroOffer.value = false
     }
 
     private fun loadStatus() = ProStatus(
@@ -96,6 +83,5 @@ class DefaultProRepository(
         const val PERIOD_KEY = "pro_period"
         const val ENDS_ON_KEY = "pro_ends_on"
         const val WILL_RENEW_KEY = "pro_will_renew"
-        const val INTRO_OFFER_KEY = "pro_intro_offer_shown"
     }
 }

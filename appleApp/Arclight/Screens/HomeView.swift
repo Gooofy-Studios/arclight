@@ -77,7 +77,7 @@ private struct HomeContent: View {
     @ViewBuilder private func sectionView(_ section: HomeSection) -> some View {
         switch onEnum(of: section) {
         case .continueWatching(let section):
-            ContinueWatching(items: section.items, row: section.row, isWide: isWide).padding(.horizontal, inset - Space.xxs)
+            ContinueWatching(items: section.items, row: section.row, isWide: isWide, margin: inset - Space.xxs)
         case .items(let section):
             ItemsRow(section: section, inset: inset, showsMediaBadges: showsMediaBadges)
         }
@@ -117,44 +117,75 @@ private struct ContinueWatching: View {
     let items: [MediaItem]
     let row: HomeRow
     let isWide: Bool
+    let margin: CGFloat
+    @State private var stripExtent = ScrollExtent()
     @Environment(\.windowLayout) private var layout
 
     private var visibleColumns: Int { isWide ? layout.fitColumns(minWidth: 220, spacing: resumeSpacing) : 2 }
-    private var heroInGrid: Bool { isWide && visibleColumns >= 3 }
     private var cards: [MediaItem] { Array(items.dropFirst()) }
-    private var rows: Int { heroInGrid || cards.count > visibleColumns ? 2 : 1 }
-    private var pageColumns: Int { heroInGrid ? visibleColumns - 2 : visibleColumns }
+    private var rows: Int { isWide || cards.count > visibleColumns ? 2 : 1 }
     private var pages: [[MediaItem]] { chunks(cards) }
 
+    private var gridWidth: CGFloat { layout.size.width - margin * 2 }
+
     private var gridCell: CGFloat {
-        let width = layout.size.width - (tabletInset - Space.xxs) * 2
-        return (width - resumeSpacing * CGFloat(visibleColumns - 1)) / CGFloat(visibleColumns)
+        let columns = CGFloat(visibleColumns)
+        let posterWidthPerCell = posterRatio * 2 / wideRatio
+        return (gridWidth - posterRatio * resumeSpacing - columns * resumeSpacing) / (posterWidthPerCell + columns)
     }
 
-    private var gridHeroWidth: CGFloat { gridCell * 2 + resumeSpacing }
-    private var gridHeroRatio: CGFloat { gridHeroWidth / (gridCell / wideRatio * 2 + resumeSpacing) }
+    private var posterHeight: CGFloat { gridCell / wideRatio * 2 + resumeSpacing }
+    private var posterWidth: CGFloat { posterHeight * posterRatio }
 
     var body: some View {
-        if heroInGrid {
-            HStack(alignment: .top, spacing: resumeSpacing) {
-                if let hero = items.first {
-                    heroButton(hero, ratio: gridHeroRatio).frame(width: gridHeroWidth)
-                }
-                pagedCards.clipShape(TrailingOpenClip())
+        if isWide {
+            VStack(spacing: resumeSpacing) {
+                resumeStrip
+                ScrollBar(extent: stripExtent)
             }
         } else {
             VStack(spacing: resumeSpacing) {
                 if let hero = items.first {
-                    heroButton(hero, ratio: wideRatio)
+                    ItemButton(item: hero, row: row, route: Route(playing: hero)) { ResumeHero(item: hero) }
                 }
                 pagedCards
             }
+            .padding(.horizontal, margin)
         }
+    }
+
+    private var resumeStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(alignment: .top, spacing: resumeSpacing) {
+                if let hero = items.first {
+                    ItemButton(item: hero, row: row, route: Route(playing: hero)) { ResumePosterHero(item: hero) }
+                        .frame(width: posterWidth)
+                }
+                ForEach(Array(cardColumns.enumerated()), id: \.offset) { _, column in
+                    VStack(spacing: resumeSpacing) {
+                        ForEach(column, id: \.listId) { item in
+                            ItemButton(item: item, row: row, route: Route(playing: item)) { ResumeCard(item: item) }
+                        }
+                    }
+                    .frame(width: gridCell)
+                }
+            }
+            .scrollTargetLayout()
+            .measuringScrollContent($stripExtent, leadingMargin: margin)
+        }
+        .measuringScrollView($stripExtent, margins: margin * 2)
+        .contentMargins(.horizontal, margin, for: .scrollContent)
+        .scrollTargetBehavior(.viewAligned)
+        .scrollClipDisabled()
+    }
+
+    private var cardColumns: [[MediaItem]] {
+        stride(from: 0, to: cards.count, by: rows).map { Array(cards[$0..<min($0 + rows, cards.count)]) }
     }
 
     private var pagedCards: some View {
         PagedRow(pageCount: pages.count, spacing: resumeSpacing) { index in
-            ResumeGrid(columns: pageColumns, rows: rows, spacing: resumeSpacing) {
+            ResumeGrid(columns: visibleColumns, rows: rows, spacing: resumeSpacing) {
                 ForEach(pages[index], id: \.listId) { item in
                     ItemButton(item: item, row: row, route: Route(playing: item)) { ResumeCard(item: item) }
                 }
@@ -162,14 +193,8 @@ private struct ContinueWatching: View {
         }
     }
 
-    private func heroButton(_ item: MediaItem, ratio: CGFloat) -> some View {
-        ItemButton(item: item, row: row, route: Route(playing: item)) {
-            ResumeHero(item: item, ratio: ratio)
-        }
-    }
-
     private func chunks(_ items: [MediaItem]) -> [[MediaItem]] {
-        let size = pageColumns * rows
+        let size = visibleColumns * rows
         return stride(from: 0, to: items.count, by: size).map { Array(items[$0..<min($0 + size, items.count)]) }
     }
 }
@@ -204,20 +229,11 @@ private struct ResumeGrid: Layout {
 
 private let resumeSpacing: CGFloat = 14
 
-nonisolated private struct TrailingOpenClip: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path(CGRect(x: rect.minX, y: rect.minY - openReach, width: rect.width + openReach, height: rect.height + openReach * 2))
-    }
-}
-
-nonisolated private let openReach: CGFloat = 1000
-
 private struct ResumeHero: View {
     let item: MediaItem
-    let ratio: CGFloat
 
     var body: some View {
-        Artwork(imageUrl: item.thumbUrl, aspectRatio: ratio, radius: Radius.xl)
+        Artwork(imageUrl: item.wideArtUrl, aspectRatio: wideRatio, radius: Radius.xl)
             .overlay(alignment: .bottomLeading) {
                 ZStack(alignment: .bottomLeading) {
                     artShade
@@ -239,11 +255,35 @@ private struct ResumeHero: View {
     }
 }
 
+private struct ResumePosterHero: View {
+    let item: MediaItem
+
+    var body: some View {
+        Artwork(imageUrl: item.portraitArtUrl ?? item.wideArtUrl, aspectRatio: posterRatio, radius: Radius.xl)
+            .overlay(alignment: .bottomLeading) {
+                ZStack(alignment: .bottomLeading) {
+                    artShade
+                    VStack(alignment: .leading, spacing: 3) {
+                        PlayButton(size: 52, progress: item.progressFraction?.doubleValue ?? 0, isProminent: true) {}
+                            .allowsHitTesting(false)
+                            .padding(.bottom, Space.s)
+                        Text(item.headline).textStyle(.title).foregroundStyle(.white).lineLimit(3)
+                        if let label = item.resumeLabel {
+                            Text(label).textStyle(.secondary).foregroundStyle(.white.opacity(0.85)).lineLimit(2)
+                        }
+                    }
+                    .padding(Space.l)
+                }
+                .clipShape(.rect(cornerRadius: Radius.xl))
+            }
+    }
+}
+
 private struct ResumeCard: View {
     let item: MediaItem
 
     var body: some View {
-        Artwork(imageUrl: item.thumbUrl, aspectRatio: wideRatio, radius: Radius.l)
+        Artwork(imageUrl: item.wideArtUrl, aspectRatio: wideRatio, radius: Radius.l)
             .overlay(alignment: .bottomLeading) {
                 ZStack(alignment: .bottomLeading) {
                     artShade

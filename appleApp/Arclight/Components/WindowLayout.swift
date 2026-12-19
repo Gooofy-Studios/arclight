@@ -6,6 +6,7 @@ enum WindowTier: Comparable {
 
 struct WindowLayout: Equatable {
     var size: CGSize = .zero
+    var safeArea = EdgeInsets()
 
     var tier: WindowTier {
         switch size.width {
@@ -19,6 +20,7 @@ struct WindowLayout: Equatable {
     var isLandscape: Bool { size.width > size.height }
     var inset: CGFloat { isTablet ? tabletInset : Space.xl }
     var contentWidth: CGFloat { size.width - inset * 2 }
+    var topClearance: CGFloat { max(minimumTopInset - safeArea.top, 0) }
 
     func fitColumns(minWidth: CGFloat, spacing: CGFloat, in available: CGFloat? = nil) -> Int {
         max(1, Int(((available ?? contentWidth) + spacing) / (minWidth + spacing)))
@@ -27,6 +29,7 @@ struct WindowLayout: Equatable {
 
 let tabletInset: CGFloat = 40
 let tabletSheetWidth: CGFloat = 480
+private let minimumTopInset: CGFloat = 24
 
 extension EnvironmentValues {
     @Entry var windowLayout = WindowLayout()
@@ -48,7 +51,10 @@ private struct WindowLayoutReader: ViewModifier {
             .background {
                 Color.clear
                     .ignoresSafeArea()
-                    .onGeometryChange(for: CGSize.self, of: \.size) { layout = WindowLayout(size: $0) }
+                    .onGeometryChange(for: CGSize.self, of: \.size) { layout.size = $0 }
+            }
+            .background {
+                Color.clear.onGeometryChange(for: EdgeInsets.self, of: \.safeAreaInsets) { layout.safeArea = $0 }
             }
     }
 }

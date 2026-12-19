@@ -22,16 +22,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import studio.gooofy.arclight.ui.components.PageDots
-import androidx.compose.runtime.derivedStateOf
+import studio.gooofy.arclight.ui.components.ScrollBar
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.MediaItem
@@ -42,8 +42,6 @@ import studio.gooofy.arclight.core.player.PlaybackStart
 import studio.gooofy.arclight.features.library.presentation.DetailAction
 import studio.gooofy.arclight.features.library.presentation.DetailState
 import studio.gooofy.arclight.features.library.presentation.badges
-import studio.gooofy.arclight.features.library.presentation.episodeStripPage
-import studio.gooofy.arclight.features.library.presentation.episodeStripPageCount
 import studio.gooofy.arclight.features.library.presentation.episodeStripStart
 import studio.gooofy.arclight.features.library.presentation.episodeHeading
 import studio.gooofy.arclight.features.library.presentation.seasonExtrasTitle
@@ -209,13 +207,12 @@ private fun TabletSeasonEpisodes(state: DetailState, onAction: (DetailAction) ->
 @Composable
 private fun EpisodeStrip(episodes: List<MediaItem>, perPage: Int, startIndex: Int, currentId: ItemId?, onOpenItem: (MediaItem) -> Unit) {
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = startIndex)
-    val pageCount = episodeStripPageCount(episodes.size, perPage)
-    val currentPage by remember(episodes.size, perPage) {
-        derivedStateOf { episodeStripPage(listState.firstVisibleItemIndex, episodes.size, perPage) }
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(TabletGridSpacing), horizontalAlignment = Alignment.CenterHorizontally) {
-        BoxWithConstraints {
-            val episodeWidth = (maxWidth - TabletInset * 2 - TabletGridSpacing * (perPage - 1)) / perPage
+    val density = LocalDensity.current
+    BoxWithConstraints {
+        val visibleWidth = maxWidth - TabletInset * 2
+        val episodeWidth = (visibleWidth - TabletGridSpacing * (perPage - 1)) / perPage
+        val stride = episodeWidth + TabletGridSpacing
+        Column(verticalArrangement = Arrangement.spacedBy(TabletGridSpacing), horizontalAlignment = Alignment.CenterHorizontally) {
             LazyRow(
                 state = listState,
                 contentPadding = PaddingValues(horizontal = TabletInset),
@@ -232,8 +229,9 @@ private fun EpisodeStrip(episodes: List<MediaItem>, perPage: Int, startIndex: In
                     )
                 }
             }
+            val scrolled = stride * listState.firstVisibleItemIndex + with(density) { listState.firstVisibleItemScrollOffset.toDp() }
+            ScrollBar(scrolled, stride * episodes.size - TabletGridSpacing, visibleWidth)
         }
-        if (pageCount > 1) PageDots(pageCount, currentPage)
     }
 }
 

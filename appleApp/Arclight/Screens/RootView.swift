@@ -31,8 +31,6 @@ struct RootView: View {
 
     private var isWide: Bool { layout.isTablet }
     private var tabs: [TabItem<AppTab>] { profiles.state.isKid ? allTabs.filter { $0.value != .settings } : allTabs }
-    private var isPlaying: Bool { player != nil }
-    private var isIntroOfferDue: Bool { pro.state.hasIntroOffer && !isPlaying }
     private var splitsSettings: Bool { layout.tier >= .medium }
     private var showsTabBar: Bool { (splitsSettings && tab == .settings) || currentPath.wrappedValue.isEmpty }
 
@@ -103,11 +101,6 @@ struct RootView: View {
         .onChange(of: profiles.state.active?.id) { resetNavigation() }
         .task { await playCasts() }
         .environment(\.openPaywall, OpenPaywallAction { showsPaywall = true })
-        .onChange(of: isIntroOfferDue, initial: true) { _, isDue in
-            guard isDue else { return }
-            pro.viewModel.onAction(action: ProActionIntroOfferShown.shared)
-            showsPaywall = true
-        }
     }
 
     private var paywall: some View {

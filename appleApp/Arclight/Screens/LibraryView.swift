@@ -71,6 +71,8 @@ private struct LibraryContent: View {
                 HStack(spacing: 0) {
                     ForEach(pages, id: \.self) { index in
                         segmentPage(index)
+                            .safeAreaPadding(.leading, layout.safeArea.leading)
+                            .safeAreaPadding(.trailing, layout.safeArea.trailing)
                             .containerRelativeFrame(.horizontal)
                             .id(index)
                     }
@@ -82,6 +84,7 @@ private struct LibraryContent: View {
             .scrollTargetBehavior(.paging)
             .scrollIndicators(.hidden)
             .scrollPosition(id: $page)
+            .ignoresSafeArea(.container, edges: .horizontal)
             .onAppear { proxy.scrollTo(currentPage) }
         }
     }

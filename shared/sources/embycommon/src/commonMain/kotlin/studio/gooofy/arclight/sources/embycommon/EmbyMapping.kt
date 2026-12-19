@@ -77,6 +77,7 @@ internal fun BaseItemDto.toMediaItem(session: SourceSession) = MediaItem(
     logoUrl = logoUrl(session),
     providerIds = providerIds.filterValues(String::isNotBlank).mapKeys { it.key.lowercase() },
     seriesPosterUrl = seriesId?.let { posterUrl(session, it, seriesPrimaryImageTag) },
+    seriesThumbUrl = seriesId?.let { parentWideImageUrl(session) },
 )
 
 private fun BaseItemDto.details(session: SourceSession) = MediaDetails(
@@ -171,7 +172,10 @@ private fun BaseItemDto.thumbUrl(session: SourceSession): String? =
     wideImageUrl(session, id, "Thumb", imageTags["Thumb"])
         ?: wideImageUrl(session, id, "Primary", imageTags["Primary"]?.takeIf { type == "Episode" })
         ?: wideImageUrl(session, id, "Backdrop", backdropImageTags.firstOrNull())
-        ?: parentThumbItemId?.let { wideImageUrl(session, it, "Thumb", parentThumbImageTag) }
+        ?: parentWideImageUrl(session)
+
+private fun BaseItemDto.parentWideImageUrl(session: SourceSession): String? =
+    parentThumbItemId?.let { wideImageUrl(session, it, "Thumb", parentThumbImageTag) }
         ?: parentBackdropItemId?.let { wideImageUrl(session, it, "Backdrop", parentBackdropImageTags.firstOrNull()) }
 
 private fun BaseItemDto.logoUrl(session: SourceSession): String? =

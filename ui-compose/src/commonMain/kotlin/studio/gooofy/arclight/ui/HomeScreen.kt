@@ -5,6 +5,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.platform.LocalDensity
+import studio.gooofy.arclight.ui.components.ScrollBar
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -27,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import studio.gooofy.arclight.core.model.MediaItem
@@ -52,6 +59,7 @@ import studio.gooofy.arclight.ui.components.ProgressBar
 import studio.gooofy.arclight.ui.components.SectionHeader
 import studio.gooofy.arclight.ui.components.SeeAllLink
 import studio.gooofy.arclight.ui.components.Toast
+import studio.gooofy.arclight.ui.components.POSTER_RATIO
 import studio.gooofy.arclight.ui.components.WIDE_RATIO
 import studio.gooofy.arclight.ui.components.Wordmark
 import studio.gooofy.arclight.ui.theme.ArclightIcons
@@ -150,20 +158,8 @@ private fun ContinueWatching(items: List<MediaItem>, row: HomeRow, onPlayItem: (
     val hero = items.first()
     val cards = items.drop(1)
     Box(Modifier.padding(top = ArclightSpace.xxl)) {
-        if (window.isTablet && columns > HERO_SPAN) {
-            val pageColumns = columns - HERO_SPAN
-            val pages = cards.chunked(HERO_SPAN).chunked(pageColumns)
-            val pagerState = rememberPagerState { pages.size }
-            BoxWithConstraints {
-                val cardWidth = (maxWidth - inset * 2 - ResumeSpacing * (columns - 1)) / columns
-                val heroSize = cardWidth * HERO_SPAN + ResumeSpacing
-                Row(Modifier.padding(start = inset), horizontalArrangement = Arrangement.spacedBy(ResumeSpacing)) {
-                    ResumeHero(hero, row, Modifier.size(heroSize, cardWidth / WIDE_RATIO * HERO_SPAN + ResumeSpacing)) { onPlayItem(hero) }
-                    PagedRow(pagerState, inset, ResumeSpacing, Modifier.weight(1f), leadingInset = 0.dp) { page ->
-                        ResumePage(pages[page], row, pageColumns, onPlayItem)
-                    }
-                }
-            }
+        if (window.isTablet) {
+            ResumeStrip(hero, cards.chunked(HERO_SPAN), row, inset, columns, onPlayItem)
         } else {
             val rows = if (cards.size > columns) 2 else 1
             val pages = cards.chunked(rows).chunked(columns)
@@ -181,6 +177,44 @@ private fun ContinueWatching(items: List<MediaItem>, row: HomeRow, onPlayItem: (
 }
 
 @Composable
+private fun ResumeStrip(hero: MediaItem, cardColumns: List<List<MediaItem>>, row: HomeRow, inset: Dp, columns: Int, onPlayItem: (MediaItem) -> Unit) {
+    val listState = rememberLazyListState()
+    BoxWithConstraints {
+        val gridWidth = maxWidth - inset * 2
+        val cardWidth = posterRowCardWidth(gridWidth, columns)
+        val posterHeight = cardWidth / WIDE_RATIO * HERO_SPAN + ResumeSpacing
+        val posterWidth = posterHeight * POSTER_RATIO
+        val stripWidth = posterWidth + (cardWidth + ResumeSpacing) * cardColumns.size - ResumeSpacing
+        val density = LocalDensity.current
+        Column(verticalArrangement = Arrangement.spacedBy(ResumeSpacing), horizontalAlignment = Alignment.CenterHorizontally) {
+            LazyRow(
+                state = listState,
+                contentPadding = PaddingValues(horizontal = inset),
+                horizontalArrangement = Arrangement.spacedBy(ResumeSpacing),
+                flingBehavior = rememberSnapFlingBehavior(listState),
+            ) {
+                item { ResumePosterHero(hero, row, Modifier.size(posterHeight * POSTER_RATIO, posterHeight)) { onPlayItem(hero) } }
+                items(cardColumns) { column ->
+                    Column(Modifier.width(cardWidth), verticalArrangement = Arrangement.spacedBy(ResumeSpacing)) {
+                        column.forEach { item -> ResumeCard(item, row, Modifier.fillMaxWidth()) { onPlayItem(item) } }
+                    }
+                }
+            }
+            val scrolled = stripOffset(listState.firstVisibleItemIndex, posterWidth, cardWidth) + with(density) { listState.firstVisibleItemScrollOffset.toDp() }
+            ScrollBar(scrolled, stripWidth, gridWidth)
+        }
+    }
+}
+
+private fun stripOffset(index: Int, posterWidth: Dp, cardWidth: Dp): Dp =
+    if (index == 0) 0.dp else posterWidth + ResumeSpacing + (cardWidth + ResumeSpacing) * (index - 1)
+
+private fun posterRowCardWidth(gridWidth: Dp, columns: Int): Dp {
+    val posterWidthPerCard = POSTER_RATIO * HERO_SPAN / WIDE_RATIO
+    return (gridWidth - ResumeSpacing * POSTER_RATIO - ResumeSpacing * columns) / (posterWidthPerCard + columns)
+}
+
+@Composable
 private fun ResumePage(columns: List<List<MediaItem>>, row: HomeRow, visibleColumns: Int, onPlayItem: (MediaItem) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(ResumeSpacing)) {
         repeat(visibleColumns) { index ->
@@ -194,7 +228,7 @@ private fun ResumePage(columns: List<List<MediaItem>>, row: HomeRow, visibleColu
 @Composable
 private fun ResumeHero(item: MediaItem, row: HomeRow, modifier: Modifier, onClick: () -> Unit) {
     Artwork(
-        item.thumbUrl,
+        item.wideArtUrl,
         item.headline,
         modifier,
         radius = ArclightRadius.xl,
@@ -216,9 +250,35 @@ private fun ResumeHero(item: MediaItem, row: HomeRow, modifier: Modifier, onClic
 }
 
 @Composable
+private fun ResumePosterHero(item: MediaItem, row: HomeRow, modifier: Modifier, onClick: () -> Unit) {
+    Artwork(
+        item.portraitArtUrl ?: item.wideArtUrl,
+        item.headline,
+        modifier,
+        radius = ArclightRadius.xl,
+        onClick = onClick,
+        onLongClick = itemMenuOpener(item, row),
+    ) {
+        Box(Modifier.fillMaxSize().background(ArtShade))
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(ArclightSpace.l)) {
+            PlayButton(onClick, size = 52.dp, progress = item.progressFraction ?: 0f, isProminent = true)
+            Text(
+                item.headline,
+                style = ArclightTheme.typography.title,
+                color = Color.White,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = ArclightSpace.s),
+            )
+            item.resumeLabel?.let { Text(it, style = ArclightTheme.typography.secondary, color = Color.White.copy(alpha = 0.85f), maxLines = 2) }
+        }
+    }
+}
+
+@Composable
 private fun ResumeCard(item: MediaItem, row: HomeRow, modifier: Modifier, onClick: () -> Unit) {
     Artwork(
-        item.thumbUrl,
+        item.wideArtUrl,
         item.headline,
         modifier.aspectRatio(WIDE_RATIO),
         radius = ArclightRadius.l,

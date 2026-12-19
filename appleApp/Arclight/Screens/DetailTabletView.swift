@@ -179,18 +179,11 @@ private struct EpisodeStrip: View {
     let perPage: Int
     let startKey: String
     @State private var leadingIndex: Int?
+    @State private var extent = ScrollExtent()
 
     private var startIndex: Int {
         let current = episodes.first { $0.idValue == currentId }?.id
         return Int(EpisodeStripKt.episodeStripStart(episodes: episodes, currentId: current))
-    }
-
-    private var pageCount: Int {
-        Int(EpisodeStripKt.episodeStripPageCount(episodeCount: Int32(episodes.count), perPage: Int32(perPage)))
-    }
-
-    private var currentPage: Int {
-        Int(EpisodeStripKt.episodeStripPage(leadingIndex: Int32(leadingIndex ?? startIndex), episodeCount: Int32(episodes.count), perPage: Int32(perPage)))
     }
 
     var body: some View {
@@ -205,14 +198,14 @@ private struct EpisodeStrip: View {
                     }
                 }
                 .scrollTargetLayout()
+                .measuringScrollContent($extent)
             }
+            .measuringScrollView($extent)
             .scrollPosition(id: $leadingIndex, anchor: .leading)
             .scrollClipDisabled()
             .onAppear { leadingIndex = startIndex }
             .onChange(of: startKey) { leadingIndex = startIndex }
-            if pageCount > 1 {
-                PageDots(count: pageCount, current: currentPage)
-            }
+            ScrollBar(extent: extent)
         }
     }
 }

@@ -107,13 +107,21 @@ extension View {
 
 extension EnvironmentValues {
     @Entry var drawsScreenBackground = true
+    @Entry var hasTopClearance = false
 }
 
 private struct DenScreenModifier: ViewModifier {
     @Environment(\.drawsScreenBackground) private var drawsBackground
+    @Environment(\.hasTopClearance) private var hasTopClearance
+    @Environment(\.isInSettingsPane) private var isInSettingsPane
+    @Environment(\.windowLayout) private var layout
+
+    private var topClearance: CGFloat { hasTopClearance || isInSettingsPane ? 0 : layout.topClearance }
 
     func body(content: Content) -> some View {
         content
+            .environment(\.hasTopClearance, true)
+            .safeAreaPadding(.top, topClearance)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background { if drawsBackground { DenBackground() } }
             .toolbar(.hidden, for: .navigationBar)
