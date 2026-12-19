@@ -27,6 +27,7 @@ struct ArclightApp: App {
                             ThemedRoot(settings: appearance.state) {
                                 RootView(appearance: appearance, pro: pro, profiles: profiles, itemMenu: itemMenu)
                             }
+                            .measuresWindowLayout()
                         }
                     }
                 }

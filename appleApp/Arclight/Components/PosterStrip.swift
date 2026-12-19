@@ -6,10 +6,20 @@ struct PosterStrip: View {
     var row: HomeRow?
     let inset: CGFloat
     let showsMediaBadges: Bool
+    var visibleCount: Int?
+    @Environment(\.windowLayout) private var layout
+
+    private var spacing: CGFloat { visibleCount == nil ? Space.s : Space.l }
+
+    private var cardWidth: CGFloat {
+        guard let visibleCount, visibleCount > 0 else { return 132 }
+        let available = layout.size.width - inset * 2 - spacing * CGFloat(visibleCount - 1)
+        return max(available / CGFloat(visibleCount), 1)
+    }
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(alignment: .top, spacing: Space.s) {
+            LazyHStack(alignment: .top, spacing: spacing) {
                 ForEach(items, id: \.listId) { item in
                     ItemButton(item: item, row: row, route: Route(opening: item)) {
                         PosterCard(
@@ -21,11 +31,11 @@ struct PosterStrip: View {
                             badge: showsMediaBadges ? item.qualityBadge : nil,
                             isWatched: item.userData.played
                         )
-                        .frame(width: 132)
+                        .frame(width: cardWidth)
                     }
                 }
             }
-            .padding(.horizontal, inset - Space.xxs)
+            .padding(.horizontal, visibleCount == nil ? inset - Space.xxs : inset)
             .padding(.vertical, Space.xs)
         }
     }

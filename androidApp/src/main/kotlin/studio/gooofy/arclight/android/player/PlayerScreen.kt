@@ -340,6 +340,7 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
                 engine = engine,
                 topInset = if (showsChrome) SubtitleInsets.TopWithControls else SubtitleInsets.Resting,
                 bottomInset = if (showsChrome) SubtitleInsets.WithControls else SubtitleInsets.Resting,
+                showsSample = panel == PlayerPanelKind.SubtitleStyle,
             )
         }
         ready.prompt?.takeUnless { isInPictureInPicture }?.let { prompt ->
@@ -394,7 +395,7 @@ private fun PanelLayer(panel: PlayerPanelKind?, isSheet: Boolean, content: @Comp
     if (panel != null) shown = panel
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(panel != null, enter = fadeIn(), exit = fadeOut()) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (shown == PlayerPanelKind.SubtitleStyle) 0.15f else 0.5f)))
         }
         val alignment = when {
             shown == PlayerPanelKind.Info -> Alignment.Center

@@ -133,6 +133,7 @@ sealed interface PlayerAction {
     data object PlayPreviousItem : PlayerAction
     data object PlayNextItem : PlayerAction
     data class UpdateControls(val controls: PlayerControlSettings) : PlayerAction
+    data class UpdateSubtitleStyle(val style: SubtitleStyle) : PlayerAction
     data class AdjustSync(val target: SyncTarget, val steps: Int) : PlayerAction
     data class ResetSync(val target: SyncTarget) : PlayerAction
     data class PlayAwayFromServer(val remindsAgain: Boolean) : PlayerAction
@@ -206,6 +207,7 @@ class PlayerViewModel(
             PlayerAction.PlayPreviousItem -> (_state.value as? PlayerState.Ready)?.previousItem?.let(::playItem)
             PlayerAction.PlayNextItem -> (_state.value as? PlayerState.Ready)?.nextItem?.let(::playItem)
             is PlayerAction.UpdateControls -> updateControls(action.controls)
+            is PlayerAction.UpdateSubtitleStyle -> updateSubtitleStyle(action.style)
             is PlayerAction.AdjustSync -> updateSync { it.adjusted(action.target, action.steps) }
             is PlayerAction.ResetSync -> updateSync { it.reset(action.target) }
             is PlayerAction.PlayAwayFromServer -> playAwayFromServer(action.remindsAgain)
@@ -369,6 +371,11 @@ class PlayerViewModel(
     private fun updateControls(controls: PlayerControlSettings) {
         preferences.setControls(controls)
         _state.update { (it as? PlayerState.Ready)?.copy(controls = controls) ?: it }
+    }
+
+    private fun updateSubtitleStyle(style: SubtitleStyle) {
+        preferences.setSubtitleStyle(style)
+        _state.update { (it as? PlayerState.Ready)?.copy(subtitleStyle = style) ?: it }
     }
 
     private fun playItem(next: MediaItem) {

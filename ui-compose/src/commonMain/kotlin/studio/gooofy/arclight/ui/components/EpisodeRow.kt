@@ -1,6 +1,14 @@
 package studio.gooofy.arclight.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import studio.gooofy.arclight.ui.theme.ArclightIcons
+import studio.gooofy.arclight.ui.theme.ArclightSpace
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,6 +37,8 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 private val ThumbWidth = 136.dp
 private val ThumbRadius = 15.dp
+private val CardRadius = 20.dp
+private val CardPlaySize = 52.dp
 
 @Composable
 fun EpisodeRow(
@@ -78,5 +88,48 @@ fun EpisodeRow(
                 }
             }
         }
+    }
+}
+
+@Composable
+fun EpisodeCard(
+    item: MediaItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    isCurrent: Boolean = false,
+    onLongClick: ((PressAnchor) -> Unit)? = null,
+) {
+    val anchor = rememberPressAnchor()
+    val colors = ArclightTheme.colors
+    val ring = if (isCurrent) Modifier.border(2.5.dp, colors.accent, RoundedCornerShape(CardRadius)) else Modifier
+    Column(modifier.pressable(anchor, onClick, onLongClick), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Artwork(
+            item.thumbUrl ?: item.posterUrl,
+            item.title,
+            Modifier.fillMaxWidth().aspectRatio(WIDE_RATIO).then(ring),
+            radius = CardRadius,
+            anchor = anchor,
+        ) {
+            if (item.userData.played) WatchedTick(Modifier.align(Alignment.TopEnd).padding(ArclightSpace.s))
+            item.progressFraction?.takeIf { item.isResumable }?.let { ProgressBar(it, Modifier.align(Alignment.BottomStart)) }
+            if (isCurrent) CardPlayMark(Modifier.align(Alignment.Center))
+        }
+        Spacer(Modifier.height(5.dp))
+        Text(
+            item.numberedTitle,
+            style = ArclightTheme.typography.bodyStrong,
+            color = if (isCurrent) colors.accent else colors.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        item.episodeStatus?.let { Text(it, style = ArclightTheme.typography.secondary, color = colors.muted, maxLines = 1) }
+    }
+}
+
+@Composable
+private fun CardPlayMark(modifier: Modifier) {
+    val colors = ArclightTheme.colors
+    Box(modifier.size(CardPlaySize).background(colors.accent, CircleShape), contentAlignment = Alignment.Center) {
+        Icon(ArclightIcons.Play, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(18.dp))
     }
 }

@@ -1,12 +1,10 @@
 package studio.gooofy.arclight.ui
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
@@ -16,16 +14,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import studio.gooofy.arclight.core.model.MediaItem
+import studio.gooofy.arclight.ui.components.Backdrop
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
@@ -36,13 +30,26 @@ private const val OVERVIEW_LINES = 5
 @Composable
 internal fun Overview(text: String) {
     var isExpanded by remember { mutableStateOf(false) }
-    Text(
-        text,
-        style = ArclightTheme.typography.body,
-        maxLines = if (isExpanded) Int.MAX_VALUE else OVERVIEW_LINES,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.clickable(role = Role.Button) { isExpanded = !isExpanded }.animateContentSize(),
-    )
+    var overflows by remember { mutableStateOf(false) }
+    val toggle = Modifier.clickable(role = Role.Button) { isExpanded = !isExpanded }
+    Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
+        Text(
+            text,
+            style = ArclightTheme.typography.body,
+            maxLines = if (isExpanded) Int.MAX_VALUE else OVERVIEW_LINES,
+            overflow = TextOverflow.Ellipsis,
+            onTextLayout = { if (!isExpanded) overflows = it.hasVisualOverflow },
+            modifier = toggle,
+        )
+        if (overflows || isExpanded) {
+            Text(
+                if (isExpanded) "Less" else "More",
+                style = ArclightTheme.typography.bodyStrong,
+                color = ArclightTheme.colors.accent,
+                modifier = toggle,
+            )
+        }
+    }
 }
 
 @Composable
@@ -61,14 +68,5 @@ internal fun PosterRow(title: String, items: List<MediaItem>, showsMediaBadges: 
 
 @Composable
 internal fun BlurredBackdrop(imageUrl: String?) {
-    val bg = ArclightTheme.colors.bg
-    Box(Modifier.fillMaxWidth().height(BackdropHeight)) {
-        AsyncImage(
-            imageUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().blur(28.dp).alpha(BACKDROP_ALPHA),
-        )
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(bg.copy(alpha = 0.2f), bg))))
-    }
+    Backdrop(imageUrl, Modifier.fillMaxWidth().height(BackdropHeight), alpha = BACKDROP_ALPHA)
 }

@@ -37,6 +37,12 @@ struct AppearanceView: View {
                     subtitle: "4K and Dolby Vision on posters",
                     isOn: binding(\.showsMediaBadges) { AppearanceActionShowMediaBadges(shows: $0) }
                 )
+                ListDivider()
+                ToggleRow(
+                    title: "Blur backgrounds",
+                    subtitle: "Softens the artwork behind titles and people",
+                    isOn: binding(\.blursBackdrops) { AppearanceActionBlurBackdrops(blurs: $0) }
+                )
             }
         }
     }

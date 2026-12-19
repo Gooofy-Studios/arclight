@@ -123,14 +123,15 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
             sync: context.sync,
             engine: engine,
             topInset: showsControls ? SubtitleInset.topWithControls : SubtitleInset.resting,
-            bottomInset: showsControls ? SubtitleInset.withControls : SubtitleInset.resting
+            bottomInset: showsControls ? SubtitleInset.withControls : SubtitleInset.resting,
+            showsSample: panel == .subtitleStyle
         )
     }
 
     @ViewBuilder private func panelLayer(isSheet: Bool) -> some View {
         ZStack(alignment: isSheet ? .bottom : .trailing) {
             if panel != nil {
-                Color.black.opacity(0.5)
+                Color.black.opacity(panel == .subtitleStyle ? 0.15 : 0.5)
                     .ignoresSafeArea()
                     .onTapGesture { openPanel(nil) }
                     .transition(.opacity)

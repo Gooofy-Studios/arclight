@@ -7,6 +7,7 @@ import studio.gooofy.arclight.features.playback.domain.SubtitleColor
 import studio.gooofy.arclight.features.playback.domain.SubtitleOpacity
 import studio.gooofy.arclight.features.playback.domain.SubtitlePosition
 import studio.gooofy.arclight.features.playback.domain.SubtitleSize
+import studio.gooofy.arclight.features.playback.domain.SubtitleStyle
 
 val SubtitleSize.label: String
     get() = when (this) {
@@ -25,6 +26,9 @@ val SubtitleOpacity.label: String
 
 val SubtitlePosition.label: String
     get() = name
+
+val SubtitleStyle.summary: String
+    get() = "${size.label}, ${color.label}"
 
 val subtitlePreviewCue = SubtitleCue(startSeconds = 0.0, endSeconds = 0.0, spans = listOf(SubtitleSpan("This is how subtitles will look.")))
 

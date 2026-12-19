@@ -8,13 +8,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
@@ -29,8 +28,15 @@ data class PickerOption(
 )
 
 @Composable
-fun PickerSheet(title: String, options: List<PickerOption>, onDismiss: () -> Unit, message: String? = null, onSelect: (Int) -> Unit) {
-    DenSheet(title, onDismiss, message) {
+fun PickerSheet(
+    title: String,
+    options: List<PickerOption>,
+    onDismiss: () -> Unit,
+    message: String? = null,
+    anchor: IntRect? = null,
+    onSelect: (Int) -> Unit,
+) {
+    DenSheet(title, onDismiss, message, anchor) {
         ListCard {
             options.forEachIndexed { index, option ->
                 if (index > 0) ListDivider()
@@ -50,12 +56,8 @@ fun PickerSheet(title: String, options: List<PickerOption>, onDismiss: () -> Uni
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DenSheet(title: String, onDismiss: () -> Unit, message: String? = null, content: @Composable () -> Unit) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = ArclightTheme.colors.bgRaised,
-    ) {
+fun DenSheet(title: String, onDismiss: () -> Unit, message: String? = null, anchor: IntRect? = null, content: @Composable () -> Unit) {
+    ArclightSheet(onDismiss, skipsPartialExpansion = true, anchor = anchor) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(ArclightSpace.l),
             verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl),

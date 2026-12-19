@@ -1,7 +1,7 @@
 import Shared
 import SwiftUI
 
-private typealias DetailStore = ViewModelStore<DetailViewModel, DetailState>
+typealias DetailStore = ViewModelStore<DetailViewModel, DetailState>
 
 struct DetailView: View {
     let sourceId: String
@@ -16,7 +16,7 @@ struct DetailView: View {
     }
 }
 
-private enum DetailSheet: String, Identifiable {
+enum DetailSheet: String, Identifiable {
     case version, audio, subtitles, more, mediaInfo
 
     var id: String { rawValue }
@@ -30,10 +30,31 @@ private struct DetailContent: View {
     @State private var afterSheet: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
+    @Environment(\.windowLayout) private var layout
 
     private var state: DetailState { store.state }
 
     var body: some View {
+        Group {
+            if layout.isTablet {
+                TabletDetail(store: store, showsMediaBadges: showsMediaBadges, sheet: $sheet)
+            } else {
+                phoneDetail
+            }
+        }
+        .bottomSheet(item: sheet.flatMap { $0 == .mediaInfo ? nil : $0 }, onDismiss: { sheet = nil }, didDismiss: runAfterSheet) { sheet in
+            sheetContent(sheet)
+        }
+        .sheet(item: Binding(get: { sheet == .mediaInfo ? sheet : nil }, set: { sheet = $0 })) { sheet in
+            sheetContent(sheet)
+        }
+        .onAppear {
+            if hasAppeared { store.viewModel.onAction(action: DetailActionRefresh.shared) }
+            hasAppeared = true
+        }
+    }
+
+    private var phoneDetail: some View {
         ScrollView {
             if let item = state.item {
                 VStack(alignment: .leading, spacing: Space.xl) {
@@ -73,7 +94,7 @@ private struct DetailContent: View {
                 Text(error.userMessage).textStyle(.body).foregroundStyle(theme.colors.muted).padding(.top, 120)
             }
         }
-        .background(alignment: .top) { BlurredBackdrop(imageUrl: state.item?.backdropUrl ?? state.item?.thumbUrl) }
+        .background(alignment: .top) { Backdrop(imageUrl: state.item?.backdropUrl ?? state.item?.thumbUrl) }
         .overlay(alignment: .top) {
             HStack {
                 CircleButton(icon: .back, label: "Back") { dismiss() }
@@ -81,16 +102,6 @@ private struct DetailContent: View {
                 if let item = state.item { FavoriteButton(item: item) }
             }
             .padding(.horizontal, Space.l)
-        }
-        .bottomSheet(item: sheet.flatMap { $0 == .mediaInfo ? nil : $0 }, onDismiss: { sheet = nil }, didDismiss: runAfterSheet) { sheet in
-            sheetContent(sheet)
-        }
-        .sheet(item: Binding(get: { sheet == .mediaInfo ? sheet : nil }, set: { sheet = $0 })) { sheet in
-            sheetContent(sheet)
-        }
-        .onAppear {
-            if hasAppeared { store.viewModel.onAction(action: DetailActionRefresh.shared) }
-            hasAppeared = true
         }
     }
 
@@ -134,8 +145,9 @@ private struct DetailContent: View {
 private let detailMaxWidth: CGFloat = 640
 private let actionMaxWidth: CGFloat = 88
 
-private struct FavoriteButton: View {
+struct FavoriteButton: View {
     let item: MediaItem
+    var size: CGFloat = Control.iconButton
     @State private var pending: Bool?
     @Environment(\.sendItemMenu) private var send
     @Environment(\.theme) private var theme
@@ -146,6 +158,7 @@ private struct FavoriteButton: View {
         CircleButton(
             icon: .heart,
             label: isFavorite ? "Remove from favorites" : "Add to favorites",
+            size: size,
             container: isFavorite ? theme.colors.accent : nil,
             tint: isFavorite ? theme.colors.onAccent : nil
         ) {
@@ -194,7 +207,7 @@ private struct DetailHeader: View {
     }
 }
 
-private struct Facts: View {
+struct Facts: View {
     let item: MediaItem
     @Environment(\.theme) private var theme
 
@@ -225,9 +238,10 @@ private struct Facts: View {
     }
 }
 
-private struct PlayActions: View {
+struct PlayActions: View {
     let store: DetailStore
     @Binding var sheet: DetailSheet?
+    var isInline = false
     @Environment(\.sendItemMenu) private var send
     @Environment(\.openURL) private var openURL
     @State private var trailerVideo: TrailerVideo?
@@ -235,14 +249,33 @@ private struct PlayActions: View {
     private var state: DetailState { store.state }
 
     var body: some View {
-        VStack(spacing: Space.l) {
-            if let target = state.playTarget, let label = state.playLabel {
-                NavigationLink(value: Route(playing: target, start: state.start(fromBeginning: false))) {
-                    PlayButtonLabel(label: label)
-                }
-                .buttonStyle(ArclightButtonStyle())
+        if isInline {
+            HStack(spacing: Space.s) {
+                playButton.fixedSize()
+                actions.environment(\.showsActionTitles, false)
+                if let item = state.item { FavoriteButton(item: item, size: inlineActionSize) }
             }
-            HStack(alignment: .top, spacing: 0) {
+        } else {
+            VStack(spacing: Space.l) {
+                playButton
+                HStack(alignment: .top, spacing: 0) { actions }
+                    .frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var playButton: some View {
+        if let target = state.playTarget, let label = state.playLabel {
+            NavigationLink(value: Route(playing: target, start: state.start(fromBeginning: false))) {
+                PlayButtonLabel(label: label)
+            }
+            .buttonStyle(ArclightButtonStyle())
+        }
+    }
+
+    @ViewBuilder
+    private var actions: some View {
                 if state.canRestart, let target = state.playTarget {
                     NavigationLink(value: Route(playing: target, start: state.start(fromBeginning: true))) {
                         ActionLabel(icon: .restart, title: "Restart")
@@ -264,9 +297,6 @@ private struct PlayActions: View {
                     Button { sheet = .more } label: { ActionLabel(icon: .more, title: "More") }
                         .buttonStyle(.plain)
                 }
-            }
-            .frame(maxWidth: .infinity)
-        }
     }
 
     @ViewBuilder
@@ -296,30 +326,45 @@ private struct PlayActions: View {
     private var isWatched: Bool { state.item?.userData.played ?? false }
 }
 
-private struct ActionLabel: View {
+struct ActionLabel: View {
     let icon: ArclightIcon
     let title: String
     var isOn = false
     @Environment(\.theme) private var theme
+    @Environment(\.showsActionTitles) private var showsTitle
 
     var body: some View {
-        VStack(spacing: 7) {
-            IconImage(icon, size: 22)
-                .foregroundStyle(isOn ? theme.colors.onAccent : theme.colors.text)
-                .frame(width: 52, height: 52)
-                .background(isOn ? theme.colors.accent : theme.colors.surface, in: Circle())
-                .overlay(Circle().stroke(theme.colors.line))
-            Text(title)
-                .textStyle(.secondary)
-                .foregroundStyle(theme.colors.muted)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+        if showsTitle {
+            VStack(spacing: 7) {
+                circle(size: 52)
+                Text(title)
+                    .textStyle(.secondary)
+                    .foregroundStyle(theme.colors.muted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: actionMaxWidth)
+        } else {
+            circle(size: inlineActionSize).accessibilityLabel(title)
         }
-        .frame(maxWidth: actionMaxWidth)
+    }
+
+    private func circle(size: CGFloat) -> some View {
+        IconImage(icon, size: 22)
+            .foregroundStyle(isOn ? theme.colors.onAccent : theme.colors.text)
+            .frame(width: size, height: size)
+            .background(isOn ? theme.colors.accent : theme.colors.glass, in: Circle())
+            .overlay(Circle().stroke(theme.colors.line))
     }
 }
 
-private struct TrackRows: View {
+let inlineActionSize: CGFloat = 50
+
+extension EnvironmentValues {
+    @Entry var showsActionTitles = true
+}
+
+struct TrackRows: View {
     let store: DetailStore
     let tracks: TrackChoices
     @Binding var sheet: DetailSheet?
@@ -456,7 +501,7 @@ private struct MoreSheet: View {
     }
 }
 
-private struct SeasonEpisodes: View {
+struct SeasonEpisodes: View {
     let store: DetailStore
     @State private var direction: Edge = .trailing
 
@@ -499,7 +544,7 @@ private struct SeasonEpisodes: View {
     }
 }
 
-private struct CastRow: View {
+struct CastRow: View {
     let sourceId: String
     let cast: [Person]
     @Environment(\.theme) private var theme
@@ -522,7 +567,7 @@ private struct CastRow: View {
     }
 }
 
-private struct CastMember: View {
+struct CastMember: View {
     let person: Person
     @Environment(\.theme) private var theme
 
@@ -539,7 +584,7 @@ private struct CastMember: View {
     }
 }
 
-private struct ExtrasRow: View {
+struct ExtrasRow: View {
     var title = "Extras"
     let extras: [MediaItem]
     let start: PlaybackStart

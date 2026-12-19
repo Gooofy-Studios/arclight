@@ -1,5 +1,7 @@
 package studio.gooofy.arclight.ui.components
 
+import studio.gooofy.arclight.ui.theme.ArclightIcons
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,22 +46,45 @@ fun SettingsPage(
     contentPadding: PaddingValues,
     isInline: Boolean = false,
     action: TitleAction? = null,
-    content: @Composable ColumnScope.() -> Unit,
+    content: @Composable () -> Unit,
 ) {
-    BackBarScreen(onBack, contentPadding, title.takeIf { isInline }, action, if (isInline) ArclightSpace.l else ArclightSpace.xl) { padding ->
+    val isInPane = LocalIsInSettingsPane.current
+    BackBarScreen(onBack, contentPadding, title.takeIf { isInline && !isInPane }, action.takeUnless { isInPane }, if (isInline) ArclightSpace.l else ArclightSpace.xl) { padding ->
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).widthIn(max = SettingsMaxWidth),
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(padding)
+                .padding(top = if (isInPane) PaneInset else 0.dp)
+                .settingsWidth(),
             verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl),
         ) {
-            if (!isInline) LargeTitle(title)
+            when {
+                isInPane -> PaneHeader(title, action)
+                !isInline -> LargeTitle(title, inset = ArclightSpace.xl)
+            }
             Column(
-                Modifier.padding(horizontal = ArclightSpace.l).padding(bottom = ArclightSpace.xxl),
+                Modifier.padding(horizontal = if (isInPane) PaneInset else ArclightSpace.l).padding(bottom = ArclightSpace.xxl),
                 verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl),
-                content = content,
-            )
+            ) { content() }
         }
     }
 }
+
+@Composable
+fun Modifier.settingsWidth(): Modifier =
+    if (LocalIsInSettingsPane.current) fillMaxWidth().wrapContentWidth().widthIn(max = PaneMaxWidth).fillMaxWidth() else widthIn(max = SettingsMaxWidth)
+
+@Composable
+private fun PaneHeader(title: String, action: TitleAction?) {
+    Row(Modifier.padding(end = PaneInset), horizontalArrangement = Arrangement.spacedBy(ArclightSpace.l), verticalAlignment = Alignment.CenterVertically) {
+        LargeTitle(title, Modifier.weight(1f), inset = PaneInset)
+        action?.let { ArclightButton(it.label, it.onClick, icon = ArclightIcons.Plus, isCompact = true) }
+    }
+}
+
+private val PaneInset = 30.dp
+private val PaneMaxWidth = 720.dp
 
 @Composable
 fun SettingsGroup(header: String? = null, footer: String? = null, content: @Composable ColumnScope.() -> Unit) {

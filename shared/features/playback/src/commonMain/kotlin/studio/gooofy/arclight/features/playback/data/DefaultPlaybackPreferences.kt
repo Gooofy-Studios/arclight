@@ -9,12 +9,14 @@ import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.VersionId
 import studio.gooofy.arclight.features.playback.domain.DolbyVisionChoice
+import studio.gooofy.arclight.features.playback.domain.FrameGuide
 import studio.gooofy.arclight.core.storage.PreferenceStore
 import studio.gooofy.arclight.features.playback.domain.AudioLanguage
 import studio.gooofy.arclight.features.playback.domain.AudioLanguageSetting
 import studio.gooofy.arclight.features.playback.domain.HoldSpeed
 import studio.gooofy.arclight.features.playback.domain.PlaybackPreferences
 import studio.gooofy.arclight.features.playback.domain.PlayerControlSettings
+import studio.gooofy.arclight.features.playback.domain.PreviewBackground
 import studio.gooofy.arclight.features.playback.domain.SkipMode
 import studio.gooofy.arclight.features.playback.domain.SubtitleBackground
 import studio.gooofy.arclight.features.playback.domain.SubtitleColor
@@ -48,6 +50,10 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
     override val warnsAwayFromServer: StateFlow<Boolean> = _warnsAwayFromServer.asStateFlow()
     private val _playsTrailersInApp = MutableStateFlow(storedFlag(TRAILERS_IN_APP_KEY))
     override val playsTrailersInApp: StateFlow<Boolean> = _playsTrailersInApp.asStateFlow()
+    private val _frameGuides = MutableStateFlow(storedFrameGuides())
+    override val frameGuides: StateFlow<Set<FrameGuide>> = _frameGuides.asStateFlow()
+    private val _previewBackground = MutableStateFlow(storedPreviewBackground())
+    override val previewBackground: StateFlow<PreviewBackground> = _previewBackground.asStateFlow()
 
     private val _controls = MutableStateFlow(storedControls())
     override val controls: StateFlow<PlayerControlSettings> = _controls.asStateFlow()
@@ -106,6 +112,16 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         _playsTrailersInApp.value = enabled
     }
 
+    override fun setFrameGuides(guides: Set<FrameGuide>) {
+        store.putString(HIDDEN_FRAME_GUIDES_KEY, (FrameGuide.entries - guides).joinToString(FIELD) { it.name })
+        _frameGuides.value = guides
+    }
+
+    override fun setPreviewBackground(background: PreviewBackground) {
+        store.putString(PREVIEW_BACKGROUND_KEY, background.name)
+        _previewBackground.value = background
+    }
+
     override fun setControls(controls: PlayerControlSettings) {
         store.putString(EPISODE_BUTTONS_KEY, controls.showsEpisodeButtons.toString())
         store.putString(SKIP_BUTTONS_KEY, controls.showsSkipButtons.toString())
@@ -150,6 +166,8 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         _warnsAwayFromServer.value = storedWarnsAwayFromServer()
         _playsTrailersInApp.value = storedFlag(TRAILERS_IN_APP_KEY)
         _controls.value = storedControls()
+        _frameGuides.value = storedFrameGuides()
+        _previewBackground.value = storedPreviewBackground()
     }
 
     private fun storedAudioLanguage() =
@@ -167,6 +185,13 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         boxOpacity = SubtitleOpacity.options.firstOrNull { it.percent.toString() == store.getString(SUBTITLE_BOX_OPACITY_KEY) } ?: SubtitleOpacity.Default,
         position = stored(SUBTITLE_POSITION_KEY) ?: SubtitlePosition.Bottom,
     )
+
+    private fun storedFrameGuides(): Set<FrameGuide> {
+        val hidden = store.getString(HIDDEN_FRAME_GUIDES_KEY).orEmpty().split(FIELD).toSet()
+        return FrameGuide.entries.filterNot { it.name in hidden }.toSet()
+    }
+
+    private fun storedPreviewBackground() = stored(PREVIEW_BACKGROUND_KEY) ?: PreviewBackground.White
 
     private fun storedPrefersHdr10() = store.getString(PREFERS_HDR10_KEY) == true.toString()
 
@@ -219,6 +244,8 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         private const val DOWNLOAD_SPEED_KEY = "playback_controls_download_speed"
         private const val DOLBY_VISION_KEY_PREFIX = "playback_dolby_vision_"
         private const val REMEMBERED_VERSIONS_KEY = "playback_remembered_versions"
+        private const val HIDDEN_FRAME_GUIDES_KEY = "playback_hidden_frame_guides"
+        private const val PREVIEW_BACKGROUND_KEY = "playback_subtitle_preview_background"
         private const val LINE = "\n"
         private const val FIELD = "\t"
         private const val REMEMBERED_FIELDS = 3

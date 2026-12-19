@@ -21,20 +21,25 @@ private struct LibraryContent: View {
     @Environment(\.navigate) private var navigate
     @State private var page: Int?
     @State private var pagerPosition: CGFloat?
+    @Environment(\.windowLayout) private var layout
 
     private var state: LibraryTabState { store.state }
     private var currentPage: Int { page ?? Int(state.selected) }
+    private var segmentsInHeader: Bool { layout.tier >= .medium }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.l) {
-            HStack {
+            HStack(spacing: Space.s) {
                 LargeTitle(text: "Library")
                 Spacer()
+                if segmentsInHeader, state.segments.count > 1 {
+                    segments.fixedSize()
+                }
                 CircleButton(icon: .heart, label: "Favorites") { navigate(.favorites) }
             }
-            .padding(.horizontal, Space.xl)
-            if state.segments.count > 1 {
-                segments
+            .padding(.horizontal, layout.inset)
+            if !segmentsInHeader, state.segments.count > 1 {
+                segments.padding(.horizontal, layout.isTablet ? tabletInset : Space.l)
             }
             if state.segments.isEmpty {
                 if state.isLoading {
@@ -51,6 +56,9 @@ private struct LibraryContent: View {
         .animation(.snappy, value: state.isMoreSelected)
         .padding(.top, Space.xs)
         .onAppear { page = Int(state.selected) }
+        .onChange(of: layout.isTablet, initial: true) { _, isWide in
+            store.viewModel.onAction(action: LibraryTabActionChangeWidth(isWide: isWide))
+        }
         .onChange(of: state.selected) { _, selected in page = Int(selected) }
         .onChange(of: page) { _, index in
             if let index, pages.contains(index), index != Int(state.selected) { select(index) }
@@ -102,8 +110,7 @@ private struct LibraryContent: View {
         if !state.more.isEmpty {
             options.append((value: moreValue, label: state.moreLabel))
         }
-        return SegmentedControl(options: options, selection: selection, position: state.isMoreSelected ? nil : pagerPosition)
-            .padding(.horizontal, Space.l)
+        return SegmentedControl(options: options, selection: selection, fillsWidth: !segmentsInHeader, position: state.isMoreSelected ? nil : pagerPosition)
             .bottomSheet(isPresented: $showsMore) {
                 PickerSheet(title: "More libraries", options: state.more.map(pickerOption)) { select(Int(state.more[$0].index)) }
             }

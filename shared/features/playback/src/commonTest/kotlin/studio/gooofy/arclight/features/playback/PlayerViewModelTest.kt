@@ -32,6 +32,8 @@ import studio.gooofy.arclight.features.playback.domain.CastProtocol
 import studio.gooofy.arclight.features.playback.domain.CastReceiver
 import studio.gooofy.arclight.features.playback.domain.PlaybackPlanner
 import studio.gooofy.arclight.features.playback.domain.PlaybackReporter
+import studio.gooofy.arclight.features.playback.domain.SubtitleBackground
+import studio.gooofy.arclight.features.playback.domain.SubtitlePosition
 import studio.gooofy.arclight.features.playback.domain.SubtitleSize
 import studio.gooofy.arclight.features.playback.domain.SubtitleStyle
 import studio.gooofy.arclight.features.playback.domain.SyncOffsets
@@ -357,6 +359,17 @@ class PlayerViewModelTest {
         preferences.setSubtitleStyle(style)
 
         assertEquals(style, playerViewModel().ready().subtitleStyle)
+    }
+
+    @Test
+    fun changingTheSubtitleStyleInThePlayerSavesItForEveryVideo() = runViewModelTest {
+        val viewModel = playerViewModel()
+        val style = SubtitleStyle(background = SubtitleBackground.Box, position = SubtitlePosition.Higher)
+
+        viewModel.onAction(PlayerAction.UpdateSubtitleStyle(style))
+
+        assertEquals(style, viewModel.ready().subtitleStyle)
+        assertEquals(style, preferences.subtitleStyle.value)
     }
 
     @Test

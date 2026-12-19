@@ -1,7 +1,7 @@
 import Shared
 import SwiftUI
 
-let wideRatio: CGFloat = 16 / 9
+nonisolated let wideRatio: CGFloat = 16 / 9
 
 struct MediaRow<Trailing: View>: View {
     let title: String

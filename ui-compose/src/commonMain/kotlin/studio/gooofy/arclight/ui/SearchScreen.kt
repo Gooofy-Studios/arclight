@@ -1,5 +1,10 @@
 package studio.gooofy.arclight.ui
 
+import studio.gooofy.arclight.ui.components.withHorizontal
+import studio.gooofy.arclight.ui.components.TabletInset
+import studio.gooofy.arclight.ui.components.WindowTier
+import studio.gooofy.arclight.ui.components.LocalWindowLayout
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,6 +40,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.features.library.presentation.SearchAction
@@ -84,24 +92,88 @@ fun SearchScreen(viewModel: SearchViewModel, callbacks: SearchCallbacks, content
         onOpenPerson = { opened { callbacks.onOpenPerson(it) } },
         onBrowse = callbacks.onBrowse,
     )
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
+    val window = LocalWindowLayout.current
+    val edge = if (window.isTablet) TabletInset - ArclightSpace.xl else 0.dp
+    val padding = contentPadding.withHorizontal(edge)
+    val genreColumns = if (window.isTablet) window.fitColumns(GenreMinWidth, ArclightSpace.m) else 2
+    if (window.tier >= WindowTier.Medium) {
+        SplitSearch(state, viewModel::onAction, results, padding, genreColumns)
+        return
+    }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
         item { LargeTitle("Search", Modifier.padding(top = ArclightSpace.l)) }
-        item {
-            SearchField(
-                value = state.query,
-                onValueChange = { viewModel.onAction(SearchAction.ChangeQuery(it)) },
-                placeholder = "Movies, shows, people",
-                onSubmit = { viewModel.onAction(SearchAction.Submit) },
-                onCancel = { viewModel.onAction(SearchAction.Cancel) },
-                modifier = Modifier.padding(start = ArclightSpace.l, end = ArclightSpace.l, top = ArclightSpace.xl),
-            )
-        }
+        item { QueryField(state, viewModel::onAction) }
         if (state.hasQuery) {
             results(state, viewModel::onAction, results)
         } else {
-            recentTerms(state.recentTerms, viewModel::onAction)
-            browse(state.genres, callbacks.onBrowse)
+            suggestions(state, viewModel::onAction, genreColumns, callbacks.onBrowse)
         }
+    }
+}
+
+private fun LazyListScope.suggestions(state: SearchState, onAction: (SearchAction) -> Unit, genreColumns: Int, onBrowse: (GenreTile) -> Unit) {
+    recentTerms(state.recentTerms, onAction)
+    browse(state.genres, genreColumns, onBrowse)
+}
+
+@Composable
+private fun QueryField(state: SearchState, onAction: (SearchAction) -> Unit) {
+    Box(Modifier.fillMaxWidth()) {
+        SearchField(
+            value = state.query,
+            onValueChange = { onAction(SearchAction.ChangeQuery(it)) },
+            placeholder = "Movies, shows, people",
+            onSubmit = { onAction(SearchAction.Submit) },
+            onCancel = { onAction(SearchAction.Cancel) },
+            modifier = Modifier.widthIn(max = TabletSearchWidth).padding(start = ArclightSpace.l, end = ArclightSpace.l, top = ArclightSpace.xl),
+        )
+    }
+}
+
+@Composable
+private fun ResultFilters(state: SearchState, onAction: (SearchAction) -> Unit) {
+    FilterChips(
+        filters,
+        state.filter,
+        { onAction(SearchAction.ChangeFilter(it)) },
+        Modifier.padding(start = ArclightSpace.l, end = ArclightSpace.l, top = ArclightSpace.m),
+    )
+}
+
+@Composable
+private fun SplitSearch(state: SearchState, onAction: (SearchAction) -> Unit, callbacks: SearchCallbacks, padding: PaddingValues, genreColumns: Int) {
+    val bottom = Modifier.padding(bottom = padding.calculateBottomPadding())
+    Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding(), start = padding.calculateLeftPadding(LayoutDirection.Ltr), end = padding.calculateRightPadding(LayoutDirection.Ltr))) {
+        LargeTitle("Search", Modifier.padding(top = ArclightSpace.l))
+        QueryField(state, onAction)
+        if (state.hasQuery) ResultFilters(state, onAction)
+        val best = state.shownBestMatch
+        when {
+            !state.hasQuery -> LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = padding.calculateBottomPadding())) {
+                suggestions(state, onAction, genreColumns, callbacks.onBrowse)
+            }
+            state.hasResultMessage -> ResultMessage(state)
+            best == null -> Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) { Box(bottom) { ResultGroups(state, callbacks) } }
+            else -> Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xxl)) {
+                Column(Modifier.weight(1f)) {
+                    SectionHeader("Best match", Modifier.padding(top = ArclightSpace.xxl, bottom = ArclightSpace.xs))
+                    BestMatchCard(best, callbacks, Modifier.padding(horizontal = ArclightSpace.l), isLarge = true)
+                }
+                Box(Modifier.weight(1f).fillMaxSize().verticalScroll(rememberScrollState())) { Box(bottom) { ResultGroups(state, callbacks) } }
+            }
+        }
+    }
+}
+
+private val SearchState.hasResultMessage get() = error != null || showsNoMatches || isLoading
+
+@Composable
+private fun ResultMessage(state: SearchState) {
+    val error = state.error
+    when {
+        error != null -> Message(error.userMessage)
+        state.showsNoMatches -> EmptyState(ArclightIcons.Search, "No matches", state.noMatchesMessage, Modifier.padding(top = 72.dp))
+        state.isLoading -> Searching()
     }
 }
 
@@ -142,16 +214,16 @@ private fun RecentTerm(term: String, onAction: (SearchAction) -> Unit) {
     }
 }
 
-private fun LazyListScope.browse(genres: List<GenreTile>, onBrowse: (GenreTile) -> Unit) {
+private fun LazyListScope.browse(genres: List<GenreTile>, columns: Int, onBrowse: (GenreTile) -> Unit) {
     if (genres.isEmpty()) return
     item { SectionHeader("Browse", Modifier.padding(top = ArclightSpace.xxl, bottom = ArclightSpace.xs)) }
-    items(genres.chunked(2), key = { row -> row.joinToString { it.name } }) { row ->
+    items(genres.chunked(columns), key = { row -> row.joinToString { it.name } }) { row ->
         Row(
             Modifier.padding(horizontal = ArclightSpace.l, vertical = ArclightSpace.m / 2),
             horizontalArrangement = Arrangement.spacedBy(ArclightSpace.m),
         ) {
             row.forEach { genre -> GenreCard(genre, { onBrowse(genre) }, Modifier.weight(1f)) }
-            if (row.size == 1) Spacer(Modifier.weight(1f))
+            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
@@ -172,37 +244,31 @@ private fun GenreCard(genre: GenreTile, onClick: () -> Unit, modifier: Modifier)
 }
 
 private fun LazyListScope.results(state: SearchState, onAction: (SearchAction) -> Unit, callbacks: SearchCallbacks) {
-    item {
-        FilterChips(
-            filters,
-            state.filter,
-            { onAction(SearchAction.ChangeFilter(it)) },
-            Modifier.padding(start = ArclightSpace.l, end = ArclightSpace.l, top = ArclightSpace.m),
-        )
+    item { ResultFilters(state, onAction) }
+    if (state.hasResultMessage) {
+        item { ResultMessage(state) }
+        return
     }
-    val error = state.error
-    when {
-        error != null -> item { Message(error.userMessage) }
-        state.showsNoMatches -> item {
-            EmptyState(ArclightIcons.Search, "No matches", state.noMatchesMessage, Modifier.padding(top = 72.dp))
+    state.shownBestMatch?.let {
+        item(key = "best") {
+            BestMatchCard(it, callbacks, Modifier.padding(start = ArclightSpace.l, end = ArclightSpace.l, top = ArclightSpace.l))
         }
-        state.isLoading -> item { Searching() }
-        else -> {
-            state.shownBestMatch?.let { best ->
-                item(key = "best") {
-                    BestMatchCard(best, callbacks, Modifier.padding(start = ArclightSpace.l, end = ArclightSpace.l, top = ArclightSpace.l))
-                }
-            }
-            resultGroup("Movies", state.movies, ResultArt.Poster, callbacks.onOpenItem)
-            resultGroup("Shows", state.shows, ResultArt.Poster, callbacks.onOpenItem)
-            peopleGroup(state.shownPeople, callbacks.onOpenPerson)
-            resultGroup("Episodes", state.episodes, ResultArt.Still, callbacks.onOpenItem)
-        }
+    }
+    item(key = "groups") { ResultGroups(state, callbacks) }
+}
+
+@Composable
+private fun ResultGroups(state: SearchState, callbacks: SearchCallbacks) {
+    Column {
+        ResultGroup("Movies", state.movies, ResultArt.Poster, callbacks.onOpenItem)
+        ResultGroup("Shows", state.shows, ResultArt.Poster, callbacks.onOpenItem)
+        PeopleGroup(state.shownPeople, callbacks.onOpenPerson)
+        ResultGroup("Episodes", state.episodes, ResultArt.Still, callbacks.onOpenItem)
     }
 }
 
 @Composable
-private fun BestMatchCard(match: BestMatch, callbacks: SearchCallbacks, modifier: Modifier) {
+private fun BestMatchCard(match: BestMatch, callbacks: SearchCallbacks, modifier: Modifier, isLarge: Boolean = false) {
     val colors = ArclightTheme.colors
     val item = match.hit.item
     val shape = RoundedCornerShape(ArclightRadius.xl)
@@ -216,9 +282,9 @@ private fun BestMatchCard(match: BestMatch, callbacks: SearchCallbacks, modifier
             .padding(ArclightSpace.m),
         horizontalArrangement = Arrangement.spacedBy(ArclightSpace.l),
     ) {
-        Artwork(item.posterUrl, item.title, Modifier.width(104.dp).aspectRatio(POSTER_RATIO), radius = ArclightRadius.m)
+        Artwork(item.posterUrl, item.title, Modifier.width(if (isLarge) TabletBestMatchPosterWidth else BestMatchPosterWidth).aspectRatio(POSTER_RATIO), radius = ArclightRadius.m)
         Column(Modifier.weight(1f).padding(top = 6.dp)) {
-            Text(highlighted(item.title, match.hit.match), style = ArclightTheme.typography.section, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(highlighted(item.title, match.hit.match), style = if (isLarge) ArclightTheme.typography.title else ArclightTheme.typography.section, maxLines = 2, overflow = TextOverflow.Ellipsis)
             match.detail?.let { Text(it, style = ArclightTheme.typography.secondary, color = colors.muted, modifier = Modifier.padding(top = 6.dp)) }
             if (match.badges.isNotEmpty()) Pills(match.badges, Modifier.padding(top = ArclightSpace.s))
             match.playTarget?.let { target ->
@@ -246,10 +312,11 @@ private enum class ResultArt(val ratio: Float, val width: Dp, val url: (MediaIte
     Still(WIDE_RATIO, 120.dp, { it.thumbUrl ?: it.posterUrl }),
 }
 
-private fun LazyListScope.resultGroup(title: String, hits: List<SearchHit>, art: ResultArt, onOpen: (MediaItem) -> Unit) {
+@Composable
+private fun ResultGroup(title: String, hits: List<SearchHit>, art: ResultArt, onOpen: (MediaItem) -> Unit) {
     if (hits.isEmpty()) return
-    item(key = title) { SectionHeader(title, Modifier.padding(top = ArclightSpace.xxl, bottom = ArclightSpace.xs)) }
-    items(hits, key = { "$title/${it.item.sourceId.value}/${it.item.id.value}" }) { hit ->
+    SectionHeader(title, Modifier.padding(top = ArclightSpace.xxl, bottom = ArclightSpace.xs))
+    hits.forEach { hit ->
         MediaRow(
             title = hit.item.title,
             subtitle = hit.item.searchDetail,
@@ -263,10 +330,11 @@ private fun LazyListScope.resultGroup(title: String, hits: List<SearchHit>, art:
     }
 }
 
-private fun LazyListScope.peopleGroup(hits: List<PersonHit>, onOpen: (PersonHit) -> Unit) {
+@Composable
+private fun PeopleGroup(hits: List<PersonHit>, onOpen: (PersonHit) -> Unit) {
     if (hits.isEmpty()) return
-    item(key = "People") { SectionHeader("People", Modifier.padding(top = ArclightSpace.xxl, bottom = ArclightSpace.xs)) }
-    items(hits, key = { "People/${it.sourceId.value}/${it.person.id.value}" }) { hit ->
+    SectionHeader("People", Modifier.padding(top = ArclightSpace.xxl, bottom = ArclightSpace.xs))
+    hits.forEach { hit ->
         MediaRow(
             title = hit.person.name,
             subtitle = null,
@@ -282,6 +350,10 @@ private fun LazyListScope.peopleGroup(hits: List<PersonHit>, onOpen: (PersonHit)
 }
 
 private const val GENRE_RATIO = 2.05f
+private val BestMatchPosterWidth = 104.dp
+private val TabletBestMatchPosterWidth = 150.dp
+private val TabletSearchWidth = 700.dp
+private val GenreMinWidth = 220.dp
 
 @Composable
 private fun Searching() {

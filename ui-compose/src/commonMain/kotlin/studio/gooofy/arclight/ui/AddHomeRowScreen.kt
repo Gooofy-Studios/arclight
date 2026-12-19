@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -22,7 +21,7 @@ import studio.gooofy.arclight.features.library.presentation.AddHomeRowViewModel
 import studio.gooofy.arclight.features.library.presentation.FilteredRowDraft
 import studio.gooofy.arclight.features.library.presentation.headline
 import studio.gooofy.arclight.ui.components.BackBarScreen
-import studio.gooofy.arclight.ui.components.SettingsMaxWidth
+import studio.gooofy.arclight.ui.components.settingsWidth
 import studio.gooofy.arclight.ui.components.ArclightButton
 import studio.gooofy.arclight.ui.components.FieldLabel
 import studio.gooofy.arclight.ui.components.LargeTitle
@@ -43,7 +42,7 @@ fun AddHomeRowScreen(viewModel: AddHomeRowViewModel, onFinished: () -> Unit, con
     val onBack = if (draft == null) onFinished else { { viewModel.onAction(AddHomeRowAction.CloseLibrary) } }
     BackBarScreen(onBack, contentPadding) { padding ->
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).widthIn(max = SettingsMaxWidth),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).settingsWidth(),
             verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl),
         ) {
             if (draft != null) FilteredRowForm(draft, viewModel::onAction) else RowChoices(state, viewModel::onAction)

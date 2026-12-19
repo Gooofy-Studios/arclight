@@ -30,9 +30,10 @@ class AppearanceViewModelTest {
         viewModel.onAction(AppearanceAction.SelectTheme(ThemeName.Storm))
         viewModel.onAction(AppearanceAction.SelectAppearance(Appearance.Light))
         viewModel.onAction(AppearanceAction.ShowMediaBadges(false))
+        viewModel.onAction(AppearanceAction.BlurBackdrops(false))
         viewModel.clear()
 
-        assertEquals(AppearanceSettings(ThemeName.Storm, Appearance.Light, showsMediaBadges = false), DefaultAppearanceRepository(store).settings.value)
+        assertEquals(AppearanceSettings(ThemeName.Storm, Appearance.Light, showsMediaBadges = false, blursBackdrops = false), DefaultAppearanceRepository(store).settings.value)
     }
 
     @Test

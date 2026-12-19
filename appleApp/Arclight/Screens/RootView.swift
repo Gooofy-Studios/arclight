@@ -23,21 +23,25 @@ struct RootView: View {
     @State private var libraryPath: [Route] = []
     @State private var searchPath: [Route] = []
     @State private var settingsPath: [Route] = []
+    @State private var settingsPage = Route.servers
     @State private var player: Route?
     @State private var addServer: AddServerSheet?
     @State private var showsPaywall = false
-    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.windowLayout) private var layout
 
-    private var isWide: Bool { sizeClass == .regular }
+    private var isWide: Bool { layout.isTablet }
     private var tabs: [TabItem<AppTab>] { profiles.state.isKid ? allTabs.filter { $0.value != .settings } : allTabs }
     private var isPlaying: Bool { player != nil }
     private var isIntroOfferDue: Bool { pro.state.hasIntroOffer && !isPlaying }
-    private var showsTabBar: Bool {
+    private var splitsSettings: Bool { layout.tier >= .medium }
+    private var showsTabBar: Bool { (splitsSettings && tab == .settings) || currentPath.wrappedValue.isEmpty }
+
+    private var currentPath: Binding<[Route]> {
         switch tab {
-        case .home: homePath.isEmpty
-        case .library: libraryPath.isEmpty
-        case .search: searchPath.isEmpty
-        case .settings: settingsPath.isEmpty
+        case .home: $homePath
+        case .library: $libraryPath
+        case .search: $searchPath
+        case .settings: $settingsPath
         }
     }
 
@@ -59,22 +63,36 @@ struct RootView: View {
             stack(.search, path: $searchPath) {
                 SearchView()
             }
-            stack(.settings, path: $settingsPath) {
-                SettingsView(appearance: appearance, pro: pro, profiles: profiles)
+            if splitsSettings {
+                settingsSplit
+            } else {
+                stack(.settings, path: $settingsPath) {
+                    SettingsView(appearance: appearance, pro: pro, profiles: profiles)
+                }
             }
         }
-        .overlay(alignment: isWide ? .top : .bottom) {
-            if showsTabBar { tabBar }
+        .overlay(alignment: .bottom) {
+            if showsTabBar {
+                FloatingTabBar(tabs: tabs, selection: $tab, showsAllLabels: isWide).padding(.bottom, Space.xs)
+            }
         }
-        .itemMenuHost(itemMenu, bottomInset: showsTabBar && !isWide ? tabBarClearance : Space.l)
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .itemMenuHost(itemMenu, bottomInset: showsTabBar ? tabBarClearance : Space.l)
         .environment(\.navigate, NavigateAction { append($0) })
+        .environment(\.blursBackdrops, appearance.state.blursBackdrops)
         .overlay { CastSignInOverlay() }
         .sheet(item: $addServer) { sheet in
             AddServerView(isOnboarding: sheet == .onboarding) { addServer = nil }
                 .interactiveDismissDisabled(sheet == .onboarding)
         }
         .sheet(isPresented: $showsPaywall) {
-            PaywallView(pro: pro) { showsPaywall = false }
+            if layout.tier >= .medium, layout.isLandscape, #available(iOS 18.0, *) {
+                paywall
+                    .frame(width: tabletPaywallWidth, height: min(layout.size.height - Space.xxl * 2, tabletPaywallMaxHeight))
+                    .presentationSizing(.fitted)
+            } else {
+                paywall
+            }
         }
         .fullScreenCover(item: $player) { route in
             destination(route)
@@ -92,6 +110,10 @@ struct RootView: View {
         }
     }
 
+    private var paywall: some View {
+        PaywallView(pro: pro) { showsPaywall = false }
+    }
+
     private func playCasts() async {
         for await request in ArclightShared.shared.castReceiver().requests {
             play(.player(sourceId: request.sourceId, itemId: request.itemId, start: request.start))
@@ -104,12 +126,7 @@ struct RootView: View {
 
     private func append(_ route: Route) {
         if route.isPlayer { return play(route) }
-        switch tab {
-        case .home: homePath.append(route)
-        case .library: libraryPath.append(route)
-        case .search: searchPath.append(route)
-        case .settings: settingsPath.append(route)
-        }
+        currentPath.wrappedValue.append(route)
     }
 
     private func resetNavigation() {
@@ -117,6 +134,7 @@ struct RootView: View {
         libraryPath = []
         searchPath = []
         settingsPath = []
+        settingsPage = .servers
         player = nil
         tab = .home
     }
@@ -124,11 +142,20 @@ struct RootView: View {
     private func stack<Content: View>(_ value: AppTab, path: Binding<[Route]>, @ViewBuilder root: () -> Content) -> some View {
         NavigationStack(path: presentingPlayer(path)) {
             root()
-                .safeAreaPadding(isWide ? .top : .bottom, tabBarClearance)
-                .navigationDestination(for: Route.self) { destination($0) }
+                .safeAreaPadding(.bottom, tabBarClearance)
+                .navigationDestination(for: Route.self, destination: destination)
         }
-        .opacity(tab == value ? 1 : 0)
-        .allowsHitTesting(tab == value)
+        .shown(tab == value)
+    }
+
+    private var settingsSplit: some View {
+        SettingsSplitView(page: $settingsPage, path: presentingPlayer($settingsPath)) {
+            SettingsView(appearance: appearance, pro: pro, profiles: profiles)
+        } pane: { route in
+            destination(route)
+        }
+        .safeAreaPadding(.bottom, tabBarClearance)
+        .shown(tab == .settings)
     }
 
     private func presentingPlayer(_ path: Binding<[Route]>) -> Binding<[Route]> {
@@ -139,19 +166,6 @@ struct RootView: View {
                 if let route = routes.last(where: \.isPlayer) { play(route) }
             }
         )
-    }
-
-    @ViewBuilder private var tabBar: some View {
-        if isWide {
-            ZStack {
-                Wordmark().frame(maxWidth: .infinity, alignment: .leading)
-                FloatingTabBar(tabs: tabs, selection: $tab, showsAllLabels: true)
-            }
-            .padding(.horizontal, 40)
-            .padding(.top, Space.s)
-        } else {
-            FloatingTabBar(tabs: tabs, selection: $tab).padding(.bottom, Space.xs)
-        }
     }
 
     @ViewBuilder private func destination(_ route: Route) -> some View {
@@ -195,6 +209,12 @@ struct RootView: View {
         case .profile(let route):
             ProfileRouteView(route: route, profiles: profiles, navigator: ProfileNavigator(path: $settingsPath) { .profile($0) })
         }
+    }
+}
+
+private extension View {
+    func shown(_ isShown: Bool) -> some View {
+        opacity(isShown ? 1 : 0).allowsHitTesting(isShown)
     }
 }
 

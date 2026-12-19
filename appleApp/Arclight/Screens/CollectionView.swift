@@ -29,15 +29,12 @@ struct CollectionView: View {
 
     @ViewBuilder private func backdrop(_ state: CollectionState) -> some View {
         if let ready = state as? CollectionStateReady, let url = ready.backdropUrl {
-            Artwork(imageUrl: url, aspectRatio: 3 / 4, radius: 0)
-                .blur(radius: 30)
-                .opacity(0.55)
-                .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom))
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
+            Backdrop(imageUrl: url, height: collectionBackdropHeight, opacity: 0.55)
         }
     }
 }
+
+private let collectionBackdropHeight: CGFloat = 560
 
 private struct CollectionContent: View {
     let state: CollectionStateReady

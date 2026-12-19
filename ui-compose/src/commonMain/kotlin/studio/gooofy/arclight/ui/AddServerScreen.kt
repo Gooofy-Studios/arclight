@@ -31,7 +31,6 @@ import studio.gooofy.arclight.features.sources.presentation.AddServerAction
 import studio.gooofy.arclight.features.sources.presentation.AddServerEffect
 import studio.gooofy.arclight.features.sources.presentation.AddServerViewModel
 import studio.gooofy.arclight.ui.components.ArclightButton
-import studio.gooofy.arclight.ui.components.AppTile
 import studio.gooofy.arclight.ui.components.ArclightTextField
 import studio.gooofy.arclight.ui.components.Avatar
 import studio.gooofy.arclight.ui.components.CircleButton
@@ -56,8 +55,7 @@ fun AddServerScreen(viewModel: AddServerViewModel, onServerAdded: () -> Unit, on
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             onBack?.let { CircleButton(ArclightIcons.ArrowBack, "Back", it) }
-            AppTile(92.dp)
-            Text("Connect your media server", style = ArclightTheme.typography.largeTitle, modifier = Modifier.padding(top = ArclightSpace.s))
+            Text("Connect your media server", style = ArclightTheme.typography.largeTitle)
             Text(
                 "Arclight plays from the Emby server you already have. Enter its address and your account.",
                 style = ArclightTheme.typography.body,

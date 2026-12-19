@@ -11,6 +11,7 @@ sealed interface AppearanceAction {
     data class SelectTheme(val theme: ThemeName) : AppearanceAction
     data class SelectAppearance(val appearance: Appearance) : AppearanceAction
     data class ShowMediaBadges(val shows: Boolean) : AppearanceAction
+    data class BlurBackdrops(val blurs: Boolean) : AppearanceAction
 }
 
 class AppearanceViewModel(private val repository: AppearanceRepository) : ViewModel() {
@@ -21,6 +22,7 @@ class AppearanceViewModel(private val repository: AppearanceRepository) : ViewMo
             is AppearanceAction.SelectTheme -> repository.setTheme(action.theme)
             is AppearanceAction.SelectAppearance -> repository.setAppearance(action.appearance)
             is AppearanceAction.ShowMediaBadges -> repository.setShowsMediaBadges(action.shows)
+            is AppearanceAction.BlurBackdrops -> repository.setBlursBackdrops(action.blurs)
         }
     }
 }

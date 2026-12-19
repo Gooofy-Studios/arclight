@@ -11,17 +11,23 @@ struct SubtitleOverlay<Engine: PlaybackEngine>: View {
     let engine: Engine
     let topInset: CGFloat
     let bottomInset: CGFloat
+    var showsSample = false
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: Self.refreshInterval)) { _ in
             CaptionLayer(
-                cues: subtitles.cuesAt(seconds: sync.subtitleTime(playbackSeconds: engine.playbackTime)),
+                cues: cues,
                 style: style,
                 topInset: topInset,
                 bottomInset: bottomInset
             )
         }
         .allowsHitTesting(false)
+    }
+
+    private var cues: [SubtitleCue] {
+        let current = subtitles.cuesAt(seconds: sync.subtitleTime(playbackSeconds: engine.playbackTime))
+        return current.isEmpty && showsSample ? [SubtitleStyleLabelsKt.subtitlePreviewCue] : current
     }
 }
 

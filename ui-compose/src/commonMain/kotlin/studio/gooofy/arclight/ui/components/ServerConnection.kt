@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -37,7 +36,7 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 fun StepColumn(contentPadding: PaddingValues, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     BackHandler(onBack = onClose)
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding).widthIn(max = SettingsMaxWidth).padding(horizontal = ArclightSpace.xl),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding).settingsWidth().padding(horizontal = ArclightSpace.xl),
         verticalArrangement = Arrangement.spacedBy(ArclightSpace.l),
     ) {
         CircleButton(ArclightIcons.X, "Close", onClose)

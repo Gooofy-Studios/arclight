@@ -58,6 +58,17 @@ class LibraryTabViewModelTest {
     }
 
     @Test
+    fun wideScreensAlsoPinCollections() = runViewModelTest {
+        val viewModel = libraryTab()
+        viewModel.onAction(LibraryTabAction.ChangeWidth(isWide = true))
+
+        val state = viewModel.state.value
+        assertEquals(listOf("Movies", "Shows", "Collections"), state.pinned.map { it.segment.title })
+        assertEquals(listOf("Shorts", "Kids", "Playlists"), state.more.map { it.segment.title })
+        viewModel.clear()
+    }
+
+    @Test
     fun selectionSurvivesAServerChange() = runViewModelTest {
         val viewModel = libraryTab()
         viewModel.onAction(LibraryTabAction.Select(4))

@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -42,8 +43,9 @@ import studio.gooofy.arclight.features.library.presentation.timeLeftLabel
 import studio.gooofy.arclight.features.profiles.presentation.ProfileTile
 import studio.gooofy.arclight.ui.components.Artwork
 import studio.gooofy.arclight.ui.components.ListCard
+import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.ListRow
-import studio.gooofy.arclight.ui.components.PageDots
+import studio.gooofy.arclight.ui.components.PagedRow
 import studio.gooofy.arclight.ui.components.PlayButton
 import studio.gooofy.arclight.ui.components.ProfileFace
 import studio.gooofy.arclight.ui.components.ProgressBar
@@ -57,11 +59,11 @@ import studio.gooofy.arclight.ui.theme.ArclightRadius
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
-private const val HERO_WIDE_RATIO = 21f / 9f
+private const val HERO_SPAN = 2
 private val ResumeSpacing = 14.dp
 private const val RESUME_COLUMNS = 2
-private const val WIDE_RESUME_COLUMNS = 4
-private val WideHeroMinWidth = 600.dp
+private val ResumeMinWidth = 220.dp
+private val PosterMinWidth = 120.dp
 private val ArtShade = Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.8f)))
 
 @Composable
@@ -104,7 +106,8 @@ fun HomeScreen(
 
 @Composable
 private fun EditHomeButton(onClick: () -> Unit) {
-    ListCard(Modifier.padding(start = ArclightSpace.l, end = ArclightSpace.l, top = ArclightSpace.xxl, bottom = ArclightSpace.xl)) {
+    val inset = LocalWindowLayout.current.cardInset
+    ListCard(Modifier.padding(start = inset, end = inset, top = ArclightSpace.xxl, bottom = ArclightSpace.xl)) {
         ListRow("Edit home screen", subtitle = "Reorder, hide or add rows", icon = ArclightIcons.Layout, onClick = onClick)
     }
 }
@@ -125,7 +128,8 @@ private fun HomeHeader(showsWordmark: Boolean, profile: ProfileTile?, onProfiles
 
 @Composable
 private fun Greeting(greeting: String, serverCount: Int) {
-    Column(Modifier.padding(start = ArclightSpace.xl, end = ArclightSpace.xl, top = ArclightSpace.l)) {
+    val inset = LocalWindowLayout.current.inset
+    Column(Modifier.padding(start = inset, end = inset, top = ArclightSpace.l)) {
         Text(greeting, style = ArclightTheme.typography.largeTitle)
         if (serverCount > 0) {
             Text(
@@ -140,26 +144,51 @@ private fun Greeting(greeting: String, serverCount: Int) {
 
 @Composable
 private fun ContinueWatching(items: List<MediaItem>, row: HomeRow, onPlayItem: (MediaItem) -> Unit) {
-    BoxWithConstraints(Modifier.padding(top = ArclightSpace.xxl)) {
-        val isWide = maxWidth >= WideHeroMinWidth
-        val visibleColumns = if (isWide) WIDE_RESUME_COLUMNS else RESUME_COLUMNS
-        val cards = items.drop(1)
-        val rows = if (cards.size > visibleColumns) 2 else 1
-        val pages = cards.chunked(rows).chunked(visibleColumns)
-        val pagerState = rememberPagerState { pages.size }
-        Column(verticalArrangement = Arrangement.spacedBy(ResumeSpacing), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.padding(horizontal = ArclightSpace.l)) {
-                ResumeHero(items.first(), row, if (isWide) HERO_WIDE_RATIO else WIDE_RATIO) { onPlayItem(items.first()) }
+    val window = LocalWindowLayout.current
+    val inset = window.cardInset
+    val columns = if (window.isTablet) window.fitColumns(ResumeMinWidth, ResumeSpacing) else RESUME_COLUMNS
+    val hero = items.first()
+    val cards = items.drop(1)
+    Box(Modifier.padding(top = ArclightSpace.xxl)) {
+        if (window.isTablet && columns > HERO_SPAN) {
+            val beside = cards.take((columns - HERO_SPAN) * HERO_SPAN)
+            val pages = cards.drop(beside.size).chunked(HERO_SPAN).chunked(columns)
+            val pagerState = rememberPagerState { pages.size + 1 }
+            PagedRow(pagerState, inset, ResumeSpacing) { page ->
+                if (page == 0) {
+                    HeroPage(hero, beside.chunked(HERO_SPAN), row, columns, onPlayItem)
+                } else {
+                    ResumePage(pages[page - 1], row, columns, onPlayItem)
+                }
             }
-            HorizontalPager(
-                pagerState,
-                contentPadding = PaddingValues(horizontal = ArclightSpace.l),
-                pageSpacing = ResumeSpacing,
-                verticalAlignment = Alignment.Top,
-            ) { page ->
-                ResumePage(pages[page], row, visibleColumns, onPlayItem)
+        } else {
+            val rows = if (cards.size > columns) 2 else 1
+            val pages = cards.chunked(rows).chunked(columns)
+            val pagerState = rememberPagerState { pages.size }
+            Column(verticalArrangement = Arrangement.spacedBy(ResumeSpacing), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.padding(horizontal = inset)) {
+                    ResumeHero(hero, row, Modifier.fillMaxWidth().aspectRatio(WIDE_RATIO)) { onPlayItem(hero) }
+                }
+                PagedRow(pagerState, inset, ResumeSpacing) { page ->
+                    ResumePage(pages[page], row, columns, onPlayItem)
+                }
             }
-            if (pages.size > 1) PageDots(pages.size, pagerState.currentPage)
+        }
+    }
+}
+
+@Composable
+private fun HeroPage(hero: MediaItem, columns: List<List<MediaItem>>, row: HomeRow, columnCount: Int, onPlayItem: (MediaItem) -> Unit) {
+    BoxWithConstraints {
+        val cardWidth = (maxWidth - ResumeSpacing * (columnCount - 1)) / columnCount
+        val cardHeight = cardWidth / WIDE_RATIO
+        Row(horizontalArrangement = Arrangement.spacedBy(ResumeSpacing)) {
+            ResumeHero(hero, row, Modifier.size(cardWidth * HERO_SPAN + ResumeSpacing, cardHeight * HERO_SPAN + ResumeSpacing)) { onPlayItem(hero) }
+            repeat(columnCount - HERO_SPAN) { index ->
+                Column(Modifier.width(cardWidth), verticalArrangement = Arrangement.spacedBy(ResumeSpacing)) {
+                    columns.getOrNull(index)?.forEach { item -> ResumeCard(item, row, Modifier.fillMaxWidth()) { onPlayItem(item) } }
+                }
+            }
         }
     }
 }
@@ -176,11 +205,11 @@ private fun ResumePage(columns: List<List<MediaItem>>, row: HomeRow, visibleColu
 }
 
 @Composable
-private fun ResumeHero(item: MediaItem, row: HomeRow, ratio: Float, onClick: () -> Unit) {
+private fun ResumeHero(item: MediaItem, row: HomeRow, modifier: Modifier, onClick: () -> Unit) {
     Artwork(
         item.thumbUrl,
         item.headline,
-        Modifier.fillMaxWidth().aspectRatio(ratio),
+        modifier,
         radius = ArclightRadius.xl,
         onClick = onClick,
         onLongClick = itemMenuOpener(item, row),
@@ -221,7 +250,14 @@ private fun ResumeCard(item: MediaItem, row: HomeRow, modifier: Modifier, onClic
 @Composable
 private fun ItemsRow(row: HomeSection.Items, showsMediaBadges: Boolean, onOpenItem: (MediaItem) -> Unit, onSeeAll: (HomeSeeAll) -> Unit) {
     Column(Modifier.padding(top = ArclightSpace.xxl)) {
-        SectionHeader(row.title) { SeeAllLink { onSeeAll(row.seeAll) } }
-        PosterStrip(row.items, showsMediaBadges, onOpenItem, row.row)
+        val window = LocalWindowLayout.current
+        SectionHeader(row.title, inset = window.inset) { SeeAllLink { onSeeAll(row.seeAll) } }
+        PosterStrip(
+            row.items,
+            showsMediaBadges,
+            onOpenItem,
+            row.row,
+            visibleCount = window.fitColumns(PosterMinWidth, ArclightSpace.l).takeIf { window.isTablet },
+        )
     }
 }

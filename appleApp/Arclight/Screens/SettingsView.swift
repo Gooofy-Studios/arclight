@@ -66,9 +66,9 @@ private struct SettingsList: View {
         gated(route: route) { ListRow(title, icon: icon) }
     }
 
-    @ViewBuilder private func gated<Label: View>(route: Route, @ViewBuilder label: () -> Label) -> some View {
+    @ViewBuilder private func gated<Label: View>(route: Route, @ViewBuilder label: @escaping () -> Label) -> some View {
         if pro.state.isPro {
-            NavigationLink(value: route, label: label).buttonStyle(.plain)
+            SettingsLink(route: route, label: label)
         } else {
             Button(action: openPaywall.callAsFunction, label: label).buttonStyle(.plain)
         }

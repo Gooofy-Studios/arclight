@@ -48,6 +48,7 @@ struct SegmentedControl<Value: Hashable>: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .id(option.value)
     }
 
     @ViewBuilder

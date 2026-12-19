@@ -8,12 +8,13 @@ struct BrowseView: View {
     let title: String
     let showsMediaBadges: Bool
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.windowLayout) private var layout
 
     var body: some View {
         WithViewModel(make: { BrowseStore(ArclightShared.shared.browseViewModel(target: target), state: \.state) }) { store in
             ScrollView {
                 LargeTitle(text: title, detail: store.state.isFilterable ? nil : store.state.countLabel)
-                    .padding(.horizontal, Space.xl)
+                    .padding(.horizontal, layout.inset)
                     .padding(.bottom, Space.xs)
                 BrowseContent(store: store, showsMediaBadges: showsMediaBadges)
             }
@@ -30,8 +31,10 @@ struct BrowseContent: View {
     var emptyState: SegmentEmptyState?
     @State private var isNamingCollection = false
     @Environment(\.theme) private var theme
+    @Environment(\.windowLayout) private var layout
 
     private var state: BrowseState { store.state }
+    private var gridInset: CGFloat { layout.isTablet ? tabletInset : Space.l }
     private var items: [MediaItem] { state.items }
     private var isEpisodeList: Bool { !items.isEmpty && items.allSatisfy { $0.type == .episode } }
     private var isCollectionList: Bool { !items.isEmpty && items.allSatisfy { $0.isCollection } }
@@ -40,7 +43,7 @@ struct BrowseContent: View {
         VStack(alignment: .leading, spacing: Space.s) {
             if state.isFilterable {
                 LibraryToolbar(state: state, send: send)
-                    .padding(.horizontal, Space.l)
+                    .padding(.horizontal, gridInset)
             }
             if let error = state.error {
                 VStack(alignment: .leading, spacing: Space.s) {
@@ -50,14 +53,17 @@ struct BrowseContent: View {
                 }
                 .padding(.horizontal, Space.xl)
             }
-            LazyVGrid(columns: columns, spacing: isEpisodeList ? Space.s : Space.xl) {
-                ForEach(items, id: \.listId) { item in
-                    ItemButton(item: item, route: Route(opening: item)) { cell(item) }
-                        .onAppear { loadMoreIfLast(item) }
+            LazyVGrid(columns: columns, spacing: rowSpacing) {
+                Section {
+                    ForEach(items, id: \.listId) { item in
+                        ItemButton(item: item, route: Route(opening: item)) { cell(item) }
+                    }
+                } footer: {
+                    if state.showsMoreFooter { loadingMore }
                 }
             }
-            .padding(.horizontal, Space.l)
-            .padding(.top, Space.xs)
+            .padding(.horizontal, gridInset)
+            .padding(.top, layout.isTablet ? Space.m : Space.xs)
             if isEmpty {
                 emptyView
             }
@@ -94,11 +100,15 @@ struct BrowseContent: View {
     }
 
     private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: minimumColumnWidth), spacing: 12, alignment: .top)]
+        [GridItem(.adaptive(minimum: minimumColumnWidth), spacing: layout.isTablet ? tabletGridSpacing : 12, alignment: .top)]
+    }
+
+    private var rowSpacing: CGFloat {
+        if isEpisodeList { Space.s } else if layout.isTablet { tabletRowSpacing } else { Space.xl }
     }
 
     private var minimumColumnWidth: CGFloat {
-        if isEpisodeList { 340 } else if isCollectionList { 150 } else { 104 }
+        if isEpisodeList { 340 } else if isCollectionList { layout.isTablet ? 200 : 150 } else { layout.isTablet ? 150 : 104 }
     }
 
     @ViewBuilder private func cell(_ item: MediaItem) -> some View {
@@ -117,16 +127,20 @@ struct BrowseContent: View {
         }
     }
 
-    private func loadMoreIfLast(_ item: MediaItem) {
-        if item.listId == items.last?.listId {
-            send(BrowseActionLoadMore.shared)
-        }
+    private var loadingMore: some View {
+        ProgressView()
+            .tint(theme.colors.accent)
+            .frame(maxWidth: .infinity, minHeight: 64)
+            .task(id: state.loadedCount) { send(BrowseActionLoadMore.shared) }
     }
 
     private func send(_ action: BrowseAction) {
         store.viewModel.onAction(action: action)
     }
 }
+
+let tabletGridSpacing: CGFloat = 20
+let tabletRowSpacing: CGFloat = 26
 
 private struct LibraryToolbar: View {
     let state: BrowseState
@@ -144,6 +158,11 @@ private struct LibraryToolbar: View {
                 .accessibilityLabel("Sort by \(state.sort.field.label), \(state.sort.directionLabel)")
             Button { send(BrowseActionOpenFilters.shared) } label: { ToolbarPill(icon: .hq, text: "Filter", count: Int(state.filters.count)) }
                 .buttonStyle(.plain)
+        }
+        .background {
+            GeometryReader { proxy in
+                Color.clear.preference(key: ToolbarFrameKey.self, value: proxy.frame(in: .global))
+            }
         }
     }
 }
@@ -175,15 +194,38 @@ private struct ToolbarPill: View {
 
 extension View {
     func filterSheet(_ store: BrowseStore) -> some View {
-        bottomSheet(item: store.state.sheet, onDismiss: { store.viewModel.onAction(action: BrowseActionCloseFilters.shared) }) { sheet in
-            FilterSheetView(sheet: sheet) { store.viewModel.onAction(action: $0) }
-        }
-        .bottomSheet(isPresented: Binding(get: { store.state.isSortOpen }, set: { if !$0 { store.viewModel.onAction(action: BrowseActionCloseSort.shared) } })) {
-            let options = store.state.sortOptions
-            PickerSheet(title: "Sort by", options: options.map(\.pickerOption)) { index in
-                store.viewModel.onAction(action: BrowseActionSort(field: options[index].sort.field))
+        modifier(FilterSheetPresenter(store: store))
+    }
+}
+
+private struct FilterSheetPresenter: ViewModifier {
+    let store: BrowseStore
+    @State private var anchor: CGRect?
+
+    func body(content: Content) -> some View {
+        content
+            .onPreferenceChange(ToolbarFrameKey.self) { anchor = $0 }
+            .bottomSheet(item: store.state.sheet, anchor: anchor, onDismiss: { send(BrowseActionCloseFilters.shared) }) { sheet in
+                FilterSheetView(sheet: sheet, send: send)
             }
-        }
+            .bottomSheet(isPresented: Binding(get: { store.state.isSortOpen }, set: { if !$0 { send(BrowseActionCloseSort.shared) } }), anchor: anchor) {
+                let options = store.state.sortOptions
+                PickerSheet(title: "Sort by", options: options.map(\.pickerOption)) { index in
+                    send(BrowseActionSort(field: options[index].sort.field))
+                }
+            }
+    }
+
+    private func send(_ action: BrowseAction) {
+        store.viewModel.onAction(action: action)
+    }
+}
+
+private struct ToolbarFrameKey: PreferenceKey {
+    static let defaultValue: CGRect? = nil
+
+    static func reduce(value: inout CGRect?, nextValue: () -> CGRect?) {
+        value = nextValue() ?? value
     }
 }
 

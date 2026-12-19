@@ -12,7 +12,9 @@ import kotlinx.coroutines.flow.stateIn
 import studio.gooofy.arclight.core.common.ProAccess
 import studio.gooofy.arclight.features.playback.domain.AudioLanguage
 import studio.gooofy.arclight.features.playback.domain.AudioLanguageSetting
+import studio.gooofy.arclight.features.playback.domain.FrameGuide
 import studio.gooofy.arclight.features.playback.domain.PlaybackPreferences
+import studio.gooofy.arclight.features.playback.domain.PreviewBackground
 import studio.gooofy.arclight.features.playback.domain.SkipMode
 import studio.gooofy.arclight.features.playback.domain.SubtitleBackground
 import studio.gooofy.arclight.features.playback.domain.SubtitleColor
@@ -50,6 +52,8 @@ sealed interface PlaybackSettingsAction {
     data class SetDownloadsWholeVideo(val enabled: Boolean) : PlaybackSettingsAction
     data class SetWarnsAwayFromServer(val enabled: Boolean) : PlaybackSettingsAction
     data class SetPlaysTrailersInApp(val enabled: Boolean) : PlaybackSettingsAction
+    data class ToggleFrameGuide(val guide: FrameGuide) : PlaybackSettingsAction
+    data class SelectPreviewBackground(val background: PreviewBackground) : PlaybackSettingsAction
 }
 
 sealed interface PlaybackSettingsEffect {
@@ -78,6 +82,10 @@ class PlaybackSettingsViewModel(private val preferences: PlaybackPreferences, pr
     val subtitleBackgrounds: List<SubtitleBackground> = SubtitleBackground.entries
     val subtitleOpacities: List<SubtitleOpacity> = SubtitleOpacity.options
     val subtitlePositions: List<SubtitlePosition> = SubtitlePosition.entries
+    val frameGuides: StateFlow<Set<FrameGuide>> = preferences.frameGuides
+    val allFrameGuides: List<FrameGuide> = FrameGuide.entries
+    val previewBackground: StateFlow<PreviewBackground> = preferences.previewBackground
+    val previewBackgrounds: List<PreviewBackground> = PreviewBackground.entries
 
     fun onAction(action: PlaybackSettingsAction) {
         when (action) {
@@ -91,7 +99,14 @@ class PlaybackSettingsViewModel(private val preferences: PlaybackPreferences, pr
             is PlaybackSettingsAction.SetDownloadsWholeVideo -> preferences.setDownloadsWholeVideo(action.enabled)
             is PlaybackSettingsAction.SetWarnsAwayFromServer -> preferences.setWarnsAwayFromServer(action.enabled)
             is PlaybackSettingsAction.SetPlaysTrailersInApp -> preferences.setPlaysTrailersInApp(action.enabled)
+            is PlaybackSettingsAction.ToggleFrameGuide -> toggleFrameGuide(action.guide)
+            is PlaybackSettingsAction.SelectPreviewBackground -> preferences.setPreviewBackground(action.background)
         }
+    }
+
+    private fun toggleFrameGuide(guide: FrameGuide) {
+        val shown = preferences.frameGuides.value
+        preferences.setFrameGuides(if (guide in shown) shown - guide else shown + guide)
     }
 
     private fun selectSkip(mode: SkipMode, save: (SkipMode) -> Unit) {

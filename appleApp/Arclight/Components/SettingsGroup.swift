@@ -8,24 +8,62 @@ struct SettingsPage<Content: View>: View {
     var action: TitleAction?
     @ViewBuilder let content: () -> Content
     @Environment(\.dismiss) private var dismiss
-
+    @Environment(\.isInSettingsPane) private var isInSettingsPane
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xl) {
-                if !isInline {
+                if isInSettingsPane {
+                    paneHeader
+                } else if !isInline {
                     LargeTitle(text: title).padding(.horizontal, Space.xl - Space.l)
                 }
                 content()
             }
-            .frame(maxWidth: settingsMaxWidth, alignment: .leading)
-            .padding(.horizontal, Space.l)
-            .padding(.top, Space.xs)
-            .padding(.bottom, Space.xxl)
+            .settingsColumn()
         }
-        .backBar(title: isInline ? title : nil, action: action, inset: isInline ? Space.l : Space.xl) { dismiss() }
+        .backBar(title: isInline && !isInSettingsPane ? title : nil, action: isInSettingsPane ? nil : action, inset: isInline ? Space.l : Space.xl) { dismiss() }
         .denScreen()
     }
+
+    private var paneHeader: some View {
+        HStack(spacing: Space.l) {
+            LargeTitle(text: title).padding(.horizontal, Space.xl - Space.l)
+            Spacer(minLength: 0)
+            if let action {
+                Button(action: action.run) {
+                    HStack(spacing: Space.xs) {
+                        IconImage(.plus, size: 19)
+                        Text(action.label)
+                    }
+                }
+                .buttonStyle(ArclightButtonStyle(isCompact: true))
+                .fixedSize()
+            }
+        }
+    }
 }
+
+extension View {
+    func settingsColumn() -> some View {
+        modifier(SettingsColumn())
+    }
+}
+
+private struct SettingsColumn: ViewModifier {
+    @Environment(\.isInSettingsPane) private var isInSettingsPane
+
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: isInSettingsPane ? paneContentMaxWidth : settingsMaxWidth, alignment: .leading)
+            .padding(.horizontal, isInSettingsPane ? paneInset : Space.l)
+            .padding(.top, isInSettingsPane ? paneInset : Space.xs)
+            .padding(.bottom, Space.xxl)
+            .frame(maxWidth: .infinity)
+    }
+}
+
+private let paneInset: CGFloat = 30
+private let paneContentMaxWidth: CGFloat = 720
 
 struct SettingsGroup<Content: View>: View {
     var header: String?
@@ -110,10 +148,24 @@ struct NavigationRow<Leading: View>: View {
     @ViewBuilder var leading: () -> Leading
 
     var body: some View {
-        NavigationLink(value: route) {
+        SettingsLink(route: route) {
             ListRow(title: title, subtitle: subtitle, value: value, leading: leading, trailing: { EmptyView() })
         }
-        .buttonStyle(.plain)
+    }
+}
+
+struct SettingsLink<Label: View>: View {
+    let route: Route
+    @ViewBuilder let label: () -> Label
+    @Environment(\.settingsSelection) private var selection
+
+    var body: some View {
+        if let selection {
+            Button { selection.select(route) } label: { label().environment(\.isRowSelected, selection.page == route) }
+                .buttonStyle(.plain)
+        } else {
+            NavigationLink(value: route, label: label).buttonStyle(.plain)
+        }
     }
 }
 

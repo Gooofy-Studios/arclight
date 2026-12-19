@@ -185,6 +185,29 @@ struct PanelToggleRow: View {
     }
 }
 
+struct PanelControlRow<Control: View>: View {
+    let title: String
+    @ViewBuilder let control: () -> Control
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            Text(title).textStyle(.bodyStrong)
+            Spacer(minLength: Space.xs)
+            control()
+        }
+        .padding(.horizontal, PlayerPanelLayout.rowInset)
+        .padding(.vertical, Space.xs)
+    }
+}
+
+struct PanelFooterDivider: View {
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Rectangle().fill(theme.colors.line).frame(height: 1)
+    }
+}
+
 struct PanelChoiceRow<Value: Hashable>: View {
     let title: String
     let options: [(value: Value, label: String)]
@@ -206,7 +229,7 @@ struct PanelSyncFooter: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Rectangle().fill(theme.colors.line).frame(height: 1)
+            PanelFooterDivider()
             HStack(spacing: Space.s) {
                 Text(sync.title).textStyle(.body)
                 Spacer()

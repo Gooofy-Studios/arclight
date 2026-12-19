@@ -37,15 +37,13 @@ private struct HomeContent: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xxl) {
                 VStack(alignment: .leading, spacing: Space.l) {
-                    if !isWide || profile != nil {
-                        HStack {
-                            if !isWide { Wordmark() }
-                            Spacer()
-                            if let profile {
-                                Button(action: onProfiles) { ProfileFace(initial: profile.initial, avatar: profile.avatar, size: 38) }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel("Switch profile")
-                            }
+                    HStack {
+                        Wordmark()
+                        Spacer()
+                        if let profile {
+                            Button(action: onProfiles) { ProfileFace(initial: profile.initial, avatar: profile.avatar, size: 38) }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Switch profile")
                         }
                     }
                     greeting
@@ -119,60 +117,89 @@ private struct ContinueWatching: View {
     let items: [MediaItem]
     let row: HomeRow
     let isWide: Bool
-    @State private var page: Int? = 0
+    @Environment(\.windowLayout) private var layout
 
-    private var visibleColumns: Int { isWide ? 4 : 2 }
+    private var visibleColumns: Int { isWide ? layout.fitColumns(minWidth: 220, spacing: resumeSpacing) : 2 }
+    private var heroInGrid: Bool { isWide && visibleColumns >= 3 }
     private var cards: [MediaItem] { Array(items.dropFirst()) }
-    private var rows: Int { cards.count > visibleColumns ? 2 : 1 }
+    private var rows: Int { heroInGrid || cards.count > visibleColumns ? 2 : 1 }
+    private var heroCardCount: Int { (visibleColumns - 2) * rows }
 
-    private var pages: [[[MediaItem]]] {
-        let columns = stride(from: 0, to: cards.count, by: rows).map { Array(cards[$0..<min($0 + rows, cards.count)]) }
-        return stride(from: 0, to: columns.count, by: visibleColumns).map { Array(columns[$0..<min($0 + visibleColumns, columns.count)]) }
+    private var pages: [[MediaItem]] {
+        guard heroInGrid, let hero = items.first else { return chunks(cards) }
+        return [[hero] + cards.prefix(heroCardCount)] + chunks(Array(cards.dropFirst(heroCardCount)))
+    }
+
+    private var gridHeroRatio: CGFloat {
+        let width = layout.size.width - (tabletInset - Space.xxs) * 2
+        let cell = (width - resumeSpacing * CGFloat(visibleColumns - 1)) / CGFloat(visibleColumns)
+        return (cell * 2 + resumeSpacing) / (cell / wideRatio * 2 + resumeSpacing)
     }
 
     var body: some View {
         VStack(spacing: resumeSpacing) {
-            if let hero = items.first {
-                ItemButton(item: hero, row: row, route: Route(playing: hero)) {
-                    ResumeHero(item: hero, ratio: isWide ? 21 / 9 : wideRatio)
-                }
+            if !heroInGrid, let hero = items.first {
+                heroButton(hero, ratio: wideRatio)
             }
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: resumeSpacing) {
-                    ForEach(Array(pages.enumerated()), id: \.offset) { index, columns in
-                        ResumePage(columns: columns, row: row, visibleColumns: visibleColumns)
-                            .containerRelativeFrame(.horizontal)
-                            .id(index)
+            PagedRow(pageCount: pages.count, spacing: resumeSpacing) { index in
+                ResumeGrid(columns: visibleColumns, rows: rows, spansHero: heroInGrid && index == 0, spacing: resumeSpacing) {
+                    ForEach(Array(pages[index].enumerated()), id: \.element.listId) { position, item in
+                        if heroInGrid, index == 0, position == 0 {
+                            heroButton(item, ratio: gridHeroRatio)
+                        } else {
+                            ItemButton(item: item, row: row, route: Route(playing: item)) { ResumeCard(item: item) }
+                        }
                     }
                 }
-                .scrollTargetLayout()
-            }
-            .scrollTargetBehavior(.viewAligned)
-            .scrollPosition(id: $page)
-            .scrollClipDisabled()
-            if pages.count > 1 {
-                PageDots(count: pages.count, current: page ?? 0)
             }
         }
     }
+
+    private func heroButton(_ item: MediaItem, ratio: CGFloat) -> some View {
+        ItemButton(item: item, row: row, route: Route(playing: item)) {
+            ResumeHero(item: item, ratio: ratio)
+        }
+    }
+
+    private func chunks(_ items: [MediaItem]) -> [[MediaItem]] {
+        let size = visibleColumns * rows
+        return stride(from: 0, to: items.count, by: size).map { Array(items[$0..<min($0 + size, items.count)]) }
+    }
 }
 
-private struct ResumePage: View {
-    let columns: [[MediaItem]]
-    let row: HomeRow
-    let visibleColumns: Int
+private struct ResumeGrid: Layout {
+    let columns: Int
+    let rows: Int
+    let spansHero: Bool
+    let spacing: CGFloat
 
-    var body: some View {
-        HStack(alignment: .top, spacing: resumeSpacing) {
-            ForEach(0..<visibleColumns, id: \.self) { index in
-                VStack(spacing: resumeSpacing) {
-                    ForEach(index < columns.count ? columns[index] : [], id: \.listId) { item in
-                        ItemButton(item: item, row: row, route: Route(playing: item)) { ResumeCard(item: item) }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .top)
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 0
+        let cell = cellSize(width)
+        return CGSize(width: width, height: cell.height * CGFloat(rows) + spacing * CGFloat(rows - 1))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let cell = cellSize(bounds.width)
+        for (index, subview) in subviews.enumerated() {
+            if spansHero, index == 0 {
+                let size = CGSize(width: cell.width * 2 + spacing, height: cell.height * 2 + spacing)
+                subview.place(at: bounds.origin, proposal: ProposedViewSize(size))
+                continue
             }
+            let slot = spansHero ? index - 1 : index
+            let column = (spansHero ? 2 : 0) + slot / rows
+            let origin = CGPoint(
+                x: bounds.minX + CGFloat(column) * (cell.width + spacing),
+                y: bounds.minY + CGFloat(slot % rows) * (cell.height + spacing)
+            )
+            subview.place(at: origin, proposal: ProposedViewSize(cell))
         }
+    }
+
+    private func cellSize(_ width: CGFloat) -> CGSize {
+        let cellWidth = max((width - spacing * CGFloat(columns - 1)) / CGFloat(columns), 0)
+        return CGSize(width: cellWidth, height: cellWidth / wideRatio)
     }
 }
 
@@ -233,11 +260,18 @@ private struct ItemsRow: View {
     let section: HomeSectionItems
     let inset: CGFloat
     let showsMediaBadges: Bool
+    @Environment(\.windowLayout) private var layout
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             SectionHeader(text: section.title, seeAll: Route(seeAll: section.seeAll)).padding(.horizontal, inset)
-            PosterStrip(items: section.items, row: section.row, inset: inset, showsMediaBadges: showsMediaBadges)
+            PosterStrip(
+                items: section.items,
+                row: section.row,
+                inset: inset,
+                showsMediaBadges: showsMediaBadges,
+                visibleCount: layout.isTablet ? layout.fitColumns(minWidth: 120, spacing: Space.l) : nil
+            )
         }
     }
 }

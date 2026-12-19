@@ -28,7 +28,6 @@ private struct AddServerForm: View {
                 if !isOnboarding {
                     CircleButton(icon: .x, label: "Close", action: onFinished)
                 }
-                AppTile()
                 Text("Connect your media server").textStyle(.largeTitle).padding(.top, Space.s)
                 Text("Arclight plays from the Emby server you already have. Enter its address and your account.")
                     .textStyle(.body)

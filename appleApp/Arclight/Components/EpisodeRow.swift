@@ -47,3 +47,40 @@ struct EpisodeRow: View {
         .overlay(RoundedRectangle(cornerRadius: Radius.l).stroke(isCurrent ? theme.colors.accent : theme.colors.line, lineWidth: isCurrent ? 1.5 : 1))
     }
 }
+
+struct EpisodeCard: View {
+    let item: MediaItem
+    var isCurrent = false
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Artwork(imageUrl: item.thumbUrl ?? item.posterUrl, aspectRatio: wideRatio, radius: cardRadius)
+                .overlay(alignment: .topTrailing) { if item.userData.played { WatchedTick().padding(Space.s) } }
+                .overlay(alignment: .bottom) {
+                    if item.isResumable, let progress = item.progressFraction {
+                        ProgressBar(fraction: progress.doubleValue).clipShape(.rect(cornerRadius: cardRadius))
+                    }
+                }
+                .overlay { if isCurrent { playMark } }
+                .overlay { if isCurrent { RoundedRectangle(cornerRadius: cardRadius).stroke(theme.colors.accent, lineWidth: 2.5) } }
+                .padding(.bottom, 8)
+            Text(item.numberedTitle)
+                .textStyle(.bodyStrong)
+                .foregroundStyle(isCurrent ? theme.colors.accent : theme.colors.text)
+                .lineLimit(1)
+            if let status = item.episodeStatus {
+                Text(status).textStyle(.secondary).foregroundStyle(theme.colors.muted).lineLimit(1)
+            }
+        }
+    }
+
+    private var playMark: some View {
+        IconImage(.play, size: 18)
+            .foregroundStyle(theme.colors.onAccent)
+            .frame(width: 52, height: 52)
+            .background(theme.colors.accent, in: Circle())
+    }
+}
+
+private let cardRadius: CGFloat = 20

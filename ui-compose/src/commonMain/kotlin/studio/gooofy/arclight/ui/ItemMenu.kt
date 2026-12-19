@@ -1,5 +1,6 @@
 package studio.gooofy.arclight.ui
 
+import studio.gooofy.arclight.ui.components.ArclightSheet
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -31,7 +32,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -325,7 +325,7 @@ private val ItemMenuEntry.icon: ImageVector
 @Composable
 private fun CollectionPickerSheet(picker: CollectionPicker, onAction: (ItemMenuAction) -> Unit) {
     var name by remember { mutableStateOf("") }
-    ModalBottomSheet(onDismissRequest = { onAction(ItemMenuAction.ClosePicker) }, containerColor = ArclightTheme.colors.bgRaised) {
+    ArclightSheet({ onAction(ItemMenuAction.ClosePicker) }) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(ArclightSpace.l),
             verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl),

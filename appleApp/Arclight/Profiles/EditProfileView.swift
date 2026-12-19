@@ -49,10 +49,7 @@ private struct EditProfileForm: View {
                     }
                 }
             }
-            .frame(maxWidth: settingsMaxWidth, alignment: .leading)
-            .padding(.horizontal, Space.l)
-            .padding(.top, Space.xs)
-            .padding(.bottom, Space.xl)
+            .settingsColumn()
         }
         .sheet(isPresented: Binding(get: { state.link != nil }, set: { if !$0 { send(EditProfileActionCloseLink.shared) } })) {
             if let link = state.link { LinkServerSheet(step: link, send: send) }

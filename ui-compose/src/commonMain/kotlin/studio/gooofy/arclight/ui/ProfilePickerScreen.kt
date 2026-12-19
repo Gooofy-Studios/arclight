@@ -1,5 +1,9 @@
 package studio.gooofy.arclight.ui
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.unit.Dp
+import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,8 +38,11 @@ import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
-private val TileSize = 132.dp
-private val TileShape = RoundedCornerShape(40.dp)
+private val PhoneTileSize = 132.dp
+private val TabletTileSize = 170.dp
+private val TabletTileSpacing = 44.dp
+private const val TILE_CORNER = 0.3f
+private const val MAX_TABLET_COLUMNS = 5
 
 @Composable
 fun ProfilePickerScreen(
@@ -45,32 +52,41 @@ fun ProfilePickerScreen(
     onManage: () -> Unit,
     contentPadding: PaddingValues,
 ) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding).padding(vertical = ArclightSpace.xxl),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(ArclightSpace.xxl),
-    ) {
-        Wordmark()
-        Text("Who's watching?", style = ArclightTheme.typography.largeTitle)
-        FlowRow(
-            Modifier.width(TileSize * 2 + ArclightSpace.xl),
-            horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xl),
-            verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl),
-            maxItemsInEachRow = 2,
+    val window = LocalWindowLayout.current
+    val tileSize = if (window.isTablet) TabletTileSize else PhoneTileSize
+    val spacing = if (window.isTablet) TabletTileSpacing else ArclightSpace.xl
+    val tileCount = state.tiles.size + if (state.canManage) 1 else 0
+    val columns = if (window.isTablet) window.fitColumns(tileSize, spacing).coerceIn(2, tileCount.coerceIn(2, MAX_TABLET_COLUMNS)) else 2
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(contentPadding).padding(vertical = ArclightSpace.xxl),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(ArclightSpace.xxl, Alignment.CenterVertically),
         ) {
-            state.tiles.forEach { tile -> ProfileTileView(tile) { onChoose(tile.id) } }
-            if (state.canManage) AddProfileTile(onAdd)
+            Wordmark()
+            Text("Who's watching?", style = ArclightTheme.typography.largeTitle)
+            FlowRow(
+                Modifier.width(tileSize * columns + spacing * (columns - 1)),
+                horizontalArrangement = Arrangement.spacedBy(spacing),
+                verticalArrangement = Arrangement.spacedBy(spacing),
+                maxItemsInEachRow = columns,
+            ) {
+                state.tiles.forEach { tile -> ProfileTileView(tile, tileSize) { onChoose(tile.id) } }
+                if (state.canManage) AddProfileTile(tileSize, onAdd)
+            }
+            if (state.canManage) ArclightButton("Manage profiles", onManage, style = ButtonStyle.Secondary)
         }
-        if (state.canManage) ArclightButton("Manage profiles", onManage, style = ButtonStyle.Secondary)
     }
 }
 
+private fun tileShape(size: Dp) = RoundedCornerShape(size * TILE_CORNER)
+
 @Composable
-private fun ProfileTileView(tile: ProfileTile, onClick: () -> Unit) {
+private fun ProfileTileView(tile: ProfileTile, size: Dp, onClick: () -> Unit) {
     val colors = ArclightTheme.colors
-    TileColumn(onClick) {
+    TileColumn(size, onClick) {
         Box {
-            ProfileFace(tile.initial, tile.avatar, size = TileSize, shape = TileShape)
+            ProfileFace(tile.initial, tile.avatar, size = size, shape = tileShape(size))
             if (tile.hasPin) {
                 Box(
                     Modifier.align(Alignment.BottomEnd).padding(ArclightSpace.xs).size(34.dp).background(colors.raised, CircleShape),
@@ -86,11 +102,12 @@ private fun ProfileTileView(tile: ProfileTile, onClick: () -> Unit) {
 }
 
 @Composable
-private fun AddProfileTile(onClick: () -> Unit) {
+private fun AddProfileTile(size: Dp, onClick: () -> Unit) {
     val colors = ArclightTheme.colors
-    TileColumn(onClick) {
+    val shape = tileShape(size)
+    TileColumn(size, onClick) {
         Box(
-            Modifier.size(TileSize).background(colors.surface, TileShape).border(1.dp, colors.line, TileShape),
+            Modifier.size(size).background(colors.surface, shape).border(1.dp, colors.line, shape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(ArclightIcons.Plus, contentDescription = null, tint = colors.muted, modifier = Modifier.size(40.dp))
@@ -101,9 +118,9 @@ private fun AddProfileTile(onClick: () -> Unit) {
 }
 
 @Composable
-private fun TileColumn(onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun TileColumn(size: Dp, onClick: () -> Unit, content: @Composable () -> Unit) {
     Column(
-        Modifier.width(TileSize).clip(RoundedCornerShape(ArclightSpace.s)).clickable(role = Role.Button, onClick = onClick),
+        Modifier.width(size).clip(RoundedCornerShape(ArclightSpace.s)).clickable(role = Role.Button, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(ArclightSpace.xs),
     ) { content() }

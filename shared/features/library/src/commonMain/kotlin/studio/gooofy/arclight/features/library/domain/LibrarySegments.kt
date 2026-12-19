@@ -3,7 +3,9 @@ package studio.gooofy.arclight.features.library.domain
 import studio.gooofy.arclight.core.model.LibraryType
 import studio.gooofy.arclight.core.model.SourceId
 
-data class LibrarySegment(val title: String, val target: BrowseTarget, val isPinned: Boolean = false)
+data class LibrarySegment(val title: String, val target: BrowseTarget, val pin: SegmentPin = SegmentPin.None)
+
+enum class SegmentPin { Always, Wide, None }
 
 object LibrarySegments {
     fun from(groups: List<LibraryGroup>): List<LibrarySegment> {
@@ -16,9 +18,9 @@ object LibrarySegments {
             .filter { it.type in OWN_SEGMENT_TYPES && it !in movieGroups && it !in showGroups }
             .map { LibrarySegment(it.name, it.browseTarget) }
         return listOfNotNull(
-            movies?.let { LibrarySegment(MOVIES, it, isPinned = true) },
-            shows?.let { LibrarySegment(SHOWS, it, isPinned = true) },
-            movies?.let { LibrarySegment(COLLECTIONS, it.collections) },
+            movies?.let { LibrarySegment(MOVIES, it, SegmentPin.Always) },
+            shows?.let { LibrarySegment(SHOWS, it, SegmentPin.Always) },
+            movies?.let { LibrarySegment(COLLECTIONS, it.collections, SegmentPin.Wide) },
         ) + others + listOfNotNull(playlists?.let { LibrarySegment(PLAYLISTS, it) })
     }
 

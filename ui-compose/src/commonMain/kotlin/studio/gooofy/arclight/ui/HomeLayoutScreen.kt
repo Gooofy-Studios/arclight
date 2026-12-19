@@ -1,129 +1,199 @@
 package studio.gooofy.arclight.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import studio.gooofy.arclight.features.library.presentation.HomeLayoutAction
 import studio.gooofy.arclight.features.library.presentation.HomeLayoutRow
 import studio.gooofy.arclight.features.library.presentation.HomeLayoutViewModel
-import studio.gooofy.arclight.features.library.presentation.HomeLayoutState
-import studio.gooofy.arclight.ui.components.BackBarScreen
-import studio.gooofy.arclight.ui.components.SettingsMaxWidth
+import studio.gooofy.arclight.ui.components.AdaptiveGrid
 import studio.gooofy.arclight.ui.components.ArclightToggle
 import studio.gooofy.arclight.ui.components.CircleButton
-import studio.gooofy.arclight.ui.components.LargeTitle
 import studio.gooofy.arclight.ui.components.ListCard
-import studio.gooofy.arclight.ui.components.ListDivider
 import studio.gooofy.arclight.ui.components.ListRow
+import studio.gooofy.arclight.ui.components.SettingsPage
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
+private val RowMinWidth = 300.dp
+private val PositionSize = 24.dp
+
 @Composable
 fun HomeLayoutScreen(viewModel: HomeLayoutViewModel, onBack: () -> Unit, onAddRow: () -> Unit, contentPadding: PaddingValues) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    BackBarScreen(onBack, contentPadding) { padding -> HomeLayoutList(state, viewModel::onAction, onAddRow, padding) }
+    SettingsPage("Home screen", onBack, contentPadding) {
+        Text(
+            "Drag to reorder. Turn off what you don't need.",
+            Modifier.padding(horizontal = ArclightSpace.xs),
+            style = ArclightTheme.typography.body,
+            color = ArclightTheme.colors.muted,
+        )
+        ListCard {
+            ListRow("Add a row", subtitle = "A genre, collection, playlist or filter", icon = ArclightIcons.Plus, onClick = onAddRow)
+        }
+        if (!state.isLoading) ReorderableRows(state.rows, viewModel::onAction)
+    }
+}
+
+private class RowDrag {
+    var id by mutableStateOf<String?>(null)
+    var origin by mutableStateOf(Offset.Zero)
+    var delta by mutableStateOf(Offset.Zero)
+    val bounds = mutableStateMapOf<String, Rect>()
+
+    fun start(rowId: String) {
+        id = rowId
+        origin = bounds[rowId]?.topLeft ?: Offset.Zero
+        delta = Offset.Zero
+    }
+
+    fun translation(rowId: String): Offset =
+        if (rowId == id) origin + delta - (bounds[rowId]?.topLeft ?: Offset.Zero) else Offset.Zero
+
+    fun targetIndex(order: List<HomeLayoutRow>): Int {
+        val size = bounds[id]?.size ?: return -1
+        val center = origin + delta + Offset(size.width / 2, size.height / 2)
+        return order.indexOfFirst { bounds[it.id]?.contains(center) == true }
+    }
 }
 
 @Composable
-private fun HomeLayoutList(state: HomeLayoutState, onAction: (HomeLayoutAction) -> Unit, onAddRow: () -> Unit, contentPadding: PaddingValues) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding).widthIn(max = SettingsMaxWidth),
-        verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
-            LargeTitle("Home screen")
-            Text(
-                "Drag to reorder. Turn off what you don't need.",
-                Modifier.padding(horizontal = ArclightSpace.xl),
-                style = ArclightTheme.typography.body,
-                color = ArclightTheme.colors.muted,
-            )
-        }
-        ListCard(Modifier.padding(horizontal = ArclightSpace.l)) {
-            ListRow("Add a row", subtitle = "A genre, collection, playlist or filter", icon = ArclightIcons.Plus, onClick = onAddRow)
-        }
-        if (!state.isLoading) {
-            ListCard(Modifier.padding(horizontal = ArclightSpace.l)) {
-                state.rows.forEachIndexed { index, row ->
-                    key(row.id) {
-                        if (index > 0) ListDivider()
-                        LayoutRow(row, index, state.rows.size, onAction)
-                    }
-                }
+private fun ReorderableRows(rows: List<HomeLayoutRow>, onAction: (HomeLayoutAction) -> Unit) {
+    val drag = remember { RowDrag() }
+    var order by remember(rows) { mutableStateOf(rows) }
+    val onDrag: (Offset) -> Unit = { amount ->
+        drag.delta += amount
+        val from = order.indexOfFirst { it.id == drag.id }
+        val to = drag.targetIndex(order)
+        if (from >= 0 && to >= 0 && to != from) order = order.toMutableList().apply { add(to, removeAt(from)) }
+    }
+    val onDrop: () -> Unit = {
+        val from = rows.indexOfFirst { it.id == drag.id }
+        val to = order.indexOfFirst { it.id == drag.id }
+        drag.id = null
+        if (from >= 0 && to >= 0 && from != to) onAction(HomeLayoutAction.Move(from, to))
+    }
+    AdaptiveGrid(RowMinWidth, ArclightSpace.m) {
+        order.forEachIndexed { index, row ->
+            key(row.id) {
+                val isDragged = drag.id == row.id
+                LayoutRow(
+                    row,
+                    index,
+                    onAction,
+                    grip = Modifier.dragHandle({ drag.start(row.id) }, onDrag, onDrop),
+                    modifier = Modifier
+                        .zIndex(if (isDragged) 1f else 0f)
+                        .onPlaced { drag.bounds[row.id] = Rect(it.positionInParent(), it.size.toSize()) }
+                        .animatePlacement(isAnimated = !isDragged)
+                        .graphicsLayer {
+                            val translation = drag.translation(row.id)
+                            translationX = translation.x
+                            translationY = translation.y
+                        },
+                )
             }
         }
     }
 }
 
 @Composable
-private fun LayoutRow(row: HomeLayoutRow, index: Int, count: Int, onAction: (HomeLayoutAction) -> Unit) {
+private fun LayoutRow(row: HomeLayoutRow, index: Int, onAction: (HomeLayoutAction) -> Unit, grip: Modifier, modifier: Modifier) {
     val colors = ArclightTheme.colors
-    var dragOffset by remember { mutableFloatStateOf(0f) }
-    var height by remember { mutableIntStateOf(1) }
-    val currentIndex by rememberUpdatedState(index)
-    val currentCount by rememberUpdatedState(count)
-    ListRow(
-        row.title,
-        Modifier
-            .onSizeChanged { height = it.height }
-            .zIndex(if (dragOffset == 0f) 0f else 1f)
-            .graphicsLayer { translationY = dragOffset }
-            .background(colors.surface),
-        subtitle = row.subtitle,
-        showsChevron = false,
-        leading = {
-            Icon(
-                ArclightIcons.Grip,
-                contentDescription = "Reorder ${row.title}",
-                tint = colors.muted,
-                modifier = Modifier.size(20.dp).pointerInput(Unit) {
-                    detectVerticalDragGestures(
-                        onDragEnd = {
-                            val target = (currentIndex + (dragOffset / height).roundToInt()).coerceIn(0, currentCount - 1)
-                            if (target != currentIndex) onAction(HomeLayoutAction.Move(currentIndex, target))
-                            dragOffset = 0f
-                        },
-                        onDragCancel = { dragOffset = 0f },
-                    ) { change, amount ->
-                        change.consume()
-                        dragOffset += amount
-                    }
-                },
-            )
-        },
-        trailing = {
-            if (row.isRemovable) {
-                CircleButton(ArclightIcons.Trash, "Remove ${row.title}", { onAction(HomeLayoutAction.Remove(index)) }, size = 36.dp, container = colors.raised)
-            }
-            ArclightToggle(row.shown, { onAction(HomeLayoutAction.SetShown(index, it)) })
-        },
-        titleColor = if (row.shown) colors.text else colors.muted,
-    )
+    ListCard(modifier) {
+        ListRow(
+            row.title,
+            subtitle = row.subtitle,
+            showsChevron = false,
+            leading = {
+                Row(horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(ArclightIcons.Grip, contentDescription = "Reorder ${row.title}", tint = colors.muted, modifier = grip.size(20.dp))
+                    PositionBadge(index + 1)
+                }
+            },
+            trailing = {
+                if (row.isRemovable) {
+                    CircleButton(ArclightIcons.Trash, "Remove ${row.title}", { onAction(HomeLayoutAction.Remove(index)) }, size = 36.dp, container = colors.raised)
+                }
+                ArclightToggle(row.shown, { onAction(HomeLayoutAction.SetShown(index, it)) })
+            },
+            titleColor = if (row.shown) colors.text else colors.muted,
+        )
+    }
+}
+
+@Composable
+private fun PositionBadge(position: Int) {
+    Box(Modifier.size(PositionSize).clip(CircleShape).background(ArclightTheme.colors.raised), contentAlignment = Alignment.Center) {
+        Text(position.toString(), style = ArclightTheme.typography.secondary, color = ArclightTheme.colors.text)
+    }
+}
+
+@Composable
+private fun Modifier.dragHandle(onStart: () -> Unit, onDrag: (Offset) -> Unit, onDrop: () -> Unit): Modifier {
+    val start by rememberUpdatedState(onStart)
+    val drag by rememberUpdatedState(onDrag)
+    val drop by rememberUpdatedState(onDrop)
+    return pointerInput(Unit) {
+        detectDragGestures(onDragStart = { start() }, onDragEnd = { drop() }, onDragCancel = { drop() }) { change, amount ->
+            change.consume()
+            drag(amount)
+        }
+    }
+}
+
+private fun Modifier.animatePlacement(isAnimated: Boolean): Modifier = composed {
+    val scope = rememberCoroutineScope()
+    var placement by remember { mutableStateOf<Animatable<IntOffset, *>?>(null) }
+    var target by remember { mutableStateOf(IntOffset.Zero) }
+    val animates by rememberUpdatedState(isAnimated)
+    onPlaced {
+        val next = it.positionInParent().round()
+        if (next == target && placement != null) return@onPlaced
+        target = next
+        val current = placement ?: Animatable(next, IntOffset.VectorConverter).also { created -> placement = created }
+        scope.launch {
+            if (animates) current.animateTo(next, spring(stiffness = Spring.StiffnessMediumLow)) else current.snapTo(next)
+        }
+    }.offset { placement?.let { it.value - target } ?: IntOffset.Zero }
 }

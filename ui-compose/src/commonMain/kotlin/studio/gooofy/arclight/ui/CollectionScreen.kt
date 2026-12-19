@@ -21,8 +21,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -32,7 +30,7 @@ import studio.gooofy.arclight.features.library.presentation.CollectionViewModel
 import studio.gooofy.arclight.features.library.presentation.qualityBadge
 import studio.gooofy.arclight.ui.components.BackBarScreen
 import studio.gooofy.arclight.ui.components.ArclightButton
-import studio.gooofy.arclight.ui.components.Artwork
+import studio.gooofy.arclight.ui.components.Backdrop
 import studio.gooofy.arclight.ui.components.PosterCard
 import studio.gooofy.arclight.ui.components.PosterFan
 import studio.gooofy.arclight.ui.components.withHorizontal
@@ -56,7 +54,7 @@ fun CollectionScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     Box(Modifier.fillMaxSize()) {
         (state as? CollectionState.Ready)?.backdropUrl?.let { url ->
-            Artwork(url, null, Modifier.fillMaxWidth().aspectRatio(3f / 4f).blur(30.dp).alpha(BACKDROP_ALPHA), radius = 0.dp)
+            Backdrop(url, Modifier.fillMaxWidth().aspectRatio(3f / 4f), alpha = BACKDROP_ALPHA)
         }
         BackBarScreen(onBack, contentPadding, inset = ArclightSpace.l) { padding ->
             LazyVerticalGrid(

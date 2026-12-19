@@ -55,6 +55,7 @@ struct PlayerActions {
     let playPrevious: () -> Void
     let playFollowing: () -> Void
     let updateControls: (PlayerControlSettings) -> Void
+    let updateSubtitleStyle: (SubtitleStyle) -> Void
     let castToDevice: (NearbyDevice?) -> Void
     let controlDevice: (DeviceControl) -> Void
     let answerCast: (Bool) -> Void
@@ -80,6 +81,7 @@ extension PlayerActions {
             playPrevious: { viewModel.onAction(action: PlayerActionPlayPreviousItem.shared) },
             playFollowing: { viewModel.onAction(action: PlayerActionPlayNextItem.shared) },
             updateControls: { viewModel.onAction(action: PlayerActionUpdateControls(controls: $0)) },
+            updateSubtitleStyle: { viewModel.onAction(action: PlayerActionUpdateSubtitleStyle(style: $0)) },
             castToDevice: { viewModel.onAction(action: PlayerActionCastToDevice(device: $0)) },
             controlDevice: { viewModel.onAction(action: PlayerActionControlDevice(control: $0)) },
             answerCast: { viewModel.onAction(action: PlayerActionAnswerCast(accepts: $0)) },

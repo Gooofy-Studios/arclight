@@ -25,9 +25,7 @@ private struct AddHomeRowContent: View {
                     RowChoices(state: store.state, send: send)
                 }
             }
-            .frame(maxWidth: settingsMaxWidth, alignment: .leading)
-            .padding(.horizontal, Space.l)
-            .padding(.top, Space.xs)
+            .settingsColumn()
         }
         .backBar(onBack: back)
         .task {

@@ -3,7 +3,7 @@ import Shared
 import SwiftUI
 
 enum PlayerPanelKind: Hashable {
-    case audio, subtitles, speed, settings, quality, version, info, cast
+    case audio, subtitles, subtitleStyle, speed, settings, quality, version, info, cast
 }
 
 struct PlayerPanelView<Engine: PlaybackEngine>: View {
@@ -18,6 +18,7 @@ struct PlayerPanelView<Engine: PlaybackEngine>: View {
         switch kind {
         case .audio: audio
         case .subtitles: subtitles
+        case .subtitleStyle: SubtitleStylePanel(context: context, isSheet: isSheet, onClose: close)
         case .speed: speedOptions
         case .settings: PlayerSettingsPanel(context: context, isSheet: isSheet, onOpen: onOpen)
         case .quality: quality
@@ -54,6 +55,8 @@ struct PlayerPanelView<Engine: PlaybackEngine>: View {
             }
         } footer: {
             if context.device == nil {
+                PanelFooterDivider()
+                PanelNavigationRow(title: "Style", value: context.subtitleStyle.summary) { onOpen(.subtitleStyle) }
                 PanelSyncFooter(sync: context.syncControl(.subtitles, title: "Subtitle delay"))
             }
         }
@@ -104,7 +107,7 @@ private struct QualityNote: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Rectangle().fill(theme.colors.line).frame(height: 1)
+            PanelFooterDivider()
             Text("Original plays the file as is. Lower options save data but ask your server to convert the video.")
                 .textStyle(.secondary)
                 .foregroundStyle(theme.colors.muted)

@@ -124,6 +124,18 @@ fun PanelToggleRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -
 }
 
 @Composable
+fun PanelControlRow(title: String, control: @Composable () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = RowInset, vertical = ArclightSpace.xs),
+        horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, style = ArclightTheme.typography.bodyStrong, color = ArclightTheme.colors.text, modifier = Modifier.weight(1f))
+        control()
+    }
+}
+
+@Composable
 fun <T> PanelChoiceRow(title: String, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = RowInset, vertical = ArclightSpace.xs), verticalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
         Text(title, style = ArclightTheme.typography.bodyStrong, color = ArclightTheme.colors.text)

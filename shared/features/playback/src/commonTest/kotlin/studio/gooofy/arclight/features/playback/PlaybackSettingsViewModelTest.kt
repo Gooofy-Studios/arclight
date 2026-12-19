@@ -6,6 +6,8 @@ import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.testing.InMemoryPreferenceStore
 import studio.gooofy.arclight.core.testing.runViewModelTest
 import studio.gooofy.arclight.features.playback.data.DefaultPlaybackPreferences
+import studio.gooofy.arclight.features.playback.domain.FrameGuide
+import studio.gooofy.arclight.features.playback.domain.PreviewBackground
 import studio.gooofy.arclight.features.playback.domain.SkipMode
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsAction
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsEffect
@@ -14,7 +16,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class PlaybackSettingsViewModelTest {
-    private val preferences = DefaultPlaybackPreferences(InMemoryPreferenceStore(), ClientInfo("Arclight", "1", "Test", "en"))
+    private val store = InMemoryPreferenceStore()
+    private val client = ClientInfo("Arclight", "1", "Test", "en")
+    private val preferences = DefaultPlaybackPreferences(store, client)
 
     @Test
     fun automaticSkipWithoutProOpensThePaywall() = runViewModelTest {
@@ -52,5 +56,25 @@ class PlaybackSettingsViewModelTest {
         settings.onAction(PlaybackSettingsAction.SetDownloadsWholeVideo(false))
 
         assertEquals(false, preferences.downloadsWholeVideo.value)
+    }
+
+    @Test
+    fun aHiddenFrameGuideStaysHiddenOnTheNextVisit() = runViewModelTest {
+        val settings = PlaybackSettingsViewModel(preferences, ProAccess.Locked)
+        assertEquals(FrameGuide.entries.toSet(), settings.frameGuides.value)
+
+        settings.onAction(PlaybackSettingsAction.ToggleFrameGuide(FrameGuide.Scope))
+
+        assertEquals(FrameGuide.entries.toSet() - FrameGuide.Scope, DefaultPlaybackPreferences(store, client).frameGuides.value)
+    }
+
+    @Test
+    fun theChosenPreviewBackgroundIsKeptForTheNextVisit() = runViewModelTest {
+        val settings = PlaybackSettingsViewModel(preferences, ProAccess.Locked)
+        assertEquals(PreviewBackground.White, settings.previewBackground.value)
+
+        settings.onAction(PlaybackSettingsAction.SelectPreviewBackground(PreviewBackground.Black))
+
+        assertEquals(PreviewBackground.Black, DefaultPlaybackPreferences(store, client).previewBackground.value)
     }
 }

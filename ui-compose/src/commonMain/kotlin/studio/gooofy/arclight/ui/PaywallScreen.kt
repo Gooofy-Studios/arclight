@@ -1,5 +1,14 @@
 package studio.gooofy.arclight.ui
 
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalDensity
+import studio.gooofy.arclight.ui.components.LocalWindowLayout
+import studio.gooofy.arclight.ui.components.WindowTier
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -56,6 +65,9 @@ import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 private val PaywallMaxWidth = 520.dp
+private val TabletPaywallWidth = 860.dp
+private val PerksWidth = 360.dp
+private val PerksGlowRadius = 420.dp
 
 @Composable
 fun PaywallScreen(
@@ -70,34 +82,92 @@ fun PaywallScreen(
         viewModel.effects.collect { if (it == PaywallEffect.Unlocked) onClose() }
     }
     LaunchedEffect(isPro) { if (isPro) onClose() }
+    val window = LocalWindowLayout.current
+    val purchase: @Composable () -> Unit = { Purchase(state, onEnterAccount, viewModel::onAction) }
+    if (window.tier >= WindowTier.Medium && window.isLandscape) {
+        SideBySidePaywall(onClose, contentPadding, purchase)
+    } else {
+        StackedPaywall(onClose, contentPadding, purchase)
+    }
+}
+
+@Composable
+private fun StackedPaywall(onClose: () -> Unit, contentPadding: PaddingValues, purchase: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier.widthIn(max = PaywallMaxWidth).fillMaxWidth().padding(horizontal = ArclightSpace.l, vertical = ArclightSpace.xs),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { CircleButton(ArclightIcons.X, "Close", onClose) }
-            PaywallHeader()
+            CloseButton(onClose)
+            PaywallHeader(isCentered = true)
             FeatureList(Modifier.padding(top = ArclightSpace.xl).padding(horizontal = ArclightSpace.xs))
-            Plans(state, Modifier.padding(top = ArclightSpace.xl)) { viewModel.onAction(PaywallAction.Select(it.period)) }
-            state.message?.let {
-                Text(it.text, style = ArclightTheme.typography.secondary, color = ArclightTheme.colors.accent, modifier = Modifier.padding(top = ArclightSpace.xs))
-            }
-            PaywallActions(state, onEnterAccount, viewModel::onAction)
+            Box(Modifier.padding(top = ArclightSpace.xl)) { purchase() }
         }
     }
 }
 
 @Composable
-private fun PaywallHeader() {
-    AppTile(84.dp)
-    Text(PaywallCopy.TITLE, style = ArclightTheme.typography.largeTitle, modifier = Modifier.padding(top = ArclightSpace.l))
-    Text(
-        PaywallCopy.SUBTITLE,
-        style = ArclightTheme.typography.body,
-        color = ArclightTheme.colors.muted,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.padding(horizontal = ArclightSpace.s).padding(top = 6.dp),
-    )
+private fun SideBySidePaywall(onClose: () -> Unit, contentPadding: PaddingValues, purchase: @Composable () -> Unit) {
+    val colors = ArclightTheme.colors
+    val shape = RoundedCornerShape(ArclightRadius.xl)
+    val glowRadius = with(LocalDensity.current) { PerksGlowRadius.toPx() }
+    Box(Modifier.fillMaxSize().padding(contentPadding).verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
+        Row(
+            Modifier
+                .padding(ArclightSpace.xl)
+                .widthIn(max = TabletPaywallWidth)
+                .clip(shape)
+                .background(colors.bg)
+                .border(1.dp, colors.line, shape)
+                .height(IntrinsicSize.Min),
+        ) {
+            Column(
+                Modifier
+                    .width(PerksWidth)
+                    .fillMaxHeight()
+                    .background(Brush.radialGradient(listOf(colors.accent.copy(alpha = 0.3f), Color.Transparent), center = Offset.Zero, radius = glowRadius))
+                    .padding(horizontal = 36.dp, vertical = 40.dp),
+            ) {
+                PaywallHeader(isCentered = false)
+                FeatureList(Modifier.padding(top = ArclightSpace.xl))
+            }
+            Column(Modifier.weight(1f).padding(start = 36.dp, end = 36.dp, top = 40.dp, bottom = 34.dp)) {
+                CloseButton(onClose)
+                Box(Modifier.padding(top = ArclightSpace.l)) { purchase() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CloseButton(onClose: () -> Unit) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { CircleButton(ArclightIcons.X, "Close", onClose) }
+}
+
+@Composable
+private fun Purchase(state: PaywallState, onEnterAccount: (() -> Unit)?, onAction: (PaywallAction) -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Plans(state, Modifier) { onAction(PaywallAction.Select(it.period)) }
+        state.message?.let {
+            Text(it.text, style = ArclightTheme.typography.secondary, color = ArclightTheme.colors.accent, modifier = Modifier.padding(top = ArclightSpace.xs))
+        }
+        PaywallActions(state, onEnterAccount, onAction)
+    }
+}
+
+@Composable
+private fun PaywallHeader(isCentered: Boolean) {
+    Column(horizontalAlignment = if (isCentered) Alignment.CenterHorizontally else Alignment.Start) {
+        AppTile(if (isCentered) 84.dp else 80.dp)
+        Text(PaywallCopy.TITLE, style = ArclightTheme.typography.largeTitle, modifier = Modifier.padding(top = ArclightSpace.l))
+        Text(
+            PaywallCopy.SUBTITLE,
+            style = ArclightTheme.typography.body,
+            color = ArclightTheme.colors.muted,
+            textAlign = if (isCentered) TextAlign.Center else TextAlign.Start,
+            modifier = Modifier.padding(horizontal = if (isCentered) ArclightSpace.s else 0.dp).padding(top = 6.dp),
+        )
+    }
 }
 
 @Composable

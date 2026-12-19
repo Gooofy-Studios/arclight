@@ -30,6 +30,11 @@ class DefaultAppearanceRepository(private val store: PreferenceStore) : Appearan
         _settings.update { it.copy(showsMediaBadges = shows) }
     }
 
+    override fun setBlursBackdrops(blurs: Boolean) {
+        store.putString(BLUR_BACKDROPS_KEY, blurs.toString())
+        _settings.update { it.copy(blursBackdrops = blurs) }
+    }
+
     fun reload() {
         _settings.value = load()
     }
@@ -40,6 +45,7 @@ class DefaultAppearanceRepository(private val store: PreferenceStore) : Appearan
             theme = store.enumValue(THEME_KEY) ?: defaults.theme,
             appearance = store.enumValue(APPEARANCE_KEY) ?: defaults.appearance,
             showsMediaBadges = store.getString(MEDIA_BADGES_KEY)?.toBooleanStrictOrNull() ?: defaults.showsMediaBadges,
+            blursBackdrops = store.getString(BLUR_BACKDROPS_KEY)?.toBooleanStrictOrNull() ?: defaults.blursBackdrops,
         )
     }
 
@@ -50,7 +56,8 @@ class DefaultAppearanceRepository(private val store: PreferenceStore) : Appearan
         private const val THEME_KEY = "appearance_theme"
         private const val APPEARANCE_KEY = "appearance_mode"
         private const val MEDIA_BADGES_KEY = "appearance_media_badges"
+        private const val BLUR_BACKDROPS_KEY = "appearance_blur_backdrops"
 
-        val SYNCED_KEYS = setOf(THEME_KEY, MEDIA_BADGES_KEY)
+        val SYNCED_KEYS = setOf(THEME_KEY, MEDIA_BADGES_KEY, BLUR_BACKDROPS_KEY)
     }
 }

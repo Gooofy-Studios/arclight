@@ -14,28 +14,65 @@ private struct SearchContent: View {
     let store: ViewModelStore<SearchViewModel, SearchState>
     @State private var query = ""
     @Environment(\.theme) private var theme
+    @Environment(\.windowLayout) private var layout
 
     private var state: SearchState { store.state }
+    private var splitsResults: Bool { layout.tier >= .medium }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                LargeTitle(text: "Search").padding(.horizontal, Space.xl).padding(.top, Space.l)
-                SearchField(
-                    text: $query,
-                    placeholder: "Movies, shows, people",
-                    onSubmit: { send(SearchActionSubmit.shared) },
-                    onCancel: { query = "" }
-                )
-                .padding(.horizontal, Space.l)
-                .padding(.top, Space.xl)
-                if state.hasQuery { results } else { searchHome }
+        VStack(alignment: .leading, spacing: 0) {
+            LargeTitle(text: "Search").padding(.horizontal, layout.inset).padding(.top, Space.l)
+            SearchField(
+                text: $query,
+                placeholder: "Movies, shows, people",
+                onSubmit: { send(SearchActionSubmit.shared) },
+                onCancel: { query = "" }
+            )
+            .frame(maxWidth: layout.isTablet ? tabletSearchWidth : .infinity)
+            .padding(.horizontal, layout.isTablet ? tabletInset : Space.l)
+            .padding(.top, Space.xl)
+            if state.hasQuery {
+                filterChips
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            if showsSplit, let best = state.shownBestMatch {
+                splitResults(best)
+            } else {
+                scrolling {
+                    if state.hasQuery { results } else { searchHome }
+                }
+            }
         }
-        .scrollDismissesKeyboard(.immediately)
         .onChange(of: query) { _, text in
             if text != state.query { send(SearchActionChangeQuery(query: text)) }
+        }
+    }
+
+    private var showsSplit: Bool {
+        splitsResults && state.error == nil && !state.showsNoMatches && !state.isLoading
+    }
+
+    private var contentInset: CGFloat { layout.isTablet ? tabletInset - Space.xl : 0 }
+
+    private func scrolling<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0, content: content)
+                .padding(.horizontal, contentInset)
+                .padding(.bottom, Space.xxl)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .scrollDismissesKeyboard(.immediately)
+    }
+
+    private func splitResults(_ best: BestMatch) -> some View {
+        HStack(alignment: .top, spacing: Space.xl) {
+            VStack(alignment: .leading, spacing: 0) {
+                SectionTitle(text: "Best match")
+                BestMatchCard(match: best, onOpen: opened).padding(.horizontal, Space.l)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, contentInset)
+            scrolling { resultGroups }
+                .frame(maxWidth: .infinity)
         }
     }
 
@@ -53,17 +90,20 @@ private struct SearchContent: View {
         }
         if !state.genres.isEmpty {
             SectionTitle(text: "Browse")
-            GenreGrid(genres: state.genres).padding(.horizontal, Space.l)
+            GenreGrid(genres: state.genres, columns: layout.isTablet ? layout.fitColumns(minWidth: 220, spacing: Space.m) : 2).padding(.horizontal, Space.l)
         }
     }
 
-    @ViewBuilder private var results: some View {
+    private var filterChips: some View {
         FilterChips(
             options: SearchFilter.allCases.map { ($0, $0.label) },
             selection: Binding(get: { state.filter }, set: { send(SearchActionChangeFilter(filter: $0)) })
         )
-        .padding(.horizontal, Space.l)
+        .padding(.horizontal, Space.l + contentInset)
         .padding(.top, Space.m)
+    }
+
+    @ViewBuilder private var results: some View {
         if let error = state.error {
             Text(error.userMessage).textStyle(.body).foregroundStyle(theme.colors.muted)
                 .padding(.horizontal, Space.xl)
@@ -76,11 +116,15 @@ private struct SearchContent: View {
             if let best = state.shownBestMatch {
                 BestMatchCard(match: best, onOpen: opened).padding(.horizontal, Space.l).padding(.top, Space.l)
             }
-            ResultGroup(title: "Movies", hits: state.movies, art: .poster, onOpen: opened)
-            ResultGroup(title: "Shows", hits: state.shows, art: .poster, onOpen: opened)
-            PeopleGroup(hits: state.shownPeople, onOpen: opened)
-            ResultGroup(title: "Episodes", hits: state.episodes, art: .still, onOpen: opened)
+            resultGroups
         }
+    }
+
+    @ViewBuilder private var resultGroups: some View {
+        ResultGroup(title: "Movies", hits: state.movies, art: .poster, onOpen: opened)
+        ResultGroup(title: "Shows", hits: state.shows, art: .poster, onOpen: opened)
+        PeopleGroup(hits: state.shownPeople, onOpen: opened)
+        ResultGroup(title: "Episodes", hits: state.episodes, art: .still, onOpen: opened)
     }
 
     private func useRecent(_ term: String) {
@@ -148,9 +192,10 @@ private struct RecentTerm: View {
 
 private struct GenreGrid: View {
     let genres: [GenreTile]
+    let columns: Int
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: Space.m), GridItem(.flexible(), spacing: Space.m)], spacing: Space.m) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.m), count: columns), spacing: Space.m) {
             ForEach(genres, id: \.name) { genre in
                 NavigationLink(value: Route.browse(target: genre.target, title: genre.name)) {
                     GenreCard(genre: genre)
@@ -182,21 +227,24 @@ private struct GenreCard: View {
 }
 
 private let genreRatio: CGFloat = 2.05
+private let tabletSearchWidth: CGFloat = 700
 
 private struct BestMatchCard: View {
     let match: BestMatch
     let onOpen: () -> Void
     @Environment(\.theme) private var theme
 
+    @Environment(\.windowLayout) private var layout
+
     private var item: MediaItem { match.hit.item }
 
     var body: some View {
         NavigationLink(value: Route(opening: item)) {
             HStack(alignment: .top, spacing: Space.l) {
-                Artwork(imageUrl: item.posterUrl, radius: Radius.m).frame(width: 104)
+                Artwork(imageUrl: item.posterUrl, radius: Radius.m).frame(width: layout.isTablet ? 150 : 104)
                 VStack(alignment: .leading, spacing: 0) {
                     HighlightedText(text: item.title, match: match.hit.match, color: theme.colors.text)
-                        .textStyle(.section)
+                        .textStyle(layout.isTablet ? .title : .section)
                         .lineLimit(2)
                         .padding(.top, 6)
                     if let detail = match.detail {

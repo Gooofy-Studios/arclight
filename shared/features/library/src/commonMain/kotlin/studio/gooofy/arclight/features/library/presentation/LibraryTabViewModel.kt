@@ -13,8 +13,14 @@ import studio.gooofy.arclight.features.library.domain.HomeLibraries
 import studio.gooofy.arclight.features.library.domain.LibraryRepository
 import studio.gooofy.arclight.features.library.domain.LibrarySegment
 import studio.gooofy.arclight.features.library.domain.LibrarySegments
+import studio.gooofy.arclight.features.library.domain.SegmentPin
 
-data class LibraryTabState(val segments: List<LibrarySegment> = emptyList(), val selected: Int = 0, val isLoading: Boolean = true) {
+data class LibraryTabState(
+    val segments: List<LibrarySegment> = emptyList(),
+    val selected: Int = 0,
+    val isLoading: Boolean = true,
+    val isWide: Boolean = false,
+) {
     val segment: LibrarySegment? get() = segments.getOrNull(selected)
     val pinned: List<SegmentOption> get() = options.filter { it.segment.isPinned }.ifEmpty { options.take(PINNED_FALLBACK) }
     val more: List<SegmentOption> get() = options - pinned.toSet()
@@ -22,6 +28,7 @@ data class LibraryTabState(val segments: List<LibrarySegment> = emptyList(), val
     val isMoreSelected: Boolean get() = more.any { it.index == selected }
 
     private val options: List<SegmentOption> get() = segments.mapIndexed(::SegmentOption)
+    private val LibrarySegment.isPinned: Boolean get() = pin == SegmentPin.Always || (isWide && pin == SegmentPin.Wide)
 
     private companion object {
         const val PINNED_FALLBACK = 2
@@ -43,6 +50,7 @@ val LibrarySegment.emptyState: SegmentEmptyState
 
 sealed interface LibraryTabAction {
     data class Select(val index: Int) : LibraryTabAction
+    data class ChangeWidth(val isWide: Boolean) : LibraryTabAction
 }
 
 class LibraryTabViewModel(private val repository: LibraryRepository) : ViewModel() {
@@ -65,6 +73,7 @@ class LibraryTabViewModel(private val repository: LibraryRepository) : ViewModel
     fun onAction(action: LibraryTabAction) {
         when (action) {
             is LibraryTabAction.Select -> _state.update { it.copy(selected = action.index.coerceIn(0, (it.segments.size - 1).coerceAtLeast(0))) }
+            is LibraryTabAction.ChangeWidth -> _state.update { it.copy(isWide = action.isWide) }
         }
     }
 }

@@ -31,6 +31,10 @@ interface PlaybackPreferences {
 
     val playsTrailersInApp: StateFlow<Boolean>
 
+    val frameGuides: StateFlow<Set<FrameGuide>>
+
+    val previewBackground: StateFlow<PreviewBackground>
+
     fun setAudioLanguage(language: AudioLanguage?)
     fun setWatchedThreshold(threshold: WatchedThreshold)
     fun setIntroSkip(mode: SkipMode)
@@ -42,6 +46,8 @@ interface PlaybackPreferences {
     fun setDownloadsWholeVideo(enabled: Boolean)
     fun setWarnsAwayFromServer(enabled: Boolean)
     fun setPlaysTrailersInApp(enabled: Boolean)
+    fun setFrameGuides(guides: Set<FrameGuide>)
+    fun setPreviewBackground(background: PreviewBackground)
     fun dolbyVisionChoice(sourceId: SourceId, itemId: ItemId): DolbyVisionChoice
     fun setDolbyVisionChoice(sourceId: SourceId, itemId: ItemId, choice: DolbyVisionChoice)
     fun rememberedVersion(titleKey: String): VersionKey?

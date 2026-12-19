@@ -59,6 +59,19 @@ class BrowseViewModelTest {
     }
 
     @Test
+    fun showsTheLoadingFooterUntilTheLastPage() = runViewModelTest {
+        val viewModel = browseViewModel()
+        testScheduler.advanceUntilIdle()
+        assertTrue(viewModel.state.value.showsMoreFooter)
+
+        viewModel.onAction(BrowseAction.LoadMore)
+        assertTrue(viewModel.state.value.showsMoreFooter)
+        testScheduler.advanceUntilIdle()
+
+        assertFalse(viewModel.state.value.showsMoreFooter)
+    }
+
+    @Test
     fun ignoresLoadMoreWhileLoading() = runViewModelTest {
         val viewModel = browseViewModel()
 

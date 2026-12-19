@@ -55,6 +55,7 @@ fun SettingsScreen(
     profileCount: Int,
     onOpen: (SettingsLink) -> Unit,
     contentPadding: PaddingValues,
+    selected: SettingsLink? = null,
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding).widthIn(max = SettingsMaxWidth),
@@ -64,29 +65,30 @@ fun SettingsScreen(
         Column(Modifier.padding(horizontal = ArclightSpace.l), verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl)) {
             ProfileCard(profile, pro.summary(profileCount)) { onOpen(SettingsLink.Profiles) }
             ListCard {
-                ListRow(ServersCopy.TITLE, icon = ArclightIcons.Server, value = "$serverCount", onClick = { onOpen(SettingsLink.Servers) })
+                ListRow(ServersCopy.TITLE, icon = ArclightIcons.Server, value = "$serverCount", onClick = { onOpen(SettingsLink.Servers) }, isSelected = selected == SettingsLink.Servers)
                 ListDivider()
-                ListRow("Playback", icon = ArclightIcons.Play, onClick = { onOpen(SettingsLink.Playback) })
+                ListRow("Playback", icon = ArclightIcons.Play, onClick = { onOpen(SettingsLink.Playback) }, isSelected = selected == SettingsLink.Playback)
                 ListDivider()
-                ListRow("Subtitles", icon = ArclightIcons.Cc, onClick = { onOpen(SettingsLink.Subtitles) })
+                ListRow("Subtitles", icon = ArclightIcons.Cc, onClick = { onOpen(SettingsLink.Subtitles) }, isSelected = selected == SettingsLink.Subtitles)
                 ListDivider()
-                ListRow("Home screen", icon = ArclightIcons.Layout, onClick = { onOpen(SettingsLink.HomeScreen) })
+                ListRow("Home screen", icon = ArclightIcons.Layout, onClick = { onOpen(SettingsLink.HomeScreen) }, isSelected = selected == SettingsLink.HomeScreen)
                 ListDivider()
-                ListRow("Appearance", icon = ArclightIcons.Palette, value = themeName, onClick = { onOpen(SettingsLink.Appearance) })
+                ListRow("Appearance", icon = ArclightIcons.Palette, value = themeName, onClick = { onOpen(SettingsLink.Appearance) }, isSelected = selected == SettingsLink.Appearance)
             }
             ListCard {
-                ListRow("Profiles", icon = ArclightIcons.Users, onClick = { onOpen(SettingsLink.Profiles) })
+                ListRow("Profiles", icon = ArclightIcons.Users, onClick = { onOpen(SettingsLink.Profiles) }, isSelected = selected == SettingsLink.Profiles)
                 ListDivider()
                 ListRow(
                     AccountCopy.TITLE,
                     icon = ArclightIcons.Key,
                     value = account.settingsValue.takeIf { account.isAvailable },
                     onClick = { onOpen(SettingsLink.Account) },
+                    isSelected = selected == SettingsLink.Account,
                 )
                 ListDivider()
-                ListRow(TraktCopy.TITLE, icon = ArclightIcons.Trakt, onClick = { onOpen(SettingsLink.Trakt) })
+                ListRow(TraktCopy.TITLE, icon = ArclightIcons.Trakt, onClick = { onOpen(SettingsLink.Trakt) }, isSelected = selected == SettingsLink.Trakt)
                 ListDivider()
-                ListRow(AboutCopy.TITLE, icon = ArclightIcons.Info, onClick = { onOpen(SettingsLink.About) })
+                ListRow(AboutCopy.TITLE, icon = ArclightIcons.Info, onClick = { onOpen(SettingsLink.About) }, isSelected = selected == SettingsLink.About)
             }
         }
     }

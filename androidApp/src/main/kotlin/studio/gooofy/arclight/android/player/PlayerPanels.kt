@@ -30,10 +30,11 @@ import studio.gooofy.arclight.features.playback.presentation.PlaybackSpeed
 import studio.gooofy.arclight.features.playback.presentation.PlayerAction
 import studio.gooofy.arclight.features.playback.presentation.PlayerState
 import studio.gooofy.arclight.features.playback.presentation.playbackExplanation
+import studio.gooofy.arclight.features.playback.presentation.summary
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
-enum class PlayerPanelKind { Audio, Subtitles, Speed, Settings, Quality, Version, Info, Cast }
+enum class PlayerPanelKind { Audio, Subtitles, SubtitleStyle, Speed, Settings, Quality, Version, Info, Cast }
 
 private const val WHY_ROW = "Why"
 private val InfoCardWidth = 470.dp
@@ -53,7 +54,8 @@ fun PlayerPanelContent(
     val close = { onOpen(null) }
     when (kind) {
         PlayerPanelKind.Audio -> AudioPanel(ready, isSheet, onAction, close)
-        PlayerPanelKind.Subtitles -> SubtitlePanel(ready, isSheet, onAction, close)
+        PlayerPanelKind.Subtitles -> SubtitlePanel(ready, isSheet, onAction, onOpen)
+        PlayerPanelKind.SubtitleStyle -> SubtitleStylePanel(ready, isSheet, onAction, close)
         PlayerPanelKind.Speed -> SpeedPanel(speed, isSheet, onSpeed, close)
         PlayerPanelKind.Settings -> SettingsPanel(ready, isSheet, onAction, onOpen)
         PlayerPanelKind.Quality -> QualityPanel(ready, isSheet, onAction, close)
@@ -79,9 +81,15 @@ private fun AudioPanel(ready: PlayerState.Ready, isSheet: Boolean, onAction: (Pl
 }
 
 @Composable
-private fun SubtitlePanel(ready: PlayerState.Ready, isSheet: Boolean, onAction: (PlayerAction) -> Unit, close: () -> Unit) {
-    val footer: @Composable ColumnScope.() -> Unit = { if (ready.device == null) PanelSyncFooter(ready.syncControl(SyncTarget.Subtitles, "Subtitle delay", onAction)) }
-    PlayerPanel("Subtitles", isSheet, close, footer = footer) {
+private fun SubtitlePanel(ready: PlayerState.Ready, isSheet: Boolean, onAction: (PlayerAction) -> Unit, onOpen: (PlayerPanelKind?) -> Unit) {
+    val footer: @Composable ColumnScope.() -> Unit = {
+        if (ready.device == null) {
+            HorizontalDivider(color = ArclightTheme.colors.line)
+            PanelNavigationRow("Style", ready.subtitleStyle.summary) { onOpen(PlayerPanelKind.SubtitleStyle) }
+            PanelSyncFooter(ready.syncControl(SyncTarget.Subtitles, "Subtitle delay", onAction))
+        }
+    }
+    PlayerPanel("Subtitles", isSheet, onClose = { onOpen(null) }, footer = footer) {
         PanelOptionRow("Off", ready.subtitles.streamIndex == null, onClick = { onAction(PlayerAction.SelectSubtitle(null)) })
         ready.plan.subtitleTracks.forEach { track ->
             PanelOptionRow(track.label, track.streamIndex == ready.subtitles.streamIndex, onClick = { onAction(PlayerAction.SelectSubtitle(track.streamIndex)) })

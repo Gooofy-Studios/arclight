@@ -98,7 +98,7 @@ enum FanShape {
     static let widthPerHeight: CGFloat = 1.12
 }
 
-private struct RemoteImage: View {
+struct RemoteImage: View {
     let url: String?
     @State private var loaded: UIImage?
     @Environment(\.displayScale) private var displayScale

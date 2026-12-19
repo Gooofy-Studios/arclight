@@ -90,6 +90,7 @@ import studio.gooofy.arclight.ui.components.FilterChips
 import studio.gooofy.arclight.ui.components.ImdbMark
 import studio.gooofy.arclight.ui.components.DenSheet
 import studio.gooofy.arclight.ui.components.ListCard
+import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.PanelOptionRow
 import studio.gooofy.arclight.ui.components.ToggleRow
 import studio.gooofy.arclight.ui.components.ListDivider
@@ -113,6 +114,7 @@ private val WideLogoHeight = 80.dp
 private val TitleLogoHeight = 96.dp
 private val LogoMaxWidth = 300.dp
 private val ActionMaxWidth = 88.dp
+private val InlineActionSize = 50.dp
 
 @Composable
 fun DetailScreen(
@@ -127,6 +129,26 @@ fun DetailScreen(
     contentPadding: PaddingValues,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    if (LocalWindowLayout.current.isTablet) {
+        TabletDetail(state, showsMediaBadges, viewModel::onAction, onPlay, onOpenItem, onOpenPerson, onOpenMediaInfo, onOpenRemoteTrailer, onBack, contentPadding)
+    } else {
+        PhoneDetail(state, showsMediaBadges, viewModel::onAction, onPlay, onOpenItem, onOpenPerson, onOpenMediaInfo, onOpenRemoteTrailer, onBack, contentPadding)
+    }
+}
+
+@Composable
+private fun PhoneDetail(
+    state: DetailState,
+    showsMediaBadges: Boolean,
+    onAction: (DetailAction) -> Unit,
+    onPlay: (MediaItem, PlaybackStart) -> Unit,
+    onOpenItem: (MediaItem) -> Unit,
+    onOpenPerson: (Person) -> Unit,
+    onOpenMediaInfo: (MediaItem, VersionId?) -> Unit,
+    onOpenRemoteTrailer: (url: String, videoId: String?) -> Unit,
+    onBack: () -> Unit,
+    contentPadding: PaddingValues,
+) {
     Box(Modifier.fillMaxSize()) {
         BlurredBackdrop(state.item?.let { it.backdropUrl ?: it.thumbUrl })
         Column(
@@ -134,7 +156,7 @@ fun DetailScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             state.item?.let { item ->
-                DetailBody(item, state, showsMediaBadges, viewModel::onAction, onPlay, onOpenItem, onOpenPerson, onOpenMediaInfo, onOpenRemoteTrailer)
+                DetailBody(item, state, showsMediaBadges, onAction, onPlay, onOpenItem, onOpenPerson, onOpenMediaInfo, onOpenRemoteTrailer)
             } ?: state.error?.let { error ->
                 Text(error.userMessage, style = ArclightTheme.typography.body, color = ArclightTheme.colors.muted, modifier = Modifier.padding(top = 120.dp))
             }
@@ -150,7 +172,7 @@ fun DetailScreen(
 }
 
 @Composable
-private fun FavoriteButton(item: MediaItem) {
+internal fun FavoriteButton(item: MediaItem, size: Dp = ArclightControl.iconButton) {
     val select = itemMenuSelector()
     val haptics = LocalHapticFeedback.current
     var pending by remember(item) { mutableStateOf<Boolean?>(null) }
@@ -164,6 +186,7 @@ private fun FavoriteButton(item: MediaItem) {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             pending = !isFavorite
         },
+        size = size,
         container = if (isFavorite) colors.accent else colors.glass,
         tint = if (isFavorite) colors.onAccent else colors.text,
     )
@@ -196,17 +219,19 @@ private fun DetailBody(
         if (state.extrasRow.isNotEmpty()) ExtrasRow(state.extrasRow) { onPlay(it, state.extraStart) }
         if (state.similar.isNotEmpty()) PosterRow("More like this", state.similar, showsMediaBadges, onOpenItem)
     }
-    sheet?.let { kind ->
-        val close = { sheet = null }
-        when (kind) {
-            DetailSheet.More -> MoreSheet(state, onOpenItem, close)
-            DetailSheet.Version -> state.tracks?.let { VersionSheet(state, it, onAction, close) }
-            else -> state.tracks?.let { TrackSheet(kind, it, onAction, close) }
-        }
-    }
+    sheet?.let { DetailSheetHost(it, state, onAction, onOpenItem) { sheet = null } }
 }
 
-private enum class DetailSheet { Version, Audio, Subtitles, More }
+internal enum class DetailSheet { Version, Audio, Subtitles, More }
+
+@Composable
+internal fun DetailSheetHost(kind: DetailSheet, state: DetailState, onAction: (DetailAction) -> Unit, onOpenItem: (MediaItem) -> Unit, onClose: () -> Unit) {
+    when (kind) {
+        DetailSheet.More -> MoreSheet(state, onOpenItem, onClose)
+        DetailSheet.Version -> state.tracks?.let { VersionSheet(state, it, onAction, onClose) }
+        else -> state.tracks?.let { TrackSheet(kind, it, onAction, onClose) }
+    }
+}
 
 @Composable
 private fun DetailHeader(item: MediaItem, badges: List<String>) {
@@ -232,18 +257,18 @@ private fun DetailHeader(item: MediaItem, badges: List<String>) {
 }
 
 @Composable
-private fun Logo(url: String, maxHeight: Dp, modifier: Modifier, alignment: Alignment) {
+internal fun Logo(url: String, maxHeight: Dp, modifier: Modifier, alignment: Alignment, maxWidth: Dp = LogoMaxWidth) {
     AsyncImage(
         url,
         contentDescription = null,
         contentScale = ContentScale.Fit,
         alignment = alignment,
-        modifier = modifier.widthIn(max = LogoMaxWidth).heightIn(max = maxHeight),
+        modifier = modifier.widthIn(max = maxWidth).heightIn(max = maxHeight),
     )
 }
 
 @Composable
-private fun Facts(item: MediaItem) {
+internal fun Facts(item: MediaItem) {
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         item.detailFacts.forEach { FactText(it) }
         item.communityRatingLabel?.let { score ->
@@ -267,64 +292,104 @@ private fun FactText(text: String) {
 }
 
 @Composable
-private fun PlayActions(
+internal fun PlayActions(
+    state: DetailState,
+    onPlay: (MediaItem, PlaybackStart) -> Unit,
+    onOpenRemoteTrailer: (url: String, videoId: String?) -> Unit,
+    onOpenMore: () -> Unit,
+    modifier: Modifier = Modifier,
+    isInline: Boolean = false,
+    onOpenMediaInfo: () -> Unit,
+) {
+    val target = state.playTarget
+    val label = state.playLabel
+    val playButton: @Composable () -> Unit = {
+        if (target != null && label != null) {
+            PlayButton(label.title, label.detail, fillsWidth = !isInline) { onPlay(target, state.start()) }
+        }
+    }
+    val actions: @Composable RowScope.() -> Unit = { ActionButtons(state, onPlay, onOpenRemoteTrailer, onOpenMore, onOpenMediaInfo, showsTitles = !isInline) }
+    if (isInline) {
+        Row(modifier, horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s), verticalAlignment = Alignment.CenterVertically) {
+            playButton()
+            actions()
+            state.item?.let { FavoriteButton(it, size = InlineActionSize) }
+        }
+    } else {
+        Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(ArclightSpace.l)) {
+            playButton()
+            Row(content = actions)
+        }
+    }
+}
+
+@Composable
+private fun RowScope.ActionButtons(
     state: DetailState,
     onPlay: (MediaItem, PlaybackStart) -> Unit,
     onOpenRemoteTrailer: (url: String, videoId: String?) -> Unit,
     onOpenMore: () -> Unit,
     onOpenMediaInfo: () -> Unit,
+    showsTitles: Boolean,
 ) {
     val target = state.playTarget
     val item = state.item
     val isWatched = item?.userData?.played == true
     val select = itemMenuSelector()
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(ArclightSpace.l)) {
-        val label = state.playLabel
-        if (target != null && label != null) {
-            PlayButton(label.title, label.detail) { onPlay(target, state.start()) }
-        }
-        Row {
-            if (state.canRestart && target != null) {
-                ActionButton(ArclightIcons.Restart, "Restart") { onPlay(target, state.start(fromBeginning = true)) }
-            }
-            val trailer = state.trailer
-            val remoteTrailer = state.remoteTrailerUrl
-            when {
-                trailer != null -> ActionButton(ArclightIcons.Film, "Trailer") { onPlay(trailer, state.extraStart) }
-                remoteTrailer != null -> ActionButton(ArclightIcons.Film, "Trailer") { onOpenRemoteTrailer(remoteTrailer, state.remoteTrailerVideoId) }
-            }
-            item?.let {
-                ActionButton(ArclightIcons.CheckCircle, "Watched", isOn = isWatched) {
-                    select(it, if (isWatched) ItemMenuEntry.MarkUnwatched else ItemMenuEntry.MarkWatched)
-                }
-            }
-            if (item?.isPlayable == true) ActionButton(ArclightIcons.Info, "Media info", onClick = onOpenMediaInfo)
-            if (state.moreEntries.isNotEmpty()) ActionButton(ArclightIcons.More, "More", onClick = onOpenMore)
+    if (state.canRestart && target != null) {
+        ActionButton(ArclightIcons.Restart, "Restart", showsTitles) { onPlay(target, state.start(fromBeginning = true)) }
+    }
+    val trailer = state.trailer
+    val remoteTrailer = state.remoteTrailerUrl
+    when {
+        trailer != null -> ActionButton(ArclightIcons.Film, "Trailer", showsTitles) { onPlay(trailer, state.extraStart) }
+        remoteTrailer != null -> ActionButton(ArclightIcons.Film, "Trailer", showsTitles) { onOpenRemoteTrailer(remoteTrailer, state.remoteTrailerVideoId) }
+    }
+    item?.let {
+        ActionButton(ArclightIcons.CheckCircle, "Watched", showsTitles, isOn = isWatched) {
+            select(it, if (isWatched) ItemMenuEntry.MarkUnwatched else ItemMenuEntry.MarkWatched)
         }
     }
+    if (item?.isPlayable == true) ActionButton(ArclightIcons.Info, "Media info", showsTitles, onClick = onOpenMediaInfo)
+    if (state.moreEntries.isNotEmpty()) ActionButton(ArclightIcons.More, "More", showsTitles, onClick = onOpenMore)
 }
 
 @Composable
-private fun RowScope.ActionButton(icon: ImageVector, title: String, isOn: Boolean = false, onClick: () -> Unit) {
-    val colors = ArclightTheme.colors
+private fun RowScope.ActionButton(icon: ImageVector, title: String, showsTitle: Boolean, isOn: Boolean = false, onClick: () -> Unit) {
+    if (!showsTitle) {
+        ActionCircle(
+            icon,
+            isOn,
+            InlineActionSize,
+            ArclightTheme.colors.glass,
+            Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = title },
+        )
+        return
+    }
     Column(
         Modifier.weight(1f, fill = false).widthIn(max = ActionMaxWidth).clickable(role = Role.Button, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        Box(
-            Modifier.size(52.dp).clip(CircleShape).background(if (isOn) colors.accent else colors.surface).border(1.dp, colors.line, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null, tint = if (isOn) colors.onAccent else colors.text, modifier = Modifier.size(22.dp))
-        }
-        Text(title, style = ArclightTheme.typography.secondary, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        ActionCircle(icon, isOn, 52.dp, ArclightTheme.colors.surface)
+        Text(title, style = ArclightTheme.typography.secondary, color = ArclightTheme.colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
-private fun TrackRows(tracks: TrackChoices, state: DetailState, onOpen: (DetailSheet) -> Unit) {
-    ListCard {
+private fun ActionCircle(icon: ImageVector, isOn: Boolean, size: Dp, container: Color, modifier: Modifier = Modifier) {
+    val colors = ArclightTheme.colors
+    Box(
+        modifier.size(size).clip(CircleShape).background(if (isOn) colors.accent else container).border(1.dp, colors.line, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = if (isOn) colors.onAccent else colors.text, modifier = Modifier.size(22.dp))
+    }
+}
+
+@Composable
+internal fun TrackRows(tracks: TrackChoices, state: DetailState, modifier: Modifier = Modifier, onOpen: (DetailSheet) -> Unit) {
+    ListCard(modifier) {
         if (tracks.versions.size > 1) {
             TrackRow("Version", tracks.selectedVersion?.label.orEmpty()) { onOpen(DetailSheet.Version) }
             ListDivider()
@@ -450,7 +515,7 @@ private fun slideBetweenSeasons(forward: Boolean): ContentTransform {
 }
 
 @Composable
-private fun CastRow(cast: List<Person>, onOpenPerson: (Person) -> Unit) {
+internal fun CastRow(cast: List<Person>, onOpenPerson: (Person) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
         Text("Cast", style = ArclightTheme.typography.section)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(ArclightSpace.m)) {
@@ -460,7 +525,7 @@ private fun CastRow(cast: List<Person>, onOpenPerson: (Person) -> Unit) {
 }
 
 @Composable
-private fun CastMember(person: Person, onClick: () -> Unit) {
+internal fun CastMember(person: Person, onClick: () -> Unit) {
     Column(Modifier.width(80.dp).clickable(role = Role.Button, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Artwork(person.imageUrl, person.name, Modifier.size(CastSize), radius = CastSize / 2)
         Text(person.name, style = ArclightTheme.typography.caption, textAlign = TextAlign.Center, maxLines = 2)
@@ -471,7 +536,7 @@ private fun CastMember(person: Person, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ExtrasRow(extras: List<MediaItem>, title: String = "Extras", onPlay: (MediaItem) -> Unit) {
+internal fun ExtrasRow(extras: List<MediaItem>, title: String = "Extras", onPlay: (MediaItem) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
         Text(title, style = ArclightTheme.typography.section)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(ArclightSpace.m)) {

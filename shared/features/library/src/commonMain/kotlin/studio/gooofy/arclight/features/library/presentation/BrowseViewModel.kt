@@ -49,7 +49,9 @@ data class BrowseState(
     val isSortOpen: Boolean = false,
 ) {
     val sortOptions: List<SortOption> get() = sortOptions(sort)
-    val canLoadMore: Boolean get() = !isLoading && error == null && totalCount?.let { loadedCount < it } ?: true
+    val canLoadMore: Boolean get() = !isLoading && hasMorePages
+    val showsMoreFooter: Boolean get() = items.isNotEmpty() && hasMorePages
+    private val hasMorePages: Boolean get() = error == null && totalCount?.let { loadedCount < it } ?: true
     val countLabel: String? get() = totalCount?.let { CountNoun.of(items).label(it - mergedCopies) }
     private val mergedCopies: Int get() = loadedCount - items.size
 }
@@ -176,9 +178,12 @@ class BrowseViewModel(
         val current = pager
         load = viewModelScope.launch {
             try {
-                loaded = loaded + current.next()
+                val page = current.next()
+                val shownBefore = _state.value.items.size
+                loaded = loaded + page
                 val items = titles.merge(loaded)
                 _state.update { it.copy(items = items, totalCount = current.totalCount, loadedCount = loaded.size, isLoading = false) }
+                if (page.isNotEmpty() && items.size == shownBefore && _state.value.canLoadMore) loadMore()
             } catch (e: AppException) {
                 _state.update { it.copy(isLoading = false, error = e.error) }
             }

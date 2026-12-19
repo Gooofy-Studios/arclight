@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -47,7 +46,7 @@ import studio.gooofy.arclight.ui.components.ServerUserList
 import studio.gooofy.arclight.ui.components.StepColumn
 import studio.gooofy.arclight.ui.components.StepError
 import studio.gooofy.arclight.ui.components.StepHeader
-import studio.gooofy.arclight.ui.components.SettingsMaxWidth
+import studio.gooofy.arclight.ui.components.settingsWidth
 import studio.gooofy.arclight.ui.components.ArclightButton
 import studio.gooofy.arclight.ui.components.ArclightTextField
 import studio.gooofy.arclight.ui.components.ArclightToggle
@@ -85,7 +84,7 @@ fun EditProfileScreen(viewModel: EditProfileViewModel, onFinished: () -> Unit, c
 private fun EditProfileForm(state: EditProfileState, onAction: (EditProfileAction) -> Unit, onBack: () -> Unit, contentPadding: PaddingValues) {
     var confirmsDelete by remember { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding).widthIn(max = SettingsMaxWidth).padding(horizontal = ArclightSpace.l),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding).settingsWidth().padding(horizontal = ArclightSpace.l),
         verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl),
     ) {
         Header(state, onAction, onBack)

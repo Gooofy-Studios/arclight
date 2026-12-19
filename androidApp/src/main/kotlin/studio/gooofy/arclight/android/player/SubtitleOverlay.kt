@@ -12,13 +12,14 @@ import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.delay
 import studio.gooofy.arclight.core.model.SubtitleCue
 import studio.gooofy.arclight.features.playback.presentation.PlayerState
+import studio.gooofy.arclight.features.playback.presentation.subtitlePreviewCue
 import studio.gooofy.arclight.ui.components.SubtitleLayer
 import kotlin.time.Duration.Companion.milliseconds
 
 private val REFRESH_INTERVAL = 100.milliseconds
 
 @Composable
-fun SubtitleOverlay(ready: PlayerState.Ready, engine: PlaybackEngine, topInset: Dp, bottomInset: Dp) {
+fun SubtitleOverlay(ready: PlayerState.Ready, engine: PlaybackEngine, topInset: Dp, bottomInset: Dp, showsSample: Boolean = false) {
     var cues by remember { mutableStateOf(emptyList<SubtitleCue>()) }
     LaunchedEffect(ready.subtitles, ready.sync, engine) {
         while (true) {
@@ -26,5 +27,6 @@ fun SubtitleOverlay(ready: PlayerState.Ready, engine: PlaybackEngine, topInset: 
             delay(REFRESH_INTERVAL)
         }
     }
-    SubtitleLayer(cues, ready.subtitleStyle, topInset, bottomInset, Modifier.safeDrawingPadding())
+    val shown = if (cues.isEmpty() && showsSample) listOf(subtitlePreviewCue) else cues
+    SubtitleLayer(shown, ready.subtitleStyle, topInset, bottomInset, Modifier.safeDrawingPadding())
 }

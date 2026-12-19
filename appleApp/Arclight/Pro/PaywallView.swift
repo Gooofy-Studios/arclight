@@ -28,7 +28,7 @@ struct PaywallView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background { DenBackground() }
+            .background { DenBackground().ignoresSafeArea() }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Route.self) { _ in AccountView(pro: pro) }
         }
@@ -44,26 +44,17 @@ private struct PaywallContent: View {
     let onClose: () -> Void
     let onEnterAccount: () -> Void
     @Environment(\.theme) private var theme
+    @Environment(\.windowLayout) private var layout
 
     private var state: PaywallState { store.state }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                CircleButton(icon: .x, label: "Close", action: onClose)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                header
-                FeatureList().padding(.top, Space.xl).padding(.horizontal, Space.xs)
-                plans.padding(.top, Space.xl)
-                if let message = state.message {
-                    Text(message.text).textStyle(.secondary).foregroundStyle(theme.colors.accent).padding(.top, Space.xs)
-                }
-                actions.padding(.top, Space.xs)
+        Group {
+            if layout.tier >= .medium, layout.isLandscape {
+                sideBySide
+            } else {
+                stacked
             }
-            .frame(maxWidth: 520)
-            .padding(.horizontal, Space.l)
-            .padding(.vertical, Space.xs)
-            .frame(maxWidth: .infinity)
         }
         .task {
             for await effect in store.viewModel.effects where effect is PaywallEffectUnlocked {
@@ -72,15 +63,69 @@ private struct PaywallContent: View {
         }
     }
 
-    private var header: some View {
+    private var stacked: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                closeButton
+                header(alignment: .center)
+                FeatureList().padding(.top, Space.xl).padding(.horizontal, Space.xs)
+                purchase.padding(.top, Space.xl)
+            }
+            .frame(maxWidth: 520)
+            .padding(.horizontal, Space.l)
+            .padding(.vertical, Space.xs)
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private var sideBySide: some View {
+        HStack(alignment: .top, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                header(alignment: .leading)
+                FeatureList().padding(.top, Space.xl)
+            }
+            .padding(.horizontal, 36)
+            .padding(.vertical, 40)
+            .frame(width: 360, alignment: .leading)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .background(alignment: .topLeading) {
+                RadialGradient(colors: [theme.colors.accent.opacity(0.3), .clear], center: .topLeading, startRadius: 0, endRadius: 420)
+            }
+            VStack(spacing: 0) {
+                closeButton
+                purchase.padding(.top, Space.l)
+            }
+            .padding(.horizontal, 36)
+            .padding(.top, 40)
+            .padding(.bottom, 34)
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    private var closeButton: some View {
+        CircleButton(icon: .x, label: "Close", action: onClose)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    private var purchase: some View {
         VStack(spacing: 0) {
-            AppTile(size: 84)
+            plans
+            if let message = state.message {
+                Text(message.text).textStyle(.secondary).foregroundStyle(theme.colors.accent).padding(.top, Space.xs)
+            }
+            actions.padding(.top, Space.xs)
+        }
+    }
+
+    private func header(alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: 0) {
+            AppTile(size: alignment == .center ? 84 : 80)
             Text(PaywallCopy.shared.TITLE).textStyle(.largeTitle).padding(.top, Space.l)
             Text(PaywallCopy.shared.SUBTITLE)
                 .textStyle(.body)
                 .foregroundStyle(theme.colors.muted)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, Space.s)
+                .multilineTextAlignment(alignment == .center ? .center : .leading)
+                .padding(.horizontal, alignment == .center ? Space.s : 0)
                 .padding(.top, 6)
         }
     }
@@ -128,6 +173,9 @@ private struct PaywallContent: View {
         }
     }
 }
+
+let tabletPaywallWidth: CGFloat = 860
+let tabletPaywallMaxHeight: CGFloat = 600
 
 private struct FeatureList: View {
     @Environment(\.theme) private var theme

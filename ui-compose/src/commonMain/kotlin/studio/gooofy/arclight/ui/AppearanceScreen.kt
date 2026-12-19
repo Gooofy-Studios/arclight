@@ -87,6 +87,13 @@ fun AppearanceScreen(viewModel: AppearanceViewModel, onBack: () -> Unit, content
                 { viewModel.onAction(AppearanceAction.ShowMediaBadges(it)) },
                 subtitle = "4K and Dolby Vision on posters",
             )
+            ListDivider()
+            ToggleRow(
+                "Blur backgrounds",
+                settings.blursBackdrops,
+                { viewModel.onAction(AppearanceAction.BlurBackdrops(it)) },
+                subtitle = "Softens the artwork behind titles and people",
+            )
         }
     }
 }

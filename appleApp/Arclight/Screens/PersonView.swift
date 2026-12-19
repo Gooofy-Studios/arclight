@@ -31,7 +31,7 @@ private struct PersonContent: View {
                 PersonDetails(ready: ready, showsMediaBadges: showsMediaBadges)
             }
         }
-        .background(alignment: .top) { BlurredBackdrop(imageUrl: readyState?.person.imageUrl) }
+        .background(alignment: .top) { Backdrop(imageUrl: readyState?.person.imageUrl) }
         .overlay(alignment: .topLeading) {
             CircleButton(icon: .back, label: "Back") { dismiss() }.padding(.horizontal, Space.l)
         }

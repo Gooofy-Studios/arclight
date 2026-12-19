@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +37,10 @@ private val GlowHeight = 520.dp
 @Composable
 fun DenBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val colors = ArclightTheme.colors
+    if (LocalIsInSettingsPane.current) {
+        Box(modifier.fillMaxSize().background(colors.surface), content = content)
+        return
+    }
     Box(
         modifier
             .fillMaxSize()
@@ -75,17 +80,19 @@ fun BackBarScreen(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val top = contentPadding.calculateTopPadding()
+    val showsBackButton = LocalShowsBackButton.current
+    if (!showsBackButton && title == null && action == null) return content(contentPadding)
     Box(Modifier.fillMaxSize()) {
         content(contentPadding.withTop(top + BackBarHeight))
-        BackBar(onBack, title, action, Modifier.padding(top = top + ArclightSpace.xs).padding(horizontal = inset))
+        BackBar(onBack.takeIf { showsBackButton }, title, action, Modifier.padding(top = top + ArclightSpace.xs).padding(horizontal = inset))
     }
 }
 
 @Composable
-private fun BackBar(onBack: () -> Unit, title: String?, action: TitleAction?, modifier: Modifier) {
-    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+private fun BackBar(onBack: (() -> Unit)?, title: String?, action: TitleAction?, modifier: Modifier) {
+    Box(modifier.fillMaxWidth().heightIn(min = ArclightControl.iconButton), contentAlignment = Alignment.Center) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            CircleButton(ArclightIcons.ArrowBack, "Back", onBack)
+            onBack?.let { CircleButton(ArclightIcons.ArrowBack, "Back", it) }
             Spacer(Modifier.weight(1f))
             action?.let {
                 Text(
@@ -111,8 +118,8 @@ private fun BackBar(onBack: () -> Unit, title: String?, action: TitleAction?, mo
 private val BackBarHeight = ArclightSpace.xs + ArclightControl.iconButton + ArclightSpace.s
 
 @Composable
-fun SectionHeader(text: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
-    Row(modifier.fillMaxWidth().padding(horizontal = ArclightSpace.xl), verticalAlignment = Alignment.CenterVertically) {
+fun SectionHeader(text: String, modifier: Modifier = Modifier, inset: Dp = ArclightSpace.xl, action: (@Composable () -> Unit)? = null) {
+    Row(modifier.fillMaxWidth().padding(horizontal = inset), verticalAlignment = Alignment.CenterVertically) {
         Text(text, style = ArclightTheme.typography.section, modifier = Modifier.weight(1f))
         action?.invoke()
     }

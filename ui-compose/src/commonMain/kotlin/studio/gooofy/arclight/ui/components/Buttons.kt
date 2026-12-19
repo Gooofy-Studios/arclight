@@ -107,15 +107,16 @@ fun CircleButton(
 }
 
 @Composable
-fun PlayButton(title: String, detail: String?, onClick: () -> Unit) {
+fun PlayButton(title: String, detail: String?, fillsWidth: Boolean = true, onClick: () -> Unit) {
     val colors = ArclightTheme.colors
     Row(
         Modifier
-            .fillMaxWidth()
+            .then(if (fillsWidth) Modifier.fillMaxWidth() else Modifier)
             .height(ArclightControl.button)
             .clip(CircleShape)
             .background(colors.accent)
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = ArclightSpace.xl),
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {

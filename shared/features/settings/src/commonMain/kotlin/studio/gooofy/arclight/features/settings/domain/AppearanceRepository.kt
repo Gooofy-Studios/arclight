@@ -10,6 +10,7 @@ data class AppearanceSettings(
     val theme: ThemeName = ThemeName.Charcoal,
     val appearance: Appearance = Appearance.System,
     val showsMediaBadges: Boolean = true,
+    val blursBackdrops: Boolean = true,
 )
 
 interface AppearanceRepository {
@@ -18,4 +19,5 @@ interface AppearanceRepository {
     fun setTheme(theme: ThemeName)
     fun setAppearance(appearance: Appearance)
     fun setShowsMediaBadges(shows: Boolean)
+    fun setBlursBackdrops(blurs: Boolean)
 }

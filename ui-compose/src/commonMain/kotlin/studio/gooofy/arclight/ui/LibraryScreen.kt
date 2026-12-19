@@ -39,6 +39,8 @@ import studio.gooofy.arclight.features.library.presentation.LibraryTabViewModel
 import studio.gooofy.arclight.features.library.presentation.emptyState
 import studio.gooofy.arclight.ui.components.CircleButton
 import studio.gooofy.arclight.ui.components.LargeTitle
+import studio.gooofy.arclight.ui.components.LocalWindowLayout
+import studio.gooofy.arclight.ui.components.WindowTier
 import studio.gooofy.arclight.ui.components.PickerOption
 import studio.gooofy.arclight.ui.components.PickerSheet
 import studio.gooofy.arclight.ui.components.SegmentedControl
@@ -60,13 +62,22 @@ fun LibraryScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val select = { index: Int -> viewModel.onAction(LibraryTabAction.Select(index)) }
     val pagerPosition = remember { mutableFloatStateOf(0f) }
+    val window = LocalWindowLayout.current
+    val showsSegments = state.segments.size > 1
+    val segmentsInHeader = window.tier >= WindowTier.Medium
+    LaunchedEffect(window.isTablet) { viewModel.onAction(LibraryTabAction.ChangeWidth(window.isTablet)) }
     Column(Modifier.fillMaxSize().padding(top = contentPadding.calculateTopPadding())) {
-        Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.l), modifier = Modifier.padding(horizontal = ArclightSpace.l)) {
-            Row(Modifier.padding(end = ArclightSpace.xl - ArclightSpace.l), verticalAlignment = Alignment.CenterVertically) {
-                LargeTitle("Library", Modifier.weight(1f), inset = ArclightSpace.xl - ArclightSpace.l)
+        Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.l), modifier = Modifier.padding(horizontal = window.cardInset)) {
+            Row(
+                Modifier.padding(end = window.titleInset),
+                horizontalArrangement = Arrangement.spacedBy(ArclightSpace.l),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LargeTitle("Library", Modifier.weight(1f), inset = window.titleInset)
+                if (segmentsInHeader && showsSegments) Segments(state, pagerPosition.takeUnless { state.isMoreSelected }, select, fillsWidth = false)
                 CircleButton(ArclightIcons.Heart, "Favorites", onOpenFavorites)
             }
-            if (state.segments.size > 1) Segments(state, pagerPosition.takeUnless { state.isMoreSelected }, select)
+            if (!segmentsInHeader && showsSegments) Segments(state, pagerPosition.takeUnless { state.isMoreSelected }, select)
         }
         val pages = state.pages
         if (pages.isEmpty()) {
@@ -133,13 +144,14 @@ private val LibraryTabState.pages: List<Int>
     get() = if (isMoreSelected) listOf(selected) else pinned.map { it.index }
 
 @Composable
-private fun Segments(state: LibraryTabState, pagerPosition: MutableFloatState?, onSelect: (Int) -> Unit) {
+private fun Segments(state: LibraryTabState, pagerPosition: MutableFloatState?, onSelect: (Int) -> Unit, fillsWidth: Boolean = true) {
     var showsMore by remember { mutableStateOf(false) }
     val options = state.pinned.map { it.index to it.segment.title } + listOfNotNull((MORE to state.moreLabel).takeIf { state.more.isNotEmpty() })
     SegmentedControl(
         options,
         if (state.isMoreSelected) MORE else state.selected,
         { if (it == MORE) showsMore = true else onSelect(it) },
+        fillsWidth = fillsWidth,
         position = pagerPosition?.let { { it.floatValue } },
     )
     if (showsMore) {
