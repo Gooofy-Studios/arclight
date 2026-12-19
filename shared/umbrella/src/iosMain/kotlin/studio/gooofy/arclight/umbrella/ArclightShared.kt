@@ -47,6 +47,7 @@ import studio.gooofy.arclight.features.pro.presentation.ProViewModel
 import studio.gooofy.arclight.features.profiles.presentation.EditProfileViewModel
 import studio.gooofy.arclight.features.profiles.presentation.PinViewModel
 import studio.gooofy.arclight.features.profiles.presentation.ProfilesViewModel
+import studio.gooofy.arclight.features.settings.domain.AppearanceRepository
 import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
 import studio.gooofy.arclight.features.sources.presentation.AddServerViewModel
 import studio.gooofy.arclight.features.sources.presentation.ServerSettingsViewModel
@@ -86,6 +87,10 @@ object ArclightShared {
     fun addHomeRowViewModel(): AddHomeRowViewModel = koin.get()
 
     fun appearanceViewModel(): AppearanceViewModel = koin.get()
+
+    fun showsSplash(): Boolean = koin.get<AppearanceRepository>().settings.value.showsSplash
+
+    fun playsSplashSound(): Boolean = koin.get<AppearanceRepository>().settings.value.playsSplashSound
 
     fun profilesViewModel(): ProfilesViewModel = koin.get()
 

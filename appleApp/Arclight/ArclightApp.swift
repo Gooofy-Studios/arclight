@@ -32,6 +32,7 @@ struct ArclightApp: App {
                     }
                 }
             }
+            .overlay { SplashOverlay() }
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {

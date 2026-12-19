@@ -23,6 +23,11 @@
 	<array>
 		<string>audio</string>
 	</array>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>SplashBackground</string>
+	</dict>
 	<key>UIAppFonts</key>
 	<array>
 		<string>Onest.ttf</string>

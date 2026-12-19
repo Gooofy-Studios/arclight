@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -30,7 +31,10 @@ class MainActivity : ComponentActivity() {
             val typography = remember { arclightTypography(assets) }
             ArclightTheme(settings, typography) {
                 SystemBarsFollowTheme(ArclightTheme.isDark)
-                ArclightNavHost(appearance)
+                Box {
+                    ArclightNavHost(appearance)
+                    SplashOverlay(settings.showsSplash, settings.playsSplashSound)
+                }
             }
         }
     }

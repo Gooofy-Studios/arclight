@@ -35,6 +35,16 @@ class DefaultAppearanceRepository(private val store: PreferenceStore) : Appearan
         _settings.update { it.copy(blursBackdrops = blurs) }
     }
 
+    override fun setShowsSplash(shows: Boolean) {
+        store.putString(SPLASH_KEY, shows.toString())
+        _settings.update { it.copy(showsSplash = shows) }
+    }
+
+    override fun setPlaysSplashSound(plays: Boolean) {
+        store.putString(SPLASH_SOUND_KEY, plays.toString())
+        _settings.update { it.copy(playsSplashSound = plays) }
+    }
+
     fun reload() {
         _settings.value = load()
     }
@@ -46,6 +56,8 @@ class DefaultAppearanceRepository(private val store: PreferenceStore) : Appearan
             appearance = store.enumValue(APPEARANCE_KEY) ?: defaults.appearance,
             showsMediaBadges = store.getString(MEDIA_BADGES_KEY)?.toBooleanStrictOrNull() ?: defaults.showsMediaBadges,
             blursBackdrops = store.getString(BLUR_BACKDROPS_KEY)?.toBooleanStrictOrNull() ?: defaults.blursBackdrops,
+            showsSplash = store.getString(SPLASH_KEY)?.toBooleanStrictOrNull() ?: defaults.showsSplash,
+            playsSplashSound = store.getString(SPLASH_SOUND_KEY)?.toBooleanStrictOrNull() ?: defaults.playsSplashSound,
         )
     }
 
@@ -57,7 +69,9 @@ class DefaultAppearanceRepository(private val store: PreferenceStore) : Appearan
         private const val APPEARANCE_KEY = "appearance_mode"
         private const val MEDIA_BADGES_KEY = "appearance_media_badges"
         private const val BLUR_BACKDROPS_KEY = "appearance_blur_backdrops"
+        private const val SPLASH_KEY = "appearance_splash"
+        private const val SPLASH_SOUND_KEY = "appearance_splash_sound"
 
-        val SYNCED_KEYS = setOf(THEME_KEY, MEDIA_BADGES_KEY, BLUR_BACKDROPS_KEY)
+        val SYNCED_KEYS = setOf(THEME_KEY, MEDIA_BADGES_KEY, BLUR_BACKDROPS_KEY, SPLASH_KEY, SPLASH_SOUND_KEY)
     }
 }

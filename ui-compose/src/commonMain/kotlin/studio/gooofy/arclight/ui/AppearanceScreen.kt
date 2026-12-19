@@ -94,6 +94,22 @@ fun AppearanceScreen(viewModel: AppearanceViewModel, onBack: () -> Unit, content
                 { viewModel.onAction(AppearanceAction.BlurBackdrops(it)) },
                 subtitle = "Softens the artwork behind movies and shows",
             )
+            ListDivider()
+            ToggleRow(
+                "Show splash",
+                settings.showsSplash,
+                { viewModel.onAction(AppearanceAction.ShowSplash(it)) },
+                subtitle = "The animated logo when Arclight opens",
+            )
+            if (settings.showsSplash) {
+                ListDivider()
+                ToggleRow(
+                    "Splash sound",
+                    settings.playsSplashSound,
+                    { viewModel.onAction(AppearanceAction.PlaySplashSound(it)) },
+                    subtitle = "Plays with the splash, unless your phone is on silent",
+                )
+            }
         }
     }
 }

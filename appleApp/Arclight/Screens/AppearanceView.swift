@@ -43,6 +43,20 @@ struct AppearanceView: View {
                     subtitle: "Softens the artwork behind movies and shows",
                     isOn: binding(\.blursBackdrops) { AppearanceActionBlurBackdrops(blurs: $0) }
                 )
+                ListDivider()
+                ToggleRow(
+                    title: "Show splash",
+                    subtitle: "The animated logo when Arclight opens",
+                    isOn: binding(\.showsSplash) { AppearanceActionShowSplash(shows: $0) }
+                )
+                if settings.showsSplash {
+                    ListDivider()
+                    ToggleRow(
+                        title: "Splash sound",
+                        subtitle: "Plays with the splash, unless your phone is on silent",
+                        isOn: binding(\.playsSplashSound) { AppearanceActionPlaySplashSound(plays: $0) }
+                    )
+                }
             }
         }
     }

@@ -11,6 +11,8 @@ data class AppearanceSettings(
     val appearance: Appearance = Appearance.System,
     val showsMediaBadges: Boolean = true,
     val blursBackdrops: Boolean = true,
+    val showsSplash: Boolean = true,
+    val playsSplashSound: Boolean = true,
 )
 
 interface AppearanceRepository {
@@ -20,4 +22,6 @@ interface AppearanceRepository {
     fun setAppearance(appearance: Appearance)
     fun setShowsMediaBadges(shows: Boolean)
     fun setBlursBackdrops(blurs: Boolean)
+    fun setShowsSplash(shows: Boolean)
+    fun setPlaysSplashSound(plays: Boolean)
 }
