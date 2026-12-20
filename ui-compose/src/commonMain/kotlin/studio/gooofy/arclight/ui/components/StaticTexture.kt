@@ -18,6 +18,8 @@ import studio.gooofy.arclight.ui.theme.ArclightColors
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 import kotlin.math.sqrt
 
+enum class StaticFade { None, Down }
+
 data class StaticFalloff(val centerX: Float, val centerY: Float, val radiusX: Float, val radiusY: Float)
 
 private val RowPitch = 2.6.dp
@@ -40,10 +42,10 @@ fun StaticTexture(
     alpha: Float,
     seed: Int = 7,
     falloff: StaticFalloff? = null,
-    fadesDown: Boolean = false,
+    fade: StaticFade = StaticFade.None,
 ) {
     val colors = ArclightTheme.colors
-    val spec = StaticSpec(density, alpha, seed, falloff, fadesDown)
+    val spec = StaticSpec(density, alpha, seed, falloff, fade)
     val texture = remember(colors, spec) {
         val ink = StaticInk(colors)
         Modifier.drawWithCache {
@@ -54,7 +56,7 @@ fun StaticTexture(
     Spacer(modifier.then(texture))
 }
 
-private data class StaticSpec(val density: Float, val alpha: Float, val seed: Int, val falloff: StaticFalloff?, val fadesDown: Boolean)
+private data class StaticSpec(val density: Float, val alpha: Float, val seed: Int, val falloff: StaticFalloff?, val fade: StaticFade)
 
 private class StaticInk(colors: ArclightColors) {
     val bright = colors.accentBright
@@ -81,7 +83,7 @@ private fun DrawScope.drawDashes(spec: StaticSpec, ink: StaticInk) {
             val weight = spec.falloff?.weightAt(x / size.width, y / size.height) ?: 1f
             if (random.next() < spec.density) {
                 val color = ink.pick(random.next())
-                val alpha = (MIN_DASH_ALPHA + random.next() * (1 - MIN_DASH_ALPHA)) * weight * spec.alpha * fadeAt(y, spec.fadesDown)
+                val alpha = (MIN_DASH_ALPHA + random.next() * (1 - MIN_DASH_ALPHA)) * weight * spec.alpha * fadeAt(y, spec.fade)
                 drawRect(color.copy(alpha = alpha.coerceIn(0f, 1f)), Offset(x, y), Size(length, dashHeight))
             }
             x += length + random.next() * GapSpread.toPx()
@@ -102,10 +104,14 @@ private fun StaticFalloff.weightAt(x: Float, y: Float): Float {
     return reach * reach * FALLOFF_STRENGTH + FALLOFF_FLOOR
 }
 
-private fun DrawScope.fadeAt(y: Float, fadesDown: Boolean): Float {
-    if (!fadesDown) return 1f
-    val start = size.height * FADE_START
-    return if (y < start) 1f else 1 - (y - start) / (size.height - start)
+private fun DrawScope.fadeAt(y: Float, fade: StaticFade): Float = when (fade) {
+    StaticFade.None -> 1f
+    StaticFade.Down -> fadeAlong(y, size.height, FADE_START)
+}
+
+private fun fadeAlong(position: Float, length: Float, startShare: Float): Float {
+    val start = length * startShare
+    return if (position < start) 1f else (1 - (position - start) / (length - start)).coerceAtLeast(0f)
 }
 
 private class SeededRandom(seed: Int) {

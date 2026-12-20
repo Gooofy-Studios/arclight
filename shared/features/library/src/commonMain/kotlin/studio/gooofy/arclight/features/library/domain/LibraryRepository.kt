@@ -48,9 +48,16 @@ interface LibraryRepository {
     suspend fun continueWatching(sourceId: SourceId): List<MediaItem>
     suspend fun nextUp(sourceId: SourceId, limit: Int): List<MediaItem>
     suspend fun recentlyAdded(sourceId: SourceId, parentId: ItemId): List<MediaItem>
+    suspend fun unwatchedPicks(sourceId: SourceId, limit: Int): List<MediaItem>
     suspend fun search(sourceId: SourceId, term: String): List<MediaItem>
     fun cachedTitles(sourceId: SourceId): List<MediaItem>
     suspend fun titles(sourceId: SourceId): List<MediaItem>
     suspend fun people(sourceId: SourceId, term: String): List<Person>
     fun removeServer(sourceId: SourceId)
 }
+
+suspend fun LibraryRepository.playTarget(item: MediaItem): MediaItem? =
+    if (item.type == MediaItemType.Series) seriesPlayTarget(item) else item
+
+private suspend fun LibraryRepository.seriesPlayTarget(series: MediaItem): MediaItem? =
+    nextEpisode(series.sourceId, series.id) ?: episodes(series.sourceId, series.id, seasonId = null).firstOrNull()

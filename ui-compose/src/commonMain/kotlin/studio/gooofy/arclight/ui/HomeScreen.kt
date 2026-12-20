@@ -46,6 +46,7 @@ import studio.gooofy.arclight.features.library.presentation.episodeLabel
 import studio.gooofy.arclight.features.library.presentation.headline
 import studio.gooofy.arclight.features.library.presentation.progressFraction
 import studio.gooofy.arclight.features.library.presentation.resumeLabel
+import studio.gooofy.arclight.features.library.presentation.title
 import studio.gooofy.arclight.features.library.presentation.timeLeftLabel
 import studio.gooofy.arclight.features.profiles.presentation.ProfileTile
 import studio.gooofy.arclight.ui.components.Artwork
@@ -57,9 +58,9 @@ import studio.gooofy.arclight.ui.components.ListRow
 import studio.gooofy.arclight.ui.components.PagedRow
 import studio.gooofy.arclight.ui.components.ProfileFace
 import studio.gooofy.arclight.ui.components.SectionHeader
+import studio.gooofy.arclight.ui.components.withTop
 import studio.gooofy.arclight.ui.components.SeeAllLink
 import studio.gooofy.arclight.ui.components.Toast
-import studio.gooofy.arclight.ui.components.POSTER_RATIO
 import studio.gooofy.arclight.ui.components.RingPlayButton
 import studio.gooofy.arclight.ui.components.WIDE_RATIO
 import studio.gooofy.arclight.ui.components.Wordmark
@@ -71,7 +72,8 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 private const val HERO_SPAN = 2
 private val ResumeSpacing = 14.dp
 private const val RESUME_COLUMNS = 2
-private val ResumeMinWidth = 220.dp
+private const val BENTO_COLUMNS = 2
+private const val BENTO_HERO_SHARE = 1.55f
 private val PosterMinWidth = 120.dp
 private val ArtShade = Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.8f)))
 
@@ -91,9 +93,16 @@ fun HomeScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
-            if (showsWordmark || profile != null) item { HomeHeader(showsWordmark, profile, onProfiles) }
-            item { Greeting(greeting, state.servers.size) }
+        val showsCarousel = state.picks.isNotEmpty()
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = if (showsCarousel) contentPadding.withTop(0.dp) else contentPadding) {
+            if (showsCarousel) {
+                item {
+                    HomeCarousel(state.picks, contentPadding.calculateTopPadding(), onPlayItem, onOpenItem) { HomeHeader(showsWordmark, profile, onProfiles) }
+                }
+            } else {
+                if (showsWordmark || profile != null) item { HomeHeader(showsWordmark, profile, onProfiles) }
+                item { Greeting(greeting, state.servers.size) }
+            }
             items(state.sections) { section ->
                 when (section) {
                     is HomeSection.ContinueWatching -> ContinueWatching(section.items, section.row, onPlayItem)
@@ -155,22 +164,22 @@ private fun Greeting(greeting: String, serverCount: Int) {
 private fun ContinueWatching(items: List<MediaItem>, row: HomeRow, onPlayItem: (MediaItem) -> Unit) {
     val window = LocalWindowLayout.current
     val inset = window.cardInset
-    val columns = if (window.isTablet) window.fitColumns(ResumeMinWidth, ResumeSpacing) else RESUME_COLUMNS
     val hero = items.first()
     val cards = items.drop(1)
-    Box(Modifier.padding(top = ArclightSpace.xxl)) {
+    Column(Modifier.padding(top = ArclightSpace.xxl), verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
+        SectionHeader(row.title, inset = window.inset)
         if (window.isTablet) {
-            ResumeStrip(hero, cards.chunked(HERO_SPAN), row, inset, columns, onPlayItem)
+            ResumeBento(hero, cards.chunked(HERO_SPAN), row, inset, onPlayItem)
         } else {
-            val rows = if (cards.size > columns) 2 else 1
-            val pages = cards.chunked(rows).chunked(columns)
+            val rows = if (cards.size > RESUME_COLUMNS) 2 else 1
+            val pages = cards.chunked(rows).chunked(RESUME_COLUMNS)
             val pagerState = rememberPagerState { pages.size }
             Column(verticalArrangement = Arrangement.spacedBy(ResumeSpacing), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.padding(horizontal = inset)) {
-                    ResumeHero(hero, row, Modifier.fillMaxWidth().aspectRatio(WIDE_RATIO)) { onPlayItem(hero) }
+                    ResumeHero(hero, row, PhoneResumeHero, Modifier.fillMaxWidth().aspectRatio(WIDE_RATIO)) { onPlayItem(hero) }
                 }
                 PagedRow(pagerState, inset, ResumeSpacing) { page ->
-                    ResumePage(pages[page], row, columns, onPlayItem)
+                    ResumePage(pages[page], row, RESUME_COLUMNS, onPlayItem)
                 }
             }
         }
@@ -178,14 +187,14 @@ private fun ContinueWatching(items: List<MediaItem>, row: HomeRow, onPlayItem: (
 }
 
 @Composable
-private fun ResumeStrip(hero: MediaItem, cardColumns: List<List<MediaItem>>, row: HomeRow, inset: Dp, columns: Int, onPlayItem: (MediaItem) -> Unit) {
+private fun ResumeBento(hero: MediaItem, cardColumns: List<List<MediaItem>>, row: HomeRow, inset: Dp, onPlayItem: (MediaItem) -> Unit) {
     val listState = rememberLazyListState()
     BoxWithConstraints {
         val gridWidth = maxWidth - inset * 2
-        val cardWidth = posterRowCardWidth(gridWidth, columns)
-        val posterHeight = cardWidth / WIDE_RATIO * HERO_SPAN + ResumeSpacing
-        val posterWidth = posterHeight * POSTER_RATIO
-        val stripWidth = posterWidth + (cardWidth + ResumeSpacing) * cardColumns.size - ResumeSpacing
+        val cardWidth = (gridWidth - ResumeSpacing * BENTO_COLUMNS) / (BENTO_HERO_SHARE + BENTO_COLUMNS)
+        val heroWidth = cardWidth * BENTO_HERO_SHARE
+        val heroHeight = cardWidth / WIDE_RATIO * HERO_SPAN + ResumeSpacing
+        val stripWidth = heroWidth + (cardWidth + ResumeSpacing) * cardColumns.size
         val density = LocalDensity.current
         Column(verticalArrangement = Arrangement.spacedBy(ResumeSpacing), horizontalAlignment = Alignment.CenterHorizontally) {
             LazyRow(
@@ -194,26 +203,21 @@ private fun ResumeStrip(hero: MediaItem, cardColumns: List<List<MediaItem>>, row
                 horizontalArrangement = Arrangement.spacedBy(ResumeSpacing),
                 flingBehavior = rememberSnapFlingBehavior(listState),
             ) {
-                item { ResumePosterHero(hero, row, Modifier.size(posterHeight * POSTER_RATIO, posterHeight)) { onPlayItem(hero) } }
+                item { ResumeHero(hero, row, TabletResumeHero, Modifier.size(heroWidth, heroHeight)) { onPlayItem(hero) } }
                 items(cardColumns) { column ->
                     Column(Modifier.width(cardWidth), verticalArrangement = Arrangement.spacedBy(ResumeSpacing)) {
                         column.forEach { item -> ResumeCard(item, row, Modifier.fillMaxWidth()) { onPlayItem(item) } }
                     }
                 }
             }
-            val scrolled = stripOffset(listState.firstVisibleItemIndex, posterWidth, cardWidth) + with(density) { listState.firstVisibleItemScrollOffset.toDp() }
+            val scrolled = stripOffset(listState.firstVisibleItemIndex, heroWidth, cardWidth) + with(density) { listState.firstVisibleItemScrollOffset.toDp() }
             ScrollBar(scrolled, stripWidth, gridWidth)
         }
     }
 }
 
-private fun stripOffset(index: Int, posterWidth: Dp, cardWidth: Dp): Dp =
-    if (index == 0) 0.dp else posterWidth + ResumeSpacing + (cardWidth + ResumeSpacing) * (index - 1)
-
-private fun posterRowCardWidth(gridWidth: Dp, columns: Int): Dp {
-    val posterWidthPerCard = POSTER_RATIO * HERO_SPAN / WIDE_RATIO
-    return (gridWidth - ResumeSpacing * POSTER_RATIO - ResumeSpacing * columns) / (posterWidthPerCard + columns)
-}
+private fun stripOffset(index: Int, heroWidth: Dp, cardWidth: Dp): Dp =
+    if (index == 0) 0.dp else heroWidth + ResumeSpacing + (cardWidth + ResumeSpacing) * (index - 1)
 
 @Composable
 private fun ResumePage(columns: List<List<MediaItem>>, row: HomeRow, visibleColumns: Int, onPlayItem: (MediaItem) -> Unit) {
@@ -226,8 +230,14 @@ private fun ResumePage(columns: List<List<MediaItem>>, row: HomeRow, visibleColu
     }
 }
 
+private class ResumeHeroSize(val logoHeight: Dp, val play: Dp, val padding: Dp)
+
+private val TabletResumeHero = ResumeHeroSize(40.dp, 60.dp, 18.dp)
+private val PhoneResumeHero = ResumeHeroSize(30.dp, 48.dp, 14.dp)
+private val ResumeLogoWidth = 240.dp
+
 @Composable
-private fun ResumeHero(item: MediaItem, row: HomeRow, modifier: Modifier, onClick: () -> Unit) {
+private fun ResumeHero(item: MediaItem, row: HomeRow, size: ResumeHeroSize, modifier: Modifier, onClick: () -> Unit) {
     Artwork(
         item.wideArtUrl,
         item.headline,
@@ -237,41 +247,20 @@ private fun ResumeHero(item: MediaItem, row: HomeRow, modifier: Modifier, onClic
         onLongClick = itemMenuOpener(item, row),
     ) {
         Box(Modifier.fillMaxSize().background(ArtShade))
-        Row(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(ArclightSpace.l),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(item.headline, style = ArclightTheme.typography.title, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                item.resumeLabel?.let { Text(it, style = ArclightTheme.typography.secondary, color = Color.White.copy(alpha = 0.85f), maxLines = 2) }
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(size.padding), verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
+                    val logo = item.logoUrl
+                    if (logo != null) {
+                        Logo(logo, size.logoHeight, Modifier, Alignment.CenterStart, maxWidth = ResumeLogoWidth)
+                    } else {
+                        Text(item.headline, style = ArclightTheme.typography.title, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    item.resumeLabel?.let { Text(it, style = ArclightTheme.typography.secondary, color = Color.White.copy(alpha = 0.85f), maxLines = 2) }
+                }
+                RingPlayButton(onClick, size = size.play, progress = item.progressFraction ?: 0f)
             }
-            RingPlayButton(onClick, size = 64.dp, progress = item.progressFraction ?: 0f)
-        }
-    }
-}
-
-@Composable
-private fun ResumePosterHero(item: MediaItem, row: HomeRow, modifier: Modifier, onClick: () -> Unit) {
-    Artwork(
-        item.portraitArtUrl ?: item.wideArtUrl,
-        item.headline,
-        modifier,
-        radius = ArclightRadius.xl,
-        onClick = onClick,
-        onLongClick = itemMenuOpener(item, row),
-    ) {
-        Box(Modifier.fillMaxSize().background(ArtShade))
-        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(ArclightSpace.l)) {
-            RingPlayButton(onClick, size = 52.dp, progress = item.progressFraction ?: 0f)
-            Text(
-                item.headline,
-                style = ArclightTheme.typography.title,
-                color = Color.White,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = ArclightSpace.s),
-            )
-            item.resumeLabel?.let { Text(it, style = ArclightTheme.typography.secondary, color = Color.White.copy(alpha = 0.85f), maxLines = 2) }
+            item.progressFraction?.let { Filament(it, Modifier.fillMaxWidth()) }
         }
     }
 }

@@ -260,6 +260,17 @@ abstract class EmbyCompatibleConnector(
         }.map { it.toMediaItem(session) }
     }
 
+    override suspend fun unwatchedPicks(session: SourceSession, limit: Int): List<MediaItem> = safeCall {
+        get<ItemsResultDto>(session, "Users/${session.userId}/Items") {
+            parameter("Recursive", true)
+            parameter("IncludeItemTypes", "Movie,Series")
+            parameter("Filters", "IsUnplayed")
+            parameter("SortBy", "Random")
+            parameter("Limit", limit)
+            parameter("Fields", "$LIST_FIELDS,ChildCount")
+        }.items.map { it.toMediaItem(session) }
+    }
+
     private suspend fun ratedRecentlyAdded(session: SourceSession, limit: Int, parentId: ItemId?): List<MediaItem> =
         list(session, "Users/${session.userId}/Items", limit) {
             parameter("ParentId", parentId?.value)

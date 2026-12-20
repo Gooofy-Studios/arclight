@@ -101,6 +101,9 @@ internal class DefaultLibraryRepository(
     override suspend fun recentlyAdded(sourceId: SourceId, parentId: ItemId) =
         sources.withSource(sourceId) { recentlyAdded(it, ROW_SIZE, parentId) }
 
+    override suspend fun unwatchedPicks(sourceId: SourceId, limit: Int) =
+        sources.withSource(sourceId) { unwatchedPicks(it, limit) }
+
     override suspend fun search(sourceId: SourceId, term: String) =
         sources.withSource(sourceId) { search(it, term, SEARCH_SIZE) }
 

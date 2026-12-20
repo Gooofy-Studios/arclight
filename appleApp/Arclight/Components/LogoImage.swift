@@ -4,6 +4,7 @@ struct LogoImage: View {
     let url: String
     let maxHeight: CGFloat
     var alignment: Alignment = .center
+    var maxWidth = logoMaxWidth
     @State private var image: UIImage?
 
     var body: some View {
@@ -14,7 +15,7 @@ struct LogoImage: View {
                 Color.clear
             }
         }
-        .frame(maxWidth: logoMaxWidth, maxHeight: maxHeight, alignment: alignment)
+        .frame(maxWidth: maxWidth, maxHeight: maxHeight, alignment: alignment)
         .task(id: url) { image = await ImageStore.shared.image(url, maxPixelSize: logoPixelSize) }
         .accessibilityHidden(true)
     }

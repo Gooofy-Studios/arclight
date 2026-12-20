@@ -288,6 +288,34 @@ class HomeViewModelTest {
     private val layout = DefaultHomeLayoutRepository(InMemoryPreferenceStore())
     private var pro = ProAccess.Unlocked
 
+    @Test
+    fun picksUnwatchedTitlesFromEveryServerWithWhatToPlay() = runViewModelTest {
+        val show = testItem("show", type = MediaItemType.Series, sourceId = office.sourceId)
+        val episode = testItem("show-e1", type = MediaItemType.Episode, sourceId = office.sourceId)
+        sources.connector.unwatchedPicks[living.sourceId] = listOf(testItem("film", sourceId = living.sourceId))
+        sources.connector.unwatchedPicks[office.sourceId] = listOf(show)
+        sources.connector.seriesNextUp[show.id] = listOf(episode)
+
+        val viewModel = homeViewModel()
+
+        val targets = viewModel.state.value.picks.associate { it.item.id.value to it.playTarget?.id?.value }
+        assertEquals(mapOf("film" to "film", "show" to "show-e1"), targets)
+        viewModel.clear()
+    }
+
+    @Test
+    fun refreshKeepsTheSamePicks() = runViewModelTest {
+        sources.connector.unwatchedPicks[living.sourceId] = listOf(testItem("film", sourceId = living.sourceId))
+        val viewModel = homeViewModel()
+        sources.connector.unwatchedPicks[living.sourceId] = listOf(testItem("other", sourceId = living.sourceId))
+
+        viewModel.onAction(HomeAction.Refresh)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("film"), viewModel.state.value.picks.map { it.item.id.value })
+        viewModel.clear()
+    }
+
     private fun TestScope.homeViewModel() =
         DefaultLibraryRepository(sources.access, sources.sessionStore).let { Unified(it).run { HomeViewModel(it, layout, pro, titles, settings) } }.also { testScheduler.advanceUntilIdle() }
 }

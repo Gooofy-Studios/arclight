@@ -33,30 +33,31 @@ private struct HomeContent: View {
     private var inset: CGFloat { isWide ? 40 : Space.xl }
     private var state: HomeState { store.state }
 
+    private var showsCarousel: Bool { !state.picks.isEmpty }
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Space.xxl) {
-                VStack(alignment: .leading, spacing: Space.l) {
-                    HStack {
-                        Wordmark()
-                        Spacer()
-                        if let profile {
-                            Button(action: onProfiles) { ProfileFace(initial: profile.initial, avatar: profile.avatar, size: 38).avatarRing() }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Switch profile")
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.xxl) {
+                    if showsCarousel {
+                        HomeCarousel(picks: state.picks, topInset: proxy.safeAreaInsets.top) { header.padding(.horizontal, inset) }
+                    } else {
+                        VStack(alignment: .leading, spacing: Space.l) {
+                            header
+                            greeting
                         }
+                        .padding(.horizontal, inset)
                     }
-                    greeting
+                    ForEach(Array(state.sections.enumerated()), id: \.offset) { _, section in
+                        sectionView(section)
+                    }
+                    editHomeButton.padding(.horizontal, inset - Space.xxs)
                 }
-                .padding(.horizontal, inset)
-                ForEach(Array(state.sections.enumerated()), id: \.offset) { _, section in
-                    sectionView(section)
-                }
-                editHomeButton.padding(.horizontal, inset - Space.xxs)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, showsCarousel ? 0 : Space.xs)
+                .padding(.bottom, Space.xl)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, Space.xs)
-            .padding(.bottom, Space.xl)
+            .ignoresSafeArea(edges: showsCarousel ? .top : [])
         }
         .refreshable { refresh() }
         .overlay(alignment: .bottom) {
@@ -74,10 +75,25 @@ private struct HomeContent: View {
         .onChange(of: state.hasServers) { _, hasServers in if !hasServers { onNeedsServer() } }
     }
 
+    private var header: some View {
+        HStack {
+            Wordmark()
+            Spacer()
+            if let profile {
+                Button(action: onProfiles) { ProfileFace(initial: profile.initial, avatar: profile.avatar, size: 38).avatarRing() }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Switch profile")
+            }
+        }
+    }
+
     @ViewBuilder private func sectionView(_ section: HomeSection) -> some View {
         switch onEnum(of: section) {
         case .continueWatching(let section):
-            ContinueWatching(items: section.items, row: section.row, isWide: isWide, margin: inset - Space.xxs)
+            VStack(alignment: .leading, spacing: Space.s) {
+                SectionHeader(text: section.row.title).padding(.horizontal, inset)
+                ContinueWatching(items: section.items, row: section.row, isWide: isWide, margin: inset - Space.xxs)
+            }
         case .items(let section):
             ItemsRow(section: section, inset: inset, showsMediaBadges: showsMediaBadges)
         }
@@ -121,21 +137,22 @@ private struct ContinueWatching: View {
     @State private var stripExtent = ScrollExtent()
     @Environment(\.windowLayout) private var layout
 
-    private var visibleColumns: Int { isWide ? layout.fitColumns(minWidth: 220, spacing: resumeSpacing) : 2 }
+    private static let columns = 2
+    private static let heroShare: CGFloat = 1.55
+
     private var cards: [MediaItem] { Array(items.dropFirst()) }
-    private var rows: Int { isWide || cards.count > visibleColumns ? 2 : 1 }
+    private var rows: Int { isWide || cards.count > Self.columns ? 2 : 1 }
     private var pages: [[MediaItem]] { chunks(cards) }
 
     private var gridWidth: CGFloat { layout.size.width - margin * 2 }
 
     private var gridCell: CGFloat {
-        let columns = CGFloat(visibleColumns)
-        let posterWidthPerCell = posterRatio * 2 / wideRatio
-        return (gridWidth - posterRatio * resumeSpacing - columns * resumeSpacing) / (posterWidthPerCell + columns)
+        let columns = CGFloat(Self.columns)
+        return (gridWidth - columns * resumeSpacing) / (Self.heroShare + columns)
     }
 
-    private var posterHeight: CGFloat { gridCell / wideRatio * 2 + resumeSpacing }
-    private var posterWidth: CGFloat { posterHeight * posterRatio }
+    private var heroHeight: CGFloat { gridCell / wideRatio * 2 + resumeSpacing }
+    private var heroWidth: CGFloat { gridCell * Self.heroShare }
 
     var body: some View {
         if isWide {
@@ -146,7 +163,7 @@ private struct ContinueWatching: View {
         } else {
             VStack(spacing: resumeSpacing) {
                 if let hero = items.first {
-                    ItemButton(item: hero, row: row, route: Route(playing: hero)) { ResumeHero(item: hero) }
+                    ItemButton(item: hero, row: row, route: Route(playing: hero)) { ResumeHero(item: hero, size: .phone, aspectRatio: wideRatio) }
                 }
                 pagedCards
             }
@@ -158,8 +175,8 @@ private struct ContinueWatching: View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(alignment: .top, spacing: resumeSpacing) {
                 if let hero = items.first {
-                    ItemButton(item: hero, row: row, route: Route(playing: hero)) { ResumePosterHero(item: hero) }
-                        .frame(width: posterWidth)
+                    ItemButton(item: hero, row: row, route: Route(playing: hero)) { ResumeHero(item: hero, size: .tablet, aspectRatio: heroWidth / heroHeight) }
+                        .frame(width: heroWidth)
                 }
                 ForEach(Array(cardColumns.enumerated()), id: \.offset) { _, column in
                     VStack(spacing: resumeSpacing) {
@@ -185,7 +202,7 @@ private struct ContinueWatching: View {
 
     private var pagedCards: some View {
         PagedRow(pageCount: pages.count, spacing: resumeSpacing) { index in
-            ResumeGrid(columns: visibleColumns, rows: rows, spacing: resumeSpacing) {
+            ResumeGrid(columns: Self.columns, rows: rows, spacing: resumeSpacing) {
                 ForEach(pages[index], id: \.listId) { item in
                     ItemButton(item: item, row: row, route: Route(playing: item)) { ResumeCard(item: item) }
                 }
@@ -194,7 +211,7 @@ private struct ContinueWatching: View {
     }
 
     private func chunks(_ items: [MediaItem]) -> [[MediaItem]] {
-        let size = visibleColumns * rows
+        let size = Self.columns * rows
         return stride(from: 0, to: items.count, by: size).map { Array(items[$0..<min($0 + size, items.count)]) }
     }
 }
@@ -229,51 +246,54 @@ private struct ResumeGrid: Layout {
 
 private let resumeSpacing: CGFloat = 14
 
+private struct ResumeHeroSize {
+    let logoHeight: CGFloat
+    let play: CGFloat
+    let padding: CGFloat
+
+    static let tablet = ResumeHeroSize(logoHeight: 40, play: 60, padding: 18)
+    static let phone = ResumeHeroSize(logoHeight: 30, play: 48, padding: 14)
+}
+
 private struct ResumeHero: View {
     let item: MediaItem
+    let size: ResumeHeroSize
+    let aspectRatio: CGFloat
+
+    private static let logoWidth: CGFloat = 240
 
     var body: some View {
-        Artwork(imageUrl: item.wideArtUrl, aspectRatio: wideRatio, radius: Radius.xl)
+        Artwork(imageUrl: item.wideArtUrl, aspectRatio: aspectRatio, radius: Radius.xl)
             .overlay(alignment: .bottomLeading) {
                 ZStack(alignment: .bottomLeading) {
                     artShade
-                    HStack(alignment: .center, spacing: Space.s) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(item.headline).textStyle(.title).foregroundStyle(.white).lineLimit(2)
-                            if let label = item.resumeLabel {
-                                Text(label).textStyle(.secondary).foregroundStyle(.white.opacity(0.85)).lineLimit(2)
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        HStack(alignment: .bottom, spacing: Space.s) {
+                            VStack(alignment: .leading, spacing: Space.xs) {
+                                title
+                                if let label = item.resumeLabel {
+                                    Text(label).textStyle(.secondary).foregroundStyle(.white.opacity(0.85)).lineLimit(2)
+                                }
                             }
+                            Spacer(minLength: 0)
+                            RingPlay(size: size.play, progress: item.progressFraction?.doubleValue ?? 0)
                         }
-                        Spacer(minLength: 0)
-                        RingPlay(size: 64, progress: item.progressFraction?.doubleValue ?? 0)
+                        if let progress = item.progressFraction {
+                            Filament(fraction: progress.doubleValue)
+                        }
                     }
-                    .padding(Space.l)
+                    .padding(size.padding)
                 }
                 .clipShape(.rect(cornerRadius: Radius.xl))
             }
     }
-}
 
-private struct ResumePosterHero: View {
-    let item: MediaItem
-
-    var body: some View {
-        Artwork(imageUrl: item.portraitArtUrl ?? item.wideArtUrl, aspectRatio: posterRatio, radius: Radius.xl)
-            .overlay(alignment: .bottomLeading) {
-                ZStack(alignment: .bottomLeading) {
-                    artShade
-                    VStack(alignment: .leading, spacing: 3) {
-                        RingPlay(size: 52, progress: item.progressFraction?.doubleValue ?? 0)
-                            .padding(.bottom, Space.s)
-                        Text(item.headline).textStyle(.title).foregroundStyle(.white).lineLimit(3)
-                        if let label = item.resumeLabel {
-                            Text(label).textStyle(.secondary).foregroundStyle(.white.opacity(0.85)).lineLimit(2)
-                        }
-                    }
-                    .padding(Space.l)
-                }
-                .clipShape(.rect(cornerRadius: Radius.xl))
-            }
+    @ViewBuilder private var title: some View {
+        if let logo = item.logoUrl {
+            LogoImage(url: logo, maxHeight: size.logoHeight, alignment: .leading, maxWidth: Self.logoWidth)
+        } else {
+            Text(item.headline).textStyle(.title).foregroundStyle(.white).lineLimit(2)
+        }
     }
 }
 

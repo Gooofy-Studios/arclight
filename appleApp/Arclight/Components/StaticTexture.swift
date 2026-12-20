@@ -1,5 +1,7 @@
 import SwiftUI
 
+enum StaticFade { case none, down }
+
 struct StaticFalloff {
     let centerX: CGFloat
     let centerY: CGFloat
@@ -12,7 +14,7 @@ struct StaticTexture: View {
     let alpha: Double
     var seed: UInt32 = 7
     var falloff: StaticFalloff?
-    var fadesDown = false
+    var fade = StaticFade.none
     @Environment(\.theme) private var theme
 
     private static let rowPitch: CGFloat = 2.6
@@ -43,7 +45,7 @@ struct StaticTexture: View {
                 let weight = falloff?.weight(x: x / size.width, y: y / size.height) ?? 1
                 if random.next() < density {
                     let color = ink(random.next())
-                    let dashAlpha = (Self.minDashAlpha + Double(random.next()) * (1 - Self.minDashAlpha)) * weight * alpha * fade(y: y, height: size.height)
+                    let dashAlpha = (Self.minDashAlpha + Double(random.next()) * (1 - Self.minDashAlpha)) * weight * alpha * fadeAt(y: y, height: size.height)
                     context.fill(Path(CGRect(x: x, y: y, width: length, height: Self.dashHeight)), with: .color(color.opacity(min(max(dashAlpha, 0), 1))))
                 }
                 x += length + random.next() * Self.gapSpread
@@ -57,10 +59,16 @@ struct StaticTexture: View {
         return theme.colors.muted
     }
 
-    private func fade(y: CGFloat, height: CGFloat) -> Double {
-        guard fadesDown else { return 1 }
-        let start = height * 0.3
-        return y < start ? 1 : Double(1 - (y - start) / (height - start))
+    private func fadeAt(y: CGFloat, height: CGFloat) -> Double {
+        switch fade {
+        case .none: 1
+        case .down: fadeAlong(y, length: height, startShare: 0.3)
+        }
+    }
+
+    private func fadeAlong(_ position: CGFloat, length: CGFloat, startShare: CGFloat) -> Double {
+        let start = length * startShare
+        return position < start ? 1 : Double(max(0, 1 - (position - start) / (length - start)))
     }
 }
 

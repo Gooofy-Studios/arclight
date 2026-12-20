@@ -48,6 +48,7 @@ class FakeSourceConnector : SourceConnector {
     val nextEpisodes = mutableMapOf<ItemId, MediaItem>()
     val previousEpisodes = mutableMapOf<ItemId, MediaItem>()
     val recentlyAdded = mutableMapOf<SourceId, List<MediaItem>>()
+    val unwatchedPicks = mutableMapOf<SourceId, List<MediaItem>>()
     val libraryRecentlyAdded = mutableMapOf<ItemId, List<MediaItem>>()
     val searchResults = mutableMapOf<SourceId, List<MediaItem>>()
     val titles = mutableMapOf<SourceId, List<MediaItem>>()
@@ -153,6 +154,10 @@ class FakeSourceConnector : SourceConnector {
     override suspend fun recentlyAdded(session: SourceSession, limit: Int, parentId: ItemId?) = answer(session) {
         val items = if (parentId == null) recentlyAdded[session.sourceId] else libraryRecentlyAdded[parentId]
         items.orEmpty().take(limit)
+    }
+
+    override suspend fun unwatchedPicks(session: SourceSession, limit: Int) = answer(session) {
+        unwatchedPicks[session.sourceId].orEmpty().take(limit)
     }
 
     override suspend fun search(session: SourceSession, term: String, limit: Int) = answer(session) {

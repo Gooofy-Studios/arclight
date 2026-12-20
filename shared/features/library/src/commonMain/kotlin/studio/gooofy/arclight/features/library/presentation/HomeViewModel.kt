@@ -37,6 +37,7 @@ import studio.gooofy.arclight.features.library.domain.UnifiedLibraryRepository
 import studio.gooofy.arclight.features.library.domain.UnifiedTitles
 import studio.gooofy.arclight.features.library.domain.withoutHidden
 import studio.gooofy.arclight.features.library.domain.itemId
+import studio.gooofy.arclight.features.library.domain.playTarget
 
 data class ServerSection(
     val sourceId: SourceId,
@@ -66,6 +67,7 @@ sealed interface HomeSeeAll {
 data class HomeState(
     val servers: List<ServerSection> = emptyList(),
     val sections: List<HomeSection> = emptyList(),
+    val picks: List<HomePick> = emptyList(),
     val isLoading: Boolean = false,
     val hasServers: Boolean = true,
 ) {
@@ -96,6 +98,7 @@ class HomeViewModel(
     private val _state = MutableStateFlow(HomeState())
     private var input = HomeInput(emptyList(), null, mergesTitles = true)
     private var loaded: List<HomeSection> = emptyList()
+    private var picksSources: List<SourceId>? = null
 
     val state: StateFlow<HomeState> = _state.asStateFlow()
 
@@ -121,6 +124,7 @@ class HomeViewModel(
 
     private suspend fun load(input: HomeInput) {
         _state.update { it.copy(isLoading = true, hasServers = input.sessions.isNotEmpty()) }
+        pickOnce(input.sessions)
         val servers = coroutineScope { input.sessions.map { async { serverHome(it) } }.awaitAll() }
         val content = HomeContent(servers, input.sessions, continueWatching(servers))
         val rows = HomeLayout.rows(input.saved, content.libraries).filter(HomeRowSetting::shown).map(HomeRowSetting::row)
@@ -130,6 +134,27 @@ class HomeViewModel(
         publish(sections.filterNotNull())
         _state.update { it.copy(isLoading = false) }
         readiness.markReady()
+    }
+
+    private fun pickOnce(sessions: List<SourceSession>) {
+        val sources = sessions.map { it.sourceId }
+        if (sources == picksSources) return
+        picksSources = sources
+        viewModelScope.launch { loadPicks(sources) }
+    }
+
+    private suspend fun loadPicks(sources: List<SourceId>) {
+        val candidates = coroutineScope { sources.map { async { rowOrEmpty { repository.unwatchedPicks(it, PICKS_SIZE) } } }.awaitAll() }
+        val items = titles.merge(candidates.flatten().shuffled()).take(PICKS_SIZE)
+        _state.update { it.copy(picks = items.map { item -> HomePick(item, item.takeIf { it.isPlayable }) }) }
+        val picks = coroutineScope { items.map { async { HomePick(it, playTargetOrNull(it)) } }.awaitAll() }
+        _state.update { it.copy(picks = picks) }
+    }
+
+    private suspend fun playTargetOrNull(item: MediaItem): MediaItem? = try {
+        repository.playTarget(item)
+    } catch (_: AppException) {
+        null
     }
 
     private fun publish(sections: List<HomeSection>) {
@@ -221,6 +246,7 @@ class HomeViewModel(
     private companion object {
         const val CONTINUE_WATCHING_SIZE = 50
         const val ROW_SIZE = 20
+        const val PICKS_SIZE = 12
         val NEWEST = ItemSort(SortField.DateAdded)
         val RELEASE_ORDER = ItemSort(SortField.ReleaseDate, descending = false)
     }

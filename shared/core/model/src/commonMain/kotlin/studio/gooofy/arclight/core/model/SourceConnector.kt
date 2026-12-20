@@ -23,6 +23,7 @@ interface SourceConnector {
     suspend fun nextEpisode(session: SourceSession, episode: MediaItem): MediaItem?
     suspend fun previousEpisode(session: SourceSession, episode: MediaItem): MediaItem?
     suspend fun recentlyAdded(session: SourceSession, limit: Int, parentId: ItemId? = null): List<MediaItem>
+    suspend fun unwatchedPicks(session: SourceSession, limit: Int): List<MediaItem>
     suspend fun search(session: SourceSession, term: String, limit: Int): List<MediaItem>
     suspend fun titles(session: SourceSession): List<MediaItem>
     suspend fun people(session: SourceSession, term: String, limit: Int): List<Person>

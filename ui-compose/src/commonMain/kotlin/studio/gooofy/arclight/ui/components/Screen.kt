@@ -159,7 +159,7 @@ fun SeeAllLink(onClick: () -> Unit) {
 }
 
 @Composable
-private fun PaddingValues.withTop(top: Dp): PaddingValues {
+fun PaddingValues.withTop(top: Dp): PaddingValues {
     val direction = LocalLayoutDirection.current
     return PaddingValues(
         start = calculateStartPadding(direction),

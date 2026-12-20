@@ -41,7 +41,7 @@ fun AmbientTop(modifier: Modifier = Modifier) {
             density = STATIC_DENSITY,
             alpha = STATIC_ALPHA,
             falloff = StaticFalloffShape,
-            fadesDown = true,
+            fade = StaticFade.Down,
         )
         Canvas(Modifier.fillMaxSize().alpha(RINGS_ALPHA)) {
             val ringSize = rings.size.toPx()

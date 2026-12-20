@@ -12,7 +12,7 @@ struct AmbientTop: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .topLeading) {
-                StaticTexture(density: 0.42, alpha: 0.385, falloff: Self.falloff, fadesDown: true)
+                StaticTexture(density: 0.42, alpha: 0.385, falloff: Self.falloff, fade: .down)
                     .frame(height: min(proxy.size.height, Self.staticHeight))
                 RingLines(color: theme.colors.accentBright)
                     .frame(width: rings.size, height: rings.size)

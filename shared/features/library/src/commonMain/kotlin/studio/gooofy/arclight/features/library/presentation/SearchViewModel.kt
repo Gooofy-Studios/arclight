@@ -22,6 +22,7 @@ import studio.gooofy.arclight.core.model.SourceSession
 import studio.gooofy.arclight.features.library.domain.LibraryRepository
 import studio.gooofy.arclight.features.library.domain.SearchHistory
 import studio.gooofy.arclight.features.library.domain.UnifiedTitles
+import studio.gooofy.arclight.features.library.domain.playTarget
 
 enum class SearchFilter(val label: String) { All("All"), Movies("Movies"), Shows("Shows"), People("People") }
 
@@ -174,7 +175,7 @@ class SearchViewModel(
         bestMatchJob = viewModelScope.launch {
             try {
                 val item = repository.item(hit.item.sourceId, hit.item.id)
-                val playTarget = if (item.type == MediaItemType.Series) seriesPlayTarget(item) else item
+                val playTarget = repository.playTarget(item)
                 _state.update { state ->
                     val current = state.bestMatch?.hit ?: return@update state
                     if (!current.item.isSameAs(item)) state else state.copy(bestMatch = BestMatch(current.copy(item = item), item.badges, playTarget))
@@ -183,9 +184,6 @@ class SearchViewModel(
             }
         }
     }
-
-    private suspend fun seriesPlayTarget(series: MediaItem): MediaItem? =
-        repository.nextEpisode(series.sourceId, series.id) ?: repository.episodes(series.sourceId, series.id, seasonId = null).firstOrNull()
 
     private suspend fun searchEverywhere(term: String): SearchOutcome {
         val perServer = coroutineScope {
