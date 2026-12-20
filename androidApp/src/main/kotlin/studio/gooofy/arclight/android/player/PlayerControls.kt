@@ -192,6 +192,7 @@ fun Transport(
         }
         PlayPauseButton(
             engine.isPlaying,
+            (engine.currentTime / engine.duration.coerceAtLeast(1.0)).toFloat(),
             {
                 engine.togglePlayback()
                 actions.interact()

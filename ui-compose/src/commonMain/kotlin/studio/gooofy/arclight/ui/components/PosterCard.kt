@@ -88,7 +88,7 @@ fun PosterCard(
         Artwork(imageUrl, title, Modifier.fillMaxWidth().aspectRatio(if (isFan) FAN_RATIO else aspectRatio), ArclightRadius.m, collageUrls = collageUrls, anchor = anchor) {
             badge?.let { Badge(it, Modifier.align(Alignment.TopStart).padding(ArclightSpace.xs)) }
             if (isWatched) WatchedTick(Modifier.align(Alignment.TopEnd).padding(7.dp))
-            progress?.let { ProgressBar(it, Modifier.align(Alignment.BottomStart)) }
+            progress?.let { Filament(it, Modifier.align(Alignment.BottomStart)) }
         }
         Spacer(Modifier.height(9.dp))
         Text(
@@ -209,11 +209,6 @@ fun WatchedTick(modifier: Modifier = Modifier) {
     Box(modifier.size(22.dp).background(colors.accent, CircleShape), contentAlignment = Alignment.Center) {
         Icon(ArclightIcons.Check, contentDescription = "Watched", tint = colors.onAccent, modifier = Modifier.size(13.dp))
     }
-}
-
-@Composable
-fun ProgressBar(fraction: Float, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(3.dp).background(ArclightTheme.colors.accent))
 }
 
 @Composable

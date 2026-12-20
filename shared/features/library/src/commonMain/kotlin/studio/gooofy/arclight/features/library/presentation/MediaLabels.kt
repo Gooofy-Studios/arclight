@@ -12,6 +12,9 @@ val MediaItem.progressFraction: Float?
         return (userData.positionSeconds / runtime).toFloat().takeIf { it > 0f }?.coerceAtMost(1f)
     }
 
+val MediaItem.resumeFraction: Float
+    get() = progressFraction?.takeIf { isResumable } ?: 0f
+
 val MediaItem.timeLeftLabel: String?
     get() {
         val runtime = runtimeSeconds ?: return null

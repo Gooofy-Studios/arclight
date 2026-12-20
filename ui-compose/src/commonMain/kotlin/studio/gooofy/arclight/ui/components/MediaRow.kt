@@ -1,18 +1,14 @@
 package studio.gooofy.arclight.ui.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -21,23 +17,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import studio.gooofy.arclight.features.library.domain.TextMatch
-import studio.gooofy.arclight.ui.theme.ArclightControl
-import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightRadius
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
-
-private const val FULL_CIRCLE = 360f
-private const val TOP_OF_CIRCLE = -90f
 
 @Composable
 fun MediaRow(
@@ -74,32 +62,6 @@ fun MediaRow(
             subtitle?.let { Text(it, style = ArclightTheme.typography.secondary, color = colors.muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         }
         trailing()
-    }
-}
-
-@Composable
-fun PlayButton(onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = ArclightControl.iconButton, progress: Float? = null, isProminent: Boolean = false) {
-    val colors = ArclightTheme.colors
-    val ringWidth = 3.dp
-    Box(modifier.size(size), contentAlignment = Alignment.Center) {
-        progress?.let { fraction ->
-            Canvas(Modifier.fillMaxSize()) {
-                val stroke = ringWidth.toPx()
-                drawCircle(Color.Black.copy(alpha = 0.35f), style = Stroke(stroke))
-                drawArc(colors.accent, TOP_OF_CIRCLE, FULL_CIRCLE * fraction, useCenter = false, style = Stroke(stroke, cap = StrokeCap.Round))
-            }
-        }
-        val inner = if (progress != null) size - ringWidth * 4 else size
-        Box(
-            Modifier
-                .size(inner)
-                .clip(CircleShape)
-                .background(if (isProminent) colors.accent else colors.raised)
-                .clickable(role = Role.Button, onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(ArclightIcons.Play, contentDescription = "Play", tint = if (isProminent) colors.onAccent else colors.accent, modifier = Modifier.size(inner * 0.4f))
-        }
     }
 }
 

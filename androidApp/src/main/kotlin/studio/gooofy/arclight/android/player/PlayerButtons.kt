@@ -12,7 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -24,6 +23,8 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSpeed
+import studio.gooofy.arclight.ui.components.PillPlayButton
+import studio.gooofy.arclight.ui.components.RingMark
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
@@ -77,24 +78,8 @@ fun SpeedButton(speed: Double, onClick: () -> Unit) {
 }
 
 @Composable
-fun PlayPauseButton(isPlaying: Boolean, onClick: () -> Unit, scale: Float = 1f) {
-    val colors = ArclightTheme.colors
-    Box(
-        Modifier
-            .size(PlayButtonWidth * scale, PlayButtonHeight * scale)
-            .shadow(12.dp, CircleShape)
-            .clip(CircleShape)
-            .background(colors.accent)
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            if (isPlaying) ArclightIcons.Pause else ArclightIcons.Play,
-            contentDescription = if (isPlaying) "Pause" else "Play",
-            tint = colors.onAccent,
-            modifier = Modifier.size(24.dp * scale),
-        )
-    }
+fun PlayPauseButton(isPlaying: Boolean, progress: Float, onClick: () -> Unit, scale: Float = 1f) {
+    PillPlayButton(onClick, PlayButtonWidth * scale, PlayButtonHeight * scale, progress, if (isPlaying) RingMark.Pause else RingMark.Play)
 }
 
 private val SkipNumberSize = 9.sp

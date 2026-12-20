@@ -57,9 +57,9 @@ private struct PlaylistItems: View {
     var body: some View {
         if let start = state.startItem, let label = state.playLabel {
             NavigationLink(value: Route(playing: start, start: state.start)) {
-                PlayButtonLabel(label: label)
+                GlassPlayLabel(label: label, progress: Double(start.resumeFraction))
             }
-            .buttonStyle(ArclightButtonStyle())
+            .buttonStyle(.plain)
             .padding(.bottom, Space.m)
         }
         ForEach(Array(state.items.enumerated()), id: \.offset) { index, item in

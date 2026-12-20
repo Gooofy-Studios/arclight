@@ -72,6 +72,7 @@ import studio.gooofy.arclight.features.library.presentation.isCriticFresh
 import studio.gooofy.arclight.features.library.presentation.episodeHeading
 import studio.gooofy.arclight.features.library.presentation.extraLabel
 import studio.gooofy.arclight.features.library.presentation.playLabel
+import studio.gooofy.arclight.features.library.presentation.resumeFraction
 import studio.gooofy.arclight.features.library.presentation.seasonExtrasTitle
 import studio.gooofy.arclight.features.library.presentation.subtitleLabel
 import studio.gooofy.arclight.ui.components.Pills
@@ -81,6 +82,7 @@ import studio.gooofy.arclight.ui.components.EpisodeRow
 import studio.gooofy.arclight.ui.components.FilterChips
 import studio.gooofy.arclight.ui.components.ImdbMark
 import studio.gooofy.arclight.ui.components.DenSheet
+import studio.gooofy.arclight.ui.components.GlassPlayButton
 import studio.gooofy.arclight.ui.components.ListCard
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.PanelOptionRow
@@ -88,7 +90,6 @@ import studio.gooofy.arclight.ui.components.ToggleRow
 import studio.gooofy.arclight.ui.components.ListDivider
 import studio.gooofy.arclight.ui.components.PickerOption
 import studio.gooofy.arclight.ui.components.PickerSheet
-import studio.gooofy.arclight.ui.components.PlayButton
 import studio.gooofy.arclight.ui.components.TomatoMark
 import studio.gooofy.arclight.ui.components.WIDE_RATIO
 import studio.gooofy.arclight.ui.theme.ArclightControl
@@ -284,7 +285,7 @@ internal fun PlayActions(
     val label = state.playLabel
     val playButton: @Composable () -> Unit = {
         if (target != null && label != null) {
-            PlayButton(label.title, label.detail, fillsWidth = !isInline) { onPlay(target, state.start()) }
+            GlassPlayButton(label.title, label.detail, target.resumeFraction, fillsWidth = !isInline) { onPlay(target, state.start()) }
         }
     }
     val actions: @Composable RowScope.() -> Unit = { ActionButtons(state, onPlay, onOpenRemoteTrailer, onOpenMore, onOpenMediaInfo, showsTitles = !isInline) }
@@ -292,7 +293,6 @@ internal fun PlayActions(
         Row(modifier, horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s), verticalAlignment = Alignment.CenterVertically) {
             playButton()
             actions()
-            state.item?.let { FavoriteButton(it, size = InlineActionSize) }
         }
     } else {
         Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(ArclightSpace.l)) {
@@ -330,6 +330,7 @@ private fun RowScope.ActionButtons(
         }
     }
     if (item?.isPlayable == true) ActionButton(ArclightIcons.Info, "Media info", showsTitles, onClick = onOpenMediaInfo)
+    if (!showsTitles) item?.let { FavoriteButton(it, size = InlineActionSize) }
     if (state.moreEntries.isNotEmpty()) ActionButton(ArclightIcons.More, "More", showsTitles, onClick = onOpenMore)
 }
 

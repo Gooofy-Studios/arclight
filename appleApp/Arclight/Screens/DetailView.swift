@@ -244,7 +244,6 @@ struct PlayActions: View {
             HStack(spacing: Space.s) {
                 playButton.fixedSize()
                 actions.environment(\.showsActionTitles, false)
-                if let item = state.item { FavoriteButton(item: item, size: inlineActionSize) }
             }
         } else {
             VStack(spacing: Space.l) {
@@ -259,9 +258,9 @@ struct PlayActions: View {
     private var playButton: some View {
         if let target = state.playTarget, let label = state.playLabel {
             NavigationLink(value: Route(playing: target, start: state.start(fromBeginning: false))) {
-                PlayButtonLabel(label: label)
+                GlassPlayLabel(label: label, progress: Double(target.resumeFraction))
             }
-            .buttonStyle(ArclightButtonStyle())
+            .buttonStyle(.plain)
         }
     }
 
@@ -283,6 +282,9 @@ struct PlayActions: View {
                 if state.item?.isPlayable == true {
                     Button { sheet = .mediaInfo } label: { ActionLabel(icon: .info, title: "Media info") }
                         .buttonStyle(.plain)
+                }
+                if isInline, let item = state.item {
+                    FavoriteButton(item: item, size: inlineActionSize)
                 }
                 if !state.moreEntries.isEmpty {
                     Button { sheet = .more } label: { ActionLabel(icon: .more, title: "More") }

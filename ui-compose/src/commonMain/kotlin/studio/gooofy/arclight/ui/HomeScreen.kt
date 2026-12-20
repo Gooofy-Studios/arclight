@@ -49,17 +49,17 @@ import studio.gooofy.arclight.features.library.presentation.resumeLabel
 import studio.gooofy.arclight.features.library.presentation.timeLeftLabel
 import studio.gooofy.arclight.features.profiles.presentation.ProfileTile
 import studio.gooofy.arclight.ui.components.Artwork
+import studio.gooofy.arclight.ui.components.Filament
 import studio.gooofy.arclight.ui.components.ListCard
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.ListRow
 import studio.gooofy.arclight.ui.components.PagedRow
-import studio.gooofy.arclight.ui.components.PlayButton
 import studio.gooofy.arclight.ui.components.ProfileFace
-import studio.gooofy.arclight.ui.components.ProgressBar
 import studio.gooofy.arclight.ui.components.SectionHeader
 import studio.gooofy.arclight.ui.components.SeeAllLink
 import studio.gooofy.arclight.ui.components.Toast
 import studio.gooofy.arclight.ui.components.POSTER_RATIO
+import studio.gooofy.arclight.ui.components.RingPlayButton
 import studio.gooofy.arclight.ui.components.WIDE_RATIO
 import studio.gooofy.arclight.ui.components.Wordmark
 import studio.gooofy.arclight.ui.theme.ArclightIcons
@@ -244,7 +244,7 @@ private fun ResumeHero(item: MediaItem, row: HomeRow, modifier: Modifier, onClic
                 Text(item.headline, style = ArclightTheme.typography.title, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 item.resumeLabel?.let { Text(it, style = ArclightTheme.typography.secondary, color = Color.White.copy(alpha = 0.85f), maxLines = 2) }
             }
-            PlayButton(onClick, size = 64.dp, progress = item.progressFraction ?: 0f, isProminent = true)
+            RingPlayButton(onClick, size = 64.dp, progress = item.progressFraction ?: 0f)
         }
     }
 }
@@ -261,7 +261,7 @@ private fun ResumePosterHero(item: MediaItem, row: HomeRow, modifier: Modifier, 
     ) {
         Box(Modifier.fillMaxSize().background(ArtShade))
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(ArclightSpace.l)) {
-            PlayButton(onClick, size = 52.dp, progress = item.progressFraction ?: 0f, isProminent = true)
+            RingPlayButton(onClick, size = 52.dp, progress = item.progressFraction ?: 0f)
             Text(
                 item.headline,
                 style = ArclightTheme.typography.title,
@@ -291,7 +291,7 @@ private fun ResumeCard(item: MediaItem, row: HomeRow, modifier: Modifier, onClic
             item.episodeLabel?.let { CardCaption(it) }
             item.timeLeftLabel?.let { CardCaption(it) }
         }
-        item.progressFraction?.let { ProgressBar(it, Modifier.align(Alignment.BottomStart)) }
+        item.progressFraction?.let { Filament(it, Modifier.align(Alignment.BottomStart)) }
     }
 }
 

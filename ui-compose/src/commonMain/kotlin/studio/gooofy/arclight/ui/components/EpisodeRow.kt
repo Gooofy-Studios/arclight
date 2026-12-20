@@ -1,13 +1,9 @@
 package studio.gooofy.arclight.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
-import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +28,7 @@ import studio.gooofy.arclight.features.library.presentation.episodeStatus
 import studio.gooofy.arclight.features.library.presentation.isResumable
 import studio.gooofy.arclight.features.library.presentation.numberedTitle
 import studio.gooofy.arclight.features.library.presentation.progressFraction
+import studio.gooofy.arclight.features.library.presentation.resumeFraction
 import studio.gooofy.arclight.ui.theme.ArclightRadius
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
@@ -66,7 +63,7 @@ fun EpisodeRow(
     ) {
         Artwork(item.thumbUrl ?: item.posterUrl, item.title, Modifier.size(ThumbWidth, ThumbWidth / WIDE_RATIO), radius = ThumbRadius, anchor = anchor) {
             if (item.userData.played) WatchedTick(Modifier.align(Alignment.TopEnd).padding(7.dp))
-            item.progressFraction?.takeIf { item.isResumable }?.let { ProgressBar(it, Modifier.align(Alignment.BottomStart)) }
+            item.progressFraction?.takeIf { item.isResumable }?.let { Filament(it, Modifier.align(Alignment.BottomStart)) }
         }
         Column(Modifier.weight(1f)) {
             Text(
@@ -111,8 +108,8 @@ fun EpisodeCard(
             anchor = anchor,
         ) {
             if (item.userData.played) WatchedTick(Modifier.align(Alignment.TopEnd).padding(ArclightSpace.s))
-            item.progressFraction?.takeIf { item.isResumable }?.let { ProgressBar(it, Modifier.align(Alignment.BottomStart)) }
-            if (isCurrent) CardPlayMark(Modifier.align(Alignment.Center))
+            item.progressFraction?.takeIf { item.isResumable }?.let { Filament(it, Modifier.align(Alignment.BottomStart)) }
+            if (isCurrent) RingPlay(Modifier.align(Alignment.Center).size(CardPlaySize), item.resumeFraction)
         }
         Spacer(Modifier.height(5.dp))
         Text(
@@ -123,13 +120,5 @@ fun EpisodeCard(
             overflow = TextOverflow.Ellipsis,
         )
         item.episodeStatus?.let { Text(it, style = ArclightTheme.typography.secondary, color = colors.muted, maxLines = 1) }
-    }
-}
-
-@Composable
-private fun CardPlayMark(modifier: Modifier) {
-    val colors = ArclightTheme.colors
-    Box(modifier.size(CardPlaySize).background(colors.accent, CircleShape), contentAlignment = Alignment.Center) {
-        Icon(ArclightIcons.Play, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(18.dp))
     }
 }

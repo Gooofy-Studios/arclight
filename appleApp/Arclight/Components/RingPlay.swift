@@ -1,0 +1,137 @@
+import Shared
+import SwiftUI
+
+enum RingMark {
+    case play, pause
+}
+
+struct RingPlay: View {
+    let size: CGFloat
+    var progress: Double = 0
+    var mark: RingMark = .play
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        let stroke = max(2.5, size * 0.045)
+        let diameter = size - (stroke + 2) * 2
+        ZStack {
+            Circle().fill(theme.colors.ringFill).frame(width: diameter, height: diameter)
+            Circle().stroke(theme.colors.ringTrack, lineWidth: stroke).frame(width: diameter, height: diameter)
+            if progress > 0 {
+                Circle()
+                    .trim(from: 0, to: min(progress, 1))
+                    .stroke(theme.colors.ringArc, style: StrokeStyle(lineWidth: stroke, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .frame(width: diameter, height: diameter)
+                    .shadow(color: theme.colors.ringGlow, radius: size * 0.03)
+            }
+            RingMarkView(mark: mark, size: size)
+        }
+        .frame(width: size, height: size)
+    }
+}
+
+struct PillPlayButton: View {
+    let width: CGFloat
+    let height: CGFloat
+    let progress: Double
+    let mark: RingMark
+    let action: () -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        let stroke = max(2.5, height * 0.045)
+        Button(action: action) {
+            ZStack {
+                Capsule().fill(theme.colors.ringFill)
+                Capsule().stroke(theme.colors.ringTrack, lineWidth: stroke)
+                if progress > 0 {
+                    PillOutline()
+                        .trim(from: 0, to: min(progress, 1))
+                        .stroke(theme.colors.ringArc, style: StrokeStyle(lineWidth: stroke, lineCap: .round))
+                        .shadow(color: theme.colors.ringGlow, radius: height * 0.03)
+                }
+                RingMarkView(mark: mark, size: height)
+            }
+            .padding(stroke / 2)
+            .frame(width: width, height: height)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(mark == .play ? "Play" : "Pause")
+    }
+}
+
+struct GlassPlayLabel: View {
+    let label: PlayLabel
+    let progress: Double
+    @Environment(\.theme) private var theme
+
+    private static let ringInset: CGFloat = 6
+
+    var body: some View {
+        HStack(spacing: 10) {
+            RingPlay(size: Control.button - Self.ringInset * 2, progress: progress)
+            Text(label.title).textStyle(.button)
+            if let detail = label.detail {
+                Text(detail).textStyle(.body).opacity(0.72).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(theme.colors.text)
+        .padding(.leading, Self.ringInset)
+        .padding(.trailing, Space.xl)
+        .frame(maxWidth: .infinity, minHeight: Control.button)
+        .background(theme.colors.glass, in: Capsule())
+        .overlay(Capsule().stroke(theme.colors.accent.opacity(0.35)))
+        .contentShape(Capsule())
+    }
+}
+
+private struct RingMarkView: View {
+    let mark: RingMark
+    let size: CGFloat
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        switch mark {
+        case .play:
+            PlayTriangle()
+                .fill(theme.colors.ringMark)
+                .overlay(PlayTriangle().stroke(theme.colors.ringMark, style: StrokeStyle(lineWidth: size * 0.03, lineJoin: .round)))
+                .frame(width: size * 0.35, height: size * 0.4)
+                .offset(x: size * 0.035)
+        case .pause:
+            HStack(spacing: size * 0.08) {
+                ForEach(0..<2, id: \.self) { _ in
+                    RoundedRectangle(cornerRadius: 2).fill(theme.colors.ringMark).frame(width: size * 0.07, height: size * 0.34)
+                }
+            }
+        }
+    }
+}
+
+private nonisolated struct PillOutline: Shape {
+    func path(in rect: CGRect) -> Path {
+        let radius = rect.height / 2
+        return Path { path in
+            path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX - radius, y: rect.minY))
+            path.addArc(center: CGPoint(x: rect.maxX - radius, y: rect.midY), radius: radius, startAngle: .degrees(-90), endAngle: .degrees(90), clockwise: false)
+            path.addLine(to: CGPoint(x: rect.minX + radius, y: rect.maxY))
+            path.addArc(center: CGPoint(x: rect.minX + radius, y: rect.midY), radius: radius, startAngle: .degrees(90), endAngle: .degrees(270), clockwise: false)
+            path.closeSubpath()
+        }
+    }
+}
+
+private nonisolated struct PlayTriangle: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+            path.closeSubpath()
+        }
+    }
+}

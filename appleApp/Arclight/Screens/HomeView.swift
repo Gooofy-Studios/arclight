@@ -245,8 +245,7 @@ private struct ResumeHero: View {
                             }
                         }
                         Spacer(minLength: 0)
-                        PlayButton(size: 64, progress: item.progressFraction?.doubleValue ?? 0, isProminent: true) {}
-                            .allowsHitTesting(false)
+                        RingPlay(size: 64, progress: item.progressFraction?.doubleValue ?? 0)
                     }
                     .padding(Space.l)
                 }
@@ -264,8 +263,7 @@ private struct ResumePosterHero: View {
                 ZStack(alignment: .bottomLeading) {
                     artShade
                     VStack(alignment: .leading, spacing: 3) {
-                        PlayButton(size: 52, progress: item.progressFraction?.doubleValue ?? 0, isProminent: true) {}
-                            .allowsHitTesting(false)
+                        RingPlay(size: 52, progress: item.progressFraction?.doubleValue ?? 0)
                             .padding(.bottom, Space.s)
                         Text(item.headline).textStyle(.title).foregroundStyle(.white).lineLimit(3)
                         if let label = item.resumeLabel {
@@ -298,7 +296,7 @@ private struct ResumeCard: View {
                     }
                     .padding(Space.s)
                     if let progress = item.progressFraction {
-                        ProgressBar(fraction: progress.doubleValue)
+                        Filament(fraction: progress.doubleValue)
                     }
                 }
                 .clipShape(.rect(cornerRadius: Radius.l))

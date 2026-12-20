@@ -22,7 +22,7 @@ struct EpisodeRow: View {
                 .overlay(alignment: .topTrailing) { if item.userData.played { WatchedTick().padding(7) } }
                 .overlay(alignment: .bottom) {
                     if item.isResumable, let progress = item.progressFraction {
-                        ProgressBar(fraction: progress.doubleValue).clipShape(.rect(cornerRadius: 15))
+                        Filament(fraction: progress.doubleValue).clipShape(.rect(cornerRadius: 15))
                     }
                 }
             VStack(alignment: .leading, spacing: 3) {
@@ -59,10 +59,10 @@ struct EpisodeCard: View {
                 .overlay(alignment: .topTrailing) { if item.userData.played { WatchedTick().padding(Space.s) } }
                 .overlay(alignment: .bottom) {
                     if item.isResumable, let progress = item.progressFraction {
-                        ProgressBar(fraction: progress.doubleValue).clipShape(.rect(cornerRadius: cardRadius))
+                        Filament(fraction: progress.doubleValue).clipShape(.rect(cornerRadius: cardRadius))
                     }
                 }
-                .overlay { if isCurrent { playMark } }
+                .overlay { if isCurrent { RingPlay(size: 52, progress: Double(item.resumeFraction)) } }
                 .overlay { if isCurrent { RoundedRectangle(cornerRadius: cardRadius).stroke(theme.colors.accent, lineWidth: 2.5) } }
                 .padding(.bottom, 8)
             Text(item.numberedTitle)
@@ -73,13 +73,6 @@ struct EpisodeCard: View {
                 Text(status).textStyle(.secondary).foregroundStyle(theme.colors.muted).lineLimit(1)
             }
         }
-    }
-
-    private var playMark: some View {
-        IconImage(.play, size: 18)
-            .foregroundStyle(theme.colors.onAccent)
-            .frame(width: 52, height: 52)
-            .background(theme.colors.accent, in: Circle())
     }
 }
 

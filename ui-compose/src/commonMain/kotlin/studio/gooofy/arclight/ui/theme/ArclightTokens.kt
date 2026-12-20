@@ -26,6 +26,14 @@ data class ArclightColors(
     val tileBottom: Color,
     val shadow: Color,
     val danger: Color,
+    val ringFill: Color,
+    val ringTrack: Color,
+    val ringArc: Color,
+    val ringGlow: Color,
+    val ringMark: Color,
+    val filamentTrack: Color,
+    val filamentFill: Color,
+    val filamentGlow: Color,
 )
 
 object ArclightPalettes {
@@ -45,6 +53,14 @@ object ArclightPalettes {
         tileBottom = Color(0xFF13100E),
         shadow = Color(0x66000000),
         danger = Color(0xFFEF8A7A),
+        ringFill = Color(0x8C0D0B0A),
+        ringTrack = Color(0x24F4EDE0),
+        ringArc = Color(0xFFF0CF94),
+        ringGlow = Color(0x70E6B46C),
+        ringMark = Color(0xFFF4EDE0),
+        filamentTrack = Color(0x1FF4EDE0),
+        filamentFill = Color(0xFFE6B46C),
+        filamentGlow = Color(0xAAE6B46C),
     )
     val CharcoalLight = ArclightColors(
         bg = Color(0xFFEFE9E0),
@@ -62,6 +78,14 @@ object ArclightPalettes {
         tileBottom = Color(0xFF13100E),
         shadow = Color(0x33281E14),
         danger = Color(0xFFD9705F),
+        ringFill = Color(0x8C0D0B0A),
+        ringTrack = Color(0x24F4EDE0),
+        ringArc = Color(0xFFF0CF94),
+        ringGlow = Color(0x70E6B46C),
+        ringMark = Color(0xFFF4EDE0),
+        filamentTrack = Color(0x1FF4EDE0),
+        filamentFill = Color(0xFFE6B46C),
+        filamentGlow = Color(0xAAE6B46C),
     )
     val StormDark = ArclightColors(
         bg = Color(0xFF111518),
@@ -79,6 +103,14 @@ object ArclightPalettes {
         tileBottom = Color(0xFF111518),
         shadow = Color(0x66000000),
         danger = Color(0xFFEF8A7A),
+        ringFill = Color(0x8C0A0D0F),
+        ringTrack = Color(0x24EEF0EC),
+        ringArc = Color(0xFFECB48C),
+        ringGlow = Color(0x70DC915F),
+        ringMark = Color(0xFFEEF0EC),
+        filamentTrack = Color(0x1FEEF0EC),
+        filamentFill = Color(0xFFDC915F),
+        filamentGlow = Color(0xAADC915F),
     )
     val StormLight = ArclightColors(
         bg = Color(0xFFEAEEEF),
@@ -96,6 +128,14 @@ object ArclightPalettes {
         tileBottom = Color(0xFF111518),
         shadow = Color(0x33281E14),
         danger = Color(0xFFD9705F),
+        ringFill = Color(0x8C0A0D0F),
+        ringTrack = Color(0x24EEF0EC),
+        ringArc = Color(0xFFECB48C),
+        ringGlow = Color(0x70DC915F),
+        ringMark = Color(0xFFEEF0EC),
+        filamentTrack = Color(0x1FEEF0EC),
+        filamentFill = Color(0xFFDC915F),
+        filamentGlow = Color(0xAADC915F),
     )
 }
 

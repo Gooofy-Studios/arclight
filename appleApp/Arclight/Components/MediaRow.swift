@@ -41,50 +41,6 @@ extension MediaRow where Trailing == EmptyView {
     }
 }
 
-struct PlayButton: View {
-    var size: CGFloat = Control.iconButton
-    var progress: Double?
-    var isProminent = false
-    let action: () -> Void
-    @Environment(\.theme) private var theme
-
-    private let ringWidth: CGFloat = 3
-
-    var body: some View {
-        Button(action: action) {
-            ZStack {
-                if let progress {
-                    Circle().stroke(.black.opacity(0.35), lineWidth: ringWidth)
-                    Circle()
-                        .trim(from: 0, to: progress)
-                        .stroke(theme.colors.accent, style: StrokeStyle(lineWidth: ringWidth, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                }
-                let inner = progress == nil ? size : size - ringWidth * 4
-                IconImage(.play, size: inner * 0.4)
-                    .foregroundStyle(isProminent ? theme.colors.onAccent : theme.colors.accent)
-                    .frame(width: inner, height: inner)
-                    .background(isProminent ? theme.colors.accent : theme.colors.raised, in: Circle())
-            }
-            .frame(width: size, height: size)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Play")
-    }
-}
-
-struct ProgressBar: View {
-    let fraction: Double
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        GeometryReader { proxy in
-            Rectangle().fill(theme.colors.accent).frame(width: proxy.size.width * min(max(fraction, 0), 1), height: 3)
-        }
-        .frame(height: 3)
-    }
-}
-
 struct EmptyState: View {
     let icon: ArclightIcon
     let title: String

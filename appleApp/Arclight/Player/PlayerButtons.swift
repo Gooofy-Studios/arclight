@@ -71,19 +71,17 @@ struct SpeedButton: View {
 
 struct PlayPauseButton: View {
     let isPlaying: Bool
+    let progress: Double
     var scale: CGFloat = 1
     let action: () -> Void
-    @Environment(\.theme) private var theme
 
     var body: some View {
-        Button(action: action) {
-            IconImage(isPlaying ? .pause : .play, size: 24 * scale)
-                .foregroundStyle(theme.colors.onAccent)
-                .frame(width: PlayerButtonSize.playWidth * scale, height: PlayerButtonSize.playHeight * scale)
-                .background(theme.colors.accent, in: Capsule())
-                .shadow(color: .black.opacity(0.45), radius: 12, y: 8)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(isPlaying ? "Pause" : "Play")
+        PillPlayButton(
+            width: PlayerButtonSize.playWidth * scale,
+            height: PlayerButtonSize.playHeight * scale,
+            progress: progress,
+            mark: isPlaying ? .pause : .play,
+            action: action
+        )
     }
 }

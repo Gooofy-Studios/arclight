@@ -197,7 +197,7 @@ struct PlayerTransport<Engine: PlaybackEngine>: View {
             if showsSkipButtons {
                 SkipButton(seconds: skipSeconds, isForward: false, scale: scale) { actions.skip(-skipSeconds) }
             }
-            PlayPauseButton(isPlaying: engine.isPlaying, scale: scale) {
+            PlayPauseButton(isPlaying: engine.isPlaying, progress: engine.duration > 0 ? engine.currentTime / engine.duration : 0, scale: scale) {
                 engine.togglePlayback()
                 actions.interact()
             }

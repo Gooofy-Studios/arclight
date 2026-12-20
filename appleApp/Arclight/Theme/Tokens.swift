@@ -17,6 +17,14 @@ struct ThemeColors: Equatable {
     let tileBottom: Color
     let shadow: Color
     let danger: Color
+    let ringFill: Color
+    let ringTrack: Color
+    let ringArc: Color
+    let ringGlow: Color
+    let ringMark: Color
+    let filamentTrack: Color
+    let filamentFill: Color
+    let filamentGlow: Color
 }
 
 extension ThemeColors {
@@ -35,7 +43,15 @@ extension ThemeColors {
         tileTop: Color(red: 0.1725, green: 0.1412, blue: 0.1176, opacity: 1),
         tileBottom: Color(red: 0.0745, green: 0.0627, blue: 0.0549, opacity: 1),
         shadow: Color(red: 0, green: 0, blue: 0, opacity: 0.4),
-        danger: Color(red: 0.9373, green: 0.5412, blue: 0.4784, opacity: 1)
+        danger: Color(red: 0.9373, green: 0.5412, blue: 0.4784, opacity: 1),
+        ringFill: Color(red: 0.051, green: 0.0431, blue: 0.0392, opacity: 0.549),
+        ringTrack: Color(red: 0.9569, green: 0.9294, blue: 0.8784, opacity: 0.1412),
+        ringArc: Color(red: 0.9412, green: 0.8118, blue: 0.5804, opacity: 1),
+        ringGlow: Color(red: 0.902, green: 0.7059, blue: 0.4235, opacity: 0.4392),
+        ringMark: Color(red: 0.9569, green: 0.9294, blue: 0.8784, opacity: 1),
+        filamentTrack: Color(red: 0.9569, green: 0.9294, blue: 0.8784, opacity: 0.1216),
+        filamentFill: Color(red: 0.902, green: 0.7059, blue: 0.4235, opacity: 1),
+        filamentGlow: Color(red: 0.902, green: 0.7059, blue: 0.4235, opacity: 0.6667)
     )
     static let charcoalLight = ThemeColors(
         bg: Color(red: 0.9373, green: 0.9137, blue: 0.8784, opacity: 1),
@@ -52,7 +68,15 @@ extension ThemeColors {
         tileTop: Color(red: 0.1725, green: 0.1412, blue: 0.1176, opacity: 1),
         tileBottom: Color(red: 0.0745, green: 0.0627, blue: 0.0549, opacity: 1),
         shadow: Color(red: 0.1569, green: 0.1176, blue: 0.0784, opacity: 0.2),
-        danger: Color(red: 0.851, green: 0.4392, blue: 0.3725, opacity: 1)
+        danger: Color(red: 0.851, green: 0.4392, blue: 0.3725, opacity: 1),
+        ringFill: Color(red: 0.051, green: 0.0431, blue: 0.0392, opacity: 0.549),
+        ringTrack: Color(red: 0.9569, green: 0.9294, blue: 0.8784, opacity: 0.1412),
+        ringArc: Color(red: 0.9412, green: 0.8118, blue: 0.5804, opacity: 1),
+        ringGlow: Color(red: 0.902, green: 0.7059, blue: 0.4235, opacity: 0.4392),
+        ringMark: Color(red: 0.9569, green: 0.9294, blue: 0.8784, opacity: 1),
+        filamentTrack: Color(red: 0.9569, green: 0.9294, blue: 0.8784, opacity: 0.1216),
+        filamentFill: Color(red: 0.902, green: 0.7059, blue: 0.4235, opacity: 1),
+        filamentGlow: Color(red: 0.902, green: 0.7059, blue: 0.4235, opacity: 0.6667)
     )
     static let stormDark = ThemeColors(
         bg: Color(red: 0.0667, green: 0.0824, blue: 0.0941, opacity: 1),
@@ -69,7 +93,15 @@ extension ThemeColors {
         tileTop: Color(red: 0.1333, green: 0.1686, blue: 0.1922, opacity: 1),
         tileBottom: Color(red: 0.0667, green: 0.0824, blue: 0.0941, opacity: 1),
         shadow: Color(red: 0, green: 0, blue: 0, opacity: 0.4),
-        danger: Color(red: 0.9373, green: 0.5412, blue: 0.4784, opacity: 1)
+        danger: Color(red: 0.9373, green: 0.5412, blue: 0.4784, opacity: 1),
+        ringFill: Color(red: 0.0392, green: 0.051, blue: 0.0588, opacity: 0.549),
+        ringTrack: Color(red: 0.9333, green: 0.9412, blue: 0.9255, opacity: 0.1412),
+        ringArc: Color(red: 0.9255, green: 0.7059, blue: 0.549, opacity: 1),
+        ringGlow: Color(red: 0.8627, green: 0.5686, blue: 0.3725, opacity: 0.4392),
+        ringMark: Color(red: 0.9333, green: 0.9412, blue: 0.9255, opacity: 1),
+        filamentTrack: Color(red: 0.9333, green: 0.9412, blue: 0.9255, opacity: 0.1216),
+        filamentFill: Color(red: 0.8627, green: 0.5686, blue: 0.3725, opacity: 1),
+        filamentGlow: Color(red: 0.8627, green: 0.5686, blue: 0.3725, opacity: 0.6667)
     )
     static let stormLight = ThemeColors(
         bg: Color(red: 0.9176, green: 0.9333, blue: 0.9373, opacity: 1),
@@ -86,7 +118,15 @@ extension ThemeColors {
         tileTop: Color(red: 0.1333, green: 0.1686, blue: 0.1922, opacity: 1),
         tileBottom: Color(red: 0.0667, green: 0.0824, blue: 0.0941, opacity: 1),
         shadow: Color(red: 0.1569, green: 0.1176, blue: 0.0784, opacity: 0.2),
-        danger: Color(red: 0.851, green: 0.4392, blue: 0.3725, opacity: 1)
+        danger: Color(red: 0.851, green: 0.4392, blue: 0.3725, opacity: 1),
+        ringFill: Color(red: 0.0392, green: 0.051, blue: 0.0588, opacity: 0.549),
+        ringTrack: Color(red: 0.9333, green: 0.9412, blue: 0.9255, opacity: 0.1412),
+        ringArc: Color(red: 0.9255, green: 0.7059, blue: 0.549, opacity: 1),
+        ringGlow: Color(red: 0.8627, green: 0.5686, blue: 0.3725, opacity: 0.4392),
+        ringMark: Color(red: 0.9333, green: 0.9412, blue: 0.9255, opacity: 1),
+        filamentTrack: Color(red: 0.9333, green: 0.9412, blue: 0.9255, opacity: 0.1216),
+        filamentFill: Color(red: 0.8627, green: 0.5686, blue: 0.3725, opacity: 1),
+        filamentGlow: Color(red: 0.8627, green: 0.5686, blue: 0.3725, opacity: 0.6667)
     )
 }
 

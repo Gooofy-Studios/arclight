@@ -1,0 +1,203 @@
+package studio.gooofy.arclight.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import studio.gooofy.arclight.ui.theme.ArclightColors
+import studio.gooofy.arclight.ui.theme.ArclightControl
+import studio.gooofy.arclight.ui.theme.ArclightSpace
+import studio.gooofy.arclight.ui.theme.ArclightTheme
+
+enum class RingMark { Play, Pause }
+
+private const val FULL_CIRCLE = 360f
+private const val TOP_OF_CIRCLE = -90f
+private const val STROKE_RATIO = 0.045f
+private val MinStroke = 2.5.dp
+private val RingInset = 2.dp
+private const val GLOW_RATIO = 0.03f
+private const val TRIANGLE_RATIO = 0.2f
+private const val MARK_STROKE_RATIO = 0.03f
+private const val GLASS_BORDER_ALPHA = 0.35f
+private val GlassRingInset = 6.dp
+private const val DETAIL_ALPHA = 0.72f
+
+@Composable
+fun RingPlayButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = ArclightControl.iconButton,
+    progress: Float = 0f,
+    mark: RingMark = RingMark.Play,
+    contentDescription: String = if (mark == RingMark.Play) "Play" else "Pause",
+) {
+    RingPlay(
+        modifier
+            .size(size)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { this.contentDescription = contentDescription },
+        progress,
+        mark,
+    )
+}
+
+@Composable
+fun RingPlay(modifier: Modifier = Modifier, progress: Float = 0f, mark: RingMark = RingMark.Play) {
+    val colors = ArclightTheme.colors
+    Canvas(modifier) { drawRing(colors, progress.coerceIn(0f, 1f), mark) }
+}
+
+@Composable
+fun PillPlayButton(
+    onClick: () -> Unit,
+    width: Dp,
+    height: Dp,
+    progress: Float,
+    mark: RingMark,
+    contentDescription: String = if (mark == RingMark.Play) "Play" else "Pause",
+) {
+    val colors = ArclightTheme.colors
+    Box(Modifier.size(width, height)) {
+        Canvas(Modifier.matchParentSize()) { drawPill(colors, progress.coerceIn(0f, 1f), mark) }
+        Box(
+            Modifier
+                .matchParentSize()
+                .clip(CircleShape)
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { this.contentDescription = contentDescription },
+        )
+    }
+}
+
+@Composable
+fun GlassPlayButton(title: String, detail: String?, progress: Float, fillsWidth: Boolean = true, onClick: () -> Unit) {
+    val colors = ArclightTheme.colors
+    val height = ArclightControl.button
+    Row(
+        Modifier
+            .then(if (fillsWidth) Modifier.fillMaxWidth() else Modifier)
+            .height(height)
+            .clip(CircleShape)
+            .background(colors.glass)
+            .border(1.dp, colors.accent.copy(alpha = GLASS_BORDER_ALPHA), CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(start = GlassRingInset, end = ArclightSpace.xl),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RingPlay(Modifier.size(height - GlassRingInset * 2), progress)
+        Text(title, style = ArclightTheme.typography.button, color = colors.text)
+        detail?.let {
+            Text(it, style = ArclightTheme.typography.body, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alpha(DETAIL_ALPHA))
+        }
+    }
+}
+
+private fun DrawScope.drawRing(colors: ArclightColors, progress: Float, mark: RingMark) {
+    val diameter = size.minDimension
+    val stroke = maxOf(MinStroke.toPx(), diameter * STROKE_RATIO)
+    val radius = diameter / 2 - stroke - RingInset.toPx()
+    drawCircle(colors.ringFill, radius)
+    drawCircle(colors.ringTrack, radius, style = Stroke(stroke))
+    if (progress > 0f) drawGlowingArc(colors, radius, stroke, progress, glow = diameter * GLOW_RATIO)
+    drawMark(colors, diameter, mark)
+}
+
+private fun DrawScope.drawGlowingArc(colors: ArclightColors, radius: Float, stroke: Float, progress: Float, glow: Float) {
+    val topLeft = Offset(center.x - radius, center.y - radius)
+    val arcSize = Size(radius * 2, radius * 2)
+    drawGlowing(colors, stroke, glow) { color, width ->
+        drawArc(color, TOP_OF_CIRCLE, FULL_CIRCLE * progress, false, topLeft, arcSize, style = Stroke(width, cap = StrokeCap.Round))
+    }
+}
+
+private fun DrawScope.drawGlowing(colors: ArclightColors, stroke: Float, glow: Float, draw: DrawScope.(Color, Float) -> Unit) {
+    listOf(stroke + glow * 2 to 0.45f, stroke + glow to 0.8f).forEach { (width, alpha) ->
+        draw(colors.ringGlow.copy(alpha = colors.ringGlow.alpha * alpha), width)
+    }
+    draw(colors.ringArc, stroke)
+}
+
+private fun DrawScope.drawPill(colors: ArclightColors, progress: Float, mark: RingMark) {
+    val stroke = maxOf(MinStroke.toPx(), size.height * STROKE_RATIO)
+    val inset = stroke / 2
+    val bounds = Rect(inset, inset, size.width - inset, size.height - inset)
+    val corner = CornerRadius(bounds.height / 2)
+    drawRoundRect(colors.ringFill, bounds.topLeft, bounds.size, corner)
+    drawRoundRect(colors.ringTrack, bounds.topLeft, bounds.size, corner, style = Stroke(stroke))
+    if (progress > 0f) {
+        val outline = pillOutlineFromTop(bounds)
+        val measure = PathMeasure().apply { setPath(outline, false) }
+        val played = Path().apply { measure.getSegment(0f, measure.length * progress, this) }
+        drawGlowing(colors, stroke, size.height * GLOW_RATIO) { color, width -> drawPath(played, color, style = Stroke(width, cap = StrokeCap.Round)) }
+    }
+    drawMark(colors, size.height, mark)
+}
+
+private fun pillOutlineFromTop(bounds: Rect): Path = Path().apply {
+    val radius = bounds.height / 2
+    moveTo(bounds.center.x, bounds.top)
+    lineTo(bounds.right - radius, bounds.top)
+    arcTo(Rect(bounds.right - radius * 2, bounds.top, bounds.right, bounds.bottom), TOP_OF_CIRCLE, FULL_CIRCLE / 2, false)
+    lineTo(bounds.left + radius, bounds.bottom)
+    arcTo(Rect(bounds.left, bounds.top, bounds.left + radius * 2, bounds.bottom), -TOP_OF_CIRCLE, FULL_CIRCLE / 2, false)
+    close()
+}
+
+private fun DrawScope.drawMark(colors: ArclightColors, diameter: Float, mark: RingMark) = when (mark) {
+    RingMark.Play -> drawPlayTriangle(colors, diameter)
+    RingMark.Pause -> drawPauseBars(colors, diameter)
+}
+
+private fun DrawScope.drawPlayTriangle(colors: ArclightColors, diameter: Float) {
+    val half = diameter * TRIANGLE_RATIO
+    val path = Path().apply {
+        moveTo(center.x - half * 0.7f, center.y - half)
+        lineTo(center.x + half * 1.05f, center.y)
+        lineTo(center.x - half * 0.7f, center.y + half)
+        close()
+    }
+    drawPath(path, colors.ringMark)
+    drawPath(path, colors.ringMark, style = Stroke(diameter * MARK_STROKE_RATIO, join = StrokeJoin.Round))
+}
+
+private fun DrawScope.drawPauseBars(colors: ArclightColors, diameter: Float) {
+    val barSize = Size(diameter * 0.07f, diameter * 0.34f)
+    val corner = CornerRadius(2.dp.toPx())
+    listOf(0.39f, 0.54f).forEach { left ->
+        drawRoundRect(colors.ringMark, Offset(center.x + diameter * (left - 0.5f), center.y - barSize.height / 2), barSize, corner)
+    }
+}
