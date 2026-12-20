@@ -19,3 +19,20 @@ struct ProfileFace: View {
             )
     }
 }
+
+private struct AvatarRing: ViewModifier {
+    @Environment(\.theme) private var theme
+
+    func body(content: Content) -> some View {
+        content
+            .padding(5)
+            .background(theme.colors.bg.opacity(0.53), in: Circle())
+            .overlay(Circle().stroke(theme.colors.accentBright.opacity(0.33)))
+    }
+}
+
+extension View {
+    func avatarRing() -> some View {
+        modifier(AvatarRing())
+    }
+}

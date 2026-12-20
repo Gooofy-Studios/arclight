@@ -6,7 +6,7 @@ struct SearchView: View {
         WithViewModel(make: { ViewModelStore(ArclightShared.shared.searchViewModel(), state: \.state) }) { store in
             SearchContent(store: store)
         }
-        .denScreen()
+        .denScreen(showsAmbient: true)
     }
 }
 

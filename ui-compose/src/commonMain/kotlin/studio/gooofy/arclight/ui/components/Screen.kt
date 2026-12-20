@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -26,6 +27,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.width
 import studio.gooofy.arclight.ui.theme.ArclightControl
 import androidx.compose.ui.unit.dp
 import studio.gooofy.arclight.ui.theme.ArclightIcons
@@ -35,7 +37,7 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 private val GlowHeight = 520.dp
 
 @Composable
-fun DenBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+fun DenBackground(modifier: Modifier = Modifier, showsAmbient: Boolean = false, content: @Composable BoxScope.() -> Unit) {
     val colors = ArclightTheme.colors
     if (LocalIsInSettingsPane.current) {
         Box(modifier.fillMaxSize().background(colors.surface), content = content)
@@ -53,8 +55,10 @@ fun DenBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.(
                 )
                 drawRect(glow)
             },
-        content = content,
-    )
+    ) {
+        if (showsAmbient) AmbientTop()
+        content()
+    }
 }
 
 @Composable
@@ -117,11 +121,30 @@ private fun BackBar(onBack: (() -> Unit)?, title: String?, action: TitleAction?,
 
 private val BackBarHeight = ArclightSpace.xs + ArclightControl.iconButton + ArclightSpace.s
 
+private val SectionBoltHeight = 13.dp
+private val SectionBoltGap = 10.dp
+private val SectionFilamentWidth = 64.dp
+
 @Composable
-fun SectionHeader(text: String, modifier: Modifier = Modifier, inset: Dp = ArclightSpace.xl, action: (@Composable () -> Unit)? = null) {
-    Row(modifier.fillMaxWidth().padding(horizontal = inset), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = ArclightTheme.typography.section, modifier = Modifier.weight(1f))
-        action?.invoke()
+fun SectionHeader(
+    text: String,
+    modifier: Modifier = Modifier,
+    inset: Dp = ArclightSpace.xl,
+    action: (@Composable () -> Unit)? = null,
+) {
+    Column(modifier.fillMaxWidth().padding(horizontal = inset)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ArclightMark(height = SectionBoltHeight)
+            Spacer(Modifier.width(SectionBoltGap))
+            Text(text, style = ArclightTheme.typography.section)
+            Spacer(Modifier.weight(1f))
+            action?.invoke()
+        }
+        Filament(
+            1f,
+            Modifier.padding(start = ArclightMarkWidth(SectionBoltHeight) + SectionBoltGap, top = ArclightSpace.xs).width(SectionFilamentWidth),
+            thickness = 2.dp,
+        )
     }
 }
 

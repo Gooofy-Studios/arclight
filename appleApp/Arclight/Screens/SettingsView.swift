@@ -12,7 +12,7 @@ struct SettingsView: View {
                 SettingsList(serverCount: home.state.servers.count, account: account.state, appearance: appearance, pro: pro, profiles: profiles)
             }
         }
-        .denScreen()
+        .denScreen(showsAmbient: true)
     }
 }
 

@@ -49,6 +49,7 @@ import studio.gooofy.arclight.features.library.presentation.resumeLabel
 import studio.gooofy.arclight.features.library.presentation.timeLeftLabel
 import studio.gooofy.arclight.features.profiles.presentation.ProfileTile
 import studio.gooofy.arclight.ui.components.Artwork
+import studio.gooofy.arclight.ui.components.AvatarRing
 import studio.gooofy.arclight.ui.components.Filament
 import studio.gooofy.arclight.ui.components.ListCard
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
@@ -129,7 +130,7 @@ private fun HomeHeader(showsWordmark: Boolean, profile: ProfileTile?, onProfiles
         if (showsWordmark) Wordmark()
         Spacer(Modifier.weight(1f))
         profile?.let {
-            ProfileFace(it.initial, it.avatar, Modifier.clip(CircleShape).clickable(onClickLabel = "Switch profile", onClick = onProfiles), size = 38.dp)
+            AvatarRing { ProfileFace(it.initial, it.avatar, Modifier.clip(CircleShape).clickable(onClickLabel = "Switch profile", onClick = onProfiles), size = 38.dp) }
         }
     }
 }

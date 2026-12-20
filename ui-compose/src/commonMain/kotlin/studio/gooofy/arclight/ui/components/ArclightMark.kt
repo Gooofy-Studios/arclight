@@ -37,11 +37,13 @@ private const val STRIPE_PITCH = 9f
 private const val STRIPE_HEIGHT = 5.5f
 private val boltOutline = listOf(74f to 14f, 34f to 66f, 56f to 66f, 44f to 106f, 88f to 50f, 64f to 50f)
 
+fun ArclightMarkWidth(height: Dp): Dp = height * (VIEW_WIDTH / VIEW_HEIGHT)
+
 @Composable
 fun ArclightMark(modifier: Modifier = Modifier, height: Dp = 26.dp) {
     val colors = ArclightTheme.colors
     val brush = Brush.verticalGradient(listOf(colors.accentBright, colors.accent))
-    Canvas(modifier.size(height * (VIEW_WIDTH / VIEW_HEIGHT), height)) {
+    Canvas(modifier.size(ArclightMarkWidth(height), height)) {
         val scale = size.height / VIEW_HEIGHT
         fun point(x: Float, y: Float) = Offset((x - VIEW_LEFT) * scale, (y - VIEW_TOP) * scale)
         val bolt = Path().apply {

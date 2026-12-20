@@ -39,3 +39,7 @@ class NavTransitions(private val isInstant: NavScope.() -> Boolean) {
 inline fun <reified T : Any> NavGraphBuilder.screen(noinline content: @Composable (NavBackStackEntry) -> Unit) {
     composable<T> { entry -> DenBackground { content(entry) } }
 }
+
+inline fun <reified T : Any> NavGraphBuilder.mainScreen(noinline content: @Composable (NavBackStackEntry) -> Unit) {
+    composable<T> { entry -> DenBackground(showsAmbient = true) { content(entry) } }
+}

@@ -13,7 +13,7 @@ struct HomeView: View {
         WithViewModel(make: { ViewModelStore(ArclightShared.shared.homeViewModel(), state: \.state) }) { store in
             HomeContent(store: store, isWide: isWide, showsMediaBadges: showsMediaBadges, profile: profile, isPro: isPro, onProfiles: onProfiles, onNeedsServer: onNeedsServer)
         }
-        .denScreen()
+        .denScreen(showsAmbient: true)
     }
 }
 
@@ -41,7 +41,7 @@ private struct HomeContent: View {
                         Wordmark()
                         Spacer()
                         if let profile {
-                            Button(action: onProfiles) { ProfileFace(initial: profile.initial, avatar: profile.avatar, size: 38) }
+                            Button(action: onProfiles) { ProfileFace(initial: profile.initial, avatar: profile.avatar, size: 38).avatarRing() }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel("Switch profile")
                         }

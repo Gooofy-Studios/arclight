@@ -39,7 +39,7 @@ struct SettingsSplitView<Sidebar: View, Pane: View>: View {
         }
         .padding(.leading, tabletInset - sidebarInset)
         .padding(.trailing, tabletInset)
-        .denScreen()
+        .denScreen(showsAmbient: true)
     }
 
     private var sidebarWidth: CGFloat {

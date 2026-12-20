@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct DenBackground: View {
+    var showsAmbient = false
     @Environment(\.theme) private var theme
     @Environment(\.isInSettingsPane) private var isInSettingsPane
 
@@ -24,6 +25,7 @@ struct DenBackground: View {
                     )
                 }
             }
+            .overlay { if showsAmbient { AmbientTop() } }
             .ignoresSafeArea()
     }
 }
@@ -82,15 +84,25 @@ struct SectionHeader: View {
     var seeAll: Route?
     @Environment(\.theme) private var theme
 
+    private static let boltHeight: CGFloat = 13
+    private static let boltGap: CGFloat = 10
+    private static let filamentWidth: CGFloat = 64
+
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(text).textStyle(.section)
-            Spacer()
-            if let seeAll {
-                NavigationLink("See all", value: seeAll)
-                    .textStyle(.bodyStrong)
-                    .foregroundStyle(theme.colors.accent)
+        VStack(alignment: .leading, spacing: Space.xs) {
+            HStack(spacing: 0) {
+                ArclightMark(height: Self.boltHeight).padding(.trailing, Self.boltGap)
+                Text(text).textStyle(.section)
+                Spacer()
+                if let seeAll {
+                    NavigationLink("See all", value: seeAll)
+                        .textStyle(.bodyStrong)
+                        .foregroundStyle(theme.colors.accent)
+                }
             }
+            Filament(fraction: 1, thickness: 2)
+                .frame(width: Self.filamentWidth)
+                .padding(.leading, ArclightMark.width(height: Self.boltHeight) + Self.boltGap)
         }
     }
 }
@@ -100,8 +112,8 @@ extension View {
         modifier(BackBarModifier(title: title, action: action, inset: inset, onBack: onBack))
     }
 
-    func denScreen() -> some View {
-        modifier(DenScreenModifier())
+    func denScreen(showsAmbient: Bool = false) -> some View {
+        modifier(DenScreenModifier(showsAmbient: showsAmbient))
     }
 }
 
@@ -111,6 +123,7 @@ extension EnvironmentValues {
 }
 
 private struct DenScreenModifier: ViewModifier {
+    let showsAmbient: Bool
     @Environment(\.drawsScreenBackground) private var drawsBackground
     @Environment(\.hasTopClearance) private var hasTopClearance
     @Environment(\.isInSettingsPane) private var isInSettingsPane
@@ -123,7 +136,7 @@ private struct DenScreenModifier: ViewModifier {
             .environment(\.hasTopClearance, true)
             .safeAreaPadding(.top, topClearance)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background { if drawsBackground { DenBackground() } }
+            .background { if drawsBackground { DenBackground(showsAmbient: showsAmbient) } }
             .toolbar(.hidden, for: .navigationBar)
     }
 }

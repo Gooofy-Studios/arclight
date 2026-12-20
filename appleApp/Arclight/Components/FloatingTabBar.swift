@@ -43,7 +43,11 @@ struct FloatingTabBar<Value: Hashable>: View {
             .frame(minWidth: Control.tab, minHeight: Control.tab)
             .background {
                 if isSelected {
-                    Capsule().fill(theme.colors.accent).matchedGeometryEffect(id: "pill", in: pill)
+                    Capsule()
+                        .fill(theme.colors.accent)
+                        .overlay(Capsule().stroke(theme.colors.accentBright.opacity(0.4)))
+                        .shadow(color: theme.colors.accent.opacity(0.33), radius: 11, y: 6)
+                        .matchedGeometryEffect(id: "pill", in: pill)
                 }
             }
             .contentShape(Capsule())

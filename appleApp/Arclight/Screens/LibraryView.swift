@@ -8,7 +8,7 @@ struct LibraryView: View {
         WithViewModel(make: { ViewModelStore(ArclightShared.shared.libraryTabViewModel(), state: \.state) }) { store in
             LibraryContent(store: store, showsMediaBadges: showsMediaBadges)
         }
-        .denScreen()
+        .denScreen(showsAmbient: true)
     }
 }
 

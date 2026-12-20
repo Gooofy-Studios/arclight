@@ -27,6 +27,9 @@ import androidx.compose.ui.unit.dp
 import studio.gooofy.arclight.ui.theme.ArclightControl
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
+private const val TAB_GLOW_ALPHA = 0.33f
+private const val TAB_EDGE_ALPHA = 0.4f
+
 data class TabItem<T>(val value: T, val label: String, val icon: ImageVector)
 
 @Composable
@@ -46,7 +49,7 @@ fun <T> FloatingTabBar(
             .background(colors.glass)
             .border(1.dp, colors.line, CircleShape)
             .padding(7.dp)
-            .slidingPill(pills, selected, colors.accent)
+            .slidingPill(pills, selected, colors.accent, glow = PillGlow(colors.accent.copy(alpha = TAB_GLOW_ALPHA), colors.accentBright.copy(alpha = TAB_EDGE_ALPHA)))
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {

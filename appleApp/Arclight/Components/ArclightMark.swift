@@ -12,11 +12,13 @@ struct ArclightMark: View {
     var height: CGFloat = 26
     @Environment(\.theme) private var theme
 
+    static func width(height: CGFloat) -> CGFloat { height * viewBox.width / viewBox.height }
+
     var body: some View {
         LinearGradient(colors: [theme.colors.accentBright, theme.colors.accent], startPoint: .top, endPoint: .bottom)
             .mask(Stripes())
             .clipShape(Bolt())
-            .frame(width: height * viewBox.width / viewBox.height, height: height)
+            .frame(width: Self.width(height: height), height: height)
             .accessibilityHidden(true)
     }
 }

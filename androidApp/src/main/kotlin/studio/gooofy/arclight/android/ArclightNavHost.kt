@@ -262,9 +262,9 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                         popEnterTransition = shellTransitions.popEnter,
                         popExitTransition = shellTransitions.popExit,
                     ) {
-                        screen<HomeRoute> { HomeDestination(navController, appearance, pro, profiles, layout) }
-                        screen<LibraryRoute> { LibraryDestination(navController, appearance, layout) }
-                        screen<SearchRoute> {
+                        mainScreen<HomeRoute> { HomeDestination(navController, appearance, pro, profiles, layout) }
+                        mainScreen<LibraryRoute> { LibraryDestination(navController, appearance, layout) }
+                        mainScreen<SearchRoute> {
                             SearchScreen(
                                 koinViewModel(),
                                 SearchCallbacks(
@@ -276,7 +276,7 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                                 contentPadding = layout.contentPadding(),
                             )
                         }
-                        screen<SettingsRoute> { SettingsDestination(navController, appearance, pro, profiles, layout) }
+                        mainScreen<SettingsRoute> { SettingsDestination(navController, appearance, pro, profiles, layout) }
                         screen<ProfilePickerRoute> {
                             val activity = LocalActivity.current
                             BackHandler { activity?.finish() }

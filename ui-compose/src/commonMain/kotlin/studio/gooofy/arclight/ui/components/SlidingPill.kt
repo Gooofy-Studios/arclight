@@ -14,8 +14,11 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.unit.dp
 
 @Stable
 class PillTracker {
@@ -30,12 +33,28 @@ fun Modifier.pillSlot(tracker: PillTracker, key: Any?): Modifier = onPlaced { tr
 fun <T> pillSpring() = spring<T>(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
 
 @Composable
-fun Modifier.slidingPill(tracker: PillTracker, selected: Any?, color: Color, track: PillTrack? = null): Modifier {
+fun Modifier.slidingPill(tracker: PillTracker, selected: Any?, color: Color, track: PillTrack? = null, glow: PillGlow? = null): Modifier {
     val travel = remember { PillTravel(selected) }
     LaunchedEffect(selected) { travel.moveTo(selected) }
     return drawBehind {
         val rect = track?.let(tracker::rectAt) ?: travel.rectIn(tracker) ?: return@drawBehind
+        glow?.let { drawPillGlow(it, rect) }
         drawRoundRect(color, rect.topLeft, rect.size, CornerRadius(rect.height / 2))
+        glow?.let { drawRoundRect(it.edge, rect.topLeft, rect.size, CornerRadius(rect.height / 2), style = Stroke(1.dp.toPx())) }
+    }
+}
+
+class PillGlow(val halo: Color, val edge: Color)
+
+private val GlowDrop = 3.dp
+private val GlowStep = 3.dp
+private const val GLOW_LAYERS = 4
+
+private fun DrawScope.drawPillGlow(glow: PillGlow, rect: Rect) {
+    for (layer in GLOW_LAYERS downTo 1) {
+        val grow = GlowStep.toPx() * layer
+        val haloRect = Rect(rect.left - grow, rect.top - grow + GlowDrop.toPx(), rect.right + grow, rect.bottom + grow + GlowDrop.toPx())
+        drawRoundRect(glow.halo.copy(alpha = glow.halo.alpha / GLOW_LAYERS), haloRect.topLeft, haloRect.size, CornerRadius(haloRect.height / 2))
     }
 }
 
