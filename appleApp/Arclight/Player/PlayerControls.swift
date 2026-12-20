@@ -22,6 +22,7 @@ struct PlayerControls<Engine: PlaybackEngine>: View {
     let isPortrait: Bool
     let speed: Double
     let showsChapters: Bool
+    let showsRotate: Bool
     let actions: PlayerControlActions
 
     var body: some View {
@@ -97,7 +98,10 @@ struct PlayerControls<Engine: PlaybackEngine>: View {
         HStack {
             RoundPlayerButton(icon: .lock, label: "Lock controls", action: actions.lock)
             Spacer()
-            RoundPlayerButton(icon: .rotate, label: "Rotate", action: actions.rotate)
+            if showsRotate {
+                RoundPlayerButton(icon: .rotate, label: "Rotate to match device", action: actions.rotate)
+                    .transition(.opacity)
+            }
         }
     }
 

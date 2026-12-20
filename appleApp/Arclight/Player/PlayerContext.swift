@@ -111,7 +111,7 @@ extension PlayerControlSettings {
         swipeSeeks: Bool? = nil,
         holdSpeed: HoldSpeed? = nil,
         showsDownloadSpeed: Bool? = nil,
-        freeZoom: Bool? = nil
+        autoRotates: Bool? = nil
     ) -> PlayerControlSettings {
         doCopy(
             showsEpisodeButtons: showsEpisodeButtons ?? self.showsEpisodeButtons,
@@ -122,7 +122,7 @@ extension PlayerControlSettings {
             swipeSeeks: swipeSeeks ?? self.swipeSeeks,
             holdSpeed: holdSpeed ?? self.holdSpeed,
             showsDownloadSpeed: showsDownloadSpeed ?? self.showsDownloadSpeed,
-            freeZoom: freeZoom ?? self.freeZoom
+            autoRotates: autoRotates ?? self.autoRotates
         )
     }
 }
@@ -132,17 +132,31 @@ final class PlayerViewState: ObservableObject {
     @Published var speed = PlaybackSpeed.shared.NORMAL
     @Published var fit = VideoFit.fit
     @Published var zoom = VideoZoom.companion.None
-    @Published var isPortrait = false
     let levels = SystemLevels()
     let seekHaptics = SteppedHaptics(step: 10)
+    @Published private(set) var suggestedOrientation: UIInterfaceOrientation?
+    private var chosenOrientation: UIInterfaceOrientationMask?
+    private var deviceTurns: NSObjectProtocol?
+    private var autoRotates = ArclightShared.shared.playerAutoRotates()
 
     func enter() {
         PlayerOrientation.lock(orientations)
         UIApplication.shared.isIdleTimerDisabled = true
+        watchDeviceTurns()
     }
 
     func rotate() {
-        isPortrait.toggle()
+        guard let target = suggestedOrientation else { return }
+        suggestedOrientation = nil
+        chosenOrientation = target.mask
+        PlayerOrientation.lock(orientations)
+    }
+
+    func setAutoRotates(_ autoRotates: Bool) {
+        guard autoRotates != self.autoRotates else { return }
+        self.autoRotates = autoRotates
+        chosenOrientation = nil
+        suggestedOrientation = nil
         PlayerOrientation.lock(orientations)
     }
 
@@ -150,10 +164,30 @@ final class PlayerViewState: ObservableObject {
         levels.restoreBrightness()
         PlayerOrientation.unlock()
         UIApplication.shared.isIdleTimerDisabled = false
+        stopWatchingDeviceTurns()
+    }
+
+    private func watchDeviceTurns() {
+        UIDevice.current.beginGeneratingDeviceOrientationNotifications()
+        deviceTurns = NotificationCenter.default.addObserver(forName: UIDevice.orientationDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.deviceTurned() }
+        }
+    }
+
+    private func stopWatchingDeviceTurns() {
+        deviceTurns.map(NotificationCenter.default.removeObserver)
+        deviceTurns = nil
+        UIDevice.current.endGeneratingDeviceOrientationNotifications()
+    }
+
+    private func deviceTurned() {
+        guard !autoRotates else { return suggestedOrientation = nil }
+        guard let held = PlayerOrientation.held else { return }
+        suggestedOrientation = PlayerOrientation.blocks(held) ? held : nil
     }
 
     private var orientations: UIInterfaceOrientationMask {
-        isPortrait ? .portrait : .landscape
+        chosenOrientation ?? (autoRotates ? PlayerOrientation.followsDevice : .landscape)
     }
 }
 

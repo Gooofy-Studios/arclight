@@ -29,6 +29,7 @@ import org.koin.compose.koinInject
 import studio.gooofy.arclight.features.cast.data.CastReceiverHost
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -42,7 +43,6 @@ import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
@@ -243,6 +243,7 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
     ProfileNavigation(profiles, navController)
     CastRequests(navController)
     val appearanceSettings by appearance.state.collectAsStateWithLifecycle()
+    val shellTransitions = remember { NavTransitions { initialState.destination.tab() != null && targetState.destination.tab() != null } }
     ProvideWindowLayout {
         CompositionLocalProvider(LocalBlursBackdrops provides appearanceSettings.blursBackdrops) {
             val layout = ShellLayout(isWide = LocalWindowLayout.current.isTablet, hasTabBar = currentTab != null)
@@ -253,10 +254,17 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                     onOpen = { navController.open(it) },
                     contentPadding = PaddingValues(bottom = layout.contentPadding().calculateBottomPadding()),
                 ) {
-                    NavHost(navController, startDestination = HomeRoute) {
-                        composable<HomeRoute> { HomeDestination(navController, appearance, pro, profiles, layout) }
-                        composable<LibraryRoute> { LibraryDestination(navController, appearance, layout) }
-                        composable<SearchRoute> {
+                    NavHost(
+                        navController,
+                        startDestination = HomeRoute,
+                        enterTransition = shellTransitions.enter,
+                        exitTransition = shellTransitions.exit,
+                        popEnterTransition = shellTransitions.popEnter,
+                        popExitTransition = shellTransitions.popExit,
+                    ) {
+                        screen<HomeRoute> { HomeDestination(navController, appearance, pro, profiles, layout) }
+                        screen<LibraryRoute> { LibraryDestination(navController, appearance, layout) }
+                        screen<SearchRoute> {
                             SearchScreen(
                                 koinViewModel(),
                                 SearchCallbacks(
@@ -268,8 +276,8 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                                 contentPadding = layout.contentPadding(),
                             )
                         }
-                        composable<SettingsRoute> { SettingsDestination(navController, appearance, pro, profiles, layout) }
-                        composable<ProfilePickerRoute> {
+                        screen<SettingsRoute> { SettingsDestination(navController, appearance, pro, profiles, layout) }
+                        screen<ProfilePickerRoute> {
                             val activity = LocalActivity.current
                             BackHandler { activity?.finish() }
                             ProfilePickerScreen(
@@ -280,9 +288,9 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                                 contentPadding = layout.contentPadding(),
                             )
                         }
-                        composable<PaywallRoute> { PaywallDestination(navController, pro, layout) }
+                        screen<PaywallRoute> { PaywallDestination(navController, pro, layout) }
                         settingsPages(navController, navController, appearance, pro, profiles, layout)
-                        composable<AddServerRoute> { entry ->
+                        screen<AddServerRoute> { entry ->
                             val route = entry.toRoute<AddServerRoute>()
                             AddServerScreen(
                                 koinViewModel(),
@@ -291,15 +299,15 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                                 contentPadding = layout.contentPadding(),
                             )
                         }
-                        composable<BrowseRoute> { entry -> BrowseDestination(entry.toRoute(), navController, appearance, layout) }
-                        composable<DetailRoute> { entry -> DetailDestination(entry.toRoute(), navController, appearance, layout) }
-                        composable<PlaylistRoute> { entry -> PlaylistDestination(entry.toRoute(), navController, layout) }
-                        composable<CollectionRoute> { entry -> CollectionDestination(entry.toRoute(), navController, appearance, layout) }
-                        composable<PersonRoute> { entry -> PersonDestination(entry.toRoute(), navController, appearance, layout) }
-                        composable<TrailerRoute> { entry -> TrailerScreen(entry.toRoute<TrailerRoute>().videoId, onClose = { navController.popBackStack() }) }
-                        composable<FavoritesRoute> { FavoritesDestination(navController, appearance, layout) }
-                        composable<MediaInfoRoute> { entry -> MediaInfoDestination(entry.toRoute(), navController, layout) }
-                        composable<PlayerRoute> { entry ->
+                        screen<BrowseRoute> { entry -> BrowseDestination(entry.toRoute(), navController, appearance, layout) }
+                        screen<DetailRoute> { entry -> DetailDestination(entry.toRoute(), navController, appearance, layout) }
+                        screen<PlaylistRoute> { entry -> PlaylistDestination(entry.toRoute(), navController, layout) }
+                        screen<CollectionRoute> { entry -> CollectionDestination(entry.toRoute(), navController, appearance, layout) }
+                        screen<PersonRoute> { entry -> PersonDestination(entry.toRoute(), navController, appearance, layout) }
+                        screen<TrailerRoute> { entry -> TrailerScreen(entry.toRoute<TrailerRoute>().videoId, onClose = { navController.popBackStack() }) }
+                        screen<FavoritesRoute> { FavoritesDestination(navController, appearance, layout) }
+                        screen<MediaInfoRoute> { entry -> MediaInfoDestination(entry.toRoute(), navController, layout) }
+                        screen<PlayerRoute> { entry ->
                             val route = entry.toRoute<PlayerRoute>()
                             ArclightDarkTheme {
                                 PlayerScreen(SourceId(route.sourceId), ItemId(route.itemId), route.start, onBack = { navController.popBackStack() })
@@ -324,7 +332,7 @@ private fun NavGraphBuilder.settingsPages(
     profiles: ProfilesViewModel,
     layout: ShellLayout,
 ) {
-    composable<ManageProfilesRoute> {
+    screen<ManageProfilesRoute> {
         val profilesState by profiles.state.collectAsStateWithLifecycle()
         ManageProfilesScreen(
             profilesState,
@@ -337,7 +345,7 @@ private fun NavGraphBuilder.settingsPages(
             contentPadding = layout.contentPadding(),
         )
     }
-    composable<EditProfileRoute> { entry ->
+    screen<EditProfileRoute> { entry ->
         val route = entry.toRoute<EditProfileRoute>()
         EditProfileScreen(
             koinViewModel(key = route.profileId ?: "new") { parametersOf(route.profileId) },
@@ -345,19 +353,19 @@ private fun NavGraphBuilder.settingsPages(
             contentPadding = layout.contentPadding(),
         )
     }
-    composable<PinRoute> { entry -> PinDestination(entry.toRoute(), nav, profiles, layout) }
-    composable<AccountRoute> { AccountDestination(nav, shell, pro, layout) }
-    composable<AppearanceRoute> { AppearanceScreen(appearance, onBack = { nav.popBackStack() }, layout.contentPadding()) }
-    composable<HomeLayoutRoute> {
+    screen<PinRoute> { entry -> PinDestination(entry.toRoute(), nav, profiles, layout) }
+    screen<AccountRoute> { AccountDestination(nav, shell, pro, layout) }
+    screen<AppearanceRoute> { AppearanceScreen(appearance, onBack = { nav.popBackStack() }, layout.contentPadding()) }
+    screen<HomeLayoutRoute> {
         HomeLayoutScreen(koinViewModel(), onBack = { nav.popBackStack() }, onAddRow = { nav.navigate(AddHomeRowRoute) }, layout.contentPadding())
     }
-    composable<AddHomeRowRoute> { AddHomeRowScreen(koinViewModel(), onFinished = { nav.popBackStack() }, layout.contentPadding()) }
-    composable<AudioLanguageRoute> { AudioLanguageScreen(koinViewModel(), onBack = { nav.popBackStack() }, layout.contentPadding()) }
-    composable<ServersRoute> { ServersDestination(nav, shell, pro, layout) }
-    composable<ServerRoute> { entry ->
+    screen<AddHomeRowRoute> { AddHomeRowScreen(koinViewModel(), onFinished = { nav.popBackStack() }, layout.contentPadding()) }
+    screen<AudioLanguageRoute> { AudioLanguageScreen(koinViewModel(), onBack = { nav.popBackStack() }, layout.contentPadding()) }
+    screen<ServersRoute> { ServersDestination(nav, shell, pro, layout) }
+    screen<ServerRoute> { entry ->
         ServerScreen(koinViewModel(), koinViewModel { parametersOf(entry.toRoute<ServerRoute>().sourceId) }, onBack = { nav.popBackStack() }, layout.contentPadding())
     }
-    composable<PlaybackSettingsRoute> {
+    screen<PlaybackSettingsRoute> {
         PlaybackSettingsScreen(
             koinViewModel(),
             convertsProfileSeven = rememberDeviceCapabilities().convertsProfileSeven,
@@ -367,9 +375,9 @@ private fun NavGraphBuilder.settingsPages(
             contentPadding = layout.contentPadding(),
         )
     }
-    composable<SubtitleSettingsRoute> { SubtitleSettingsScreen(koinViewModel(), onBack = { nav.popBackStack() }, layout.contentPadding()) }
-    composable<TraktRoute> { TraktScreen(onBack = { nav.popBackStack() }, layout.contentPadding()) }
-    composable<AboutRoute> { AboutScreen("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", onBack = { nav.popBackStack() }, layout.contentPadding()) }
+    screen<SubtitleSettingsRoute> { SubtitleSettingsScreen(koinViewModel(), onBack = { nav.popBackStack() }, layout.contentPadding()) }
+    screen<TraktRoute> { TraktScreen(onBack = { nav.popBackStack() }, layout.contentPadding()) }
+    screen<AboutRoute> { AboutScreen("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", onBack = { nav.popBackStack() }, layout.contentPadding()) }
 }
 
 @Composable
@@ -504,6 +512,9 @@ private fun SettingsDestination(navController: NavController, appearance: Appear
 private fun SettingsSplit(navController: NavController, appearance: AppearanceViewModel, pro: ProViewModel, profiles: ProfilesViewModel, layout: ShellLayout) {
     val pane = rememberNavController()
     val paneEntry by pane.currentBackStackEntryAsState()
+    var isSwitchingPage by remember { mutableStateOf(false) }
+    val paneTransitions = remember { NavTransitions { isSwitchingPage } }
+    LaunchedEffect(paneEntry) { isSwitchingPage = false }
     var selected by rememberSaveable { mutableStateOf(SettingsLink.Servers) }
     val padding = layout.contentPadding()
     val shape = RoundedCornerShape(SettingsPaneRadius)
@@ -518,6 +529,7 @@ private fun SettingsSplit(navController: NavController, appearance: AppearanceVi
             SettingsMenu(appearance, pro, profiles, PaddingValues(), selected) { link, route ->
                 if (route == PaywallRoute) return@SettingsMenu navController.navigate(PaywallRoute)
                 selected = link
+                isSwitchingPage = true
                 pane.navigate(route) { popUpTo(pane.graph.id) { inclusive = true } }
             }
         }
@@ -528,7 +540,14 @@ private fun SettingsSplit(navController: NavController, appearance: AppearanceVi
                 LocalIsInSettingsPane provides true,
                 LocalShowsBackButton provides (paneEntry != null && pane.previousBackStackEntry != null),
             ) {
-                NavHost(pane, startDestination = ServersRoute) {
+                NavHost(
+                    pane,
+                    startDestination = ServersRoute,
+                    enterTransition = paneTransitions.enter,
+                    exitTransition = paneTransitions.exit,
+                    popEnterTransition = paneTransitions.popEnter,
+                    popExitTransition = paneTransitions.popExit,
+                ) {
                     settingsPages(pane, navController, appearance, pro, profiles, ShellLayout(isWide = true, hasTabBar = false, isPane = true))
                 }
             }

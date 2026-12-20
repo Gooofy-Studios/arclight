@@ -1,5 +1,6 @@
 package studio.gooofy.arclight.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,7 +60,7 @@ fun <T> FloatingTabBar(
 @Composable
 private fun <T> Tab(tab: TabItem<T>, isSelected: Boolean, showsLabel: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val colors = ArclightTheme.colors
-    val content = if (isSelected) colors.onAccent else colors.muted
+    val content by animateColorAsState(if (isSelected) colors.onAccent else colors.muted, pillSpring())
     Row(
         modifier
             .height(ArclightControl.tab)
@@ -66,7 +68,7 @@ private fun <T> Tab(tab: TabItem<T>, isSelected: Boolean, showsLabel: Boolean, m
             .clip(CircleShape)
             .selectable(selected = isSelected, role = Role.Tab, onClick = onClick)
             .padding(horizontal = if (showsLabel) 17.dp else 13.dp)
-            .animateContentSize(),
+            .animateContentSize(pillSpring()),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {

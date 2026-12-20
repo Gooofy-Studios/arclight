@@ -59,6 +59,16 @@ class PlaybackSettingsViewModelTest {
     }
 
     @Test
+    fun thePlayerStaysLockedUntilAutoRotateIsTurnedOn() = runViewModelTest {
+        val settings = PlaybackSettingsViewModel(preferences, ProAccess.Locked)
+        assertEquals(false, settings.autoRotates.value)
+
+        settings.onAction(PlaybackSettingsAction.SetAutoRotates(true))
+
+        assertEquals(true, DefaultPlaybackPreferences(store, client).controls.value.autoRotates)
+    }
+
+    @Test
     fun onlyTheWidescreenGuideShowsUntilOthersAreTurnedOn() = runViewModelTest {
         val settings = PlaybackSettingsViewModel(preferences, ProAccess.Locked)
         assertEquals(setOf(FrameGuide.Widescreen), settings.frameGuides.value)

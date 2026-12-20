@@ -4,6 +4,7 @@ import org.koin.core.Koin
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.native.Platform
 import studio.gooofy.arclight.features.library.presentation.UnifiedLibraryViewModel
+import studio.gooofy.arclight.features.playback.domain.PlaybackPreferences
 import org.koin.core.context.startKoin
 import org.koin.core.parameter.parametersOf
 import platform.Foundation.NSLocale
@@ -25,6 +26,7 @@ import studio.gooofy.arclight.features.cast.data.CastReceiverHost
 import studio.gooofy.arclight.features.cast.data.IosNearbyNetwork
 import studio.gooofy.arclight.features.cast.presentation.CastDevicesViewModel
 import studio.gooofy.arclight.features.cast.presentation.CastSignInViewModel
+import studio.gooofy.arclight.features.library.domain.HomeReadiness
 import studio.gooofy.arclight.features.library.domain.BrowseTarget
 import studio.gooofy.arclight.features.library.presentation.AddHomeRowViewModel
 import studio.gooofy.arclight.features.library.presentation.BrowseViewModel
@@ -91,6 +93,10 @@ object ArclightShared {
     fun showsSplash(): Boolean = koin.get<AppearanceRepository>().settings.value.showsSplash
 
     fun playsSplashSound(): Boolean = koin.get<AppearanceRepository>().settings.value.playsSplashSound
+
+    fun homeReadiness(): HomeReadiness = koin.get()
+
+    fun playerAutoRotates(): Boolean = koin.get<PlaybackPreferences>().controls.value.autoRotates
 
     fun profilesViewModel(): ProfilesViewModel = koin.get()
 

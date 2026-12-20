@@ -2,37 +2,85 @@ import AVFoundation
 import Shared
 import SwiftUI
 
-private let fadeStart = CMTime(value: 50, timescale: 10)
 private let fadeDuration = 0.6
 private let stuckVideoTimeout = 7.5
+private let longestHomeWait = 10.0
 private let tallestTabletShape: CGFloat = 0.6
 
 struct SplashOverlay: View {
     @State private var isFading = false
-    @State private var isDone = !ArclightShared.shared.showsSplash()
+    @State private var isDone = false
+    @State private var hasFinishedPlaying = false
+    @State private var isHomeReady = false
+
+    private let animates = ArclightShared.shared.showsSplash() && !UIAccessibility.isReduceMotionEnabled
 
     var body: some View {
         if !isDone {
-            content
-                .ignoresSafeArea()
-                .opacity(isFading ? 0 : 1)
-                .allowsHitTesting(!isFading)
+            GeometryReader { proxy in
+                content(SplashAsset(fitting: proxy.size))
+            }
+            .ignoresSafeArea()
+            .overlay(alignment: .bottomTrailing) {
+                if animates, isHomeReady { SplashSkipButton(action: fadeOut).transition(.opacity) }
+            }
+            .animation(.easeOut, value: isHomeReady)
+            .opacity(isFading ? 0 : 1)
+            .allowsHitTesting(!isFading)
+            .task { await waitForHome() }
         }
     }
 
-    @ViewBuilder private var content: some View {
-        if UIAccessibility.isReduceMotionEnabled {
-            Color("SplashBackground").onAppear(perform: fadeOut)
+    private func waitForHome() async {
+        let gaveUp = Task {
+            guard (try? await Task.sleep(for: .seconds(longestHomeWait))) != nil else { return }
+            homeIsReady()
+        }
+        for await ready in ArclightShared.shared.homeReadiness().isReady where ready.boolValue {
+            gaveUp.cancel()
+            return homeIsReady()
+        }
+    }
+
+    private func homeIsReady() {
+        isHomeReady = true
+        if hasFinishedPlaying { fadeOut() }
+    }
+
+    private func finishPlaying() {
+        hasFinishedPlaying = true
+        if isHomeReady { fadeOut() }
+    }
+
+    @ViewBuilder private func content(_ asset: SplashAsset) -> some View {
+        if animates {
+            SplashVideo(asset: asset, onFinishing: finishPlaying)
         } else {
-            GeometryReader { proxy in
-                SplashVideo(asset: SplashAsset(fitting: proxy.size), onFinishing: fadeOut)
-            }
+            SplashStill(asset: asset, onFinishing: finishPlaying)
         }
     }
 
     private func fadeOut() {
         guard !isFading else { return }
         withAnimation(.easeOut(duration: fadeDuration)) { isFading = true } completion: { isDone = true }
+    }
+}
+
+private struct SplashSkipButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text("Skip")
+                .textStyle(.button)
+                .foregroundStyle(.white)
+                .padding(.horizontal, Space.l)
+                .frame(height: 40)
+                .background(.white.opacity(0.12), in: Capsule())
+                .overlay(Capsule().strokeBorder(.white.opacity(0.2)))
+        }
+        .buttonStyle(.plain)
+        .padding(Space.l)
     }
 }
 
@@ -43,6 +91,20 @@ private enum SplashAsset: String {
     init(fitting size: CGSize) {
         let shape = min(size.width, size.height) / max(size.width, size.height, 1)
         self = shape > tallestTabletShape ? .tablet : .phone
+    }
+
+    var stillName: String { rawValue + "Still" }
+}
+
+private struct SplashStill: View {
+    let asset: SplashAsset
+    let onFinishing: () -> Void
+
+    var body: some View {
+        Color("SplashBackground")
+            .overlay { Image(asset.stillName).resizable().scaledToFill() }
+            .clipped()
+            .onAppear(perform: onFinishing)
     }
 }
 
@@ -72,11 +134,17 @@ private final class SplashPlayerView: UIView {
         try? AVAudioSession.sharedInstance().setCategory(.ambient)
         playerLayer.videoGravity = .resizeAspectFill
         playerLayer.player = player
+        DispatchQueue.main.asyncAfter(deadline: .now() + stuckVideoTimeout) { onFinishing() }
+        player.play()
+        Task { await fadeBeforeEnd(of: player, onFinishing: onFinishing) }
+    }
+
+    private func fadeBeforeEnd(of player: AVPlayer, onFinishing: @escaping @MainActor () -> Void) async {
+        guard let duration = try? await player.currentItem?.asset.load(.duration) else { return }
+        let fadeStart = duration - CMTime(seconds: fadeDuration, preferredTimescale: duration.timescale)
         fadeObserver = player.addBoundaryTimeObserver(forTimes: [NSValue(time: fadeStart)], queue: .main) {
             MainActor.assumeIsolated { onFinishing() }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + stuckVideoTimeout) { onFinishing() }
-        player.play()
     }
 }
 

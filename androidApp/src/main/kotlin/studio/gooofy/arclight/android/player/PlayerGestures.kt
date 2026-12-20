@@ -2,8 +2,6 @@ package studio.gooofy.arclight.android.player
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculateCentroid
-import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -14,15 +12,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.center
-import androidx.compose.ui.unit.toOffset
-import studio.gooofy.arclight.features.playback.presentation.PinchChange
 import studio.gooofy.arclight.features.playback.presentation.SwipeSeek
+import studio.gooofy.arclight.features.playback.presentation.VideoZoom
 import kotlin.math.abs
 
 private const val SWIPE_TRAVEL = 0.35f
-private const val PINCH_THRESHOLD = 0.1f
 
 enum class ScreenSide {
     Leading,
@@ -42,7 +36,7 @@ class PlayerGestureHandlers(
     val onScrub: (widthFraction: Float) -> Unit,
     val onScrubEnd: () -> Unit,
     val onPinch: (zoomsIn: Boolean) -> Unit,
-    val onZoom: (PinchChange, IntSize) -> Unit,
+    val onZoom: (factor: Double) -> Unit,
     val onZoomEnd: () -> Unit,
 )
 
@@ -52,7 +46,6 @@ data class PlayerGestureOptions(
     val holdSpeeds: Boolean,
     val swipeAdjusts: Boolean,
     val swipeSeeks: Boolean,
-    val freeZoom: Boolean,
 )
 
 @Composable
@@ -61,13 +54,7 @@ fun Modifier.playerGestures(options: PlayerGestureOptions, handlers: PlayerGestu
     return this
         .pointerInput(options) { detectTaps(options) { current } }
         .then(if ((options.swipeAdjusts || options.swipeSeeks) && !options.isLocked) Modifier.pointerInput(options) { detectDrags(options) { current } } else Modifier)
-        .then(
-            when {
-                options.isLocked -> Modifier
-                options.freeZoom -> Modifier.pointerInput(Unit) { detectZoom { current } }
-                else -> Modifier.pointerInput(Unit) { detectPinch { current } }
-            },
-        )
+        .then(if (options.isLocked) Modifier else Modifier.pointerInput(Unit) { detectPinch { current } })
 }
 
 private suspend fun PointerInputScope.detectTaps(options: PlayerGestureOptions, handlers: () -> PlayerGestureHandlers) {
@@ -142,35 +129,26 @@ private fun beginDrag(axis: DragAxis, side: ScreenSide, handlers: PlayerGestureH
 private suspend fun PointerInputScope.detectPinch(handlers: () -> PlayerGestureHandlers) {
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false)
+        var pinchStart: Long? = null
         var zoom = 1f
-        var hasFired = false
+        var isZooming = false
         do {
             val event = awaitPointerEvent()
             if (event.changes.count { it.pressed } < 2) continue
+            val now = event.changes.first().uptimeMillis
+            val start = pinchStart ?: now.also { pinchStart = it }
             zoom *= event.calculateZoom()
-            if (!hasFired && abs(zoom - 1f) > PINCH_THRESHOLD) {
-                hasFired = true
-                handlers().onPinch(zoom > 1f)
+            if (isZooming || now - start > VideoZoom.QUICK_PINCH_MILLIS) {
+                isZooming = true
+                handlers().onZoom(zoom.toDouble())
+                zoom = 1f
             }
             event.changes.forEach { it.consume() }
         } while (event.changes.any { it.pressed })
-    }
-}
-
-private suspend fun PointerInputScope.detectZoom(handlers: () -> PlayerGestureHandlers) {
-    awaitEachGesture {
-        awaitFirstDown(requireUnconsumed = false)
-        var hasZoomed = false
-        do {
-            val event = awaitPointerEvent()
-            if (event.changes.count { it.pressed } < 2) continue
-            val focus = event.calculateCentroid() - size.center.toOffset()
-            val pan = event.calculatePan()
-            handlers().onZoom(PinchChange(event.calculateZoom().toDouble(), focus.x.toDouble(), focus.y.toDouble(), pan.x.toDouble(), pan.y.toDouble()), size)
-            hasZoomed = true
-            event.changes.forEach { it.consume() }
-        } while (event.changes.any { it.pressed })
-        if (hasZoomed) handlers().onZoomEnd()
+        when {
+            isZooming -> handlers().onZoomEnd()
+            abs(zoom - 1f) > VideoZoom.PINCH_THRESHOLD -> handlers().onPinch(zoom > 1f)
+        }
     }
 }
 

@@ -35,12 +35,11 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
             ZStack {
                 video()
                     .scaleEffect(viewState.zoom.scale)
-                    .offset(x: viewState.zoom.offsetX, y: viewState.zoom.offsetY)
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
                 if let castingLabel = context.castingLabel {
                     CastingBackdrop(item: context.plan.item).ignoresSafeArea()
-                    CastingControls(engine: engine, context: context, label: castingLabel, showsChapters: showsChapters, actions: controlActions)
+                    CastingControls(engine: engine, context: context, label: castingLabel, showsChapters: showsChapters, showsRotate: viewState.suggestedOrientation != nil, actions: controlActions)
                 } else {
                     localPlayback(isPortrait: isPortrait, captionInset: captionInset(proxy))
                 }
@@ -75,6 +74,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         .onChange(of: engine.isLoading) { if !engine.isLoading { hasPlayed = true } }
         .task { await followCommands() }
         .onChange(of: lastInteraction) { context.actions.interacted() }
+        .onChange(of: context.controls.autoRotates) { viewState.setAutoRotates(context.controls.autoRotates) }
         .onChange(of: engine.currentTime) { old, new in
             reportProgress()
             if abs(new - old) > Self.seekJumpSeconds { nowPlaying?.update() }
@@ -86,7 +86,6 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         .onChange(of: engine.duration) { playbackStateChanged() }
         .onChange(of: viewState.speed, initial: true) { engine.setRate(viewState.speed) }
         .onChange(of: viewState.fit, initial: true) { engine.setVideoGravity(viewState.fit.gravity) }
-        .onChange(of: context.controls.freeZoom) { if !context.controls.freeZoom { viewState.zoom = .companion.None } }
         .task(id: context.sync.audioSeconds) { await applyAudioOffset() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
             Task { await pauseUnlessInPictureInPicture() }
@@ -108,6 +107,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
                 isPortrait: isPortrait,
                 speed: viewState.speed,
                 showsChapters: showsChapters,
+                showsRotate: viewState.suggestedOrientation != nil,
                 actions: controlActions
             )
             .simultaneousGesture(DragGesture(minimumDistance: 0).onEnded { _ in lastInteraction = .now })
@@ -176,8 +176,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
             doubleTapSkips: context.controls.doubleTapSkips,
             holdSpeeds: context.controls.holdSpeed.rate != nil,
             swipeAdjusts: context.controls.swipeAdjusts,
-            swipeSeeks: context.controls.swipeSeeks,
-            freeZoom: context.controls.freeZoom
+            swipeSeeks: context.controls.swipeSeeks
         )
     }
 
@@ -192,7 +191,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
             onHold: held,
             onSwipe: swiped,
             onPinch: { setFit(viewState.fit.pinched(zoomsIn: $0)) },
-            onZoom: zoom,
+            onZoom: zoom(by:),
             onZoomEnd: { viewState.zoom = viewState.zoom.settled() }
         )
     }
@@ -271,8 +270,8 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         lastInteraction = .now
     }
 
-    private func zoom(_ change: PinchChange, in size: CGSize) {
-        viewState.zoom = viewState.zoom.pinched(change: change, width: size.width, height: size.height)
+    private func zoom(by factor: Double) {
+        viewState.zoom = viewState.zoom.scaled(factor: factor)
         showFeedback(.fit(label: viewState.zoom.label))
     }
 

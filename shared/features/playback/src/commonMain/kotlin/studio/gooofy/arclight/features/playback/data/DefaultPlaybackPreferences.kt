@@ -131,7 +131,7 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         store.putString(SWIPE_SEEK_KEY, controls.swipeSeeks.toString())
         store.putString(HOLD_SPEED_KEY, controls.holdSpeed.name)
         store.putString(DOWNLOAD_SPEED_KEY, controls.showsDownloadSpeed.toString())
-        store.putString(FREE_ZOOM_KEY, controls.freeZoom.toString())
+        store.putString(AUTO_ROTATE_KEY, controls.autoRotates.toString())
         _controls.value = controls
     }
 
@@ -210,7 +210,7 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         swipeSeeks = storedFlag(SWIPE_SEEK_KEY),
         holdSpeed = stored(HOLD_SPEED_KEY) ?: HoldSpeed.Twice,
         showsDownloadSpeed = storedFlag(DOWNLOAD_SPEED_KEY),
-        freeZoom = store.getString(FREE_ZOOM_KEY) == true.toString(),
+        autoRotates = store.getString(AUTO_ROTATE_KEY) == true.toString(),
     )
 
     private fun storedFlag(key: String) = store.getString(key) != false.toString()
@@ -244,7 +244,7 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         private const val SWIPE_SEEK_KEY = "playback_controls_swipe_seek"
         private const val HOLD_SPEED_KEY = "playback_controls_hold_speed"
         private const val DOWNLOAD_SPEED_KEY = "playback_controls_download_speed"
-        private const val FREE_ZOOM_KEY = "playback_controls_free_zoom"
+        private const val AUTO_ROTATE_KEY = "playback_controls_auto_rotate"
         private const val DOLBY_VISION_KEY_PREFIX = "playback_dolby_vision_"
         private const val REMEMBERED_VERSIONS_KEY = "playback_remembered_versions"
         private const val FRAME_GUIDES_KEY = "playback_frame_guides"
@@ -256,7 +256,7 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         val SYNCED_KEYS = setOf(
             AUDIO_LANGUAGE_KEY, WATCHED_PERCENT_KEY, INTRO_SKIP_KEY, CREDITS_SKIP_KEY, PLAYS_NEXT_KEY,
             SUBTITLE_SIZE_KEY, SUBTITLE_COLOR_KEY, SUBTITLE_BACKGROUND_KEY, SUBTITLE_POSITION_KEY, SUBTITLE_BOX_OPACITY_KEY, PREFERS_HDR10_KEY,
-            EPISODE_BUTTONS_KEY, SKIP_BUTTONS_KEY, SKIP_SECONDS_KEY, DOUBLE_TAP_KEY, SWIPE_KEY, SWIPE_SEEK_KEY, HOLD_SPEED_KEY, DOWNLOAD_SPEED_KEY, FREE_ZOOM_KEY,
+            EPISODE_BUTTONS_KEY, SKIP_BUTTONS_KEY, SKIP_SECONDS_KEY, DOUBLE_TAP_KEY, SWIPE_KEY, SWIPE_SEEK_KEY, HOLD_SPEED_KEY, DOWNLOAD_SPEED_KEY, AUTO_ROTATE_KEY,
             TRAILERS_IN_APP_KEY, REMEMBERED_VERSIONS_KEY,
         )
     }

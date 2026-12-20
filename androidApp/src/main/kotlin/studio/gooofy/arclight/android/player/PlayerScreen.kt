@@ -1,6 +1,7 @@
 package studio.gooofy.arclight.android.player
 
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -46,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -60,11 +62,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.ui.compose.ContentFrame
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.player.PlaybackStart
+import studio.gooofy.arclight.features.playback.domain.PlaybackPreferences
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSpeed
 import studio.gooofy.arclight.features.playback.presentation.PlayerAction
 import studio.gooofy.arclight.features.playback.presentation.PlayerCommand
@@ -98,11 +102,14 @@ fun PlayerScreen(sourceId: SourceId, itemId: ItemId, start: PlaybackStart, onBac
     val state by viewModel.state.collectAsStateWithLifecycle()
     val castReceiver = rememberCastReceiver()
     LaunchedEffect(castReceiver) { viewModel.onAction(PlayerAction.CastTo(castReceiver)) }
-    var isPortrait by rememberSaveable { mutableStateOf(false) }
+    val autoRotates = koinInject<PlaybackPreferences>().controls.collectAsStateWithLifecycle().value.autoRotates
+    var chosenPortrait by rememberSaveable(autoRotates) { mutableStateOf<Boolean?>(null) }
+    val isPortraitNow = LocalConfiguration.current.orientation == Configuration.ORIENTATION_PORTRAIT
+    val isTurnedAway = !autoRotates && rememberDeviceTurnedAway()
     var speed by rememberSaveable { mutableDoubleStateOf(PlaybackSpeed.NORMAL) }
     var fit by rememberSaveable { mutableStateOf(VideoFit.Fit) }
     var zoom by remember { mutableStateOf(VideoZoom.None) }
-    val restoreOrientation = rememberPlayerOrientation(isPortrait)
+    val restoreOrientation = rememberPlayerOrientation(playerOrientation(chosenPortrait, autoRotates))
     val close = {
         restoreOrientation()
         onBack()
@@ -129,7 +136,7 @@ fun PlayerScreen(sourceId: SourceId, itemId: ItemId, start: PlaybackStart, onBac
                         onFit = { fit = it },
                         zoom = zoom,
                         onZoom = { zoom = it },
-                        onRotate = { isPortrait = !isPortrait },
+                        onRotate = if (isTurnedAway) ({ chosenPortrait = !isPortraitNow }) else null,
                     ),
                 )
             }
@@ -144,7 +151,7 @@ private class PlayerViewState(
     val onFit: (VideoFit) -> Unit,
     val zoom: VideoZoom,
     val onZoom: (VideoZoom) -> Unit,
-    val onRotate: () -> Unit,
+    val onRotate: (() -> Unit)?,
 )
 
 @Composable
@@ -281,8 +288,8 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
             interactions++
         },
         onPinch = { setFit(view.fit.pinched(it)) },
-        onZoom = { change, size ->
-            val zoomed = view.zoom.pinched(change, size.width.toDouble(), size.height.toDouble())
+        onZoom = { factor ->
+            val zoomed = view.zoom.scaled(factor)
             view.onZoom(zoomed)
             showFeedback(PlayerFeedback.Fit(zoomed.label))
         },
@@ -300,9 +307,11 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
             interactions++
         },
         lock = { setLocked(true) },
-        rotate = {
-            view.onRotate()
-            interactions++
+        rotate = view.onRotate?.let { rotate ->
+            {
+                rotate()
+                interactions++
+            }
         },
         cycleFit = { setFit(view.fit.next) },
         pictureInPicture = { activity?.let { enterPictureInPicture(it, engine) } },
@@ -319,11 +328,7 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
         holdSpeeds = ready.controls.holdSpeed.rate != null,
         swipeAdjusts = ready.controls.swipeAdjusts,
         swipeSeeks = ready.controls.swipeSeeks,
-        freeZoom = ready.controls.freeZoom,
     )
-    LaunchedEffect(ready.controls.freeZoom) {
-        if (!ready.controls.freeZoom) view.onZoom(VideoZoom.None)
-    }
 
     BoxWithConstraints(Modifier.fillMaxSize().playerGestures(gestureOptions, gestures)) {
         val isPortrait = maxHeight > maxWidth
@@ -463,14 +468,20 @@ private fun UnlockButton(onClick: () -> Unit) {
 }
 
 @Composable
-internal fun rememberPlayerOrientation(isPortrait: Boolean): () -> Unit {
+internal fun rememberPlayerOrientation(orientation: Int): () -> Unit {
     val activity = LocalActivity.current ?: return {}
     val original = remember(activity) { activity.requestedOrientation }
     SideEffect {
-        activity.requestedOrientation = if (isPortrait) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        activity.requestedOrientation = orientation
     }
     DisposableEffect(activity) { onDispose { activity.requestedOrientation = original } }
     return { activity.requestedOrientation = original }
+}
+
+private fun playerOrientation(chosenPortrait: Boolean?, autoRotates: Boolean): Int = when (chosenPortrait) {
+    true -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    false -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    null -> if (autoRotates) ActivityInfo.SCREEN_ORIENTATION_USER else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
 }
 
 @Composable
@@ -494,8 +505,6 @@ private fun ImmersiveMode(showsSystemBars: Boolean) {
 private fun Modifier.zoomed(zoom: VideoZoom): Modifier = graphicsLayer {
     scaleX = zoom.scale.toFloat()
     scaleY = zoom.scale.toFloat()
-    translationX = zoom.offsetX.toFloat()
-    translationY = zoom.offsetY.toFloat()
 }
 
 private val VideoFit.contentScale: ContentScale

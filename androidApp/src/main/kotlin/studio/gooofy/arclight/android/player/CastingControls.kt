@@ -48,7 +48,7 @@ fun CastingControls(
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { TitleRow(ready, actions) }
-            RoundPlayerButton(ArclightIcons.Rotate, "Rotate", actions.rotate, diameter = TopButtonSize)
+            actions.rotate?.let { RoundPlayerButton(ArclightIcons.Rotate, "Rotate to match device", it, diameter = TopButtonSize) }
             RoundPlayerButton(ArclightIcons.Cast, "Cast", actions.cast, isActive = true, diameter = TopButtonSize)
         }
         Spacer(Modifier.weight(1f))

@@ -28,6 +28,7 @@ import studio.gooofy.arclight.features.library.domain.BrowseTarget
 import studio.gooofy.arclight.features.library.domain.HiddenItem
 import studio.gooofy.arclight.features.library.domain.HomeLayout
 import studio.gooofy.arclight.features.library.domain.HomeLayoutRepository
+import studio.gooofy.arclight.features.library.domain.HomeReadiness
 import studio.gooofy.arclight.features.library.domain.HomeRow
 import studio.gooofy.arclight.features.library.domain.HomeRowSetting
 import studio.gooofy.arclight.features.library.domain.LibraryGroup
@@ -90,6 +91,7 @@ class HomeViewModel(
     private val pro: ProAccess,
     private val titles: UnifiedTitles,
     private val unified: UnifiedLibraryRepository,
+    private val readiness: HomeReadiness = HomeReadiness(),
 ) : ViewModel() {
     private val _state = MutableStateFlow(HomeState())
     private var input = HomeInput(emptyList(), null, mergesTitles = true)
@@ -127,6 +129,7 @@ class HomeViewModel(
         val sections = coroutineScope { rows.map { async { content.fixedSection(it) ?: itemsSection(it, content) } }.awaitAll() }
         publish(sections.filterNotNull())
         _state.update { it.copy(isLoading = false) }
+        readiness.markReady()
     }
 
     private fun publish(sections: List<HomeSection>) {

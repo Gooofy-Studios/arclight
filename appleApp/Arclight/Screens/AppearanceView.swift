@@ -45,8 +45,8 @@ struct AppearanceView: View {
                 )
                 ListDivider()
                 ToggleRow(
-                    title: "Show splash",
-                    subtitle: "The animated logo when Arclight opens",
+                    title: "Animated splash",
+                    subtitle: "When off, Arclight opens on the still logo",
                     isOn: binding(\.showsSplash) { AppearanceActionShowSplash(shows: $0) }
                 )
                 if settings.showsSplash {

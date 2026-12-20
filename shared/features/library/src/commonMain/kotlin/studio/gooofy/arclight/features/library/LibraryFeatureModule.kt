@@ -17,6 +17,7 @@ import studio.gooofy.arclight.features.library.domain.UnifiedTitles
 import studio.gooofy.arclight.features.library.presentation.UnifiedLibraryViewModel
 import studio.gooofy.arclight.core.player.TitleCopyFinder
 import studio.gooofy.arclight.features.library.domain.HomeLayoutRepository
+import studio.gooofy.arclight.features.library.domain.HomeReadiness
 import studio.gooofy.arclight.features.library.domain.LibraryRepository
 import studio.gooofy.arclight.features.library.domain.LibrarySorts
 import studio.gooofy.arclight.features.library.domain.SearchHistory
@@ -40,6 +41,7 @@ val libraryFeatureModule = module {
     singleOf(::DefaultUnifiedLibraryRepository) bind UnifiedLibraryRepository::class
     single(named<DefaultUnifiedLibraryRepository>()) { SyncedSettings(DefaultUnifiedLibraryRepository.SYNCED_KEYS, isPerProfile = true) { get<DefaultUnifiedLibraryRepository>().reload() } }
     singleOf(::UnifiedTitles)
+    singleOf(::HomeReadiness)
     singleOf(::UnifiedCopyFinder) bind TitleCopyFinder::class
     viewModelOf(::UnifiedLibraryViewModel)
     single(named<DefaultHomeLayoutRepository>()) { SyncedSettings(DefaultHomeLayoutRepository.SYNCED_KEYS, isPerProfile = true) { get<DefaultHomeLayoutRepository>().reload() } }

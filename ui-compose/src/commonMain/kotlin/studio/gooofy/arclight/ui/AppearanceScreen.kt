@@ -96,10 +96,10 @@ fun AppearanceScreen(viewModel: AppearanceViewModel, onBack: () -> Unit, content
             )
             ListDivider()
             ToggleRow(
-                "Show splash",
+                "Animated splash",
                 settings.showsSplash,
                 { viewModel.onAction(AppearanceAction.ShowSplash(it)) },
-                subtitle = "The animated logo when Arclight opens",
+                subtitle = "When off, Arclight opens on the still logo",
             )
             if (settings.showsSplash) {
                 ListDivider()

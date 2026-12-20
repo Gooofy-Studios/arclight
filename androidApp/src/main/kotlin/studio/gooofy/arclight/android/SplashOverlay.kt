@@ -2,26 +2,44 @@ package studio.gooofy.arclight.android
 
 import android.content.Context
 import android.media.AudioManager
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -30,41 +48,33 @@ import androidx.media3.ui.compose.ContentFrame
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
+import org.koin.compose.koinInject
+import studio.gooofy.arclight.features.library.domain.HomeReadiness
+import studio.gooofy.arclight.ui.theme.ArclightSpace
+import studio.gooofy.arclight.ui.theme.ArclightTheme
 
-private const val FADE_START_MS = 5_000L
 private const val FADE_MS = 600
 private const val STUCK_VIDEO_TIMEOUT_MS = 7_500L
 private const val POSITION_POLL_MS = 50L
+private const val LONGEST_HOME_WAIT_MS = 10_000L
 private val splashBackground = Color(0xFF13100E)
 
 @Composable
-fun SplashOverlay(showsSplash: Boolean, playsSound: Boolean) {
-    var isDone by rememberSaveable { mutableStateOf(!showsSplash) }
-    if (!isDone) SplashVideo(playsSound, onDone = { isDone = true })
-}
-
-@Composable
-private fun SplashVideo(playsSound: Boolean, onDone: () -> Unit) {
-    val context = LocalContext.current
-    val player = remember { splashPlayer(context, playsSound) }
+fun SplashOverlay(animates: Boolean, playsSound: Boolean) {
+    var isDone by rememberSaveable { mutableStateOf(false) }
+    if (isDone) return
     var isFading by remember { mutableStateOf(false) }
+    var hasFinishedPlaying by remember { mutableStateOf(false) }
+    val isHomeReady = rememberHomeReady()
     val alpha by animateFloatAsState(
         if (isFading) 0f else 1f,
         tween(FADE_MS),
-        finishedListener = { onDone() },
+        finishedListener = { isDone = true },
     )
-
-    DisposableEffect(player) {
-        player.play()
-        onDispose { player.release() }
+    val startFade = { isFading = true }
+    LaunchedEffect(isHomeReady, hasFinishedPlaying) {
+        if (isHomeReady && hasFinishedPlaying) startFade()
     }
-    LaunchedEffect(player) {
-        withTimeoutOrNull(STUCK_VIDEO_TIMEOUT_MS) {
-            while (player.currentPosition < FADE_START_MS) delay(POSITION_POLL_MS)
-        }
-        isFading = true
-    }
-
     Box(
         Modifier
             .fillMaxSize()
@@ -73,15 +83,79 @@ private fun SplashVideo(playsSound: Boolean, onDone: () -> Unit) {
             .clipToBounds()
             .clickable(interactionSource = null, indication = null, enabled = !isFading) {},
     ) {
-        ContentFrame(
-            player,
-            Modifier.fillMaxSize(),
-            surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
-            contentScale = ContentScale.Crop,
-            shutter = { Box(Modifier.fillMaxSize().background(splashBackground)) },
-        )
+        val finishPlaying = { hasFinishedPlaying = true }
+        if (animates) SplashVideo(playsSound, onFinishing = finishPlaying) else SplashStill(onFinishing = finishPlaying)
+        AnimatedVisibility(animates && isHomeReady, Modifier.align(Alignment.BottomEnd), enter = fadeIn(), exit = fadeOut()) {
+            SplashSkipButton(enabled = !isFading, onClick = startFade)
+        }
     }
 }
+
+@Composable
+private fun rememberHomeReady(): Boolean {
+    val readiness = koinInject<HomeReadiness>()
+    val isReady by readiness.isReady.collectAsState()
+    var hasGivenUp by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(LONGEST_HOME_WAIT_MS)
+        hasGivenUp = true
+    }
+    return isReady || hasGivenUp
+}
+
+@Composable
+private fun SplashSkipButton(enabled: Boolean, onClick: () -> Unit) {
+    Text(
+        "Skip",
+        style = ArclightTheme.typography.button,
+        color = Color.White,
+        modifier = Modifier
+            .safeDrawingPadding()
+            .padding(ArclightSpace.l)
+            .height(40.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.12f))
+            .border(1.dp, Color.White.copy(alpha = 0.2f), CircleShape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .wrapContentHeight()
+            .padding(horizontal = ArclightSpace.l),
+    )
+}
+
+@Composable
+private fun SplashStill(onFinishing: () -> Unit) {
+    val still = if (LocalConfiguration.current.isPhone) R.drawable.splash_phone_still else R.drawable.splash_tablet_still
+    Image(painterResource(still), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    LaunchedEffect(Unit) { onFinishing() }
+}
+
+@Composable
+private fun SplashVideo(playsSound: Boolean, onFinishing: () -> Unit) {
+    val context = LocalContext.current
+    val player = remember { splashPlayer(context, playsSound) }
+
+    DisposableEffect(player) {
+        player.play()
+        onDispose { player.release() }
+    }
+    LaunchedEffect(player) {
+        withTimeoutOrNull(STUCK_VIDEO_TIMEOUT_MS) {
+            while (!player.isFadeDue) delay(POSITION_POLL_MS)
+        }
+        onFinishing()
+    }
+
+    ContentFrame(
+        player,
+        Modifier.fillMaxSize(),
+        surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
+        contentScale = ContentScale.Crop,
+        shutter = { Box(Modifier.fillMaxSize().background(splashBackground)) },
+    )
+}
+
+private val ExoPlayer.isFadeDue: Boolean
+    get() = duration != C.TIME_UNSET && currentPosition >= duration - FADE_MS
 
 private fun splashPlayer(context: Context, playsSound: Boolean): ExoPlayer {
     val video = if (context.resources.configuration.isPhone) R.raw.splash_phone else R.raw.splash_tablet

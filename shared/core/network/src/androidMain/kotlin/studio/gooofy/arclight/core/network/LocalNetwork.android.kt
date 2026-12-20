@@ -7,12 +7,17 @@ import java.net.NetworkInterface
 import javax.net.ssl.HttpsURLConnection
 import studio.gooofy.arclight.core.model.LocalSubnet
 
+private val LOCAL_INTERFACE_PREFIXES = listOf("wlan", "eth")
+
 actual fun currentLocalSubnet(): LocalSubnet? =
     NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
-        .filter { it.isUp && !it.isLoopback && !it.isVirtual }
+        .filter { it.isUp && !it.isLoopback && !it.isVirtual && it.isWifiOrEthernet }
         .flatMap { it.interfaceAddresses }
         .firstOrNull { (it.address as? Inet4Address)?.isSiteLocalAddress == true }
         ?.let { LocalSubnet(it.address.hostAddress.orEmpty(), it.networkPrefixLength.toInt()) }
+
+private val NetworkInterface.isWifiOrEthernet: Boolean
+    get() = LOCAL_INTERFACE_PREFIXES.any(name::startsWith)
 
 actual fun createLocalProbeClient(certificateHost: String, timeoutMillis: Long): HttpClient = HttpClient(OkHttp) {
     localProbeDefaults(timeoutMillis)

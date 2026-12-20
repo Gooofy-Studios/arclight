@@ -8,6 +8,7 @@ import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.VideoRange
 import studio.gooofy.arclight.core.testing.InMemoryPreferenceStore
 import studio.gooofy.arclight.features.library.data.DefaultHomeLayoutRepository
+import studio.gooofy.arclight.features.library.domain.HomeReadiness
 import studio.gooofy.arclight.features.library.domain.HomeRow
 import studio.gooofy.arclight.features.library.domain.HomeRowSetting
 import studio.gooofy.arclight.features.library.domain.HiddenItem
@@ -169,6 +170,19 @@ class HomeViewModelTest {
         viewModel.onAction(HomeAction.Refresh)
         testScheduler.advanceUntilIdle()
         assertEquals("Can't reach 2 servers", viewModel.state.value.unreachableNotice)
+        viewModel.clear()
+    }
+
+    @Test
+    fun theHomeIsReadyOnceItsFirstLoadFinishes() = runViewModelTest {
+        val repository = DefaultLibraryRepository(sources.access, sources.sessionStore)
+        val readiness = HomeReadiness()
+        val viewModel = Unified(repository).run { HomeViewModel(repository, layout, pro, titles, settings, readiness) }
+        assertFalse(readiness.isReady.value)
+
+        testScheduler.advanceUntilIdle()
+
+        assertTrue(readiness.isReady.value)
         viewModel.clear()
     }
 

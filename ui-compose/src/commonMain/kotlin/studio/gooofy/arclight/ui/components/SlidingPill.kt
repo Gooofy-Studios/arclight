@@ -2,7 +2,6 @@ package studio.gooofy.arclight.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,20 +27,35 @@ fun rememberPillTracker(): PillTracker = remember { PillTracker() }
 
 fun Modifier.pillSlot(tracker: PillTracker, key: Any?): Modifier = onPlaced { tracker.slots[key] = it.boundsInParent() }
 
+fun <T> pillSpring() = spring<T>(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
+
 @Composable
 fun Modifier.slidingPill(tracker: PillTracker, selected: Any?, color: Color, track: PillTrack? = null): Modifier {
-    val target = tracker.slots[selected]
-    val pill = remember { Animatable(Rect.Zero, Rect.VectorConverter) }
-    LaunchedEffect(target) {
-        when {
-            target == null -> Unit
-            pill.value == Rect.Zero -> pill.snapTo(target)
-            else -> pill.animateTo(target, spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow))
-        }
-    }
+    val travel = remember { PillTravel(selected) }
+    LaunchedEffect(selected) { travel.moveTo(selected) }
     return drawBehind {
-        val rect = track?.let(tracker::rectAt) ?: pill.value.takeIf { target != null } ?: return@drawBehind
+        val rect = track?.let(tracker::rectAt) ?: travel.rectIn(tracker) ?: return@drawBehind
         drawRoundRect(color, rect.topLeft, rect.size, CornerRadius(rect.height / 2))
+    }
+}
+
+private class PillTravel(initial: Any?) {
+    private var from: Any? = initial
+    private var to: Any? = initial
+    private val progress = Animatable(1f)
+
+    suspend fun moveTo(key: Any?) {
+        if (key == to) return
+        from = to
+        to = key
+        progress.snapTo(0f)
+        progress.animateTo(1f, pillSpring())
+    }
+
+    fun rectIn(tracker: PillTracker): Rect? {
+        val target = tracker.slots[to] ?: return null
+        val start = tracker.slots[from] ?: return target
+        return lerp(start, target, progress.value)
     }
 }
 

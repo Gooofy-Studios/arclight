@@ -33,7 +33,7 @@ class MainActivity : ComponentActivity() {
                 SystemBarsFollowTheme(ArclightTheme.isDark)
                 Box {
                     ArclightNavHost(appearance)
-                    SplashOverlay(settings.showsSplash, settings.playsSplashSound)
+                    SplashOverlay(animates = settings.showsSplash, playsSound = settings.playsSplashSound)
                 }
             }
         }

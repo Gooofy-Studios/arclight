@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import studio.gooofy.arclight.core.common.ProAccess
@@ -51,6 +52,7 @@ sealed interface PlaybackSettingsAction {
     data class SetDownloadsWholeVideo(val enabled: Boolean) : PlaybackSettingsAction
     data class SetWarnsAwayFromServer(val enabled: Boolean) : PlaybackSettingsAction
     data class SetPlaysTrailersInApp(val enabled: Boolean) : PlaybackSettingsAction
+    data class SetAutoRotates(val enabled: Boolean) : PlaybackSettingsAction
     data class ToggleFrameGuide(val guide: FrameGuide) : PlaybackSettingsAction
     data class SelectPreviewBackground(val background: PreviewBackground) : PlaybackSettingsAction
 }
@@ -76,6 +78,9 @@ class PlaybackSettingsViewModel(private val preferences: PlaybackPreferences, pr
     val downloadsWholeVideo: StateFlow<Boolean> = preferences.downloadsWholeVideo
     val warnsAwayFromServer: StateFlow<Boolean> = preferences.warnsAwayFromServer
     val playsTrailersInApp: StateFlow<Boolean> = preferences.playsTrailersInApp
+    val autoRotates: StateFlow<Boolean> = preferences.controls
+        .map { it.autoRotates }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, preferences.controls.value.autoRotates)
     val subtitleSizes: List<SubtitleSize> = SubtitleSize.entries
     val subtitleColors: List<SubtitleColor> = SubtitleColor.entries
     val subtitleBackgrounds: List<SubtitleBackground> = SubtitleBackground.entries
@@ -97,6 +102,7 @@ class PlaybackSettingsViewModel(private val preferences: PlaybackPreferences, pr
             is PlaybackSettingsAction.SetDownloadsWholeVideo -> preferences.setDownloadsWholeVideo(action.enabled)
             is PlaybackSettingsAction.SetWarnsAwayFromServer -> preferences.setWarnsAwayFromServer(action.enabled)
             is PlaybackSettingsAction.SetPlaysTrailersInApp -> preferences.setPlaysTrailersInApp(action.enabled)
+            is PlaybackSettingsAction.SetAutoRotates -> preferences.setControls(preferences.controls.value.copy(autoRotates = action.enabled))
             is PlaybackSettingsAction.ToggleFrameGuide -> toggleFrameGuide(action.guide)
             is PlaybackSettingsAction.SelectPreviewBackground -> preferences.setPreviewBackground(action.background)
         }

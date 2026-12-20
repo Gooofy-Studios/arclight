@@ -2,6 +2,7 @@ package studio.gooofy.arclight.android
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.view.View
 import android.webkit.WebChromeClient
@@ -30,7 +31,7 @@ import studio.gooofy.arclight.ui.theme.ArclightSpace
 @Composable
 fun TrailerScreen(videoId: String, onClose: () -> Unit) {
     var fullscreenView by remember { mutableStateOf<View?>(null) }
-    val restoreOrientation = if (LocalConfiguration.current.isPhone) rememberPlayerOrientation(isPortrait = false) else ({})
+    val restoreOrientation = if (LocalConfiguration.current.isPhone) rememberPlayerOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) else ({})
     val close = {
         restoreOrientation()
         onClose()

@@ -12,6 +12,7 @@ struct CastingControls<Engine: PlaybackEngine>: View {
     let context: PlayerContext
     let label: String
     let showsChapters: Bool
+    let showsRotate: Bool
     let actions: PlayerControlActions
 
     var body: some View {
@@ -43,7 +44,9 @@ struct CastingControls<Engine: PlaybackEngine>: View {
     private var topBar: some View {
         HStack(spacing: Space.s) {
             PlayerTitleRow(item: context.plan.item, onClose: actions.close)
-            RoundPlayerButton(icon: .rotate, label: "Rotate", diameter: Self.topButtonSize, action: actions.rotate)
+            if showsRotate {
+                RoundPlayerButton(icon: .rotate, label: "Rotate to match device", diameter: Self.topButtonSize, action: actions.rotate)
+            }
             RoundPlayerButton(icon: .cast, label: "Cast", isActive: true, diameter: Self.topButtonSize) { actions.openPanel(.cast) }
         }
     }
