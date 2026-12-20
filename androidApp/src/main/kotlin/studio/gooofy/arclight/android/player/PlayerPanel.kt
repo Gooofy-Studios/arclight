@@ -113,12 +113,15 @@ fun PanelNavigationRow(title: String, value: String?, onClick: () -> Unit) {
 }
 
 @Composable
-fun PanelToggleRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+fun PanelToggleRow(title: String, checked: Boolean, subtitle: String? = null, onCheckedChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = RowInset, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, style = ArclightTheme.typography.bodyStrong, color = ArclightTheme.colors.text, modifier = Modifier.weight(1f))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = ArclightTheme.typography.bodyStrong, color = ArclightTheme.colors.text)
+            subtitle?.let { Text(it, style = ArclightTheme.typography.caption, color = ArclightTheme.colors.muted) }
+        }
         ArclightToggle(checked, onCheckedChange)
     }
 }

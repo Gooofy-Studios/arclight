@@ -62,6 +62,15 @@ class PlaybackPreferencesTest {
     }
 
     @Test
+    fun volumeBoostStaysOnOnceTurnedOn() {
+        assertFalse(preferences().controls.value.boostsVolume)
+
+        preferences().setControls(preferences().controls.value.copy(boostsVolume = true))
+
+        assertTrue(preferences().controls.value.boostsVolume)
+    }
+
+    @Test
     fun asksBeforeSkippingAndPlaysNextEpisodesByDefault() {
         val preferences = preferences()
 

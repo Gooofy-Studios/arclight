@@ -3,7 +3,7 @@ import SwiftUI
 
 enum PlayerFeedback: Equatable {
     case seek(side: ScreenSide, seconds: Double)
-    case level(side: ScreenSide, value: Double)
+    case level(side: ScreenSide, value: Double, limit: Double)
     case fit(label: String)
     case scrub(target: Double, delta: Double)
     case fast(label: String)
@@ -29,8 +29,8 @@ struct PlayerFeedbackView: View {
                 .frame(maxWidth: .infinity, alignment: side == .leading ? .leading : .trailing)
                 .padding(.horizontal, Self.edgeInset * 2)
                 .allowsHitTesting(false)
-        case .level(let side, let value):
-            LevelFeedback(side: side, value: value) { onSetLevel(side, $0) }
+        case .level(let side, let value, let limit):
+            LevelFeedback(side: side, value: value, limit: limit) { onSetLevel(side, $0) }
                 .frame(maxWidth: .infinity, alignment: side == .leading ? .leading : .trailing)
                 .padding(.horizontal, Self.edgeInset)
         case .fit(let label):
@@ -67,7 +67,9 @@ private struct LevelFeedback: View {
 
     let side: ScreenSide
     let value: Double
+    let limit: Double
     let onSetLevel: (Double) -> Void
+    @Environment(\.theme) private var theme
 
     var body: some View {
         VStack(spacing: 10) {
@@ -75,12 +77,12 @@ private struct LevelFeedback: View {
             GeometryReader { proxy in
                 ZStack(alignment: .bottom) {
                     Capsule().fill(.white.opacity(0.22))
-                    Capsule().fill(.white).frame(height: proxy.size.height * value)
+                    Capsule().fill(isBoosted ? theme.colors.accent : .white).frame(height: proxy.size.height * value / limit)
                 }
                 .frame(width: Self.trackWidth)
                 .frame(maxWidth: .infinity)
                 .contentShape(.rect)
-                .gesture(DragGesture(minimumDistance: 0).onChanged { onSetLevel(1 - $0.location.y / proxy.size.height) })
+                .gesture(DragGesture(minimumDistance: 0).onChanged { onSetLevel((1 - $0.location.y / proxy.size.height) * limit) })
             }
             IconImage(side.adjustsBrightness ? .sun : .audio, size: 20)
         }
@@ -93,6 +95,8 @@ private struct LevelFeedback: View {
         .accessibilityLabel(side.adjustsBrightness ? "Brightness" : "Volume")
         .accessibilityValue("\(Int(value * 100)) percent")
     }
+
+    private var isBoosted: Bool { value > 1.005 }
 }
 
 private struct FeedbackPill: View {

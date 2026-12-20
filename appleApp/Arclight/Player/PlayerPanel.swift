@@ -176,12 +176,21 @@ struct PanelNavigationRow: View {
 struct PanelToggleRow: View {
     let title: String
     @Binding var isOn: Bool
+    var subtitle: String?
+    @Environment(\.theme) private var theme
 
     var body: some View {
-        Toggle(isOn: $isOn) { Text(title).textStyle(.bodyStrong) }
-            .toggleStyle(ArclightToggleStyle())
-            .padding(.horizontal, PlayerPanelLayout.rowInset)
-            .padding(.vertical, 6)
+        Toggle(isOn: $isOn) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).textStyle(.bodyStrong)
+                if let subtitle {
+                    Text(subtitle).textStyle(.caption).foregroundStyle(theme.colors.muted)
+                }
+            }
+        }
+        .toggleStyle(ArclightToggleStyle())
+        .padding(.horizontal, PlayerPanelLayout.rowInset)
+        .padding(.vertical, 6)
     }
 }
 

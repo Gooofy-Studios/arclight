@@ -10,6 +10,7 @@ data class PlayerControlSettings(
     val holdSpeed: HoldSpeed = HoldSpeed.Twice,
     val showsDownloadSpeed: Boolean = true,
     val autoRotates: Boolean = false,
+    val boostsVolume: Boolean = false,
 ) {
     companion object {
         const val DEFAULT_SKIP_SECONDS = 10

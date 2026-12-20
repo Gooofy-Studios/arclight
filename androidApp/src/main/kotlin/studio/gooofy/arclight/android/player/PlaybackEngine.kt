@@ -92,6 +92,8 @@ class PlaybackEngine(
         PlaybackOutput.Device -> DevicePlayer(onDeviceControl)
     }
     private val device = player as? DevicePlayer
+    private val booster = (player as? ExoPlayer)?.let(::VolumeBooster)
+    val supportsVolumeBoost: Boolean get() = booster != null
     private val session = MediaSession.Builder(context, player).setId("${stream.endpoint.url}#$output").build()
 
     var currentTime by mutableDoubleStateOf(stream.startSeconds)
@@ -163,8 +165,13 @@ class PlaybackEngine(
 
     fun setSpeed(speed: Double) = player.setPlaybackSpeed(speed.toFloat())
 
+    fun setVolumeBoost(gain: Double) {
+        booster?.setGain(gain)
+    }
+
     fun close() {
         if (output == PlaybackOutput.GoogleCast) player.stop()
+        booster?.release()
         session.release()
         player.release()
         download?.close()

@@ -84,6 +84,8 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
             playbackStateChanged()
         }
         .onChange(of: engine.duration) { playbackStateChanged() }
+        .onChange(of: context.controls.boostsVolume, initial: true) { applyVolumeBoost() }
+        .onChange(of: ObjectIdentifier(engine)) { applyVolumeBoost() }
         .onChange(of: viewState.speed, initial: true) { engine.setRate(viewState.speed) }
         .onChange(of: viewState.fit, initial: true) { engine.setVideoGravity(viewState.fit.gravity) }
         .task(id: context.sync.audioSeconds) { await applyAudioOffset() }
@@ -231,14 +233,24 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
 
     private func adjustLevel(_ side: ScreenSide, _ phase: SwipePhase) {
         switch phase {
-        case .began: showFeedback(.level(side: side, value: viewState.levels.begin(side)))
-        case .changed(let delta): showFeedback(.level(side: side, value: viewState.levels.adjust(side, by: delta)))
+        case .began: showLevel(side, viewState.levels.begin(side))
+        case .changed(let delta): showLevel(side, viewState.levels.adjust(side, by: delta))
         case .ended: feedbackShown = .now
         }
     }
 
     private func setLevel(_ side: ScreenSide, _ value: Double) {
-        showFeedback(.level(side: side, value: viewState.levels.setLevel(side, to: value)))
+        showLevel(side, viewState.levels.setLevel(side, to: value))
+    }
+
+    private func applyVolumeBoost() {
+        let boosts = context.controls.boostsVolume && engine.supportsVolumeBoost
+        viewState.levels.allowBoost(boosts) { [weak engine] gain in engine?.setVolumeBoost(gain) }
+        engine.setVolumeBoost(boosts ? viewState.levels.boost : nil)
+    }
+
+    private func showLevel(_ side: ScreenSide, _ value: Double) {
+        showFeedback(.level(side: side, value: value, limit: viewState.levels.limit(side)))
     }
 
     private func swipeSeek(_ phase: SwipePhase) {

@@ -21,7 +21,7 @@ struct PCMFormatKey: Equatable {
 }
 
 enum PCMInterleaver {
-    static func floats(from frame: UnsafeMutablePointer<AVFrame>) -> Data? {
+    static func floats(from frame: UnsafeMutablePointer<AVFrame>, gain: Float) -> Data? {
         let format = AVSampleFormat(rawValue: frame.pointee.format)
         guard let sample = reader(for: av_get_packed_sample_fmt(format)) else { return nil }
         let channels = Int(frame.pointee.ch_layout.nb_channels)
@@ -34,6 +34,7 @@ enum PCMInterleaver {
                 output[index * channels + channel] = sample(plane, isPlanar ? index : index * channels + channel)
             }
         }
+        if gain != 1 { output = output.map { VolumeBoost.limited($0, gain: gain) } }
         return output.withUnsafeBufferPointer { Data(buffer: $0) }
     }
 

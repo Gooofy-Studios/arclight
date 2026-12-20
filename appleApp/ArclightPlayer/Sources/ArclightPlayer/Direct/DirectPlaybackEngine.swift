@@ -20,6 +20,7 @@ public final class DirectPlaybackEngine: PlaybackEngine {
     @Published private var diagnostics = PlaybackDiagnostics()
 
     private let audioRenderer = AVSampleBufferAudioRenderer()
+    private let boost = VolumeBoost()
     private let synchronizer = AVSampleBufferRenderSynchronizer()
     private lazy var healthMonitor = VideoHealthMonitor(renderer: displayLayer.sampleBufferRenderer)
     private var input: MediaInput?
@@ -56,6 +57,8 @@ public final class DirectPlaybackEngine: PlaybackEngine {
     }
 
     public var supportsAudioOffset: Bool { true }
+
+    public var supportsVolumeBoost: Bool { true }
 
     public var pictureInPictureSource: AVPictureInPictureController.ContentSource {
         AVPictureInPictureController.ContentSource(sampleBufferDisplayLayer: displayLayer, playbackDelegate: pictureInPictureDelegate)
@@ -118,6 +121,15 @@ public final class DirectPlaybackEngine: PlaybackEngine {
         feedLoop.shiftAudio(by: offset, at: time) { [weak self] in self?.startClock(at: time) }
     }
 
+    public func setVolumeBoost(_ gain: Double?) {
+        let wasOn = boost.isOn
+        boost.set(gain: gain)
+        guard boost.isOn != wasOn, let feedLoop, feedLoop.audioPlan?.isPassthrough == boost.isOn else { return }
+        let time = synchronizer.currentTime()
+        synchronizer.setRate(0, time: time)
+        feedLoop.replanAudio(at: time) { [weak self] in self?.audioSwitched(at: time) }
+    }
+
     public func setRate(_ rate: Double) {
         self.rate = Float(rate)
         if isPlaying { synchronizer.rate = self.rate }
@@ -171,10 +183,11 @@ public final class DirectPlaybackEngine: PlaybackEngine {
         let generation = loadGeneration
         let audioStreamIndex = audioStreamIndex
         let subtitleStreamIndex = subtitleStreamIndex
+        let boost = boost
         Task.detached(priority: .userInitiated) {
             let result = Result {
                 try PreparedMedia(input: input, audioStreamIndex: audioStreamIndex, subtitleStreamIndex: subtitleStreamIndex,
-                                  forcedBaseLayerReason: forcedBaseLayerReason, startingAt: time)
+                                  forcedBaseLayerReason: forcedBaseLayerReason, boost: boost, startingAt: time)
             }
             await self.start(result, fileName: input.displayName, generation: generation, at: time)
         }

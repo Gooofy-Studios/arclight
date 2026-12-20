@@ -37,12 +37,13 @@ import kotlin.math.roundToInt
 private val FeedbackFill = Color.Black.copy(alpha = 0.5f)
 private val FeedbackEdgeInset = 54.dp
 private val LevelTrackWidth = 6.dp
+private const val FULL_LEVEL = 1.005f
 
 sealed interface PlayerFeedback {
     val isTransient: Boolean get() = true
 
     data class Seek(val side: ScreenSide, val seconds: Int) : PlayerFeedback
-    data class Level(val side: ScreenSide, val value: Float) : PlayerFeedback
+    data class Level(val side: ScreenSide, val value: Float, val limit: Float) : PlayerFeedback
     data class Fit(val label: String) : PlayerFeedback
     data class Scrub(val start: Double, val target: Double) : PlayerFeedback {
         override val isTransient: Boolean get() = false
@@ -104,11 +105,12 @@ private fun LevelFeedback(feedback: PlayerFeedback.Level, modifier: Modifier, on
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .pointerInput(Unit) { detectLevelTouches { onSetLevel(it) } },
+                .pointerInput(feedback.limit) { detectLevelTouches { onSetLevel(it * feedback.limit) } },
             contentAlignment = Alignment.Center,
         ) {
             Box(Modifier.fillMaxHeight().width(LevelTrackWidth).background(Color.White.copy(alpha = 0.22f), CircleShape), contentAlignment = Alignment.BottomCenter) {
-                Box(Modifier.fillMaxWidth().fillMaxHeight(feedback.value).background(Color.White, CircleShape))
+                val fill = if (feedback.value > FULL_LEVEL) ArclightTheme.colors.accent else Color.White
+                Box(Modifier.fillMaxWidth().fillMaxHeight(feedback.value / feedback.limit).background(fill, CircleShape))
             }
         }
         Icon(if (isBrightness) ArclightIcons.Sun else ArclightIcons.Audio, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))

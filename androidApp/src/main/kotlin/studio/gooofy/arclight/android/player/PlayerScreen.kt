@@ -164,6 +164,10 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
     }
     val engine = rememberPlaybackEngine(ready.plan, ready.stream, ready.downloadsWholeVideo, output) { onAction(PlayerAction.ControlDevice(it)) }
     val levels = rememberSystemLevels()
+    val boostsVolume = ready.controls.boostsVolume && engine.supportsVolumeBoost
+    LaunchedEffect(levels, engine, boostsVolume) {
+        levels?.allowBoost(boostsVolume) { engine.setVolumeBoost(it.toDouble()) }
+    }
     val hostView = LocalView.current
     val seekHaptics = remember(hostView) { SteppedHaptics(hostView, SEEK_HAPTIC_SECONDS) }
     val activity = LocalActivity.current as? ComponentActivity
@@ -268,8 +272,8 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
                 feedback = if (isHolding) PlayerFeedback.Fast(PlaybackSpeed.shortLabel(rate)) else null
             }
         },
-        onSwipeStart = { side -> levels?.let { showFeedback(PlayerFeedback.Level(side, it.begin(side))) } },
-        onSwipe = { side, delta -> levels?.let { showFeedback(PlayerFeedback.Level(side, it.adjust(side, delta))) } },
+        onSwipeStart = { side -> levels?.let { showFeedback(PlayerFeedback.Level(side, it.begin(side), it.limit(side))) } },
+        onSwipe = { side, delta -> levels?.let { showFeedback(PlayerFeedback.Level(side, it.adjust(side, delta), it.limit(side))) } },
         onSwipeEnd = { feedbackShown++ },
         onScrubStart = {
             seekHaptics.begin(engine.currentTime.toFloat())
@@ -359,7 +363,7 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
                 PlayerLoadingView(isConverted = ready.stream.isTranscoded, hasStarted = hasPlayed, modifier = Modifier.align(Alignment.Center))
             }
             feedback?.takeUnless { isInPictureInPicture }?.let { value ->
-                PlayerFeedbackView(value) { side, level -> levels?.let { showFeedback(PlayerFeedback.Level(side, it.setLevel(side, level))) } }
+                PlayerFeedbackView(value) { side, level -> levels?.let { showFeedback(PlayerFeedback.Level(side, it.setLevel(side, level), it.limit(side))) } }
             }
             SubtitleOverlay(
                 ready = ready,

@@ -6,6 +6,7 @@ final class AudioDecoder {
     private static let maxTimestampDrift = CMTime(value: 1, timescale: 10)
 
     let codecName: String
+    private let boost: VolumeBoost
     private var context: UnsafeMutablePointer<AVCodecContext>?
     private var frame = av_frame_alloc()
     private var packet = av_packet_alloc()
@@ -13,7 +14,8 @@ final class AudioDecoder {
     private var formatKey: PCMFormatKey?
     private var nextPTS: CMTime?
 
-    init?(parameters: UnsafePointer<AVCodecParameters>) {
+    init?(parameters: UnsafePointer<AVCodecParameters>, boost: VolumeBoost) {
+        self.boost = boost
         codecName = String(cString: avcodec_get_name(parameters.pointee.codec_id))
         guard let codec = avcodec_find_decoder(parameters.pointee.codec_id) else { return nil }
         context = avcodec_alloc_context3(codec)
@@ -55,7 +57,7 @@ final class AudioDecoder {
     }
 
     private func sampleBuffer(from frame: UnsafeMutablePointer<AVFrame>) -> CMSampleBuffer? {
-        guard let samples = PCMInterleaver.floats(from: frame), let format = pcmFormat(for: frame) else { return nil }
+        guard let samples = PCMInterleaver.floats(from: frame, gain: boost.gain), let format = pcmFormat(for: frame) else { return nil }
         let pts = continuousPTS(for: frame)
         return SampleBufferFactory.pcm(samples, frames: Int(frame.pointee.nb_samples), pts: pts, format: format)
     }

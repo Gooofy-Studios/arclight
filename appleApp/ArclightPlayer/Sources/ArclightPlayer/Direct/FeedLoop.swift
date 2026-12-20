@@ -8,6 +8,7 @@ final class FeedLoop {
     private let queue = DispatchQueue(label: "studio.gooofy.arclight.feed")
     private let demuxer: Demuxer
     private let videoPlan: VideoPlan
+    private let boost: VolumeBoost
     private(set) var audioPlan: AudioPlan?
     private var subtitleDecoder: ImageSubtitleDecoder?
     private let imageSubtitles: ImageSubtitleTrack
@@ -30,6 +31,7 @@ final class FeedLoop {
         self.audioOffset = audioOffset
         demuxer = media.demuxer
         videoPlan = media.videoPlan
+        boost = media.boost
         audioPlan = media.audioPlan
         subtitleDecoder = media.subtitleDecoder
         self.imageSubtitles = imageSubtitles
@@ -55,7 +57,13 @@ final class FeedLoop {
     func switchAudio(to streamIndex: Int, at time: CMTime, completion: @escaping () -> Void) {
         reposition(to: time, completion: completion) { [self] in
             demuxer.selectAudio(streamIndex: streamIndex)
-            audioPlan = AudioPlan.make(for: demuxer)
+            audioPlan = AudioPlan.make(for: demuxer, boost: boost)
+        }
+    }
+
+    func replanAudio(at time: CMTime, completion: @escaping () -> Void) {
+        reposition(to: time, completion: completion) { [self] in
+            audioPlan = AudioPlan.make(for: demuxer, boost: boost)
         }
     }
 

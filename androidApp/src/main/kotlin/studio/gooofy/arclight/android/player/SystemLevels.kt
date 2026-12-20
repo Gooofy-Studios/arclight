@@ -15,6 +15,8 @@ import androidx.compose.runtime.remember
 import kotlin.math.roundToInt
 
 private const val HAPTIC_STEP = 0.1f
+private const val FULL_VOLUME = 1f
+private const val BOOSTED_VOLUME = 2f
 private const val MAX_SYSTEM_BRIGHTNESS = 255f
 
 @Composable
@@ -29,6 +31,9 @@ class SystemLevels(private val activity: Activity) {
     private val audio = activity.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val haptics = SteppedHaptics(activity.window.decorView, HAPTIC_STEP)
     private var startValue = 0f
+    private var allowsBoost = false
+    private var onBoost: (Float) -> Unit = {}
+    private var boost = FULL_VOLUME
 
     fun begin(side: ScreenSide): Float {
         startValue = value(side)
@@ -39,10 +44,18 @@ class SystemLevels(private val activity: Activity) {
     fun adjust(side: ScreenSide, delta: Float): Float = setLevel(side, startValue + delta)
 
     fun setLevel(side: ScreenSide, value: Float): Float {
-        val level = value.coerceIn(0f, 1f)
+        val level = value.coerceIn(0f, limit(side))
         set(side, level)
-        haptics.play(level, isAtEdge = level <= 0f || level >= 1f)
+        haptics.play(level, isAtEdge = level <= 0f || level >= FULL_VOLUME)
         return level
+    }
+
+    fun limit(side: ScreenSide): Float = if (allowsBoost && !side.adjustsBrightness) BOOSTED_VOLUME else FULL_VOLUME
+
+    fun allowBoost(allows: Boolean, onBoost: (Float) -> Unit) {
+        allowsBoost = allows
+        this.onBoost = onBoost
+        setBoost(FULL_VOLUME)
     }
 
     fun restoreBrightness() {
@@ -51,11 +64,25 @@ class SystemLevels(private val activity: Activity) {
 
     private fun value(side: ScreenSide): Float =
         if (side.adjustsBrightness) activity.window.attributes.screenBrightness.takeIf { it >= 0 } ?: systemBrightness()
-        else audio.getStreamVolume(AudioManager.STREAM_MUSIC) / maxVolume.toFloat()
+        else volume()
 
-    private fun set(side: ScreenSide, level: Float) =
-        if (side.adjustsBrightness) setBrightness(level)
-        else audio.setStreamVolume(AudioManager.STREAM_MUSIC, (level * maxVolume).roundToInt(), 0)
+    private fun volume(): Float {
+        val system = audio.getStreamVolume(AudioManager.STREAM_MUSIC) / maxVolume.toFloat()
+        if (system < FULL_VOLUME) setBoost(FULL_VOLUME)
+        return if (system < FULL_VOLUME) system else boost
+    }
+
+    private fun set(side: ScreenSide, level: Float) {
+        if (side.adjustsBrightness) return setBrightness(level)
+        audio.setStreamVolume(AudioManager.STREAM_MUSIC, (minOf(level, FULL_VOLUME) * maxVolume).roundToInt(), 0)
+        setBoost(maxOf(level, FULL_VOLUME))
+    }
+
+    private fun setBoost(gain: Float) {
+        if (gain == boost) return
+        boost = gain
+        onBoost(gain)
+    }
 
     private fun setBrightness(level: Float) {
         val window = activity.window

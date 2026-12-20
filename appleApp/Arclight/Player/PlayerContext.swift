@@ -111,7 +111,8 @@ extension PlayerControlSettings {
         swipeSeeks: Bool? = nil,
         holdSpeed: HoldSpeed? = nil,
         showsDownloadSpeed: Bool? = nil,
-        autoRotates: Bool? = nil
+        autoRotates: Bool? = nil,
+        boostsVolume: Bool? = nil
     ) -> PlayerControlSettings {
         doCopy(
             showsEpisodeButtons: showsEpisodeButtons ?? self.showsEpisodeButtons,
@@ -122,7 +123,8 @@ extension PlayerControlSettings {
             swipeSeeks: swipeSeeks ?? self.swipeSeeks,
             holdSpeed: holdSpeed ?? self.holdSpeed,
             showsDownloadSpeed: showsDownloadSpeed ?? self.showsDownloadSpeed,
-            autoRotates: autoRotates ?? self.autoRotates
+            autoRotates: autoRotates ?? self.autoRotates,
+            boostsVolume: boostsVolume ?? self.boostsVolume
         )
     }
 }

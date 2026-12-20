@@ -193,10 +193,16 @@ private struct PlayerGestureLayer: UIViewRepresentable {
 final class SystemLevels {
     private static var hapticStep: Double { 0.1 }
 
+    private static var fullVolume: Double { 1 }
+    private static var boostedVolume: Double { 2 }
+
     private let volumeView = MPVolumeView(frame: CGRect(x: -100, y: -100, width: 1, height: 1))
     private let haptics = SteppedHaptics(step: hapticStep)
     private var startValue = 0.0
     private var originalBrightness: CGFloat?
+    private var allowsBoost = false
+    private var onBoost: (Double) -> Void = { _ in }
+    private(set) var boost = fullVolume
 
     var volumeHost: UIView { volumeView }
 
@@ -215,10 +221,20 @@ final class SystemLevels {
     }
 
     func setLevel(_ side: ScreenSide, to value: Double) -> Double {
-        let level = min(max(value, 0), 1)
+        let level = min(max(value, 0), limit(side))
         set(side, level)
-        haptics.play(at: level, isAtEdge: level <= 0 || level >= 1)
+        haptics.play(at: level, isAtEdge: level <= 0 || level >= Self.fullVolume)
         return level
+    }
+
+    func limit(_ side: ScreenSide) -> Double {
+        allowsBoost && !side.adjustsBrightness ? Self.boostedVolume : Self.fullVolume
+    }
+
+    func allowBoost(_ allows: Bool, onBoost: @escaping (Double) -> Void) {
+        allowsBoost = allows
+        self.onBoost = onBoost
+        setBoost(Self.fullVolume)
     }
 
     func restoreBrightness() {
@@ -227,7 +243,19 @@ final class SystemLevels {
     }
 
     private func value(_ side: ScreenSide) -> Double {
-        side.adjustsBrightness ? Double(screen?.brightness ?? 0.5) : Double(AVAudioSession.sharedInstance().outputVolume)
+        side.adjustsBrightness ? Double(screen?.brightness ?? 0.5) : volume
+    }
+
+    private var volume: Double {
+        let system = Double(AVAudioSession.sharedInstance().outputVolume)
+        if system < Self.fullVolume { setBoost(Self.fullVolume) }
+        return system < Self.fullVolume ? system : boost
+    }
+
+    private func setBoost(_ gain: Double) {
+        guard gain != boost else { return }
+        boost = gain
+        onBoost(gain)
     }
 
     private func set(_ side: ScreenSide, _ level: Double) {
@@ -235,7 +263,8 @@ final class SystemLevels {
             if originalBrightness == nil { originalBrightness = screen?.brightness }
             screen?.brightness = CGFloat(level)
         } else {
-            volumeSlider?.value = Float(level)
+            volumeSlider?.value = Float(min(level, Self.fullVolume))
+            setBoost(max(level, Self.fullVolume))
         }
     }
 

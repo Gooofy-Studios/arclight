@@ -163,6 +163,9 @@ private fun SettingsPanel(ready: PlayerState.Ready, isSheet: Boolean, onAction: 
             PanelNavigationRow("Version", ready.plan.selectedVersion.label) { onOpen(PlayerPanelKind.Version) }
         }
         PanelNavigationRow("Playback info", ready.streamKindLabel) { onOpen(PlayerPanelKind.Info) }
+        PanelToggleRow("Volume boost", controls.boostsVolume, subtitle = "Swipe up past 100% for up to 200%") {
+            update(controls.copy(boostsVolume = it))
+        }
         PanelSectionHeader("Buttons")
         PanelToggleRow("Previous and next", controls.showsEpisodeButtons) { update(controls.copy(showsEpisodeButtons = it)) }
         PanelToggleRow("Skip buttons", controls.showsSkipButtons) { update(controls.copy(showsSkipButtons = it)) }

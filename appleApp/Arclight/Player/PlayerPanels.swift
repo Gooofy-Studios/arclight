@@ -20,7 +20,7 @@ struct PlayerPanelView<Engine: PlaybackEngine>: View {
         case .subtitles: subtitles
         case .subtitleStyle: SubtitleStylePanel(context: context, isSheet: isSheet, onClose: close)
         case .speed: speedOptions
-        case .settings: PlayerSettingsPanel(context: context, isSheet: isSheet, onOpen: onOpen)
+        case .settings: PlayerSettingsPanel(context: context, canBoostVolume: engine.supportsVolumeBoost, isSheet: isSheet, onOpen: onOpen)
         case .quality: quality
         case .version: version
         case .info: PlaybackInfoCard(rows: engine.diagnosticRows, context: context, onClose: close)
@@ -119,6 +119,7 @@ private struct QualityNote: View {
 
 private struct PlayerSettingsPanel: View {
     let context: PlayerContext
+    let canBoostVolume: Bool
     let isSheet: Bool
     let onOpen: (PlayerPanelKind?) -> Void
 
@@ -132,6 +133,11 @@ private struct PlayerSettingsPanel: View {
                 PanelNavigationRow(title: "Version", value: context.plan.selectedVersion.label) { onOpen(.version) }
             }
             PanelNavigationRow(title: "Playback info", value: context.stream.isTranscoded ? "Converted" : "Direct play") { onOpen(.info) }
+            PanelToggleRow(
+                title: "Volume boost",
+                isOn: binding(\.boostsVolume) { $0.with(boostsVolume: $1) },
+                subtitle: canBoostVolume ? "Swipe up past 100% for up to 200%" : "Not available with Converted playback"
+            )
             PanelSectionHeader(title: "Buttons")
             PanelToggleRow(title: "Previous and next", isOn: binding(\.showsEpisodeButtons) { $0.with(showsEpisodeButtons: $1) })
             PanelToggleRow(title: "Skip buttons", isOn: binding(\.showsSkipButtons) { $0.with(showsSkipButtons: $1) })
