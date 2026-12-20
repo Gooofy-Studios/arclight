@@ -4,9 +4,9 @@ import studio.gooofy.arclight.core.model.MarkerKind
 import studio.gooofy.arclight.core.model.MediaItem
 
 sealed interface PlaybackWindow {
-    data class Intro(val endSeconds: Double) : PlaybackWindow
+    data class Intro(val startSeconds: Double, val endSeconds: Double) : PlaybackWindow
 
-    data class Ending(val creditsEndSeconds: Double?) : PlaybackWindow {
+    data class Ending(val creditsEndSeconds: Double?, val creditsStartSeconds: Double? = null) : PlaybackWindow {
         val hasCredits: Boolean get() = creditsEndSeconds != null
     }
 
@@ -18,13 +18,12 @@ sealed interface PlaybackWindow {
 
         private fun intro(item: MediaItem, seconds: Double): Intro? = item.details.markers
             .filter { it.kind == MarkerKind.Intro }
-            .firstNotNullOfOrNull { marker -> marker.endSeconds?.takeIf { seconds >= marker.startSeconds && seconds < it } }
-            ?.let(::Intro)
+            .firstNotNullOfOrNull { marker -> marker.endSeconds?.takeIf { seconds >= marker.startSeconds && seconds < it }?.let { Intro(marker.startSeconds, it) } }
 
         private fun credits(item: MediaItem, seconds: Double): Ending? {
             val start = item.details.creditsStartSeconds ?: return null
             val end = item.runtimeSeconds ?: return null
-            return Ending(end).takeIf { seconds >= start }
+            return Ending(end, start).takeIf { seconds >= start }
         }
 
         private fun closingSeconds(item: MediaItem, seconds: Double): Ending? {

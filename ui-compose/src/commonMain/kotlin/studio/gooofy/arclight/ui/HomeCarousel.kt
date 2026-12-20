@@ -19,9 +19,6 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -45,6 +42,7 @@ import studio.gooofy.arclight.ui.components.ButtonStyle
 import studio.gooofy.arclight.ui.components.CircleButton
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.RingPlayButton
+import studio.gooofy.arclight.ui.components.TuningDial
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
@@ -142,41 +140,14 @@ private fun PickActions(pick: HomePick, size: CarouselSize, onPlay: (MediaItem) 
     }
 }
 
-private val TickWidth = 2.dp
-private val CurrentTick = 22.dp
-private val MajorTick = 12.dp
-private val MinorTick = 7.dp
-private const val MAJOR_EVERY = 3
-
 @Composable
 private fun PickDial(index: Int, count: Int, size: CarouselSize, modifier: Modifier) {
-    val colors = ArclightTheme.colors
     Column(
         modifier.padding(end = size.inset, bottom = size.bottom + 4.dp),
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(pickPosition(index, count), style = ArclightTheme.typography.caption.copy(fontFeatureSettings = "tnum", letterSpacing = 0.1.em), color = colors.muted)
-        Box(
-            Modifier.width(size.dialWidth).height(CurrentTick).drawBehind {
-                drawTicks(index, count, colors.text, colors.accentBright)
-            },
-        )
-    }
-}
-
-private fun DrawScope.drawTicks(current: Int, count: Int, tick: Color, glow: Color) {
-    val width = TickWidth.toPx()
-    val gap = if (count > 1) (size.width - width) / (count - 1) else 0f
-    for (index in 0 until count) {
-        val height = when {
-            index == current -> CurrentTick
-            index % MAJOR_EVERY == 0 -> MajorTick
-            else -> MinorTick
-        }.toPx()
-        val x = index * gap
-        val color = if (index == current) glow else tick.copy(alpha = 0.35f)
-        if (index == current) drawRoundRect(glow.copy(alpha = 0.3f), Offset(x - width * 2, size.height - height - width), Size(width * 5, height + width * 2), CornerRadius(width * 2))
-        drawRoundRect(color, Offset(x, size.height - height), Size(width, height), CornerRadius(width / 2))
+        Text(pickPosition(index, count), style = ArclightTheme.typography.caption.copy(fontFeatureSettings = "tnum", letterSpacing = 0.1.em), color = ArclightTheme.colors.muted)
+        TuningDial(count, index.toFloat(), Modifier.width(size.dialWidth))
     }
 }

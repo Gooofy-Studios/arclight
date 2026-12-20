@@ -10,6 +10,8 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     private static var pictureInPictureStartGrace: Duration { .milliseconds(500) }
     private static var audioOffsetSettle: Duration { .milliseconds(400) }
     private static var panelAnimation: Animation { .snappy(duration: 0.3) }
+    private static var pauseScreenDelay: Duration { .seconds(20) }
+    private static var controlsFade: Double { 0.3 }
 
     @ObservedObject var engine: Engine
     let context: PlayerContext
@@ -25,6 +27,8 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     @State private var feedbackShown = Date.now
     @State private var seekStart: Double?
     @State private var hasPlayed = false
+    @State private var showsPauseScreen = false
+    @State private var controlsOpacity = 1.0
     @State private var nowPlaying: NowPlaying<Engine>?
     @State private var pictureInPicture: PictureInPicture?
     @Environment(\.dismiss) private var dismiss
@@ -43,8 +47,8 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
                 } else {
                     localPlayback(isPortrait: isPortrait, captionInset: captionInset(proxy))
                 }
-                if let prompt = context.prompt {
-                    PromptOverlay(prompt: prompt, actions: context.actions, onStop: close)
+                if let prompt = context.prompt, !showsPauseScreen {
+                    PromptOverlay(prompt: prompt, seconds: engine.currentTime, actions: context.actions, onStop: close)
                         .padding(.horizontal, Space.xl)
                         .padding(.bottom, showsControls || isCasting ? Self.promptInsetWithControls : SubtitleInset.resting)
                 }
@@ -62,7 +66,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
                     PlaybackErrorDialog(context: context, message: message, onShowVersions: { openPanel(.version) }, onClose: close)
                 }
             }
-            .animation(.easeInOut(duration: 0.2), value: showsControls)
+            .animation(.easeInOut(duration: 0.6), value: showsPauseScreen)
             .animation(.easeInOut(duration: 0.2), value: isLocked)
         }
         .background(.black)
@@ -71,6 +75,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         .persistentSystemOverlays(isCasting || showsControls ? .automatic : .hidden)
         .task(id: lastInteraction) { await hideControlsWhenIdle() }
         .task(id: feedbackShown) { await hideFeedback() }
+        .task(id: pauseWatch) { await showPauseScreenWhenIdle() }
         .onChange(of: engine.isLoading) { if !engine.isLoading { hasPlayed = true } }
         .task { await followCommands() }
         .onChange(of: lastInteraction) { context.actions.interacted() }
@@ -102,6 +107,13 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     @ViewBuilder private func localPlayback(isPortrait: Bool, captionInset: CGFloat) -> some View {
         VolumeHost(levels: viewState.levels).frame(width: 0, height: 0)
         PlayerGestureSurface(options: gestureOptions, handlers: gestureHandlers).ignoresSafeArea()
+        if showsPauseScreen {
+            PauseScreen(item: context.plan.item, position: engine.currentTime, duration: engine.duration, speed: viewState.speed) {
+                engine.play()
+                lastInteraction = .now
+            }
+            .transition(.opacity)
+        }
         if showsControls, !isLocked {
             PlayerControls(
                 engine: engine,
@@ -113,7 +125,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
                 actions: controlActions
             )
             .simultaneousGesture(DragGesture(minimumDistance: 0).onEnded { _ in lastInteraction = .now })
-            .transition(.opacity)
+            .opacity(controlsOpacity)
         }
         if engine.isLoading {
             PlayerLoadingView(isConverted: context.stream.isTranscoded, hasStarted: hasPlayed).allowsHitTesting(false)
@@ -208,7 +220,9 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     }
 
     private func tapped() {
-        if panel != nil {
+        if showsPauseScreen {
+            showsControls = true
+        } else if panel != nil {
             openPanel(nil)
         } else if showsChapters {
             showsChapters = false
@@ -366,9 +380,29 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     }
 
     private func hideControlsWhenIdle() async {
+        controlsOpacity = 1
         try? await Task.sleep(for: Self.controlsTimeout)
         guard !Task.isCancelled, engine.isPlaying || isLocked, panel == nil, !showsChapters else { return }
+        if !isLocked {
+            withAnimation(.easeOut(duration: Self.controlsFade)) { controlsOpacity = 0 }
+            try? await Task.sleep(for: .seconds(Self.controlsFade))
+            guard !Task.isCancelled else { return }
+        }
         showsControls = false
+        controlsOpacity = 1
+    }
+
+    private var pauseWatch: PauseWatch {
+        PauseWatch(isPlaying: engine.isPlaying, isLoading: engine.isLoading, isBusy: panel != nil || isLocked || isCasting, lastInteraction: lastInteraction)
+    }
+
+    private func showPauseScreenWhenIdle() async {
+        showsPauseScreen = false
+        guard !engine.isPlaying, !engine.isLoading, hasPlayed, panel == nil, !isLocked, !isCasting else { return }
+        try? await Task.sleep(for: Self.pauseScreenDelay)
+        guard !Task.isCancelled else { return }
+        showsControls = false
+        showsPauseScreen = true
     }
 
     private func reportProgress() {
@@ -412,3 +446,11 @@ private struct UnlockButton: View {
         .padding(.horizontal, Space.m)
     }
 }
+
+private struct PauseWatch: Hashable {
+    let isPlaying: Bool
+    let isLoading: Bool
+    let isBusy: Bool
+    let lastInteraction: Date
+}
+

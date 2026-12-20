@@ -53,7 +53,7 @@ class PlayerPromptsTest {
         val commands = recordCommands(viewModel)
 
         viewModel.onAction(PlayerAction.Progressed(65.0, isPlaying = true))
-        assertEquals(PlayerPrompt.Skip(MarkerKind.Intro, 90.0), viewModel.ready().prompt)
+        assertEquals(PlayerPrompt.Skip(MarkerKind.Intro, 60.0, 90.0), viewModel.ready().prompt)
 
         viewModel.onAction(PlayerAction.Skip)
         testScheduler.runCurrent()
@@ -85,7 +85,7 @@ class PlayerPromptsTest {
 
         viewModel.onAction(PlayerAction.Progressed(61.0, isPlaying = true))
 
-        assertEquals(PlayerPrompt.Skip(MarkerKind.Intro, 90.0), viewModel.ready().prompt)
+        assertEquals(PlayerPrompt.Skip(MarkerKind.Intro, 60.0, 90.0), viewModel.ready().prompt)
     }
 
     @Test
@@ -232,7 +232,7 @@ class PlayerPromptsTest {
 
         viewModel.onAction(PlayerAction.Progressed(1_250.0, isPlaying = true))
 
-        assertEquals(PlayerPrompt.Skip(MarkerKind.Credits, 1_300.0), viewModel.ready().prompt)
+        assertEquals(PlayerPrompt.Skip(MarkerKind.Credits, 1_240.0, 1_300.0), viewModel.ready().prompt)
     }
 
     @Test
@@ -243,7 +243,7 @@ class PlayerPromptsTest {
 
         viewModel.onAction(PlayerAction.Progressed(1_250.0, isPlaying = true))
 
-        assertEquals(PlayerPrompt.Skip(MarkerKind.Credits, 1_300.0), viewModel.ready().prompt)
+        assertEquals(PlayerPrompt.Skip(MarkerKind.Credits, 1_240.0, 1_300.0), viewModel.ready().prompt)
     }
 
     @Test

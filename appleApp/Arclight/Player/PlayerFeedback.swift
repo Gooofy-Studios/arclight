@@ -47,23 +47,23 @@ struct PlayerFeedbackView: View {
 }
 
 private struct SeekFeedback: View {
+    private static var size: CGFloat { 64 }
+    private static var arc: Double { 0.25 }
+
     let side: ScreenSide
     let seconds: Double
 
     var body: some View {
-        VStack(spacing: 6) {
-            IconImage(side == .leading ? .skipBack : .skipAhead, size: 32)
-                .frame(width: 64, height: 64)
-                .background(.white.opacity(0.14), in: Circle())
-                .background(.ultraThinMaterial.opacity(0.6), in: Circle())
-            Text("\(side == .leading ? "−" : "+")\(Int(seconds)) s").textStyle(.bodyStrong).monospacedDigit()
-        }
-        .foregroundStyle(.white)
+        RingLabel(text: skipLabel(seconds: seconds, isForward: side == .trailing), size: Self.size, progress: Self.arc, textSize: 15)
     }
 }
 
 private struct LevelFeedback: View {
-    private static var trackWidth: CGFloat { 6 }
+    private static var bandCount: Int { 11 }
+    private static var bandWidth: CGFloat { 28 }
+    private static var bandHeight: CGFloat { 7 }
+    private static var bandGap: CGFloat { 5 }
+    private static var fullLevel: Double { 1.005 }
 
     let side: ScreenSide
     let value: Double
@@ -72,31 +72,42 @@ private struct LevelFeedback: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        VStack(spacing: 10) {
-            Text("\(Int((value * 100).rounded()))%").textStyle(.caption).monospacedDigit()
-            GeometryReader { proxy in
-                ZStack(alignment: .bottom) {
-                    Capsule().fill(.white.opacity(0.22))
-                    Capsule().fill(isBoosted ? theme.colors.accent : .white).frame(height: proxy.size.height * value / limit)
+        VStack(spacing: Space.xs) {
+            IconImage(side.adjustsBrightness ? .sun : .audio, size: 18).foregroundStyle(.white)
+            VStack(spacing: Self.bandGap) {
+                ForEach((0..<Self.bandCount).reversed(), id: \.self) { band in
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(color(band))
+                        .frame(width: Self.bandWidth, height: Self.bandHeight)
+                        .shadow(color: isLit(band) ? theme.colors.ringGlow : .clear, radius: 2)
                 }
-                .frame(width: Self.trackWidth)
-                .frame(maxWidth: .infinity)
-                .contentShape(.rect)
-                .gesture(DragGesture(minimumDistance: 0).onChanged { onSetLevel((1 - $0.location.y / proxy.size.height) * limit) })
             }
-            IconImage(side.adjustsBrightness ? .sun : .audio, size: 20)
+            .contentShape(.rect)
+            .gesture(DragGesture(minimumDistance: 0).onChanged { onSetLevel((1 - $0.location.y / bandsHeight) * limit) })
+            Text("\(Int((value * 100).rounded()))%").textStyle(.caption).monospacedDigit().foregroundStyle(.white)
         }
-        .foregroundStyle(.white)
-        .padding(.vertical, Space.s)
-        .frame(width: 46, height: 200)
-        .background(.black.opacity(0.45), in: Capsule())
-        .background(.ultraThinMaterial.opacity(0.6), in: Capsule())
         .accessibilityElement()
         .accessibilityLabel(side.adjustsBrightness ? "Brightness" : "Volume")
         .accessibilityValue("\(Int(value * 100)) percent")
     }
 
-    private var isBoosted: Bool { value > 1.005 }
+    private var bandsHeight: CGFloat {
+        Self.bandHeight * CGFloat(Self.bandCount) + Self.bandGap * CGFloat(Self.bandCount - 1)
+    }
+
+    private func share(_ band: Int) -> Double {
+        Double(band + 1) / Double(Self.bandCount)
+    }
+
+    private func isLit(_ band: Int) -> Bool {
+        share(band) <= value / limit + 0.001
+    }
+
+    private func color(_ band: Int) -> Color {
+        guard isLit(band) else { return theme.colors.text.opacity(0.13) }
+        let boosted = limit > Self.fullLevel && share(band) > 1 / limit + 0.001
+        return boosted ? theme.colors.accent : theme.colors.accentBright
+    }
 }
 
 private struct FeedbackPill: View {

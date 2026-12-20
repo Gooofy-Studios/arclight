@@ -17,13 +17,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSpeed
 import studio.gooofy.arclight.ui.components.PillPlayButton
+import studio.gooofy.arclight.ui.components.RingLabel
 import studio.gooofy.arclight.ui.components.RingMark
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightTheme
@@ -82,7 +81,8 @@ fun PlayPauseButton(isPlaying: Boolean, progress: Float, onClick: () -> Unit, sc
     PillPlayButton(onClick, PlayButtonWidth * scale, PlayButtonHeight * scale, progress, if (isPlaying) RingMark.Pause else RingMark.Play)
 }
 
-private val SkipNumberSize = 9.sp
+private val SkipRingSize = 40.dp
+private val SkipNumberSize = 11.sp
 
 @Composable
 fun SkipButton(seconds: Int, isForward: Boolean, onClick: () -> Unit, scale: Float = 1f) {
@@ -95,18 +95,8 @@ fun SkipButton(seconds: Int, isForward: Boolean, onClick: () -> Unit, scale: Flo
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        SkipIcon(seconds, isForward, 30.dp * scale, SkipNumberSize * scale)
+        RingLabel(skipLabel(seconds, isForward), Modifier.size(SkipRingSize * scale), textStyle = ArclightTheme.typography.caption.copy(fontSize = SkipNumberSize * scale))
     }
 }
 
-@Composable
-fun SkipIcon(seconds: Int, isForward: Boolean, size: Dp, numberSize: TextUnit = SkipNumberSize) {
-    Box(contentAlignment = Alignment.Center) {
-        Icon(if (isForward) ArclightIcons.SkipAhead else ArclightIcons.SkipBack, contentDescription = null, tint = Color.White, modifier = Modifier.size(size))
-        Text(
-            seconds.toString(),
-            style = ArclightTheme.typography.caption.copy(fontSize = numberSize, lineHeight = numberSize, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
-            color = Color.White,
-        )
-    }
-}
+fun skipLabel(seconds: Int, isForward: Boolean): String = "${if (isForward) "+" else "−"}$seconds"

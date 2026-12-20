@@ -155,12 +155,6 @@ private struct PickDial: View {
     let size: CarouselSize
     @Environment(\.theme) private var theme
 
-    private static let tickWidth: CGFloat = 2
-    private static let currentTick: CGFloat = 22
-    private static let majorTick: CGFloat = 12
-    private static let minorTick: CGFloat = 7
-    private static let majorEvery = 3
-
     var body: some View {
         VStack(alignment: .trailing, spacing: 8) {
             Text(HomePicksKt.pickPosition(index: Int32(index), count: Int32(count)))
@@ -168,22 +162,8 @@ private struct PickDial: View {
                 .tracking(1.1)
                 .monospacedDigit()
                 .foregroundStyle(theme.colors.muted)
-            HStack(alignment: .bottom, spacing: 0) {
-                ForEach(0..<count, id: \.self) { tick in
-                    if tick > 0 { Spacer(minLength: 0) }
-                    Capsule()
-                        .fill(tick == index ? theme.colors.accentBright : theme.colors.text.opacity(0.35))
-                        .frame(width: Self.tickWidth, height: height(tick))
-                        .shadow(color: tick == index ? theme.colors.accentBright : .clear, radius: 5)
-                }
-            }
-            .frame(width: size.dialWidth, height: Self.currentTick)
+            TuningDial(count: count, needle: Double(index)).frame(width: size.dialWidth)
         }
         .padding(.bottom, 4)
-    }
-
-    private func height(_ tick: Int) -> CGFloat {
-        if tick == index { return Self.currentTick }
-        return tick % Self.majorEvery == 0 ? Self.majorTick : Self.minorTick
     }
 }

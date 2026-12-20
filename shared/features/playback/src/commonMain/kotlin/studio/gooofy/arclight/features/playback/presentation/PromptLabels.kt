@@ -9,6 +9,14 @@ val PlayerPrompt.Skip.label: String
         MarkerKind.Credits -> "Skip credits"
     }
 
+fun PlayerPrompt.Skip.remainingFraction(seconds: Double): Float {
+    val length = targetSeconds - startSeconds
+    return if (length <= 0) 0f else ((targetSeconds - seconds) / length).coerceIn(0.0, 1.0).toFloat()
+}
+
+val PlayerPrompt.UpNext.countdownFraction: Float
+    get() = 1f - secondsLeft.toFloat() / PlayerPrompts.UP_NEXT_SECONDS
+
 val PlayerPrompt.UpNext.countdownLabel: String
     get() = if (secondsLeft == 1) "Up next in 1 second" else "Up next in $secondsLeft seconds"
 

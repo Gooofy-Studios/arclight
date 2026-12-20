@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -38,6 +37,7 @@ import studio.gooofy.arclight.features.playback.domain.Trickplay
 import studio.gooofy.arclight.features.playback.presentation.PlayerAction
 import studio.gooofy.arclight.features.playback.presentation.PlayerState
 import studio.gooofy.arclight.features.playback.presentation.TransferRate
+import studio.gooofy.arclight.ui.components.Filament
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
@@ -48,9 +48,9 @@ private val Scrim = Brush.verticalGradient(
     0.52f to Color.Transparent,
     1f to Color.Black.copy(alpha = 0.85f),
 )
-private val TrackBackground = Color.White.copy(alpha = 0.22f)
-private val BufferedTrack = Color.White.copy(alpha = 0.42f)
-private val TrackHeight = 5.dp
+private val TrackHeight = 3.dp
+private val KnobSize = 12.dp
+private val ScrubbingKnobSize = 18.dp
 private val ThumbSize = 15.dp
 private val EdgeInset = 16.dp
 
@@ -239,7 +239,7 @@ fun Timeline(engine: PlaybackEngine, trickplay: Trickplay?, onInteract: () -> Un
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s), verticalAlignment = Alignment.CenterVertically) {
         TimeLabel(playbackTimestamp(displayedTime))
         Box(Modifier.weight(1f)) {
-            ScrubSlider(engine, displayedTime, onScrub = { scrubTime = it; onInteract() }) {
+            ScrubSlider(engine, displayedTime, isScrubbing = scrubTime != null, onScrub = { scrubTime = it; onInteract() }) {
                 scrubTime?.let(engine::seek)
                 scrubTime = null
                 onInteract()
@@ -255,7 +255,7 @@ fun Timeline(engine: PlaybackEngine, trickplay: Trickplay?, onInteract: () -> Un
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ScrubSlider(engine: PlaybackEngine, displayedTime: Double, onScrub: (Double) -> Unit, onScrubFinished: () -> Unit) {
+private fun ScrubSlider(engine: PlaybackEngine, displayedTime: Double, isScrubbing: Boolean, onScrub: (Double) -> Unit, onScrubFinished: () -> Unit) {
     val duration = engine.duration.coerceAtLeast(1.0)
     Slider(
         value = displayedTime.toFloat(),
@@ -263,22 +263,16 @@ private fun ScrubSlider(engine: PlaybackEngine, displayedTime: Double, onScrub: 
         onValueChangeFinished = onScrubFinished,
         valueRange = 0f..duration.toFloat(),
         enabled = !engine.isLoading,
-        thumb = { Box(Modifier.size(ThumbSize).background(Color.White, CircleShape)) },
+        thumb = { Spacer(Modifier.size(ThumbSize)) },
         track = {
-            ScrubTrack(
-                played = (displayedTime / duration).toFloat(),
+            Filament(
+                (displayedTime / duration).toFloat(),
+                thickness = TrackHeight,
                 buffered = (engine.bufferedTime / duration).toFloat(),
+                tipSize = if (isScrubbing) ScrubbingKnobSize else KnobSize,
             )
         },
     )
-}
-
-@Composable
-private fun ScrubTrack(played: Float, buffered: Float) {
-    Box(Modifier.fillMaxWidth().height(TrackHeight).background(TrackBackground, CircleShape)) {
-        Box(Modifier.fillMaxWidth(buffered.coerceIn(0f, 1f)).height(TrackHeight).background(BufferedTrack, CircleShape))
-        Box(Modifier.fillMaxWidth(played.coerceIn(0f, 1f)).height(TrackHeight).background(ArclightTheme.colors.accent, CircleShape))
-    }
 }
 
 @Composable

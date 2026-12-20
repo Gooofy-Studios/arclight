@@ -31,6 +31,7 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 private val PreviewWidth = 168.dp
 private val PreviewGap = 12.dp
+private const val PREVIEW_EDGE_ALPHA = 0.7f
 
 @Composable
 fun SeekPreview(trickplay: Trickplay, seconds: Double, fraction: Float) {
@@ -56,7 +57,7 @@ private fun PreviewFrame(trickplay: Trickplay, index: Int) {
             .aspectRatio(16 / 9f)
             .clip(shape)
             .background(Color.Black)
-            .border(1.dp, Color.White.copy(alpha = 0.6f), shape),
+            .border(1.dp, ArclightTheme.colors.accentBright.copy(alpha = PREVIEW_EDGE_ALPHA), shape),
     ) {
         image?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
     }

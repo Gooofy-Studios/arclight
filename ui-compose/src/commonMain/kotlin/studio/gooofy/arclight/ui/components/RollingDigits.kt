@@ -1,0 +1,65 @@
+package studio.gooofy.arclight.ui.components
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import studio.gooofy.arclight.ui.theme.ArclightTheme
+
+class DigitTileSize(val width: Dp, val height: Dp, val fontSize: TextUnit)
+
+private val TileShape = RoundedCornerShape(6.dp)
+
+@Composable
+fun RollingDigits(text: String, size: DigitTileSize, modifier: Modifier = Modifier) {
+    val colors = ArclightTheme.colors
+    val style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = size.fontSize, color = colors.text)
+    val roll = rollTransition(LocalReducesMotion.current)
+    val counter = text.substring(0, text.indexOfLast(Char::isDigit) + 1)
+    val suffix = text.removePrefix(counter).trim()
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        counter.forEach { character ->
+            if (character.isDigit()) {
+                Box(Modifier.size(size.width, size.height).clip(TileShape).background(colors.surface), contentAlignment = Alignment.Center) {
+                    AnimatedContent(character, transitionSpec = { roll }) { Text(it.toString(), style = style) }
+                }
+            } else {
+                Text(character.toString(), style = style)
+            }
+        }
+        if (suffix.isNotEmpty()) {
+            Text(suffix, style = style.copy(fontSize = size.fontSize * SUFFIX_SCALE, color = colors.muted), modifier = Modifier.padding(start = 4.dp).align(Alignment.Bottom))
+        }
+    }
+}
+
+private const val SUFFIX_SCALE = 0.4f
+
+private fun rollTransition(reducesMotion: Boolean): ContentTransform =
+    if (reducesMotion) {
+        EnterTransition.None togetherWith ExitTransition.None
+    } else {
+        (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut())
+    }

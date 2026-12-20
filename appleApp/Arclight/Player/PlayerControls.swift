@@ -291,7 +291,8 @@ struct PlayerChapterStrip<Engine: PlaybackEngine>: View {
 }
 
 private struct SkipButton: View {
-    private static var numberSize: CGFloat { 9 }
+    private static var ringSize: CGFloat { 40 }
+    private static var numberSize: CGFloat { 11 }
 
     let seconds: Double
     let isForward: Bool
@@ -300,16 +301,17 @@ private struct SkipButton: View {
 
     var body: some View {
         Button(action: action) {
-            IconImage(isForward ? .skipAhead : .skipBack, size: 30 * scale)
-                .overlay {
-                    Text("\(Int(seconds))").font(.custom(TextToken.caption.fontFamily, fixedSize: Self.numberSize * scale)).fontWeight(.bold).monospacedDigit()
-                }
+            RingLabel(text: skipLabel(seconds: seconds, isForward: isForward), size: Self.ringSize * scale, textSize: Self.numberSize * scale)
                 .frame(width: (PlayerButtonSize.bar + 4) * scale, height: (PlayerButtonSize.bar + 4) * scale)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(isForward ? "Forward \(Int(seconds)) seconds" : "Back \(Int(seconds)) seconds")
     }
+}
+
+func skipLabel(seconds: Double, isForward: Bool) -> String {
+    "\(isForward ? "+" : "−")\(Int(seconds))"
 }
 
 func playbackTimestamp(_ seconds: Double) -> String {

@@ -3,13 +3,14 @@ import SwiftUI
 
 struct PromptOverlay: View {
     let prompt: PlayerPrompt
+    let seconds: Double
     let actions: PlayerActions
     let onStop: () -> Void
 
     var body: some View {
         switch onEnum(of: prompt) {
         case .skip(let skip):
-            SkipPromptButton(label: skip.label, action: actions.skip)
+            SkipPromptButton(skip: skip, seconds: seconds, action: actions.skip)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         case .upNext(let upNext):
             UpNextCard(upNext: upNext, onWatchCredits: actions.dismissUpNext, onPlayNow: actions.playNext)
@@ -195,28 +196,38 @@ private struct DialogButton: View {
 }
 
 private struct SkipPromptButton: View {
-    let label: String
+    private static var height: CGFloat { 46 }
+    private static var ringInset: CGFloat { 6 }
+
+    let skip: PlayerPromptSkip
+    let seconds: Double
     let action: () -> Void
     @Environment(\.theme) private var theme
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: Space.xs) {
-                IconImage(.skip, size: 18)
-                Text(label).textStyle(.button)
+            HStack(spacing: 10) {
+                RingLabel(text: secondsLeft, size: Self.height - Self.ringInset * 2, progress: Double(skip.remainingFraction(seconds: seconds)))
+                Text(skip.label).textStyle(.button)
             }
-            .foregroundStyle(theme.colors.bg)
-            .padding(.horizontal, Space.l)
-            .frame(height: 44)
-            .background(theme.colors.text, in: Capsule())
-            .shadow(color: .black.opacity(0.4), radius: 10, y: 6)
+            .foregroundStyle(theme.colors.text)
+            .padding(.leading, Self.ringInset)
+            .padding(.trailing, Space.l)
+            .frame(height: Self.height)
+            .background(theme.colors.ringFill, in: Capsule())
+            .overlay(Capsule().stroke(theme.colors.ringTrack))
         }
         .buttonStyle(.plain)
+    }
+
+    private var secondsLeft: String {
+        "\(max(Int((skip.targetSeconds - seconds).rounded(.up)), 0))"
     }
 }
 
 private struct UpNextCard: View {
     private static var thumbnailWidth: CGFloat { 132 }
+    private static var ringSize: CGFloat { 52 }
     private static var width: CGFloat { 330 }
 
     let upNext: PlayerPromptUpNext
@@ -226,15 +237,17 @@ private struct UpNextCard: View {
 
     var body: some View {
         VStack(alignment: .trailing, spacing: Space.s) {
-            HStack(spacing: 10) {
-                PromptButton(label: "Watch credits", kind: .secondary, action: onWatchCredits)
-                PromptButton(label: "Play now", icon: .play, kind: .primary, action: onPlayNow)
-            }
+            PromptButton(label: "Watch credits", action: onWatchCredits)
             HStack(spacing: 14) {
-                Artwork(imageUrl: upNext.item.thumbUrl, aspectRatio: 16 / 9, radius: 14)
-                    .frame(width: Self.thumbnailWidth)
+                Button(action: onPlayNow) {
+                    Artwork(imageUrl: upNext.item.thumbUrl, aspectRatio: 16 / 9, radius: 14)
+                        .frame(width: Self.thumbnailWidth)
+                        .overlay { RingPlay(size: Self.ringSize, progress: Double(upNext.countdownFraction)) }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Play now")
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(upNext.countdownLabel).textStyle(.caption).foregroundStyle(theme.colors.accent)
+                    Text(upNext.countdownLabel.uppercased()).textStyle(.caption).fontWeight(.semibold).tracking(1.2).foregroundStyle(theme.colors.accent)
                     Text(upNext.item.numberedTitle).textStyle(.bodyStrong).lineLimit(1)
                     if let detail = upNext.item.upNextLabel {
                         Text(detail).textStyle(.caption).foregroundStyle(theme.colors.muted).lineLimit(1)
@@ -252,21 +265,16 @@ private struct UpNextCard: View {
 
 private struct PromptButton: View {
     let label: String
-    var icon: ArclightIcon?
-    let kind: ButtonKind
     let action: () -> Void
-    @Environment(\.theme) private var theme
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: Space.xs) {
-                if let icon { IconImage(icon, size: 16) }
-                Text(label).textStyle(.button)
-            }
-            .foregroundStyle(kind == .primary ? theme.colors.onAccent : .white)
-            .padding(.horizontal, Space.l)
-            .frame(height: 44)
-            .background(kind == .primary ? AnyShapeStyle(theme.colors.accent) : AnyShapeStyle(.white.opacity(0.16)), in: Capsule())
+            Text(label)
+                .textStyle(.button)
+                .foregroundStyle(.white)
+                .padding(.horizontal, Space.l)
+                .frame(height: 44)
+                .background(.white.opacity(0.16), in: Capsule())
         }
         .buttonStyle(.plain)
     }

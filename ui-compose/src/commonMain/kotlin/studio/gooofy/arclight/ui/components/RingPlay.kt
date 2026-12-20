@@ -32,6 +32,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -81,6 +83,15 @@ fun RingPlay(modifier: Modifier = Modifier, progress: Float = 0f, mark: RingMark
 }
 
 @Composable
+fun RingLabel(text: String, modifier: Modifier = Modifier, progress: Float = 0f, textStyle: TextStyle = ArclightTheme.typography.caption) {
+    val colors = ArclightTheme.colors
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.matchParentSize()) { drawRing(colors, progress.coerceIn(0f, 1f), mark = null) }
+        Text(text, style = textStyle.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"), color = colors.ringMark)
+    }
+}
+
+@Composable
 fun PillPlayButton(
     onClick: () -> Unit,
     width: Dp,
@@ -126,14 +137,14 @@ fun GlassPlayButton(title: String, detail: String?, progress: Float, fillsWidth:
     }
 }
 
-private fun DrawScope.drawRing(colors: ArclightColors, progress: Float, mark: RingMark) {
+private fun DrawScope.drawRing(colors: ArclightColors, progress: Float, mark: RingMark?) {
     val diameter = size.minDimension
     val stroke = maxOf(MinStroke.toPx(), diameter * STROKE_RATIO)
     val radius = diameter / 2 - stroke - RingInset.toPx()
     drawCircle(colors.ringFill, radius)
     drawCircle(colors.ringTrack, radius, style = Stroke(stroke))
     if (progress > 0f) drawGlowingArc(colors, radius, stroke, progress, glow = diameter * GLOW_RATIO)
-    drawMark(colors, diameter, mark)
+    mark?.let { drawMark(colors, diameter, it) }
 }
 
 private fun DrawScope.drawGlowingArc(colors: ArclightColors, radius: Float, stroke: Float, progress: Float, glow: Float) {

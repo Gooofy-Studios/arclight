@@ -6,29 +6,19 @@ struct Scrubber: View {
     var buffered: Double = 0
     let onEditingChanged: (Bool) -> Void
     @State private var isDragging = false
-    @Environment(\.theme) private var theme
     @Environment(\.isEnabled) private var isEnabled
 
-    private static var trackHeight: CGFloat { 5 }
-    private static var thumbSize: CGFloat { 15 }
+    private static var trackHeight: CGFloat { 3 }
+    private static var knobSize: CGFloat { 12 }
+    private static var scrubbingKnobSize: CGFloat { 18 }
 
     var body: some View {
         GeometryReader { proxy in
-            let width = proxy.size.width
-            let position = width * fraction
-            ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.22)).frame(height: Self.trackHeight)
-                Capsule().fill(.white.opacity(0.42)).frame(width: width * fraction(of: buffered), height: Self.trackHeight)
-                Capsule().fill(theme.colors.accent).frame(width: position, height: Self.trackHeight)
-                Circle()
-                    .fill(.white)
-                    .frame(width: Self.thumbSize, height: Self.thumbSize)
-                    .scaleEffect(isDragging ? 1.3 : 1)
-                    .offset(x: position - Self.thumbSize / 2)
-            }
-            .frame(maxHeight: .infinity)
-            .contentShape(.rect)
-            .gesture(drag(width: width))
+            Filament(fraction: fraction(of: value), thickness: Self.trackHeight, buffered: fraction(of: buffered), tipSize: isDragging ? Self.scrubbingKnobSize : Self.knobSize)
+                .animation(.snappy(duration: 0.15), value: isDragging)
+                .frame(maxHeight: .infinity)
+                .contentShape(.rect)
+                .gesture(drag(width: proxy.size.width))
         }
         .frame(height: 32)
         .opacity(isEnabled ? 1 : 0.5)
@@ -37,13 +27,9 @@ struct Scrubber: View {
         .accessibilityValue(Duration.seconds(value).formatted(.time(pattern: .hourMinuteSecond)))
     }
 
-    private var fraction: CGFloat {
-        fraction(of: value)
-    }
-
-    private func fraction(of time: Double) -> CGFloat {
+    private func fraction(of time: Double) -> Double {
         let span = range.upperBound - range.lowerBound
-        return span > 0 ? CGFloat((time - range.lowerBound) / span).clamped : 0
+        return span > 0 ? (time - range.lowerBound) / span : 0
     }
 
     private func drag(width: CGFloat) -> some Gesture {

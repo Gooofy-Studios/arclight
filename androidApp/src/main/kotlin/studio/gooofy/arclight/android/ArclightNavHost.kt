@@ -115,6 +115,7 @@ import studio.gooofy.arclight.ui.ServersScreen
 import studio.gooofy.arclight.ui.SubtitleSettingsScreen
 import studio.gooofy.arclight.ui.TraktScreen
 import studio.gooofy.arclight.ui.components.DenBackground
+import studio.gooofy.arclight.ui.components.LocalReducesMotion
 import studio.gooofy.arclight.ui.components.LocalIsInSettingsPane
 import studio.gooofy.arclight.ui.components.LocalShowsBackButton
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
@@ -245,7 +246,7 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
     val appearanceSettings by appearance.state.collectAsStateWithLifecycle()
     val shellTransitions = remember { NavTransitions { initialState.destination.tab() != null && targetState.destination.tab() != null } }
     ProvideWindowLayout {
-        CompositionLocalProvider(LocalBlursBackdrops provides appearanceSettings.blursBackdrops) {
+        CompositionLocalProvider(LocalBlursBackdrops provides appearanceSettings.blursBackdrops, LocalReducesMotion provides rememberReducesMotion()) {
             val layout = ShellLayout(isWide = LocalWindowLayout.current.isTablet, hasTabBar = currentTab != null)
             DenBackground {
                 ItemMenuHost(

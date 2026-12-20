@@ -9,6 +9,34 @@ struct RingPlay: View {
     let size: CGFloat
     var progress: Double = 0
     var mark: RingMark = .play
+
+    var body: some View {
+        Ring(size: size, progress: progress) { RingMarkView(mark: mark, size: size) }
+    }
+}
+
+struct RingLabel: View {
+    let text: String
+    let size: CGFloat
+    var progress: Double = 0
+    var textSize: CGFloat = 11
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Ring(size: size, progress: progress) {
+            Text(text)
+                .font(.custom(TextToken.caption.fontFamily, fixedSize: textSize))
+                .fontWeight(.bold)
+                .monospacedDigit()
+                .foregroundStyle(theme.colors.ringMark)
+        }
+    }
+}
+
+private struct Ring<Mark: View>: View {
+    let size: CGFloat
+    let progress: Double
+    @ViewBuilder let mark: () -> Mark
     @Environment(\.theme) private var theme
 
     var body: some View {
@@ -25,7 +53,7 @@ struct RingPlay: View {
                     .frame(width: diameter, height: diameter)
                     .shadow(color: theme.colors.ringGlow, radius: size * 0.03)
             }
-            RingMarkView(mark: mark, size: size)
+            mark()
         }
         .frame(width: size, height: size)
     }

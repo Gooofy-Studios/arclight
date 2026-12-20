@@ -6,6 +6,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -88,9 +90,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
+import studio.gooofy.arclight.ui.PauseScreen
 
 private val CONTROLS_TIMEOUT = 3.seconds
 private val FEEDBACK_TIMEOUT = 800.milliseconds
+private val PAUSE_SCREEN_DELAY = 20.seconds
+private const val PAUSE_SCREEN_FADE_MILLIS = 600
+private const val CONTROLS_FADE_MILLIS = 300
 private const val SEEK_HAPTIC_SECONDS = 10f
 private val PROMPT_INSET_WITH_CONTROLS = 112.dp
 
@@ -179,6 +185,8 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
     var feedbackShown by remember { mutableIntStateOf(0) }
     var hasPlayed by remember { mutableStateOf(false) }
     var interactions by remember { mutableIntStateOf(0) }
+    var showsPauseScreen by remember { mutableStateOf(false) }
+    val controlsAlpha = remember { Animatable(1f) }
 
     fun showFeedback(value: PlayerFeedback) {
         feedback = value
@@ -205,9 +213,20 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
     }
 
     LaunchedEffect(interactions) {
+        controlsAlpha.snapTo(1f)
         if (interactions > 0) onAction(PlayerAction.Interacted)
         delay(CONTROLS_TIMEOUT)
-        if ((engine.isPlaying || isLocked) && panel == null && !showsChapters) showsControls = false
+        if (!(engine.isPlaying || isLocked) || panel != null || showsChapters) return@LaunchedEffect
+        if (!isLocked) controlsAlpha.animateTo(0f, tween(CONTROLS_FADE_MILLIS))
+        showsControls = false
+        controlsAlpha.snapTo(1f)
+    }
+    LaunchedEffect(engine.isPlaying, engine.isLoading, panel, isLocked, isCasting, interactions) {
+        showsPauseScreen = false
+        if (engine.isPlaying || engine.isLoading || !hasPlayed || panel != null || isLocked || isCasting) return@LaunchedEffect
+        delay(PAUSE_SCREEN_DELAY)
+        showsControls = false
+        showsPauseScreen = true
     }
     LaunchedEffect(engine.isLoading) {
         if (!engine.isLoading) hasPlayed = true
@@ -254,6 +273,7 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
     val gestures = PlayerGestureHandlers(
         onTap = {
             when {
+                showsPauseScreen -> showsControls = true
                 panel != null -> panel = null
                 showsChapters -> showsChapters = false
                 else -> showsControls = !showsControls
@@ -345,7 +365,13 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
             CastingBackdrop(ready.plan.item)
             CastingControls(engine, ready, castingLabel, showsChapters, onAction, controlActions)
         } else {
-            AnimatedVisibility(showsChrome, Modifier.onEveryTouch { interactions++ }, enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(showsPauseScreen && !isInPictureInPicture, enter = fadeIn(tween(PAUSE_SCREEN_FADE_MILLIS)), exit = fadeOut()) {
+                PauseScreen(ready.plan.item, engine.currentTime, engine.duration, rememberPauseClock(engine.duration - engine.currentTime, view.speed)) {
+                    engine.play()
+                    interactions++
+                }
+            }
+            if (showsChrome) Box(Modifier.onEveryTouch { interactions++ }.graphicsLayer { alpha = controlsAlpha.value }) {
                 PlayerControls(
                     engine = engine,
                     ready = ready,
@@ -360,7 +386,7 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
                 UnlockButton { setLocked(false) }
             }
             if (engine.isLoading && !isInPictureInPicture) {
-                PlayerLoadingView(isConverted = ready.stream.isTranscoded, hasStarted = hasPlayed, modifier = Modifier.align(Alignment.Center))
+                PlayerLoadingView(isConverted = ready.stream.isTranscoded, hasStarted = hasPlayed)
             }
             feedback?.takeUnless { isInPictureInPicture }?.let { value ->
                 PlayerFeedbackView(value) { side, level -> levels?.let { showFeedback(PlayerFeedback.Level(side, it.setLevel(side, level), it.limit(side))) } }
@@ -372,9 +398,10 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
                 showsSample = panel == PlayerPanelKind.SubtitleStyle,
             )
         }
-        ready.prompt?.takeUnless { isInPictureInPicture }?.let { prompt ->
+        ready.prompt?.takeUnless { isInPictureInPicture || showsPauseScreen }?.let { prompt ->
             PromptOverlay(
                 prompt,
+                engine.currentTime,
                 onAction,
                 onStop = onBack,
                 modifier = Modifier
@@ -524,3 +551,5 @@ private fun Modifier.onEveryTouch(onTouch: () -> Unit): Modifier = pointerInput(
         onTouch()
     }
 }
+
+

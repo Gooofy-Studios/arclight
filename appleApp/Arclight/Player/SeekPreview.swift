@@ -6,6 +6,7 @@ struct SeekPreview: View {
 
     let trickplay: Trickplay
     let seconds: Double
+    @Environment(\.theme) private var theme
 
     var body: some View {
         VStack(spacing: Space.xxs) {
@@ -25,7 +26,7 @@ struct SeekPreview: View {
                 }
             }
             .clipShape(.rect(cornerRadius: Radius.s))
-            .overlay(RoundedRectangle(cornerRadius: Radius.s).stroke(.white.opacity(0.6), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: Radius.s).stroke(theme.colors.accentBright.opacity(0.7), lineWidth: 1))
     }
 
     private var image: UIImage? {

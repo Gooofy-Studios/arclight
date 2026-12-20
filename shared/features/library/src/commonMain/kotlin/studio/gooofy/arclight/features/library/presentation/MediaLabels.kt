@@ -40,6 +40,9 @@ val MediaItem.episodeLabel: String?
 val MediaItem.playerSubtitle: String?
     get() = if (type == MediaItemType.Episode) episodeLabel else year?.toString()
 
+fun MediaItem.pausedLabel(remainingSeconds: Double): String =
+    listOfNotNull(playerSubtitle, "${durationLabel(remainingSeconds)} left").joinToString(". ")
+
 val MediaItem.upNextLabel: String?
     get() = listOfNotNull(playingLabel, runtimeSeconds?.let(::durationLabel)).joinToString(", ").ifEmpty { null }
 

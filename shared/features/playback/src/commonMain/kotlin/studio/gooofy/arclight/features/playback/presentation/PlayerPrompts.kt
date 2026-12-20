@@ -13,7 +13,7 @@ import studio.gooofy.arclight.features.playback.domain.SkipMode
 import kotlin.time.Duration.Companion.seconds
 
 sealed interface PlayerPrompt {
-    data class Skip(val kind: MarkerKind, val targetSeconds: Double) : PlayerPrompt
+    data class Skip(val kind: MarkerKind, val startSeconds: Double, val targetSeconds: Double) : PlayerPrompt
     data class UpNext(val item: MediaItem, val secondsLeft: Int) : PlayerPrompt
     data class StillWatching(val item: MediaItem) : PlayerPrompt
 }
@@ -54,7 +54,7 @@ internal class PlayerPrompts(
         this.isPlaying = isPlaying
         if (prompt is PlayerPrompt.StillWatching) return
         when (val window = PlaybackWindow.of(item, seconds)) {
-            is PlaybackWindow.Intro -> offerSkip(MarkerKind.Intro, window.endSeconds, preferences.introSkip.value)
+            is PlaybackWindow.Intro -> offerSkip(MarkerKind.Intro, window.startSeconds, window.endSeconds, preferences.introSkip.value)
             is PlaybackWindow.Ending -> ending(window)
             null -> update(null)
         }
@@ -89,16 +89,16 @@ internal class PlayerPrompts(
     private fun ending(window: PlaybackWindow.Ending) {
         val item = nextItem?.takeIf { preferences.playsNextEpisode.value }
         when {
-            item == null -> window.creditsEndSeconds?.let { offerSkip(MarkerKind.Credits, it, preferences.creditsSkip.value) } ?: update(null)
+            item == null -> window.creditsEndSeconds?.let { offerSkip(MarkerKind.Credits, window.creditsStartSeconds ?: it, it, preferences.creditsSkip.value) } ?: update(null)
             isUpNextDismissed -> update(null)
             window.hasCredits && creditsMode() == SkipMode.Auto -> autoplay(item)
             prompt !is PlayerPrompt.UpNext -> startCountdown(item)
         }
     }
 
-    private fun offerSkip(kind: MarkerKind, targetSeconds: Double, mode: SkipMode) {
+    private fun offerSkip(kind: MarkerKind, startSeconds: Double, targetSeconds: Double, mode: SkipMode) {
         when (mode.allowedBy(pro)) {
-            SkipMode.Ask -> update(PlayerPrompt.Skip(kind, targetSeconds))
+            SkipMode.Ask -> update(PlayerPrompt.Skip(kind, startSeconds, targetSeconds))
             SkipMode.Auto -> autoSkip(kind, targetSeconds)
             SkipMode.Off -> update(null)
         }
@@ -142,7 +142,7 @@ internal class PlayerPrompts(
         show(prompt)
     }
 
-    private companion object {
+    companion object {
         const val UP_NEXT_SECONDS = 10
     }
 }
