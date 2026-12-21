@@ -51,7 +51,7 @@ private struct GlitchOnArrival: ViewModifier {
         content
             .glitchArrival(on: hasArrived)
             .task {
-                try? await Task.sleep(for: .milliseconds(100))
+                try? await Task.sleep(for: .milliseconds(400))
                 hasArrived = true
             }
     }

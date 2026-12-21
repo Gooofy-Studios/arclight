@@ -12,10 +12,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.dp
@@ -40,15 +44,17 @@ fun Modifier.slidingPill(tracker: PillTracker, selected: Any?, color: Color, tra
         val rect = track?.let(tracker::rectAt) ?: travel.rectIn(tracker) ?: return@drawBehind
         glow?.let { drawPillGlow(it, rect) }
         drawRoundRect(color, rect.topLeft, rect.size, CornerRadius(rect.height / 2))
-        glow?.let { drawRoundRect(it.edge, rect.topLeft, rect.size, CornerRadius(rect.height / 2), style = Stroke(1.dp.toPx())) }
+        glow?.let { drawLitEdge(it.edge, rect) }
     }
 }
 
 class PillGlow(val halo: Color, val edge: Color)
 
-private val GlowDrop = 3.dp
-private val GlowStep = 3.dp
+private val GlowDrop = 6.dp
+private val GlowStep = 4.dp
 private const val GLOW_LAYERS = 4
+private val LitEdgeWidth = 2.dp
+private const val LIT_EDGE_START = 0.55f
 
 private fun DrawScope.drawPillGlow(glow: PillGlow, rect: Rect) {
     for (layer in GLOW_LAYERS downTo 1) {
@@ -56,6 +62,13 @@ private fun DrawScope.drawPillGlow(glow: PillGlow, rect: Rect) {
         val haloRect = Rect(rect.left - grow, rect.top - grow + GlowDrop.toPx(), rect.right + grow, rect.bottom + grow + GlowDrop.toPx())
         drawRoundRect(glow.halo.copy(alpha = glow.halo.alpha / GLOW_LAYERS), haloRect.topLeft, haloRect.size, CornerRadius(haloRect.height / 2))
     }
+}
+
+private fun DrawScope.drawLitEdge(edge: Color, rect: Rect) {
+    val corner = CornerRadius(rect.height / 2)
+    val pill = Path().apply { addRoundRect(RoundRect(rect, corner)) }
+    val fade = Brush.verticalGradient(LIT_EDGE_START to Color.Transparent, 1f to edge, startY = rect.top, endY = rect.bottom)
+    clipPath(pill) { drawRoundRect(fade, rect.topLeft, rect.size, corner, style = Stroke(LitEdgeWidth.toPx() * 2)) }
 }
 
 private class PillTravel(initial: Any?) {

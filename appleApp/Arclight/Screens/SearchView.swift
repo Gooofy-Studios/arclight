@@ -69,7 +69,7 @@ private struct SearchContent: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     SectionTitle(text: "Best match")
-                    BestMatchCard(match: best, onOpen: opened).padding(.horizontal, Space.l)
+                    BestMatchCard(match: best, onOpen: opened).padding(.horizontal, Space.l).flickerArrival(on: best.hit.item.idValue)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -118,7 +118,10 @@ private struct SearchContent: View {
             SweepingDial(count: 18).frame(width: 170).frame(maxWidth: .infinity).padding(.top, 72)
         } else {
             if let best = state.shownBestMatch {
-                BestMatchCard(match: best, onOpen: opened).padding(.horizontal, Space.l).padding(.top, Space.l)
+                BestMatchCard(match: best, onOpen: opened)
+                    .padding(.horizontal, Space.l)
+                    .padding(.top, Space.l)
+                    .flickerArrival(on: best.hit.item.idValue)
             }
             resultGroups
         }

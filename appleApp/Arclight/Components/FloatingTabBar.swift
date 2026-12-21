@@ -47,8 +47,8 @@ struct FloatingTabBar<Value: Hashable>: View {
                 if isSelected {
                     Capsule()
                         .fill(theme.colors.accent)
-                        .overlay(Capsule().stroke(theme.colors.accentBright.opacity(0.4)))
-                        .shadow(color: theme.colors.accent.opacity(0.33), radius: 11, y: 6)
+                        .overlay { litEdge }
+                        .shadow(color: theme.colors.accent.opacity(0.4), radius: 12, y: 8)
                         .matchedGeometryEffect(id: "pill", in: pill)
                 }
             }
@@ -57,5 +57,12 @@ struct FloatingTabBar<Value: Hashable>: View {
         .buttonStyle(.plain)
         .accessibilityLabel(tab.label)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var litEdge: some View {
+        Capsule()
+            .strokeBorder(theme.colors.accentBright.opacity(0.67), lineWidth: 2)
+            .mask(LinearGradient(stops: [.init(color: .clear, location: 0.55), .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom))
+            .allowsHitTesting(false)
     }
 }

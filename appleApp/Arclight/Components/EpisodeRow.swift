@@ -20,11 +20,7 @@ struct EpisodeRow: View {
             Artwork(imageUrl: item.thumbUrl ?? item.posterUrl, aspectRatio: 16 / 9, radius: 15)
                 .frame(width: 136)
                 .overlay(alignment: .topTrailing) { if item.userData.played { WatchedTick().padding(7) } }
-                .overlay(alignment: .bottom) {
-                    if item.isResumable, let progress = item.progressFraction {
-                        Filament(fraction: progress.doubleValue).clipShape(.rect(cornerRadius: 15))
-                    }
-                }
+                .overlay(alignment: .bottom) { EpisodeFilament(item: item, isCurrent: isCurrent).clipShape(.rect(cornerRadius: 15)) }
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).textStyle(.bodyStrong).foregroundStyle(isCurrent ? theme.colors.accent : theme.colors.text).lineLimit(2)
                 if let detail {
@@ -57,11 +53,7 @@ struct EpisodeCard: View {
         VStack(alignment: .leading, spacing: 3) {
             Artwork(imageUrl: item.thumbUrl ?? item.posterUrl, aspectRatio: wideRatio, radius: cardRadius)
                 .overlay(alignment: .topTrailing) { if item.userData.played { WatchedTick().padding(Space.s) } }
-                .overlay(alignment: .bottom) {
-                    if item.isResumable, let progress = item.progressFraction {
-                        Filament(fraction: progress.doubleValue).clipShape(.rect(cornerRadius: cardRadius))
-                    }
-                }
+                .overlay(alignment: .bottom) { EpisodeFilament(item: item, isCurrent: isCurrent).clipShape(.rect(cornerRadius: cardRadius)) }
                 .overlay { if isCurrent { RingPlay(size: 52, progress: Double(item.resumeFraction)) } }
                 .overlay { if isCurrent { RoundedRectangle(cornerRadius: cardRadius).stroke(theme.colors.accent, lineWidth: 2.5) } }
                 .padding(.bottom, 8)

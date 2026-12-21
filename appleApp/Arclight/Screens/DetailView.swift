@@ -153,25 +153,25 @@ struct FavoriteButton: View {
     private var isFavorite: Bool { pending ?? item.userData.isFavorite }
 
     var body: some View {
-        CircleButton(
-            icon: .heart,
-            label: isFavorite ? "Remove from favorites" : "Add to favorites",
-            size: size,
-            container: isFavorite ? theme.colors.accent : nil,
-            tint: isFavorite ? theme.colors.onAccent : nil
-        ) {
+        Button {
             send.select(isFavorite ? .removeFromFavorites : .addToFavorites, for: item)
             if !isFavorite, !reducesMotion { flashOnce() }
             pending = !isFavorite
+        } label: {
+            FavoriteHeart(isOn: isFavorite, flash: flash, size: size * 0.42)
+                .frame(width: size, height: size)
+                .background(theme.colors.glass, in: Circle())
+                .overlay(Circle().stroke(theme.colors.line))
         }
-        .glitchFlash(flash, warm: theme.colors.glitchWarm, cool: theme.colors.glitchCool, glow: theme.colors.accent)
+        .buttonStyle(.plain)
+        .accessibilityLabel(isFavorite ? "Remove from favorites" : "Add to favorites")
         .sensoryFeedback(.impact, trigger: isFavorite)
         .onChange(of: item.userData.isFavorite) { pending = nil }
     }
 
     private func flashOnce() {
         flash = 1
-        withAnimation(.easeOut(duration: 0.45)) { flash = 0 }
+        withAnimation(.easeOut(duration: 0.5)) { flash = 0 }
     }
 }
 
@@ -267,8 +267,8 @@ struct PlayActions: View {
     @ViewBuilder
     private var playButton: some View {
         if let target = state.playTarget, let label = state.playLabel {
-            SweepPlayButton { navigate(Route(playing: target, start: state.start(fromBeginning: false))) } label: {
-                GlassPlayLabel(label: label, progress: Double(target.resumeFraction))
+            SweepPlayButton(glitchesOnPress: true) { navigate(Route(playing: target, start: state.start(fromBeginning: false))) } label: {
+                GoldPlayLabel(label: label, progress: Double(target.resumeFraction))
             }
         }
     }
@@ -284,7 +284,7 @@ struct PlayActions: View {
                 trailer
                 if let item = state.item {
                     Button { send.select(isWatched ? .markUnwatched : .markWatched, for: item) } label: {
-                        ActionLabel(icon: .checkCircle, title: "Watched", isOn: isWatched)
+                        ActionLabel(icon: .checkCircle, title: isWatched ? "Watched" : "Mark watched", isOn: isWatched, isRing: true)
                     }
                     .buttonStyle(.plain)
                 }
@@ -332,6 +332,7 @@ struct ActionLabel: View {
     let icon: ArclightIcon
     let title: String
     var isOn = false
+    var isRing = false
     @Environment(\.theme) private var theme
     @Environment(\.showsActionTitles) private var showsTitle
 
@@ -351,7 +352,16 @@ struct ActionLabel: View {
         }
     }
 
+    @ViewBuilder
     private func circle(size: CGFloat) -> some View {
+        if isRing {
+            RingPlay(size: size, progress: isOn ? 1 : 0, mark: isOn ? .check : .faintCheck)
+        } else {
+            plainCircle(size: size)
+        }
+    }
+
+    private func plainCircle(size: CGFloat) -> some View {
         IconImage(icon, size: 22)
             .foregroundStyle(isOn ? theme.colors.onAccent : theme.colors.text)
             .frame(width: size, height: size)

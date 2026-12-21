@@ -1,21 +1,17 @@
 package studio.gooofy.arclight.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.platform.LocalDensity
-import studio.gooofy.arclight.ui.components.ScrollBar
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,11 +22,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,8 +48,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -57,50 +60,52 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.features.library.domain.HomeRow
 import studio.gooofy.arclight.features.library.presentation.HomeAction
 import studio.gooofy.arclight.features.library.presentation.HomeCopy
-import studio.gooofy.arclight.features.library.presentation.HomeViewModel
 import studio.gooofy.arclight.features.library.presentation.HomeSection
 import studio.gooofy.arclight.features.library.presentation.HomeSeeAll
 import studio.gooofy.arclight.features.library.presentation.HomeState
+import studio.gooofy.arclight.features.library.presentation.HomeViewModel
 import studio.gooofy.arclight.features.library.presentation.episodeLabel
 import studio.gooofy.arclight.features.library.presentation.headline
 import studio.gooofy.arclight.features.library.presentation.progressFraction
 import studio.gooofy.arclight.features.library.presentation.resumeLabel
-import studio.gooofy.arclight.features.library.presentation.title
 import studio.gooofy.arclight.features.library.presentation.timeLeftLabel
+import studio.gooofy.arclight.features.library.presentation.title
 import studio.gooofy.arclight.features.profiles.presentation.ProfileTile
 import studio.gooofy.arclight.ui.components.Artwork
 import studio.gooofy.arclight.ui.components.AvatarRing
+import studio.gooofy.arclight.ui.components.CollapsingWordmark
 import studio.gooofy.arclight.ui.components.Filament
 import studio.gooofy.arclight.ui.components.GlowingCaret
 import studio.gooofy.arclight.ui.components.ListCard
-import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.ListRow
 import studio.gooofy.arclight.ui.components.LocalReducesMotion
+import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.OffTheAirCard
 import studio.gooofy.arclight.ui.components.PagedRow
 import studio.gooofy.arclight.ui.components.ProfileFace
-import studio.gooofy.arclight.ui.components.SectionHeader
-import studio.gooofy.arclight.ui.components.withTop
-import studio.gooofy.arclight.ui.components.SeeAllLink
-import studio.gooofy.arclight.ui.components.Toast
 import studio.gooofy.arclight.ui.components.RingPlayButton
+import studio.gooofy.arclight.ui.components.RollingText
+import studio.gooofy.arclight.ui.components.ScrollBar
+import studio.gooofy.arclight.ui.components.SectionHeader
+import studio.gooofy.arclight.ui.components.SeeAllLink
+import studio.gooofy.arclight.ui.components.SplashHandoff
+import studio.gooofy.arclight.ui.components.Toast
 import studio.gooofy.arclight.ui.components.WIDE_RATIO
 import studio.gooofy.arclight.ui.components.Wordmark
+import studio.gooofy.arclight.ui.components.rememberRingSweep
+import studio.gooofy.arclight.ui.components.rememberRowReveal
+import studio.gooofy.arclight.ui.components.rowArrival
+import studio.gooofy.arclight.ui.components.withTop
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightRadius
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
-import kotlin.time.Duration.Companion.milliseconds
-import studio.gooofy.arclight.ui.components.CollapsingWordmark
-import studio.gooofy.arclight.ui.components.RollingText
-import studio.gooofy.arclight.ui.components.rememberRingSweep
-import studio.gooofy.arclight.ui.components.rememberRowReveal
-import studio.gooofy.arclight.ui.components.rowArrival
 
 private const val HERO_SPAN = 2
 private val ResumeSpacing = 14.dp
@@ -131,8 +136,12 @@ fun HomeScreen(
     val pin = remember { WordmarkPin() }
     Box(Modifier.fillMaxSize().onGloballyPositioned { pin.container = it }) {
         val showsCarousel = isCarouselOn && state.picks.isNotEmpty()
-        val wordmarkSpot = Modifier.onGloballyPositioned { pin.place(it, listState.isAtTop) }
-        LazyColumn(Modifier.fillMaxSize(), listState, contentPadding = if (showsCarousel) contentPadding.withTop(0.dp) else contentPadding) {
+        val wordmarkSpot = Modifier.onGloballyPositioned {
+            pin.place(it, listState.isAtTop)
+            if (SplashHandoff.isShowing && listState.isAtTop) SplashHandoff.landing = it.boundsInWindow()
+        }
+        val rise by animateDpAsState(if (SplashHandoff.isHomeRaised) 0.dp else SplashRise, tween(SPLASH_RISE_MILLIS))
+        LazyColumn(Modifier.fillMaxSize().graphicsLayer { translationY = rise.toPx() }, listState, contentPadding = if (showsCarousel) contentPadding.withTop(0.dp) else contentPadding) {
             if (showsCarousel) {
                 item {
                     HomeCarousel(state.picks, contentPadding.calculateTopPadding(), onPlayItem, onOpenItem) { HomeHeader(showsWordmark, profile, onProfiles, wordmarkSpot) }
@@ -172,8 +181,11 @@ fun HomeScreen(
 @Composable
 private fun PinnedWordmark(pin: WordmarkPin, isCollapsed: Boolean) {
     val spot = pin.spot ?: return
-    CollapsingWordmark(isCollapsed, Modifier.offset { spot })
+    CollapsingWordmark(isCollapsed, Modifier.offset { spot }.alpha(if (SplashHandoff.isShowing) 0f else 1f))
 }
+
+private val SplashRise = 48.dp
+private const val SPLASH_RISE_MILLIS = 450
 
 @Stable
 private class WordmarkPin {

@@ -34,7 +34,10 @@ private struct HomeContent: View {
     @Environment(\.navigate) private var navigate
     @Environment(\.openPaywall) private var openPaywall
 
+    private static var riseDistance: CGFloat { 48 }
+
     private var inset: CGFloat { isWide ? 40 : Space.xl }
+    private var splash: SplashHandoff { .shared }
     private var state: HomeState { store.state }
 
     private var showsCarousel: Bool { isCarouselOn && !state.picks.isEmpty }
@@ -75,6 +78,7 @@ private struct HomeContent: View {
             .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 0.5 } action: { isScrolled = $1 }
             .ignoresSafeArea(edges: showsCarousel ? .top : [])
         }
+        .offset(y: splash.isHomeRaised ? 0 : Self.riseDistance)
         .overlay(alignment: .topLeading) { pinnedWordmark }
         .overlay(alignment: .bottom) {
             if let toast = toastText {
@@ -94,6 +98,7 @@ private struct HomeContent: View {
     @ViewBuilder private var pinnedWordmark: some View {
         if let wordmarkSpot {
             CollapsingWordmark(isCollapsed: isScrolled)
+                .opacity(splash.isShowing ? 0 : 1)
                 .offset(x: wordmarkSpot.x, y: wordmarkSpot.y)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .ignoresSafeArea()
@@ -105,8 +110,10 @@ private struct HomeContent: View {
         HStack {
             Wordmark()
                 .opacity(0)
-                .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { spot in
-                    if !isScrolled { wordmarkSpot = spot }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                    guard !isScrolled else { return }
+                    wordmarkSpot = frame.origin
+                    if splash.isShowing { splash.landing = WordmarkLanding(frame: frame, theme: theme) }
                 }
             Spacer()
             if let profile {

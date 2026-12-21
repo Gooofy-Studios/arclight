@@ -27,8 +27,8 @@ import androidx.compose.ui.unit.dp
 import studio.gooofy.arclight.ui.theme.ArclightControl
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
-private const val TAB_GLOW_ALPHA = 0.33f
-private const val TAB_EDGE_ALPHA = 0.4f
+private const val TAB_GLOW_ALPHA = 0.4f
+private const val TAB_EDGE_ALPHA = 0.67f
 
 data class TabItem<T>(val value: T, val label: String, val icon: ImageVector)
 

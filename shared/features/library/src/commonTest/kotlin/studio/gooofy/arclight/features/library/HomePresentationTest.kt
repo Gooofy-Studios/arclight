@@ -8,6 +8,7 @@ import studio.gooofy.arclight.core.testing.testStream
 import studio.gooofy.arclight.core.testing.testVersion
 import studio.gooofy.arclight.features.library.presentation.HomeGreeting
 import studio.gooofy.arclight.features.library.presentation.durationLabel
+import studio.gooofy.arclight.features.library.presentation.filamentFraction
 import studio.gooofy.arclight.features.library.presentation.headline
 import studio.gooofy.arclight.features.library.presentation.playerSubtitle
 import studio.gooofy.arclight.features.library.presentation.progressFraction
@@ -50,6 +51,15 @@ class HomePresentationTest {
         assertEquals("Severance", episode.headline)
         assertEquals("S2 E4, Woe's Hollow. 23 min left", episode.resumeLabel)
         assertEquals(1_200f / 2_580f, episode.progressFraction)
+    }
+
+    @Test
+    fun filamentIsFullOnceWatchedAndHiddenWhenNotStarted() {
+        val item = testItem(type = MediaItemType.Movie, title = "Dune").copy(runtimeSeconds = 1_000.0)
+
+        assertNull(item.filamentFraction)
+        assertEquals(0.25f, item.copy(userData = item.userData.copy(positionSeconds = 250.0)).filamentFraction)
+        assertEquals(1f, item.copy(userData = item.userData.copy(played = true, positionSeconds = 250.0)).filamentFraction)
     }
 
     @Test

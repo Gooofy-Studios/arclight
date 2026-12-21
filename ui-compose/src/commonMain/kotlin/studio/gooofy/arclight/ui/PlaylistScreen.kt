@@ -28,7 +28,7 @@ import studio.gooofy.arclight.features.library.presentation.resumeFraction
 import studio.gooofy.arclight.features.library.presentation.summary
 import studio.gooofy.arclight.ui.components.BackBarScreen
 import studio.gooofy.arclight.ui.components.EpisodeRow
-import studio.gooofy.arclight.ui.components.GlassPlayButton
+import studio.gooofy.arclight.ui.components.GoldPlayButton
 import studio.gooofy.arclight.ui.components.LargeTitle
 import studio.gooofy.arclight.ui.components.withHorizontal
 import studio.gooofy.arclight.ui.theme.ArclightSpace
@@ -72,7 +72,7 @@ private fun LazyListScope.playlist(state: PlaylistState.Ready, width: Modifier, 
     val start = state.startItem
     val label = state.playLabel
     if (start != null && label != null) {
-        item { Box(width.padding(bottom = ArclightSpace.m)) { GlassPlayButton(label.title, label.detail, start.resumeFraction) { onPlay(start, state.start) } } }
+        item { Box(width.padding(bottom = ArclightSpace.m)) { GoldPlayButton(label.title, label.detail, start.resumeFraction) { onPlay(start, state.start) } } }
     }
     itemsIndexed(state.items) { index, item ->
         EpisodeRow(

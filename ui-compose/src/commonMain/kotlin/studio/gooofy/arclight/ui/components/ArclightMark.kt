@@ -61,14 +61,14 @@ fun ArclightMark(modifier: Modifier = Modifier, height: Dp = 26.dp) {
 }
 
 @Composable
-fun Wordmark(modifier: Modifier = Modifier, height: Dp = 36.dp) {
-    Image(painterResource(wordmarkImage()), "Arclight", modifier.height(height), contentScale = ContentScale.FillHeight)
+fun Wordmark(modifier: Modifier = Modifier, height: Dp = 36.dp, isDark: Boolean = ArclightTheme.isDark) {
+    Image(painterResource(wordmarkImage(isDark)), "Arclight", modifier.height(height), contentScale = ContentScale.FillHeight)
 }
 
 @Composable
-private fun wordmarkImage(): DrawableResource = when (ArclightTheme.name) {
-    ThemeName.Charcoal -> if (ArclightTheme.isDark) Res.drawable.wordmark_charcoal_dark else Res.drawable.wordmark_charcoal_light
-    ThemeName.Storm -> if (ArclightTheme.isDark) Res.drawable.wordmark_storm_dark else Res.drawable.wordmark_storm_light
+private fun wordmarkImage(isDark: Boolean): DrawableResource = when (ArclightTheme.name) {
+    ThemeName.Charcoal -> if (isDark) Res.drawable.wordmark_charcoal_dark else Res.drawable.wordmark_charcoal_light
+    ThemeName.Storm -> if (isDark) Res.drawable.wordmark_storm_dark else Res.drawable.wordmark_storm_light
 }
 
 @Composable

@@ -1,8 +1,10 @@
 package studio.gooofy.arclight.ui.components
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -14,6 +16,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -47,14 +50,16 @@ fun ArclightButton(
 ) {
     val colors = ArclightTheme.colors
     val content = style.contentColor(colors)
+    val interaction = remember { MutableInteractionSource() }
     Row(
         modifier
             .alpha(if (enabled) 1f else DISABLED_ALPHA)
             .height(if (isCompact) CompactButtonHeight else ArclightControl.button)
+            .then(if (style == ButtonStyle.Primary) Modifier.pressGlitch(interaction) else Modifier)
             .then(if (style == ButtonStyle.Primary) Modifier.shadow(12.dp, CircleShape, spotColor = colors.shadow) else Modifier)
             .clip(CircleShape)
             .background(style.containerColor(colors))
-            .clickable(enabled = enabled && !isLoading, role = Role.Button, onClick = onClick)
+            .clickable(interaction, LocalIndication.current, enabled = enabled && !isLoading, role = Role.Button, onClick = onClick)
             .padding(horizontal = if (isCompact) ArclightSpace.s else ArclightSpace.xl),
         horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xs, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
@@ -90,6 +95,19 @@ fun CircleButton(
     container: Color = ArclightTheme.colors.glass,
     tint: Color = ArclightTheme.colors.text,
 ) {
+    CircleButton(onClick, modifier, size, container) {
+        Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(size * 0.45f))
+    }
+}
+
+@Composable
+fun CircleButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = ArclightControl.iconButton,
+    container: Color = ArclightTheme.colors.glass,
+    content: @Composable () -> Unit,
+) {
     Box(
         modifier
             .size(size)
@@ -99,6 +117,6 @@ fun CircleButton(
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(size * 0.45f))
+        content()
     }
 }

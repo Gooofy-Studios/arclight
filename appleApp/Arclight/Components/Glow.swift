@@ -29,6 +29,18 @@ struct GlowingCaret: View {
 }
 
 extension View {
+    func pressGlitch(_ isPressed: Bool) -> some View {
+        modifier(PressGlitch(isPressed: isPressed))
+    }
+
+    func pressGlitchTarget() -> some View {
+        modifier(PressGlitchTarget())
+    }
+
+    func flickerArrival(on key: some Equatable) -> some View {
+        modifier(FlickerArrival(key: key))
+    }
+
     func bulbGlow(_ color: Color, isLit: Bool) -> some View {
         background {
             Circle()
@@ -37,16 +49,74 @@ extension View {
                 .opacity(isLit ? 1 : 0)
         }
     }
+}
 
-    func glitchFlash(_ flash: Double, warm: Color, cool: Color, glow: Color) -> some View {
-        scaleEffect(1 + flash * 0.15)
+struct PressGlitchStyle: ButtonStyle {
+    var isEnabled = true
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.environment(\.isGlitchPressed, isEnabled && configuration.isPressed)
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var isGlitchPressed = false
+}
+
+private struct PressGlitchTarget: ViewModifier {
+    @Environment(\.isGlitchPressed) private var isPressed
+
+    func body(content: Content) -> some View {
+        content.pressGlitch(isPressed)
+    }
+}
+
+private struct PressGlitch: ViewModifier {
+    private static var split: CGFloat { 3 }
+    private static var jump: CGFloat { 2 }
+    private static var linger: Duration { .milliseconds(150) }
+
+    let isPressed: Bool
+    @State private var isShowing = false
+    @Environment(\.theme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+
+    func body(content: Content) -> some View {
+        let isOn = isShowing && !reducesMotion
+        content
             .background {
-                if flash > 0 {
+                if isOn {
                     ZStack {
-                        Circle().fill(warm.opacity(flash)).offset(x: -2)
-                        Circle().fill(cool.opacity(flash)).offset(x: 2)
+                        Capsule().fill(theme.colors.glitchWarm).offset(x: -Self.split)
+                        Capsule().fill(theme.colors.glitchCool).offset(x: Self.split)
                     }
-                    .shadow(color: glow.opacity(flash), radius: 8)
+                }
+            }
+            .offset(x: isOn ? Self.jump : 0)
+            .task(id: isPressed) {
+                if isPressed { return isShowing = true }
+                try? await Task.sleep(for: Self.linger)
+                isShowing = false
+            }
+    }
+}
+
+private struct FlickerArrival<Key: Equatable>: ViewModifier {
+    private static var levels: [Double] { [0.35, 1, 0.6, 1] }
+    private static var step: Duration { .milliseconds(40) }
+
+    let key: Key
+    @State private var opacity = 1.0
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(opacity)
+            .task(id: key) {
+                guard !reducesMotion else { return }
+                for level in Self.levels {
+                    opacity = level
+                    try? await Task.sleep(for: Self.step)
                 }
             }
     }

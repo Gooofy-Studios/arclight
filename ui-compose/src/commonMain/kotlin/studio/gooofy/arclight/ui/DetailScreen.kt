@@ -32,11 +32,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,33 +72,35 @@ import studio.gooofy.arclight.features.library.presentation.badges
 import studio.gooofy.arclight.features.library.presentation.communityRatingLabel
 import studio.gooofy.arclight.features.library.presentation.criticRatingLabel
 import studio.gooofy.arclight.features.library.presentation.detailFacts
-import studio.gooofy.arclight.features.library.presentation.isCriticFresh
 import studio.gooofy.arclight.features.library.presentation.episodeHeading
 import studio.gooofy.arclight.features.library.presentation.extraLabel
+import studio.gooofy.arclight.features.library.presentation.isCriticFresh
 import studio.gooofy.arclight.features.library.presentation.playLabel
 import studio.gooofy.arclight.features.library.presentation.resumeFraction
 import studio.gooofy.arclight.features.library.presentation.seasonExtrasTitle
 import studio.gooofy.arclight.features.library.presentation.subtitleLabel
-import studio.gooofy.arclight.ui.components.Pills
 import studio.gooofy.arclight.ui.components.Artwork
 import studio.gooofy.arclight.ui.components.CircleButton
-import studio.gooofy.arclight.ui.components.EpisodeRow
-import studio.gooofy.arclight.ui.components.FilterChips
-import studio.gooofy.arclight.ui.components.ImdbMark
 import studio.gooofy.arclight.ui.components.DenSheet
+import studio.gooofy.arclight.ui.components.EpisodeRow
 import studio.gooofy.arclight.ui.components.ErrorCard
-import studio.gooofy.arclight.ui.components.GlassPlayButton
+import studio.gooofy.arclight.ui.components.FavoriteHeart
+import studio.gooofy.arclight.ui.components.FilterChips
+import studio.gooofy.arclight.ui.components.GoldPlayButton
+import studio.gooofy.arclight.ui.components.ImdbMark
 import studio.gooofy.arclight.ui.components.ListCard
-import studio.gooofy.arclight.ui.components.LocalWindowLayout
-import studio.gooofy.arclight.ui.components.PanelOptionRow
-import studio.gooofy.arclight.ui.components.ToggleRow
 import studio.gooofy.arclight.ui.components.ListDivider
 import studio.gooofy.arclight.ui.components.LocalReducesMotion
+import studio.gooofy.arclight.ui.components.LocalWindowLayout
+import studio.gooofy.arclight.ui.components.PanelOptionRow
 import studio.gooofy.arclight.ui.components.PickerOption
 import studio.gooofy.arclight.ui.components.PickerSheet
+import studio.gooofy.arclight.ui.components.Pills
+import studio.gooofy.arclight.ui.components.RingMark
+import studio.gooofy.arclight.ui.components.RingPlay
+import studio.gooofy.arclight.ui.components.ToggleRow
 import studio.gooofy.arclight.ui.components.TomatoMark
 import studio.gooofy.arclight.ui.components.WIDE_RATIO
-import studio.gooofy.arclight.ui.components.glitchFlash
 import studio.gooofy.arclight.ui.theme.ArclightControl
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
@@ -164,6 +166,7 @@ private fun PhoneDetail(
 }
 
 private const val FAVORITE_FLASH_MILLIS = 450
+private const val HEART_SHARE = 0.42f
 
 @Composable
 internal fun FavoriteButton(item: MediaItem, size: Dp = ArclightControl.iconButton) {
@@ -171,24 +174,22 @@ internal fun FavoriteButton(item: MediaItem, size: Dp = ArclightControl.iconButt
     val haptics = LocalHapticFeedback.current
     var pending by remember(item) { mutableStateOf<Boolean?>(null) }
     val isFavorite = pending ?: item.userData.isFavorite
-    val colors = ArclightTheme.colors
     val flash = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val reducesMotion = LocalReducesMotion.current
+    val label = if (isFavorite) "Remove from favorites" else "Add to favorites"
     CircleButton(
-        ArclightIcons.Heart,
-        if (isFavorite) "Remove from favorites" else "Add to favorites",
         onClick = {
             select(item, if (isFavorite) ItemMenuEntry.RemoveFromFavorites else ItemMenuEntry.AddToFavorites)
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             if (!isFavorite && !reducesMotion) scope.launch { flash.snapTo(1f); flash.animateTo(0f, tween(FAVORITE_FLASH_MILLIS)) }
             pending = !isFavorite
         },
-        modifier = Modifier.glitchFlash(flash.value),
+        modifier = Modifier.semantics { contentDescription = label },
         size = size,
-        container = if (isFavorite) colors.accent else colors.glass,
-        tint = if (isFavorite) colors.onAccent else colors.text,
-    )
+    ) {
+        FavoriteHeart(isFavorite, flash.value, Modifier.size(size * HEART_SHARE))
+    }
 }
 
 @Composable
@@ -299,7 +300,7 @@ internal fun PlayActions(
     val label = state.playLabel
     val playButton: @Composable () -> Unit = {
         if (target != null && label != null) {
-            GlassPlayButton(label.title, label.detail, target.resumeFraction, fillsWidth = !isInline) { onPlay(target, state.start()) }
+            GoldPlayButton(label.title, label.detail, target.resumeFraction, fillsWidth = !isInline) { onPlay(target, state.start()) }
         }
     }
     val actions: @Composable RowScope.() -> Unit = { ActionButtons(state, onPlay, onOpenRemoteTrailer, onOpenMore, onOpenMediaInfo, showsTitles = !isInline) }
@@ -339,7 +340,7 @@ private fun RowScope.ActionButtons(
         remoteTrailer != null -> ActionButton(ArclightIcons.Film, "Trailer", showsTitles) { onOpenRemoteTrailer(remoteTrailer, state.remoteTrailerVideoId) }
     }
     item?.let {
-        ActionButton(ArclightIcons.CheckCircle, "Watched", showsTitles, isOn = isWatched) {
+        ActionButton(ArclightIcons.CheckCircle, if (isWatched) "Watched" else "Mark watched", showsTitles, isOn = isWatched, isRing = true) {
             select(it, if (isWatched) ItemMenuEntry.MarkUnwatched else ItemMenuEntry.MarkWatched)
         }
     }
@@ -349,11 +350,12 @@ private fun RowScope.ActionButtons(
 }
 
 @Composable
-private fun RowScope.ActionButton(icon: ImageVector, title: String, showsTitle: Boolean, isOn: Boolean = false, onClick: () -> Unit) {
+private fun RowScope.ActionButton(icon: ImageVector, title: String, showsTitle: Boolean, isOn: Boolean = false, isRing: Boolean = false, onClick: () -> Unit) {
     if (!showsTitle) {
         ActionCircle(
             icon,
             isOn,
+            isRing,
             InlineActionSize,
             ArclightTheme.colors.glass,
             Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = title },
@@ -365,13 +367,14 @@ private fun RowScope.ActionButton(icon: ImageVector, title: String, showsTitle: 
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        ActionCircle(icon, isOn, 52.dp, ArclightTheme.colors.surface)
+        ActionCircle(icon, isOn, isRing, 52.dp, ArclightTheme.colors.surface)
         Text(title, style = ArclightTheme.typography.secondary, color = ArclightTheme.colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
-private fun ActionCircle(icon: ImageVector, isOn: Boolean, size: Dp, container: Color, modifier: Modifier = Modifier) {
+private fun ActionCircle(icon: ImageVector, isOn: Boolean, isRing: Boolean, size: Dp, container: Color, modifier: Modifier = Modifier) {
+    if (isRing) return RingPlay(modifier.size(size), progress = if (isOn) 1f else 0f, mark = if (isOn) RingMark.Check else RingMark.FaintCheck)
     val colors = ArclightTheme.colors
     Box(
         modifier.size(size).clip(CircleShape).background(if (isOn) colors.accent else container).border(1.dp, colors.line, CircleShape),

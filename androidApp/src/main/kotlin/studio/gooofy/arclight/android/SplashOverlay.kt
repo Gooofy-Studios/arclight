@@ -3,7 +3,7 @@ package studio.gooofy.arclight.android
 import android.content.Context
 import android.media.AudioManager
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -13,10 +13,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
@@ -31,19 +34,31 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -55,11 +70,19 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.compose.koinInject
 import studio.gooofy.arclight.features.library.domain.HomeReadiness
+import studio.gooofy.arclight.ui.components.SplashHandoff
+import studio.gooofy.arclight.ui.components.StaticTexture
+import studio.gooofy.arclight.ui.components.Wordmark
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 private const val DRAIN_MS = 450
-private const val DRAINED_LIFT = 0.42f
+private const val COVER_SHARE = 0.27f
+private const val CREAM_HOLD_SHARE = 0.55f
+private const val COVER_WIDTH = 1.3f
+private const val COVER_HEIGHT = 3f
+private const val COVER_DENSITY = 0.45f
+private const val COVER_ALPHA = 0.5f
 private const val SOLID_SHARE = 0.75f
 private const val MASK_REACH = 1.4f
 private const val STUCK_VIDEO_TIMEOUT_MS = 7_500L
@@ -76,29 +99,92 @@ fun SplashOverlay(animates: Boolean, playsSound: Boolean) {
     val isHomeReady = rememberHomeReady()
     val drain by animateFloatAsState(
         if (isFading) 1f else 0f,
-        tween(DRAIN_MS, easing = FastOutLinearInEasing),
-        finishedListener = { isDone = true },
+        tween(DRAIN_MS, easing = FastOutSlowInEasing),
+        finishedListener = {
+            isDone = true
+            SplashHandoff.finish()
+        },
     )
-    val startFade = { isFading = true }
+    val startFade = {
+        isFading = true
+        SplashHandoff.raiseHome()
+    }
     LaunchedEffect(isHomeReady, hasFinishedPlaying) {
         if (isHomeReady && hasFinishedPlaying) startFade()
     }
-    Box(
-        Modifier
-            .fillMaxSize()
-            .drainUpward { drain }
-            .background(splashBackground)
-            .clipToBounds()
-            .clickable(interactionSource = null, indication = null, enabled = !isFading) {},
-    ) {
-        val finishPlaying = { hasFinishedPlaying = true }
-        Box(Modifier.fillMaxSize().graphicsLayer { translationY = -size.height * DRAINED_LIFT * drain }) {
+    BoxWithConstraints(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null, enabled = !isFading) {}) {
+        val landing = SplashHandoff.landing.takeIf { animates }
+        val logo = landing?.let { splashLogo(Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()), it.width / it.height) }
+        Box(Modifier.fillMaxSize().drainUpward { drain }.background(splashBackground).clipToBounds()) {
+            val finishPlaying = { hasFinishedPlaying = true }
             if (animates) SplashVideo(playsSound, onFinishing = finishPlaying) else SplashStill(onFinishing = finishPlaying)
+            logo?.let { LogoCover(it) { coverAlpha(drain) } }
         }
+        if (landing != null && logo != null) FlyingWordmark(logo, landing) { drain }
         AnimatedVisibility(animates && isHomeReady, Modifier.align(Alignment.BottomEnd), enter = fadeIn(), exit = fadeOut()) {
             SplashSkipButton(enabled = !isFading, onClick = startFade)
         }
     }
+}
+
+private fun coverAlpha(drain: Float): Float = (drain / COVER_SHARE).coerceAtMost(1f)
+
+@Composable
+private fun LogoCover(logo: Rect, alpha: () -> Float) {
+    val density = LocalDensity.current
+    with(density) {
+        StaticTexture(
+            Modifier
+                .offset { IntOffset((logo.center.x - logo.width * COVER_WIDTH / 2).toInt(), (logo.center.y - logo.height * COVER_HEIGHT / 2).toInt()) }
+                .size((logo.width * COVER_WIDTH).toDp(), (logo.height * COVER_HEIGHT).toDp())
+                .graphicsLayer {
+                    this.alpha = alpha()
+                    shape = OvalShape
+                    clip = true
+                }
+                .background(splashBackground),
+            density = COVER_DENSITY,
+            alpha = COVER_ALPHA,
+        )
+    }
+}
+
+@Composable
+private fun FlyingWordmark(start: Rect, landing: Rect, progress: () -> Float) {
+    val isDark = ArclightTheme.isDark
+    val density = LocalDensity.current
+    val travel = progress()
+    val rect = lerp(start, landing, travel)
+    val modifier = Modifier.offset { IntOffset(rect.left.toInt(), rect.top.toInt()) }
+    val height = with(density) { rect.height.toDp() }
+    Wordmark(modifier.alpha(creamAlpha(travel, isDark)), height, isDark = true)
+    if (!isDark) Wordmark(modifier.alpha(travel), height)
+}
+
+private fun creamAlpha(travel: Float, keepsCream: Boolean): Float = when {
+    travel <= 0f -> 0f
+    travel < COVER_SHARE -> travel / COVER_SHARE
+    keepsCream || travel < CREAM_HOLD_SHARE -> 1f
+    else -> 1f - (travel - CREAM_HOLD_SHARE) / (1f - CREAM_HOLD_SHARE)
+}
+
+private object OvalShape : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) = Outline.Generic(Path().apply { addOval(Rect(Offset.Zero, size)) })
+}
+
+@Composable
+private fun splashLogo(screen: Size, landingAspect: Float): Rect {
+    val isPhone = LocalConfiguration.current.isPhone
+    val video = if (isPhone) Size(1290f, 2796f) else Size(2752f, 2752f)
+    val center = if (isPhone) Offset(0.508f, 0.5f) else Offset(0.505f, 0.5f)
+    val widthShare = if (isPhone) 0.787f else 0.49f
+    val scale = maxOf(screen.width / video.width, screen.height / video.height)
+    val drawn = Size(video.width * scale, video.height * scale)
+    val origin = Offset((screen.width - drawn.width) / 2, (screen.height - drawn.height) / 2)
+    val width = drawn.width * widthShare
+    val height = width / landingAspect
+    val middle = Offset(origin.x + drawn.width * center.x, origin.y + drawn.height * center.y)
+    return Rect(middle.x - width / 2, middle.y - height / 2, middle.x + width / 2, middle.y + height / 2)
 }
 
 private fun Modifier.drainUpward(drain: () -> Float): Modifier =

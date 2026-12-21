@@ -57,8 +57,8 @@ private struct PlaylistItems: View {
 
     var body: some View {
         if let start = state.startItem, let label = state.playLabel {
-            SweepPlayButton { navigate(Route(playing: start, start: state.start)) } label: {
-                GlassPlayLabel(label: label, progress: Double(start.resumeFraction))
+            SweepPlayButton(glitchesOnPress: true) { navigate(Route(playing: start, start: state.start)) } label: {
+                GoldPlayLabel(label: label, progress: Double(start.resumeFraction))
             }
             .padding(.bottom, Space.m)
         }

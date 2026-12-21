@@ -10,7 +10,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-private const val SWEEP_MILLIS = 300
+private const val SWEEP_MILLIS = 500
 
 @Stable
 class RingSweep internal constructor(private val scope: CoroutineScope, private val reducesMotion: Boolean) {

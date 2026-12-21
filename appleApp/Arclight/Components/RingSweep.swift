@@ -11,7 +11,7 @@ extension Route {
 }
 
 enum RingSweep {
-    private static var duration: Double { 0.3 }
+    private static var duration: Double { 0.5 }
 
     static func run(_ sweep: Binding<Double>, reducesMotion: Bool, then action: @escaping () -> Void) {
         guard !reducesMotion else { return action() }
@@ -24,6 +24,7 @@ enum RingSweep {
 }
 
 struct SweepPlayButton<Label: View>: View {
+    var glitchesOnPress = false
     let action: () -> Void
     @ViewBuilder let label: () -> Label
     @State private var sweep = 0.0
@@ -35,6 +36,6 @@ struct SweepPlayButton<Label: View>: View {
         } label: {
             label().environment(\.ringSweep, sweep)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressGlitchStyle(isEnabled: glitchesOnPress))
     }
 }

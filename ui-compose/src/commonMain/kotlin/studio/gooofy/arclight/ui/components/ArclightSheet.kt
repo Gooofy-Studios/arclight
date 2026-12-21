@@ -65,6 +65,7 @@ fun ArclightSheet(
         ModalBottomSheet(
             onDismissRequest = onDismiss,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = skipsPartialExpansion),
+            shape = RoundedCornerShape(topStart = ArclightRadius.xl, topEnd = ArclightRadius.xl),
             containerColor = colors.bgRaised,
             dragHandle = { WarmingDragHandle() },
             content = content,

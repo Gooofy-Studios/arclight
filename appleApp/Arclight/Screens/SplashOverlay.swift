@@ -3,10 +3,27 @@ import Shared
 import SwiftUI
 
 private let drainDuration = 0.45
-private let drainedLift: CGFloat = 0.42
+private let wordmarkFadeIn = 0.12
 private let stuckVideoTimeout = 7.5
 private let longestHomeWait = 10.0
 private let tallestTabletShape: CGFloat = 0.6
+
+struct WordmarkLanding: Equatable {
+    let frame: CGRect
+    let theme: Theme
+}
+
+@MainActor @Observable
+final class SplashHandoff {
+    static let shared = SplashHandoff()
+
+    var landing: WordmarkLanding?
+    private(set) var isShowing = true
+    private(set) var isHomeRaised = false
+
+    fileprivate func raiseHome() { isHomeRaised = true }
+    fileprivate func finish() { isShowing = false }
+}
 
 struct SplashOverlay: View {
     @State private var isFading = false
@@ -19,9 +36,15 @@ struct SplashOverlay: View {
     var body: some View {
         if !isDone {
             GeometryReader { proxy in
-                content(SplashAsset(fitting: proxy.size))
-                    .offset(y: isFading ? -proxy.size.height * drainedLift : 0)
+                let asset = SplashAsset(fitting: proxy.size)
+                let landing = animates ? handoff.landing : nil
+                let logo = landing.map { asset.logoFrame(in: proxy.size, landingAspect: $0.frame.width / $0.frame.height) }
+                content(asset)
+                    .overlay { if let logo { logoCover(logo) } }
                     .mask(alignment: .top) { drainMask(height: proxy.size.height) }
+                if let landing, let logo {
+                    flyingWordmark(to: landing, from: logo)
+                }
             }
             .ignoresSafeArea()
             .overlay(alignment: .bottomTrailing) {
@@ -62,6 +85,39 @@ struct SplashOverlay: View {
         }
     }
 
+    private var handoff: SplashHandoff { .shared }
+
+    private func flyingWordmark(to landing: WordmarkLanding, from start: CGRect) -> some View {
+        let rect = isFading ? landing.frame : start
+        return ZStack {
+            Wordmark(height: rect.height)
+                .environment(\.theme, Theme(name: landing.theme.name, isDark: true))
+                .keyframeAnimator(initialValue: 0.0, trigger: isFading) { content, opacity in
+                    content.opacity(opacity)
+                } keyframes: { _ in
+                    LinearKeyframe(1, duration: wordmarkFadeIn)
+                    LinearKeyframe(1, duration: drainDuration * 0.3)
+                    LinearKeyframe(landing.theme.isDark ? 1 : 0, duration: drainDuration * 0.7)
+                }
+            if !landing.theme.isDark {
+                Wordmark(height: rect.height)
+                    .environment(\.theme, landing.theme)
+                    .opacity(isFading ? 1 : 0)
+            }
+        }
+        .position(x: rect.midX, y: rect.midY)
+    }
+
+    private func logoCover(_ logo: CGRect) -> some View {
+        StaticTexture(density: 0.45, alpha: 0.5, seed: 3)
+            .background(Color("SplashBackground"))
+            .frame(width: logo.width * 1.3, height: logo.height * 3)
+            .mask { Ellipse().blur(radius: 18) }
+            .position(x: logo.midX, y: logo.midY)
+            .animation(.easeOut(duration: wordmarkFadeIn)) { $0.opacity(isFading ? 1 : 0) }
+            .allowsHitTesting(false)
+    }
+
     private func drainMask(height: CGFloat) -> some View {
         LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.75), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
             .frame(height: isFading ? 0 : height * 1.4)
@@ -69,7 +125,13 @@ struct SplashOverlay: View {
 
     private func fadeOut() {
         guard !isFading else { return }
-        withAnimation(.easeIn(duration: drainDuration)) { isFading = true } completion: { isDone = true }
+        withAnimation(.easeInOut(duration: drainDuration)) {
+            isFading = true
+            handoff.raiseHome()
+        } completion: {
+            isDone = true
+            handoff.finish()
+        }
     }
 }
 
@@ -101,6 +163,37 @@ private enum SplashAsset: String {
     }
 
     var stillName: String { rawValue + "Still" }
+
+    func logoFrame(in screen: CGSize, landingAspect: CGFloat) -> CGRect {
+        let scale = max(screen.width / videoSize.width, screen.height / videoSize.height)
+        let drawn = CGSize(width: videoSize.width * scale, height: videoSize.height * scale)
+        let origin = CGPoint(x: (screen.width - drawn.width) / 2, y: (screen.height - drawn.height) / 2)
+        let width = drawn.width * logoWidthShare
+        let height = width / landingAspect
+        let center = CGPoint(x: origin.x + drawn.width * logoCenter.x, y: origin.y + drawn.height * logoCenter.y)
+        return CGRect(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height)
+    }
+
+    private var videoSize: CGSize {
+        switch self {
+        case .phone: CGSize(width: 1290, height: 2796)
+        case .tablet: CGSize(width: 2752, height: 2752)
+        }
+    }
+
+    private var logoCenter: CGPoint {
+        switch self {
+        case .phone: CGPoint(x: 0.508, y: 0.5)
+        case .tablet: CGPoint(x: 0.505, y: 0.5)
+        }
+    }
+
+    private var logoWidthShare: CGFloat {
+        switch self {
+        case .phone: 0.787
+        case .tablet: 0.49
+        }
+    }
 }
 
 private struct SplashStill: View {

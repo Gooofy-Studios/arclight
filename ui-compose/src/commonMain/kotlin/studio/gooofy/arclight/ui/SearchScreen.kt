@@ -1,71 +1,72 @@
 package studio.gooofy.arclight.ui
 
-import studio.gooofy.arclight.ui.components.withHorizontal
-import studio.gooofy.arclight.ui.components.TabletInset
-import studio.gooofy.arclight.ui.components.WindowTier
-import studio.gooofy.arclight.ui.components.LocalWindowLayout
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import studio.gooofy.arclight.core.model.MediaItem
-import studio.gooofy.arclight.features.library.presentation.SearchAction
-import studio.gooofy.arclight.features.library.presentation.SearchFilter
-import studio.gooofy.arclight.features.library.presentation.SearchState
-import studio.gooofy.arclight.features.library.presentation.SearchViewModel
 import studio.gooofy.arclight.features.library.presentation.BestMatch
 import studio.gooofy.arclight.features.library.presentation.GenreTile
 import studio.gooofy.arclight.features.library.presentation.PersonHit
+import studio.gooofy.arclight.features.library.presentation.SearchAction
+import studio.gooofy.arclight.features.library.presentation.SearchFilter
 import studio.gooofy.arclight.features.library.presentation.SearchHit
+import studio.gooofy.arclight.features.library.presentation.SearchState
+import studio.gooofy.arclight.features.library.presentation.SearchViewModel
 import studio.gooofy.arclight.features.library.presentation.searchDetail
 import studio.gooofy.arclight.ui.components.Artwork
 import studio.gooofy.arclight.ui.components.EmptyState
 import studio.gooofy.arclight.ui.components.ErrorCard
-import studio.gooofy.arclight.ui.components.Pills
-import studio.gooofy.arclight.ui.components.highlighted
 import studio.gooofy.arclight.ui.components.FilterChips
 import studio.gooofy.arclight.ui.components.LargeTitle
+import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.MediaRow
-import studio.gooofy.arclight.ui.components.SearchField
 import studio.gooofy.arclight.ui.components.POSTER_RATIO
+import studio.gooofy.arclight.ui.components.Pills
+import studio.gooofy.arclight.ui.components.SearchField
 import studio.gooofy.arclight.ui.components.SectionHeader
 import studio.gooofy.arclight.ui.components.SweepingDial
+import studio.gooofy.arclight.ui.components.TabletInset
 import studio.gooofy.arclight.ui.components.WIDE_RATIO
+import studio.gooofy.arclight.ui.components.WindowTier
+import studio.gooofy.arclight.ui.components.flickerArrival
+import studio.gooofy.arclight.ui.components.highlighted
+import studio.gooofy.arclight.ui.components.withHorizontal
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightRadius
 import studio.gooofy.arclight.ui.theme.ArclightSpace
@@ -158,7 +159,7 @@ private fun SplitSearch(state: SearchState, onAction: (SearchAction) -> Unit, ca
             else -> Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xxl)) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     SectionHeader("Best match", Modifier.padding(top = ArclightSpace.xxl, bottom = ArclightSpace.xs))
-                    BestMatchCard(best, callbacks, Modifier.padding(horizontal = ArclightSpace.l), isLarge = true)
+                    BestMatchCard(best, callbacks, Modifier.padding(horizontal = ArclightSpace.l).flickerArrival(best.hit.item.id), isLarge = true)
                 }
                 Box(Modifier.weight(1f).fillMaxSize().verticalScroll(rememberScrollState())) { Box(bottom) { ResultGroups(state, callbacks) } }
             }
@@ -252,7 +253,7 @@ private fun LazyListScope.results(state: SearchState, onAction: (SearchAction) -
     }
     state.shownBestMatch?.let {
         item(key = "best") {
-            BestMatchCard(it, callbacks, Modifier.padding(start = ArclightSpace.l, end = ArclightSpace.l, top = ArclightSpace.l))
+            BestMatchCard(it, callbacks, Modifier.padding(start = ArclightSpace.l, end = ArclightSpace.l, top = ArclightSpace.l).flickerArrival(it.hit.item.id))
         }
     }
     item(key = "groups") { ResultGroups(state, callbacks) }
