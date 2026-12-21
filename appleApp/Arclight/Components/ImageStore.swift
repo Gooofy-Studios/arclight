@@ -25,12 +25,13 @@ final class ImageStore: @unchecked Sendable {
         if let image = cached(url, maxPixelSize: maxPixelSize) { return image }
         guard let address = URL(string: url),
               let (data, _) = try? await session.data(from: address),
-              let image = downsampled(data, maxPixelSize: maxPixelSize) else { return nil }
+              !Task.isCancelled,
+              let image = await downsampled(data, maxPixelSize: maxPixelSize) else { return nil }
         memory.setObject(image, forKey: key(url, maxPixelSize), cost: image.byteCount)
         return image
     }
 
-    private func downsampled(_ data: Data, maxPixelSize: Int) -> UIImage? {
+    @concurrent nonisolated private func downsampled(_ data: Data, maxPixelSize: Int) async -> UIImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
