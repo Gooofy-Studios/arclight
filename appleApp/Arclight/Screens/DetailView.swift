@@ -267,9 +267,10 @@ struct PlayActions: View {
     @ViewBuilder
     private var playButton: some View {
         if let target = state.playTarget, let label = state.playLabel {
-            SweepPlayButton(glitchesOnPress: true) { navigate(Route(playing: target, start: state.start(fromBeginning: false))) } label: {
+            Button { navigate(Route(playing: target, start: state.start(fromBeginning: false))) } label: {
                 GoldPlayLabel(label: label, progress: Double(target.resumeFraction))
             }
+            .buttonStyle(PressGlitchStyle())
         }
     }
 

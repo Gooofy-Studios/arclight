@@ -18,6 +18,7 @@ import studio.gooofy.arclight.features.library.data.DefaultHomeLayoutRepository
 import studio.gooofy.arclight.features.library.data.DefaultLibraryRepository
 import studio.gooofy.arclight.features.library.domain.HomeRow
 import studio.gooofy.arclight.features.library.domain.HomeRowSetting
+import studio.gooofy.arclight.features.library.domain.RowPoster
 import studio.gooofy.arclight.features.library.presentation.AddHomeRowAction
 import studio.gooofy.arclight.features.library.presentation.AddHomeRowEffect
 import studio.gooofy.arclight.features.library.presentation.AddHomeRowViewModel
@@ -60,6 +61,18 @@ class HomeLayoutTest {
             layout.saved.value?.take(2),
         )
         assertEquals("Recently added in Movies", viewModel.state.value.rows.first().title)
+        viewModel.clear()
+    }
+
+    @Test
+    fun posterShapeIsSavedPerRow() = runViewModelTest {
+        val viewModel = editor()
+
+        viewModel.onAction(HomeLayoutAction.SetPoster(index = 1, poster = RowPoster.Landscape))
+
+        assertEquals(RowPoster.Landscape, layout.saved.value?.get(1)?.poster)
+        assertEquals("Posters: Landscape", viewModel.state.value.rows[1].posterLabel)
+        assertFalse(viewModel.state.value.rows.first().choosesPoster)
         viewModel.clear()
     }
 

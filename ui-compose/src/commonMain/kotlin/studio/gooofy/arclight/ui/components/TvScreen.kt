@@ -2,7 +2,6 @@ package studio.gooofy.arclight.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -10,7 +9,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,10 +22,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
@@ -37,10 +32,6 @@ private const val LIT_ALPHA = 0.6f
 private const val SQUEEZE_MILLIS = 120
 private const val SHRINK_MILLIS = 100
 private const val FADE_MILLIS = 60
-private const val CURTAIN_HOLD_MILLIS = 150L
-private const val CURTAIN_LIFT_MILLIS = 250
-private const val CURTAIN_SEED = 41
-private val CurtainMarkHeight = 44.dp
 
 @Composable
 fun TvScreen(onClosed: () -> Unit, content: @Composable (switchOff: () -> Unit) -> Unit) {
@@ -74,7 +65,6 @@ fun TvScreen(onClosed: () -> Unit, content: @Composable (switchOff: () -> Unit) 
                 .switchOffLight(isSwitchingOff),
         ) { content(switchOff) }
         if (isSwitchingOff) SwitchOffGlow(isDot = width.value < 1f, Modifier.align(Alignment.Center))
-        if (!reducesMotion) TuneInCurtain()
     }
 }
 
@@ -95,29 +85,5 @@ private fun SwitchOffGlow(isDot: Boolean, modifier: Modifier) {
             topLeft,
             Size(glowWidth, glowHeight),
         )
-    }
-}
-
-@Composable
-private fun TuneInCurtain() {
-    var size by remember { mutableStateOf(IntSize.Zero) }
-    var isShowing by remember { mutableStateOf(true) }
-    val lift = remember { Animatable(1f) }
-    LaunchedEffect(size) {
-        delay(CURTAIN_HOLD_MILLIS)
-        lift.animateTo(0f, tween(CURTAIN_LIFT_MILLIS, easing = LinearEasing))
-        isShowing = false
-    }
-    if (!isShowing) return
-    Box(
-        Modifier.fillMaxSize()
-            .onSizeChanged { size = it }
-            .graphicsLayer { alpha = lift.value }
-            .glitchTear({ if (lift.value > 0.4f) 0f else lift.value * 2 }, seed = CURTAIN_SEED)
-            .background(Color.Black),
-        contentAlignment = Alignment.Center,
-    ) {
-        StaticTexture(Modifier.fillMaxSize(), density = 0.8f, alpha = 0.85f, seed = CURTAIN_SEED)
-        ArclightMark(height = CurtainMarkHeight)
     }
 }

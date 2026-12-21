@@ -67,9 +67,6 @@ private val GoldEdgeWidth = 2.5.dp
 private val GoldEdgeGlow = 4.dp
 private const val DETAIL_ALPHA = 0.72f
 private const val FAINT_MARK_ALPHA = 0.35f
-private const val SWEEP_EDGE_GROWTH = 0.4f
-private const val SWEEP_GLOW_LAYERS = 4
-private val SweepGlowStep = 4.dp
 
 @Composable
 fun RingPlayButton(
@@ -79,15 +76,14 @@ fun RingPlayButton(
     progress: Float = 0f,
     mark: RingMark = RingMark.Play,
     contentDescription: String = if (mark == RingMark.Play) "Play" else "Pause",
-    sweep: RingSweep = rememberRingSweep(),
 ) {
     RingPlay(
         modifier
             .size(size)
             .clip(CircleShape)
-            .clickable(role = Role.Button) { sweep.run(onClick) }
+            .clickable(role = Role.Button, onClick = onClick)
             .semantics { this.contentDescription = contentDescription },
-        maxOf(progress, sweep.value),
+        progress,
         mark,
     )
 }
@@ -132,19 +128,17 @@ fun PillPlayButton(
 @Composable
 fun GoldPlayButton(title: String, detail: String?, progress: Float, fillsWidth: Boolean = true, onClick: () -> Unit) {
     val colors = ArclightTheme.colors
-    val sweep = rememberRingSweep()
     val interaction = remember { MutableInteractionSource() }
     Row(
         Modifier
             .then(if (fillsWidth) Modifier.fillMaxWidth() else Modifier)
-            .progressEdge(colors, maxOf(progress, sweep.value).coerceIn(0f, 1f), sweep.value)
+            .progressEdge(colors, progress.coerceIn(0f, 1f))
             .padding(GoldEdgeGap)
             .height(ArclightControl.button)
-            .sweepGlow(colors.ringGlow, sweep.value)
             .pressGlitch(interaction)
             .clip(CircleShape)
             .background(colors.accent)
-            .clickable(interaction, LocalIndication.current, role = Role.Button) { sweep.run(onClick) }
+            .clickable(interaction, LocalIndication.current, role = Role.Button, onClick = onClick)
             .padding(horizontal = ArclightSpace.xl),
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
@@ -157,20 +151,12 @@ fun GoldPlayButton(title: String, detail: String?, progress: Float, fillsWidth: 
     }
 }
 
-private fun Modifier.progressEdge(colors: ArclightColors, progress: Float, sweep: Float): Modifier = drawBehind {
-    val stroke = GoldEdgeWidth.toPx() * (1 + sweep * SWEEP_EDGE_GROWTH)
+private fun Modifier.progressEdge(colors: ArclightColors, progress: Float): Modifier = drawBehind {
+    val stroke = GoldEdgeWidth.toPx()
     val inset = stroke / 2
     val bounds = Rect(inset, inset, size.width - inset, size.height - inset)
     drawRoundRect(colors.ringTrack, bounds.topLeft, bounds.size, CornerRadius(bounds.height / 2), style = Stroke(stroke))
-    if (progress > 0f) drawPillProgress(colors, bounds, stroke, progress, glow = GoldEdgeGlow.toPx() * (1 + sweep))
-}
-
-private fun Modifier.sweepGlow(glow: Color, sweep: Float): Modifier = drawBehind {
-    if (sweep <= 0f) return@drawBehind
-    for (layer in SWEEP_GLOW_LAYERS downTo 1) {
-        val grow = SweepGlowStep.toPx() * layer * sweep
-        drawRoundRect(glow.copy(alpha = glow.alpha * sweep / SWEEP_GLOW_LAYERS), Offset(-grow, -grow), Size(size.width + grow * 2, size.height + grow * 2), CornerRadius(size.height / 2 + grow))
-    }
+    if (progress > 0f) drawPillProgress(colors, bounds, stroke, progress, glow = GoldEdgeGlow.toPx())
 }
 
 private fun DrawScope.drawRing(colors: ArclightColors, progress: Float, mark: RingMark?) {

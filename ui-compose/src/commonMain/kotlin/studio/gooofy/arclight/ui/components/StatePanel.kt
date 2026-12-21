@@ -7,9 +7,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -35,17 +35,16 @@ import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 private val PanelMaxWidth = 340.dp
-private val PanelHeight = 150.dp
+private val PanelMinHeight = 150.dp
+private val PanelMarkHeight = 22.dp
 private val EdgeShift = 4.dp
 private const val EDGE_ALPHA = 0.55f
-private const val PANEL_DENSITY = 0.7f
-private const val PANEL_ALPHA = 0.35f
 private const val SHAKE_MILLIS = 420
 private const val TUNING_TICKS = 18
 private val TuningWidth = 140.dp
 
 @Composable
-fun StaticPanel(modifier: Modifier = Modifier, shakes: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+fun StatePanel(modifier: Modifier = Modifier, shakes: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val colors = ArclightTheme.colors
     val shake = remember { Animatable(0f) }
     val reducesMotion = LocalReducesMotion.current
@@ -57,7 +56,7 @@ fun StaticPanel(modifier: Modifier = Modifier, shakes: Boolean = false, content:
         modifier
             .widthIn(max = PanelMaxWidth)
             .fillMaxWidth()
-            .height(PanelHeight)
+            .heightIn(min = PanelMinHeight)
             .graphicsLayer { translationX = shake.value * EdgeShift.toPx() * 2 }
             .drawBehind {
                 if (shake.value == 0f) return@drawBehind
@@ -69,13 +68,14 @@ fun StaticPanel(modifier: Modifier = Modifier, shakes: Boolean = false, content:
             .clip(shape)
             .background(colors.surface),
     ) {
-        StaticTexture(Modifier.fillMaxSize(), density = PANEL_DENSITY, alpha = PANEL_ALPHA, seed = 7)
         Column(
-            Modifier.fillMaxSize().padding(ArclightSpace.l),
+            Modifier.align(Alignment.Center).padding(ArclightSpace.l).idleTear(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(ArclightSpace.xxs, Alignment.CenterVertically),
-            content = content,
-        )
+            verticalArrangement = Arrangement.spacedBy(ArclightSpace.xxs),
+        ) {
+            ArclightMark(Modifier.padding(bottom = ArclightSpace.xs), height = PanelMarkHeight)
+            content()
+        }
     }
 }
 
@@ -90,7 +90,7 @@ private val shakeKeyframes = keyframes {
 @Composable
 fun ErrorCard(message: String, modifier: Modifier = Modifier, onRetry: (() -> Unit)? = null) {
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(ArclightSpace.l)) {
-        StaticPanel(shakes = true) {
+        StatePanel(shakes = true) {
             Text(message, style = ArclightTheme.typography.bodyStrong, color = ArclightTheme.colors.text, textAlign = TextAlign.Center)
         }
         onRetry?.let { ArclightButton("Try again", onClick = it, style = ButtonStyle.Secondary, isCompact = true) }
@@ -107,7 +107,7 @@ fun OffTheAirCard(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    StaticPanel(modifier) {
+    StatePanel(modifier) {
         Text(title, style = ArclightTheme.typography.title, color = ArclightTheme.colors.text)
         Text(notice, style = ArclightTheme.typography.caption, color = ArclightTheme.colors.muted, textAlign = TextAlign.Center)
         Box(Modifier.padding(top = ArclightSpace.xs).height(ArclightControl.iconButton), contentAlignment = Alignment.Center) {

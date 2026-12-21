@@ -5,6 +5,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import studio.gooofy.arclight.core.model.ItemFilters
 import studio.gooofy.arclight.core.model.MediaItem
+import studio.gooofy.arclight.core.model.MediaItemType
 
 @Serializable
 sealed interface HomeRow {
@@ -28,14 +29,31 @@ sealed interface HomeRow {
 }
 
 @Serializable
-data class HomeRowSetting(val row: HomeRow, val shown: Boolean = true)
+data class HomeRowSetting(val row: HomeRow, val shown: Boolean = true, val poster: RowPoster = RowPoster.Auto)
+
+@Serializable
+enum class RowPoster {
+    @SerialName("auto") Auto,
+    @SerialName("portrait") Portrait,
+    @SerialName("landscape") Landscape,
+}
+
+fun RowPoster.isLandscape(items: List<MediaItem>): Boolean = when (this) {
+    RowPoster.Auto -> items.count { it.type in PORTRAIT_TYPES } * 2 < items.size
+    RowPoster.Portrait -> false
+    RowPoster.Landscape -> true
+}
+
+private val PORTRAIT_TYPES = setOf(MediaItemType.Movie, MediaItemType.Series, MediaItemType.Season, MediaItemType.Collection)
 
 interface HomeLayoutRepository {
     val saved: StateFlow<List<HomeRowSetting>?>
     val hidden: StateFlow<Set<HiddenItem>>
+    val server: StateFlow<String?>
 
     fun save(rows: List<HomeRowSetting>)
     fun setHidden(item: HiddenItem, isHidden: Boolean)
+    fun chooseServer(sourceId: String?)
 }
 
 @Serializable

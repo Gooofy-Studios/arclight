@@ -1,12 +1,15 @@
 package studio.gooofy.arclight.ui.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.keyframes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
@@ -17,13 +20,15 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 import kotlin.random.Random
 
@@ -32,10 +37,19 @@ private const val MIN_BAND_SHARE = 0.015f
 private const val BAND_SPREAD = 0.055f
 private const val MAX_SHIFT_SHARE = 0.09f
 private const val EDGE_ALPHA = 0.85f
-private const val FRINGE_ALPHA = 0.6f
-private const val ARRIVAL_MILLIS = 250
+private const val IDLE_MIN_MILLIS = 3_000L
+private const val IDLE_MAX_MILLIS = 6_000L
 private val EdgeWidth = 2.dp
 private val FringeOffset = 4.dp
+private const val CHUNK_COUNT = 4
+private const val CHUNK_MIN_SHARE = 0.08f
+private const val CHUNK_SPREAD = 0.14f
+private const val CHUNK_SHIFT_SHARE = 0.12f
+private val MinChunkShift = 12.dp
+private val MinChunkHeight = 4.dp
+private val ChunkFringeOffset = 3.dp
+
+val LocalGlitchesArtwork = staticCompositionLocalOf { true }
 
 private class TearBand(val top: Float, val height: Float, val shift: Float)
 
@@ -58,15 +72,15 @@ fun Modifier.glitchTear(amount: () -> Float, seed: Int = 1): Modifier = composed
         val strength = amount()
         if (strength <= 0f) return@drawWithContent
         val edge = EdgeWidth.toPx()
-        val fringe = FringeOffset.toPx()
+        val fringeOffset = FringeOffset.toPx()
         bands.forEach { band ->
             val top = band.top * size.height
             val height = band.height * size.height
             val shift = band.shift * strength * size.width * MAX_SHIFT_SHARE
             clipRect(0f, top, size.width, top + height) {
                 translate(left = shift) { this@drawWithContent.drawContent() }
-                drawFringe(shift - fringe, colors.glitchWarm, strength) { this@drawWithContent.drawContent() }
-                drawFringe(shift + fringe, colors.glitchCool, strength) { this@drawWithContent.drawContent() }
+                drawFringe(shift - fringeOffset, colors.glitchWarm, GlitchStyle.Full.fringe * strength) { this@drawWithContent.drawContent() }
+                drawFringe(shift + fringeOffset, colors.glitchCool, GlitchStyle.Full.fringe * strength) { this@drawWithContent.drawContent() }
             }
             val leadingX = if (shift > 0) shift - edge else size.width + shift
             drawRect(colors.glitchWarm.copy(alpha = strength * EDGE_ALPHA), Offset(leadingX, top), Size(edge, height))
@@ -75,51 +89,108 @@ fun Modifier.glitchTear(amount: () -> Float, seed: Int = 1): Modifier = composed
     }
 }
 
-private fun DrawScope.drawFringe(shift: Float, color: Color, strength: Float, drawContent: DrawScope.() -> Unit) {
+fun Modifier.contentTear(amount: () -> Float, seed: Int): Modifier = composed {
+    val colors = ArclightTheme.colors
+    val bands = remember(seed) { chunkBands(seed) }
+    graphicsLayer().drawWithContent {
+        val strength = amount()
+        if (strength <= 0f) {
+            drawContent()
+            return@drawWithContent
+        }
+        val slices = bands.map { it.slice(size, MinChunkHeight.toPx()) }
+        val cutOut = Path().apply {
+            addRect(Rect(Offset.Zero, size))
+            slices.forEach { addRect(it) }
+            fillType = PathFillType.EvenOdd
+        }
+        clipPath(cutOut) { this@drawWithContent.drawContent() }
+        val fringeOffset = ChunkFringeOffset.toPx()
+        val fringe = GlitchStyle.Blip.fringe * strength
+        bands.zip(slices).forEach { (band, slice) ->
+            val shift = band.shift * strength * maxOf(size.width * CHUNK_SHIFT_SHARE, MinChunkShift.toPx())
+            clipRect(slice.left, slice.top, slice.right, slice.bottom) {
+                drawFringe(shift - fringeOffset, colors.glitchWarm, fringe) { this@drawWithContent.drawContent() }
+                drawFringe(shift + fringeOffset, colors.glitchCool, fringe) { this@drawWithContent.drawContent() }
+                translate(left = shift) { this@drawWithContent.drawContent() }
+            }
+        }
+    }
+}
+
+private fun chunkBands(seed: Int): List<TearBand> {
+    val random = Random(seed)
+    return List(CHUNK_COUNT) { index ->
+        TearBand(
+            top = (index + random.nextFloat() * 0.6f) / CHUNK_COUNT,
+            height = CHUNK_MIN_SHARE + random.nextFloat() * CHUNK_SPREAD,
+            shift = (if (random.nextBoolean()) 1 else -1) * (0.5f + random.nextFloat() * 0.5f),
+        )
+    }
+}
+
+private fun TearBand.slice(size: Size, minHeight: Float): Rect =
+    Rect(-size.width, top * size.height, size.width * 2, top * size.height + maxOf(height * size.height, minHeight))
+
+private fun DrawScope.drawFringe(shift: Float, color: Color, opacity: Float, drawContent: DrawScope.() -> Unit) {
     val paint = Paint().apply {
         colorFilter = ColorFilter.tint(color, BlendMode.Modulate)
         blendMode = BlendMode.Screen
-        alpha = FRINGE_ALPHA * strength
+        alpha = opacity
     }
     drawContext.canvas.saveLayer(Rect(Offset.Zero, size), paint)
     translate(left = shift) { drawContent() }
     drawContext.canvas.restore()
 }
 
+enum class GlitchStyle(val millis: Int, val peak: Float, val fringe: Float = 0.6f) {
+    Full(250, 1f),
+    Light(180, 0.5f),
+    Blip(250, 1f, fringe = 0.85f),
+}
+
 @Composable
-fun GlitchArrival(key: Any?, modifier: Modifier = Modifier, isEnabled: Boolean = true, content: @Composable () -> Unit) {
-    val pulse = rememberGlitchPulse(key, isEnabled = isEnabled)
+fun GlitchArrival(key: Any?, modifier: Modifier = Modifier, isEnabled: Boolean = true, style: GlitchStyle = GlitchStyle.Full, content: @Composable () -> Unit) {
+    val pulse = rememberGlitchPulse(key, style, isEnabled)
     Box(modifier.glitchTear({ pulse.value }, seed = key.hashCode())) { content() }
 }
 
-class GlitchPulse internal constructor(private val animatable: Animatable<Float, *>, private val sweepAnimatable: Animatable<Float, *>) {
+fun Modifier.idleTear(): Modifier = composed {
+    var tears by remember { mutableIntStateOf(0) }
+    val reducesMotion = LocalReducesMotion.current
+    LaunchedEffect(reducesMotion) {
+        if (reducesMotion) return@LaunchedEffect
+        while (true) {
+            delay(Random.nextLong(IDLE_MIN_MILLIS, IDLE_MAX_MILLIS))
+            tears++
+        }
+    }
+    val pulse = rememberGlitchPulse(tears, GlitchStyle.Blip)
+    contentTear({ pulse.value }, seed = tears)
+}
+
+class GlitchPulse internal constructor(private val animatable: Animatable<Float, *>) {
     val value: Float get() = animatable.value
-    val sweep: Float get() = sweepAnimatable.value
-    val isRunning: Boolean get() = sweepAnimatable.isRunning
 }
 
 @Composable
-fun rememberGlitchPulse(key: Any?, millis: Int = ARRIVAL_MILLIS, isEnabled: Boolean = true): GlitchPulse {
+fun rememberGlitchPulse(key: Any?, style: GlitchStyle = GlitchStyle.Full, isEnabled: Boolean = true): GlitchPulse {
     val reducesMotion = LocalReducesMotion.current
     val strength = remember { Animatable(0f) }
-    val sweep = remember { Animatable(1f) }
     val isFirst = remember { booleanArrayOf(true) }
     LaunchedEffect(key) {
         if (isFirst[0] || reducesMotion || !isEnabled) {
             isFirst[0] = false
             return@LaunchedEffect
         }
-        sweep.snapTo(0f)
-        coroutineScope {
-            launch { sweep.animateTo(1f, keyframes { durationMillis = millis; 1f at millis using LinearEasing }) }
-            strength.animateTo(0f, keyframes {
-                durationMillis = millis
-                1f at millis / 6
-                0.3f at millis / 2
-                0.8f at millis * 2 / 3
-                0f at millis
-            })
-        }
+        val millis = style.millis
+        strength.animateTo(0f, keyframes {
+            durationMillis = millis
+            style.peak at millis / 6
+            0.3f * style.peak at millis / 2
+            0.8f * style.peak at millis * 2 / 3
+            0f at millis
+        })
     }
-    return remember(strength, sweep) { GlitchPulse(strength, sweep) }
+    return remember(strength) { GlitchPulse(strength) }
 }

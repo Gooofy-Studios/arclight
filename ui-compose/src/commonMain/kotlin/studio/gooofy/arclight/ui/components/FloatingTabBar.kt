@@ -43,7 +43,7 @@ fun <T> FloatingTabBar(
 ) {
     val colors = ArclightTheme.colors
     val pills = rememberPillTracker()
-    val flicker = rememberGlitchPulse(selected, isEnabled = glitches)
+    val flicker = rememberGlitchPulse(selected, GlitchStyle.Light, isEnabled = glitches)
     Row(
         modifier
             .glitchTear({ flicker.value }, seed = tabs.indexOfFirst { it.value == selected })

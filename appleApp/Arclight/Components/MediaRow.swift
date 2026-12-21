@@ -50,7 +50,7 @@ struct EmptyState: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            StaticPanel {
+            StatePanel {
                 Text(title).textStyle(.title).multilineTextAlignment(.center)
             }
             if let message {

@@ -2,7 +2,7 @@ import AVFoundation
 import Shared
 import SwiftUI
 
-private let drainDuration = 0.45
+private let fizzleDuration = 0.7
 private let wordmarkFadeIn = 0.12
 private let stuckVideoTimeout = 7.5
 private let longestHomeWait = 10.0
@@ -27,6 +27,7 @@ final class SplashHandoff {
 
 struct SplashOverlay: View {
     @State private var isFading = false
+    @State private var fizzleStart: Date?
     @State private var isDone = false
     @State private var hasFinishedPlaying = false
     @State private var isHomeReady = false
@@ -41,7 +42,7 @@ struct SplashOverlay: View {
                 let logo = landing.map { asset.logoFrame(in: proxy.size, landingAspect: $0.frame.width / $0.frame.height) }
                 content(asset)
                     .overlay { if let logo { logoCover(logo) } }
-                    .mask(alignment: .top) { drainMask(height: proxy.size.height) }
+                    .modifier(SplashFizzle(start: fizzleStart))
                 if let landing, let logo {
                     flyingWordmark(to: landing, from: logo)
                 }
@@ -96,8 +97,8 @@ struct SplashOverlay: View {
                     content.opacity(opacity)
                 } keyframes: { _ in
                     LinearKeyframe(1, duration: wordmarkFadeIn)
-                    LinearKeyframe(1, duration: drainDuration * 0.3)
-                    LinearKeyframe(landing.theme.isDark ? 1 : 0, duration: drainDuration * 0.7)
+                    LinearKeyframe(1, duration: fizzleDuration * 0.3)
+                    LinearKeyframe(landing.theme.isDark ? 1 : 0, duration: fizzleDuration * 0.7)
                 }
             if !landing.theme.isDark {
                 Wordmark(height: rect.height)
@@ -118,20 +119,57 @@ struct SplashOverlay: View {
             .allowsHitTesting(false)
     }
 
-    private func drainMask(height: CGFloat) -> some View {
-        LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.75), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
-            .frame(height: isFading ? 0 : height * 1.4)
-    }
-
     private func fadeOut() {
         guard !isFading else { return }
-        withAnimation(.easeInOut(duration: drainDuration)) {
+        fizzleStart = .now
+        withAnimation(.easeInOut(duration: fizzleDuration)) {
             isFading = true
             handoff.raiseHome()
         } completion: {
             isDone = true
             handoff.finish()
         }
+    }
+}
+
+private struct SplashFizzle: ViewModifier {
+    private static var solidShare: Double { 0.3 }
+    private static var grainStart: Double { 0.15 }
+    private static var grainSteps: Double { 8 }
+
+    let start: Date?
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+
+    func body(content: Content) -> some View {
+        TimelineView(.animation(paused: start == nil)) { timeline in
+            let progress = progress(at: timeline.date)
+            if reducesMotion {
+                content.opacity(1 - progress)
+            } else {
+                content.mask { grainMask(progress) }
+            }
+        }
+    }
+
+    private func grainMask(_ progress: Double) -> some View {
+        ZStack {
+            Color.black.opacity(Self.solidLeft(progress))
+            StaticTexture(density: Self.grainLeft(progress), alpha: 1, seed: 11)
+        }
+    }
+
+    private func progress(at date: Date) -> Double {
+        guard let start else { return 0 }
+        return min(1, date.timeIntervalSince(start) / fizzleDuration)
+    }
+
+    private static func solidLeft(_ progress: Double) -> Double {
+        max(0, 1 - progress / solidShare)
+    }
+
+    private static func grainLeft(_ progress: Double) -> Double {
+        let thinned = min(max((progress - grainStart) / (1 - grainStart), 0), 1)
+        return ((1 - thinned) * grainSteps).rounded(.up) / grainSteps
     }
 }
 
@@ -241,7 +279,7 @@ private final class SplashPlayerView: UIView {
 
     private func fadeBeforeEnd(of player: AVPlayer, onFinishing: @escaping @MainActor () -> Void) async {
         guard let duration = try? await player.currentItem?.asset.load(.duration) else { return }
-        let fadeStart = duration - CMTime(seconds: drainDuration, preferredTimescale: duration.timescale)
+        let fadeStart = duration - CMTime(seconds: fizzleDuration, preferredTimescale: duration.timescale)
         fadeObserver = player.addBoundaryTimeObserver(forTimes: [NSValue(time: fadeStart)], queue: .main) {
             MainActor.assumeIsolated { onFinishing() }
         }

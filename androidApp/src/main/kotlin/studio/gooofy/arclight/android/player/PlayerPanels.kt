@@ -177,7 +177,6 @@ private fun SettingsPanel(ready: PlayerState.Ready, isSheet: Boolean, onAction: 
         PanelToggleRow("Double tap to skip", controls.doubleTapSkips) { update(controls.copy(doubleTapSkips = it)) }
         PanelToggleRow("Swipe for volume and brightness", controls.swipeAdjusts) { update(controls.copy(swipeAdjusts = it)) }
         PanelToggleRow("Swipe sideways to seek", controls.swipeSeeks) { update(controls.copy(swipeSeeks = it)) }
-        PanelToggleRow("Auto-rotate", controls.autoRotates) { update(controls.copy(autoRotates = it)) }
         PanelChoiceRow("Hold to speed up", HoldSpeed.entries.map { it to it.label }, controls.holdSpeed) {
             update(controls.copy(holdSpeed = it))
         }

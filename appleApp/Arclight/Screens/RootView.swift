@@ -51,8 +51,9 @@ struct RootView: View {
                     isWide: isWide,
                     showsMediaBadges: appearance.state.showsMediaBadges,
                     isCarouselOn: appearance.state.showsCarousel,
+                    tintsPage: appearance.state.tintsHome,
+                    glitchesRows: appearance.state.glitchesRows,
                     profile: profiles.state.active,
-                    isPro: pro.state.isPro,
                     onProfiles: openProfiles,
                     onNeedsServer: { if profiles.state.isMainActive { addServer = .onboarding } }
                 )
@@ -71,8 +72,8 @@ struct RootView: View {
                 }
             }
         }
-        .glitchArrival(on: tab, isEnabled: appearance.state.glitchesTabSwitch)
-        .glitchArrival(on: profiles.state.active?.id)
+        .glitchArrival(on: tab, isEnabled: appearance.state.glitchesTabSwitch, style: .light)
+        .glitchArrival(on: profiles.state.active?.id, style: .light)
         .overlay(alignment: .bottom) {
             if showsTabBar {
                 FloatingTabBar(tabs: tabs, selection: $tab, showsAllLabels: isWide, glitches: appearance.state.glitchesTabSwitch).padding(.bottom, Space.xs)
@@ -106,6 +107,7 @@ struct RootView: View {
         .onChange(of: profiles.state.active?.id) { resetNavigation() }
         .task { await playCasts() }
         .environment(\.openPaywall, OpenPaywallAction { showsPaywall = true })
+        .environment(\.glitchesArtwork, appearance.state.glitchesRows)
     }
 
     private var paywall: some View {
@@ -152,7 +154,7 @@ struct RootView: View {
         NavigationStack(path: presentingPlayer(path)) {
             root()
                 .safeAreaPadding(.bottom, tabBarClearance)
-                .navigationDestination(for: Route.self) { destination($0).titleZoomDestination($0, in: zoomNamespace) }
+                .navigationDestination(for: Route.self) { destination($0).titleZoomDestination($0, in: zoomNamespace, glitches: appearance.state.glitchesTitles) }
         }
         .shown(tab == value)
     }
@@ -207,8 +209,10 @@ struct RootView: View {
             AboutView()
         case .appearance:
             AppearanceView(appearance: appearance)
+        case .motionSettings:
+            MotionSettingsView(appearance: appearance)
         case .homeLayout:
-            HomeLayoutView()
+            HomeLayoutView(appearance: appearance, pro: pro)
         case .addHomeRow:
             AddHomeRowView()
         case .account:

@@ -11,6 +11,7 @@ import studio.gooofy.arclight.features.library.data.DefaultHomeLayoutRepository
 import studio.gooofy.arclight.features.library.domain.HomeReadiness
 import studio.gooofy.arclight.features.library.domain.HomeRow
 import studio.gooofy.arclight.features.library.domain.HomeRowSetting
+import studio.gooofy.arclight.features.library.domain.RowPoster
 import studio.gooofy.arclight.features.library.domain.HiddenItem
 import studio.gooofy.arclight.features.library.presentation.HomeSection
 import studio.gooofy.arclight.features.library.presentation.HomeSeeAll
@@ -346,6 +347,50 @@ class HomeViewModelTest {
         testScheduler.advanceUntilIdle()
 
         assertEquals(listOf("film"), viewModel.state.value.picks.map { it.item.id.value })
+        viewModel.clear()
+    }
+
+    @Test
+    fun choosingAServerShowsOnlyItsRows() = runViewModelTest {
+        sources.connector.libraryRecentlyAdded[ItemId("Movies")] = listOf(testItem("film"))
+        sources.connector.libraryRecentlyAdded[ItemId("Shows")] = listOf(testItem("show", type = MediaItemType.Series))
+        val viewModel = homeViewModel()
+
+        viewModel.onAction(HomeAction.ChooseServer(office.sourceId.value))
+        testScheduler.advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertEquals(listOf("Recently added in Shows"), state.itemRows.map { it.title })
+        assertEquals(listOf("All servers", "Living room", "Office"), state.serverMenu?.options?.map { it.name })
+        assertEquals("Office", state.serverMenu?.label)
+        assertEquals(2, state.servers.size)
+        viewModel.clear()
+    }
+
+    @Test
+    fun aSingleServerHasNoServerMenu() = runViewModelTest {
+        sources.sessionStore.remove(office.sourceId)
+        layout.chooseServer(office.sourceId.value)
+
+        val viewModel = homeViewModel()
+
+        assertEquals(null, viewModel.state.value.serverMenu)
+        assertEquals(listOf(living.sourceId), viewModel.state.value.servers.map { it.sourceId })
+        viewModel.clear()
+    }
+
+    @Test
+    fun rowsOfMoviesUsePostersAndOtherVideosAreWide() = runViewModelTest {
+        sources.connector.libraryRecentlyAdded[ItemId("Movies")] = listOf(testItem("film"))
+        sources.connector.libraryRecentlyAdded[ItemId("Shows")] = listOf(testItem("clip", type = MediaItemType.Video))
+        layout.save(listOf(HomeRowSetting(HomeRow.RecentlyAdded("Movies"), poster = RowPoster.Landscape)))
+
+        val viewModel = homeViewModel()
+
+        assertEquals(mapOf("Recently added in Movies" to true, "Recently added in Shows" to true), viewModel.state.value.itemRows.associate { it.title to it.isLandscape })
+        layout.save(listOf(HomeRowSetting(HomeRow.RecentlyAdded("Movies"))))
+        testScheduler.advanceUntilIdle()
+        assertEquals(false, viewModel.state.value.itemRows.first { it.title == "Recently added in Movies" }.isLandscape)
         viewModel.clear()
     }
 

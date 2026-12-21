@@ -71,7 +71,7 @@ fun EmptyState(
     onAction: () -> Unit = {},
 ) {
     Column(modifier.fillMaxWidth().padding(horizontal = ArclightSpace.xxl), horizontalAlignment = Alignment.CenterHorizontally) {
-        StaticPanel {
+        StatePanel {
             Text(title, style = ArclightTheme.typography.title, textAlign = TextAlign.Center)
         }
         message?.let {

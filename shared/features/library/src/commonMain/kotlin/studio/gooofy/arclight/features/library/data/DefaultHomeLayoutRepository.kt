@@ -16,9 +16,11 @@ import studio.gooofy.arclight.features.library.domain.HomeRowSetting
 class DefaultHomeLayoutRepository(private val store: PreferenceStore) : HomeLayoutRepository {
     private val _saved = MutableStateFlow(loadLayout())
     private val _hidden = MutableStateFlow(loadHidden())
+    private val _server = MutableStateFlow(loadServer())
 
     override val saved: StateFlow<List<HomeRowSetting>?> = _saved.asStateFlow()
     override val hidden: StateFlow<Set<HiddenItem>> = _hidden.asStateFlow()
+    override val server: StateFlow<String?> = _server.asStateFlow()
 
     override fun save(rows: List<HomeRowSetting>) {
         store.putString(LAYOUT_KEY, json.encodeToString(ListSerializer(HomeRowSetting.serializer()), rows))
@@ -31,14 +33,22 @@ class DefaultHomeLayoutRepository(private val store: PreferenceStore) : HomeLayo
         _hidden.value = items
     }
 
+    override fun chooseServer(sourceId: String?) {
+        store.putString(SERVER_KEY, sourceId.orEmpty())
+        _server.value = sourceId
+    }
+
     fun reload() {
         _saved.value = loadLayout()
         _hidden.value = loadHidden()
+        _server.value = loadServer()
     }
 
     private fun loadLayout(): List<HomeRowSetting>? = store.getString(LAYOUT_KEY)?.let { decodeKnown(it, HomeRowSetting.serializer()) }
 
     private fun loadHidden(): Set<HiddenItem> = store.getString(HIDDEN_KEY)?.let { decodeKnown(it, HiddenItem.serializer()) }.orEmpty().toSet()
+
+    private fun loadServer(): String? = store.getString(SERVER_KEY)?.ifEmpty { null }
 
     private fun <T> decodeKnown(value: String, serializer: KSerializer<T>): List<T>? = try {
         json.decodeFromString(JsonArray.serializer(), value).mapNotNull { element ->
@@ -55,8 +65,9 @@ class DefaultHomeLayoutRepository(private val store: PreferenceStore) : HomeLayo
     companion object {
         private const val LAYOUT_KEY = "home_layout"
         private const val HIDDEN_KEY = "home_hidden_items"
+        private const val SERVER_KEY = "home_server"
         private val json = Json { ignoreUnknownKeys = true }
 
-        val SYNCED_KEYS = setOf(LAYOUT_KEY, HIDDEN_KEY)
+        val SYNCED_KEYS = setOf(LAYOUT_KEY, HIDDEN_KEY, SERVER_KEY)
     }
 }

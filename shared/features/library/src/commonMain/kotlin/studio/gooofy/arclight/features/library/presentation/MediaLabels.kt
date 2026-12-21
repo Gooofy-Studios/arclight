@@ -34,6 +34,9 @@ val MediaItem.episodeCode: String?
 val MediaItem.headline: String
     get() = if (type == MediaItemType.Episode) seriesName ?: title else title
 
+val MediaItem.landscapeArtUrl: String?
+    get() = wideArtUrl ?: backdropUrl ?: posterUrl
+
 val MediaItem.isCollection: Boolean
     get() = type == MediaItemType.Collection
 

@@ -5,14 +5,15 @@ struct HomeView: View {
     let isWide: Bool
     let showsMediaBadges: Bool
     let isCarouselOn: Bool
+    let tintsPage: Bool
+    let glitchesRows: Bool
     let profile: ProfileTile?
-    let isPro: Bool
     let onProfiles: () -> Void
     let onNeedsServer: () -> Void
 
     var body: some View {
         WithViewModel(make: { ViewModelStore(ArclightShared.shared.homeViewModel(), state: \.state) }) { store in
-            HomeContent(store: store, isWide: isWide, showsMediaBadges: showsMediaBadges, isCarouselOn: isCarouselOn, profile: profile, isPro: isPro, onProfiles: onProfiles, onNeedsServer: onNeedsServer)
+            HomeContent(store: store, isWide: isWide, showsMediaBadges: showsMediaBadges, isCarouselOn: isCarouselOn, tintsPage: tintsPage, glitchesRows: glitchesRows, profile: profile, onProfiles: onProfiles, onNeedsServer: onNeedsServer)
         }
         .denScreen(showsAmbient: true)
     }
@@ -23,16 +24,15 @@ private struct HomeContent: View {
     let isWide: Bool
     let showsMediaBadges: Bool
     let isCarouselOn: Bool
+    let tintsPage: Bool
+    let glitchesRows: Bool
     let profile: ProfileTile?
-    let isPro: Bool
     let onProfiles: () -> Void
     let onNeedsServer: () -> Void
     @State private var hasAppeared = false
-    @State private var isScrolled = false
-    @State private var wordmarkSpot: CGPoint?
+    @State private var tint = HomeTint()
     @Environment(\.theme) private var theme
     @Environment(\.navigate) private var navigate
-    @Environment(\.openPaywall) private var openPaywall
 
     private static var riseDistance: CGFloat { 48 }
 
@@ -47,7 +47,7 @@ private struct HomeContent: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.xxl) {
                     if showsCarousel {
-                        HomeCarousel(picks: state.picks, topInset: proxy.safeAreaInsets.top) { header.padding(.horizontal, inset) }
+                        HomeCarousel(picks: state.picks, topInset: proxy.safeAreaInsets.top, tint: tint) { header.padding(.horizontal, inset) }
                     } else {
                         VStack(alignment: .leading, spacing: Space.l) {
                             header
@@ -66,7 +66,7 @@ private struct HomeContent: View {
                             .padding(.horizontal, inset)
                     }
                     ForEach(Array(state.sections.enumerated()), id: \.offset) { index, section in
-                        sectionView(section).rowArrival(index)
+                        sectionView(section).rowArrival(index, glitches: glitchesRows)
                     }
                     editHomeButton.padding(.horizontal, inset - Space.xxs)
                 }
@@ -75,11 +75,10 @@ private struct HomeContent: View {
                 .padding(.bottom, Space.xl)
                 .locksTopBounce()
             }
-            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 0.5 } action: { isScrolled = $1 }
             .ignoresSafeArea(edges: showsCarousel ? .top : [])
         }
+        .background { if showsCarousel, tintsPage { PageTint(tint: tint) } }
         .offset(y: splash.isHomeRaised ? 0 : Self.riseDistance)
-        .overlay(alignment: .topLeading) { pinnedWordmark }
         .overlay(alignment: .bottom) {
             if let toast = toastText {
                 Toast(text: toast, actionLabel: toastNotice != nil ? HomeCopy.shared.TRY_AGAIN : nil, action: refresh)
@@ -95,32 +94,26 @@ private struct HomeContent: View {
         .onChange(of: state.hasServers) { _, hasServers in if !hasServers { onNeedsServer() } }
     }
 
-    @ViewBuilder private var pinnedWordmark: some View {
-        if let wordmarkSpot {
-            CollapsingWordmark(isCollapsed: isScrolled)
-                .opacity(splash.isShowing ? 0 : 1)
-                .offset(x: wordmarkSpot.x, y: wordmarkSpot.y)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-        }
-    }
-
     private var header: some View {
-        HStack {
+        HStack(spacing: Space.s) {
             Wordmark()
-                .opacity(0)
+                .opacity(splash.isShowing ? 0 : 1)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
-                    guard !isScrolled else { return }
-                    wordmarkSpot = frame.origin
                     if splash.isShowing { splash.landing = WordmarkLanding(frame: frame, theme: theme) }
                 }
             Spacer()
-            if let profile {
-                Button(action: onProfiles) { ProfileFace(initial: profile.initial, avatar: profile.avatar, size: 38).avatarRing() }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Switch profile")
+            if let menu = state.serverMenu {
+                HomeServerButton(menu: menu) { store.viewModel.onAction(action: HomeActionChooseServer(sourceId: $0)) }
             }
+            avatar
+        }
+    }
+
+    @ViewBuilder private var avatar: some View {
+        if let profile {
+            Button(action: onProfiles) { ProfileFace(initial: profile.initial, avatar: profile.avatar, size: 38).avatarRing() }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Switch profile")
         }
     }
 
@@ -137,7 +130,7 @@ private struct HomeContent: View {
     }
 
     private var editHomeButton: some View {
-        Button { isPro ? navigate(.homeLayout) : openPaywall() } label: {
+        Button { navigate(.homeLayout) } label: {
             ListCard { ListRow("Edit home screen", icon: .layout, subtitle: "Reorder, hide or add rows") }
         }
         .buttonStyle(.plain)
@@ -384,7 +377,8 @@ private struct ItemsRow: View {
                 row: section.row,
                 inset: inset,
                 showsMediaBadges: showsMediaBadges,
-                visibleCount: layout.isTablet ? layout.fitColumns(minWidth: 120, spacing: Space.l) : nil
+                visibleCount: layout.isTablet ? layout.fitColumns(minWidth: section.isLandscape ? landscapeCardWidth : 120, spacing: Space.l) : nil,
+                isLandscape: section.isLandscape
             )
         }
     }

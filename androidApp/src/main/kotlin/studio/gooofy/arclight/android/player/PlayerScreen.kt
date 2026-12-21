@@ -64,13 +64,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.ui.compose.ContentFrame
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.player.PlaybackStart
-import studio.gooofy.arclight.features.playback.domain.PlaybackPreferences
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSpeed
 import studio.gooofy.arclight.features.playback.presentation.PlayerAction
 import studio.gooofy.arclight.features.playback.presentation.PlayerCommand
@@ -93,7 +91,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import studio.gooofy.arclight.ui.PauseScreen
 import studio.gooofy.arclight.ui.components.TvScreen
 
-private val CONTROLS_TIMEOUT = 3.seconds
+private val CONTROLS_TIMEOUT = 5.seconds
 private val FEEDBACK_TIMEOUT = 800.milliseconds
 private val PAUSE_SCREEN_DELAY = 20.seconds
 private const val PAUSE_SCREEN_FADE_MILLIS = 600
@@ -109,14 +107,13 @@ fun PlayerScreen(sourceId: SourceId, itemId: ItemId, start: PlaybackStart, onBac
     val state by viewModel.state.collectAsStateWithLifecycle()
     val castReceiver = rememberCastReceiver()
     LaunchedEffect(castReceiver) { viewModel.onAction(PlayerAction.CastTo(castReceiver)) }
-    val autoRotates = koinInject<PlaybackPreferences>().controls.collectAsStateWithLifecycle().value.autoRotates
-    var chosenPortrait by rememberSaveable(autoRotates) { mutableStateOf<Boolean?>(null) }
+    var chosenPortrait by rememberSaveable { mutableStateOf(false) }
     val isPortraitNow = LocalConfiguration.current.orientation == Configuration.ORIENTATION_PORTRAIT
-    val isTurnedAway = !autoRotates && rememberDeviceTurnedAway()
+    val isTurnedAway = rememberDeviceTurnedAway()
     var speed by rememberSaveable { mutableDoubleStateOf(PlaybackSpeed.NORMAL) }
     var fit by rememberSaveable { mutableStateOf(VideoFit.Fit) }
     var zoom by remember { mutableStateOf(VideoZoom.None) }
-    val restoreOrientation = rememberPlayerOrientation(playerOrientation(chosenPortrait, autoRotates))
+    val restoreOrientation = rememberPlayerOrientation(playerOrientation(chosenPortrait))
     TvScreen(onClosed = {
         restoreOrientation()
         onBack()
@@ -171,6 +168,11 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
         else -> PlaybackOutput.Local
     }
     val engine = rememberPlaybackEngine(ready.plan, ready.stream, ready.downloadsWholeVideo, output) { onAction(PlayerAction.ControlDevice(it)) }
+    val close = {
+        if (!isCasting) engine.pause()
+        onBack()
+    }
+    BackHandler(onBack = close)
     val levels = rememberSystemLevels()
     val boostsVolume = ready.controls.boostsVolume && engine.supportsVolumeBoost
     LaunchedEffect(levels, engine, boostsVolume) {
@@ -243,7 +245,7 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
                 is PlayerCommand.Seek -> engine.seek(command.seconds)
                 PlayerCommand.Play -> engine.play()
                 PlayerCommand.Pause -> engine.pause()
-                PlayerCommand.Close -> onBack()
+                PlayerCommand.Close -> close()
             }
         }
     }
@@ -322,7 +324,7 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
         onZoomEnd = { view.onZoom(view.zoom.settled()) },
     )
     val controlActions = PlayerControlActions(
-        close = onBack,
+        close = close,
         interact = { interactions++ },
         openPanel = {
             panel = it
@@ -405,7 +407,7 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
                 prompt,
                 engine.currentTime,
                 onAction,
-                onStop = onBack,
+                onStop = close,
                 modifier = Modifier
                     .safeDrawingPadding()
                     .padding(horizontal = 24.dp)
@@ -428,7 +430,7 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
             CastInvitationDialog(invitation) { onAction(PlayerAction.AnswerCast(it)) }
         }
         engine.errorMessage?.takeUnless { isInPictureInPicture }?.let { message ->
-            PlaybackErrorDialog(ready, message, onShowVersions = { panel = PlayerPanelKind.Version }, onAction = onAction, onClose = onBack)
+            PlaybackErrorDialog(ready, message, onShowVersions = { panel = PlayerPanelKind.Version }, onAction = onAction, onClose = close)
         }
     }
 }
@@ -511,11 +513,8 @@ internal fun rememberPlayerOrientation(orientation: Int): () -> Unit {
     return { activity.requestedOrientation = original }
 }
 
-private fun playerOrientation(chosenPortrait: Boolean?, autoRotates: Boolean): Int = when (chosenPortrait) {
-    true -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-    false -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-    null -> if (autoRotates) ActivityInfo.SCREEN_ORIENTATION_USER else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-}
+private fun playerOrientation(chosenPortrait: Boolean): Int =
+    if (chosenPortrait) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
 
 @Composable
 private fun ImmersiveMode(showsSystemBars: Boolean) {

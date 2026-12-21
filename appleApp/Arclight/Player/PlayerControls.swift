@@ -169,7 +169,7 @@ struct PlayerTitleRow: View {
 
     var body: some View {
         HStack(spacing: Space.s) {
-            RoundPlayerButton(icon: .x, label: "Close", action: onClose)
+            RoundPlayerButton(icon: .x, label: "Close", extraTouch: Space.l, action: onClose)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.headline).textStyle(.section).lineLimit(1)
                 if let subtitle = item.playerSubtitle {
@@ -192,7 +192,7 @@ struct PlayerTransport<Engine: PlaybackEngine>: View {
     var body: some View {
         HStack(spacing: spacing) {
             if showsEpisodeButtons, context.previousItem != nil {
-                BarPlayerButton(icon: .previous, label: "Previous episode", size: 26 * scale, action: context.actions.playPrevious)
+                BarPlayerButton(icon: .previous, label: "Previous episode", size: 30 * scale, action: context.actions.playPrevious)
             }
             if showsSkipButtons {
                 SkipButton(seconds: skipSeconds, isForward: false, scale: scale) { actions.skip(-skipSeconds) }
@@ -205,7 +205,7 @@ struct PlayerTransport<Engine: PlaybackEngine>: View {
                 SkipButton(seconds: skipSeconds, isForward: true, scale: scale) { actions.skip(skipSeconds) }
             }
             if showsEpisodeButtons, context.nextItem != nil {
-                BarPlayerButton(icon: .next, label: "Next episode", size: 26 * scale, action: context.actions.playFollowing)
+                BarPlayerButton(icon: .next, label: "Next episode", size: 30 * scale, action: context.actions.playFollowing)
             }
         }
     }
@@ -291,8 +291,8 @@ struct PlayerChapterStrip<Engine: PlaybackEngine>: View {
 }
 
 private struct SkipButton: View {
-    private static var ringSize: CGFloat { 40 }
-    private static var numberSize: CGFloat { 11 }
+    private static var ringSize: CGFloat { 48 }
+    private static var numberSize: CGFloat { 13 }
 
     let seconds: Double
     let isForward: Bool

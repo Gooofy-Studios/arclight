@@ -40,12 +40,11 @@ private struct Ring<Mark: View>: View {
     let progress: Double
     @ViewBuilder let mark: () -> Mark
     @Environment(\.theme) private var theme
-    @Environment(\.ringSweep) private var sweep
 
     var body: some View {
         let stroke = max(2.5, size * 0.045)
         let diameter = size - (stroke + 2) * 2
-        let lit = min(max(progress, sweep), 1)
+        let lit = min(progress, 1)
         ZStack {
             Circle().fill(theme.colors.ringFill).frame(width: diameter, height: diameter)
             Circle().stroke(theme.colors.ringTrack, lineWidth: stroke).frame(width: diameter, height: diameter)
@@ -102,7 +101,6 @@ struct GoldPlayLabel: View {
     let label: PlayLabel
     let progress: Double
     @Environment(\.theme) private var theme
-    @Environment(\.ringSweep) private var sweep
 
     private static var edgeGap: CGFloat { 3 }
     private static var edgeWidth: CGFloat { 2.5 }
@@ -119,10 +117,9 @@ struct GoldPlayLabel: View {
         .padding(.horizontal, Space.xl)
         .frame(maxWidth: .infinity, minHeight: Control.button)
         .background(theme.colors.accent, in: Capsule())
-        .shadow(color: theme.colors.ringGlow.opacity(sweep), radius: 4 + 14 * sweep)
         .pressGlitchTarget()
         .padding(Self.edgeGap)
-        .overlay { progressEdge(lit: min(max(progress, sweep), 1)) }
+        .overlay { progressEdge(lit: min(progress, 1)) }
         .contentShape(Capsule())
     }
 
@@ -131,8 +128,8 @@ struct GoldPlayLabel: View {
             Capsule().stroke(theme.colors.ringTrack, lineWidth: Self.edgeWidth)
             PillOutline()
                 .trim(from: 0, to: lit)
-                .stroke(theme.colors.ringArc, style: StrokeStyle(lineWidth: Self.edgeWidth * (1 + sweep * 0.4), lineCap: .round))
-                .shadow(color: theme.colors.ringGlow, radius: 4 + 4 * sweep)
+                .stroke(theme.colors.ringArc, style: StrokeStyle(lineWidth: Self.edgeWidth, lineCap: .round))
+                .shadow(color: theme.colors.ringGlow, radius: 4)
                 .opacity(lit > 0 ? 1 : 0)
         }
         .padding(Self.edgeWidth / 2)

@@ -3,7 +3,7 @@ import Shared
 import SwiftUI
 
 struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
-    private static var controlsTimeout: Duration { .seconds(3) }
+    private static var controlsTimeout: Duration { .seconds(5) }
     private static var feedbackTimeout: Duration { .milliseconds(800) }
     private static var promptInsetWithControls: CGFloat { 112 }
     private static var seekJumpSeconds: Double { 2 }
@@ -79,7 +79,6 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         .onChange(of: engine.isLoading) { if !engine.isLoading { hasPlayed = true } }
         .task { await followCommands() }
         .onChange(of: lastInteraction) { context.actions.interacted() }
-        .onChange(of: context.controls.autoRotates) { viewState.setAutoRotates(context.controls.autoRotates) }
         .onChange(of: engine.currentTime) { old, new in
             reportProgress()
             if abs(new - old) > Self.seekJumpSeconds { nowPlaying?.update() }
@@ -359,6 +358,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     }
 
     private func close() {
+        if !isCasting { engine.pause() }
         closePlayer()
     }
 

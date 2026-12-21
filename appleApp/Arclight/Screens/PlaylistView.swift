@@ -57,9 +57,10 @@ private struct PlaylistItems: View {
 
     var body: some View {
         if let start = state.startItem, let label = state.playLabel {
-            SweepPlayButton(glitchesOnPress: true) { navigate(Route(playing: start, start: state.start)) } label: {
+            Button { navigate(Route(playing: start, start: state.start)) } label: {
                 GoldPlayLabel(label: label, progress: Double(start.resumeFraction))
             }
+            .buttonStyle(PressGlitchStyle())
             .padding(.bottom, Space.m)
         }
         ForEach(Array(state.items.enumerated()), id: \.offset) { index, item in

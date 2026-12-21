@@ -16,8 +16,6 @@ struct PlaybackSettingsView: View {
                 EpisodeSettingsGroup()
                 SettingsGroup {
                     WatchedThresholdRow()
-                    ListDivider()
-                    AutoRotatesRow()
                 }
                 SettingsGroup {
                     DownloadsWholeVideoRow()
@@ -113,17 +111,6 @@ private struct WarnsAwayFromServerRow: View {
             detail: "Asks before a video plays over the internet.",
             state: \.warnsAwayFromServer,
             action: { PlaybackSettingsActionSetWarnsAwayFromServer(enabled: $0) }
-        )
-    }
-}
-
-private struct AutoRotatesRow: View {
-    var body: some View {
-        PlaybackToggleRow(
-            title: "Auto-rotate player",
-            detail: "Turns the video with your device. When off, tap the rotate button that appears when you turn your device.",
-            state: \.autoRotates,
-            action: { PlaybackSettingsActionSetAutoRotates(enabled: $0) }
         )
     }
 }

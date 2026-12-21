@@ -116,7 +116,10 @@ class PlaybackPlannerTest {
     fun originalQualityComesFirstWhenDirectPlayable() {
         val plan = plan(bitrate = 12_000_000)
 
-        assertEquals(listOf("Original", "1080p · 10 Mbps", "720p · 4 Mbps", "480p · 1.5 Mbps"), plan.qualities.map { it.label })
+        assertEquals(
+            listOf("Original", "1080p · 10 Mbps", "1080p · 8 Mbps", "1080p · 6 Mbps", "720p · 4 Mbps", "720p · 3 Mbps", "480p · 1.5 Mbps", "360p · 0.4 Mbps"),
+            plan.qualities.map { it.label },
+        )
     }
 
     @Test
@@ -146,7 +149,7 @@ class PlaybackPlannerTest {
     fun lowBitrateSourceStillGetsTheLowestQuality() {
         val plan = plan(audioCodec = "truehd", bitrate = 1_000_000)
 
-        assertEquals(listOf("Original video", "480p · 1.5 Mbps"), plan.qualities.map { it.label })
+        assertEquals(listOf("Original video", "360p · 0.4 Mbps"), plan.qualities.map { it.label })
     }
 
     @Test

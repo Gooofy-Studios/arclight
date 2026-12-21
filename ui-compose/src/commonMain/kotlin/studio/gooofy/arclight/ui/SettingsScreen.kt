@@ -41,7 +41,7 @@ import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
-enum class SettingsLink { Servers, Playback, Subtitles, HomeScreen, Appearance, Profiles, Account, Trakt, About }
+enum class SettingsLink { Servers, Playback, Subtitles, HomeScreen, Appearance, Motion, Profiles, Account, Trakt, About }
 
 private val ProfileCardShape = RoundedCornerShape(24.dp)
 
@@ -74,6 +74,8 @@ fun SettingsScreen(
                 ListRow("Home screen", icon = ArclightIcons.Layout, onClick = { onOpen(SettingsLink.HomeScreen) }, isSelected = selected == SettingsLink.HomeScreen)
                 ListDivider()
                 ListRow("Appearance", icon = ArclightIcons.Palette, value = themeName, onClick = { onOpen(SettingsLink.Appearance) }, isSelected = selected == SettingsLink.Appearance)
+                ListDivider()
+                ListRow("Motion and effects", icon = ArclightIcons.Sparkle, onClick = { onOpen(SettingsLink.Motion) }, isSelected = selected == SettingsLink.Motion)
             }
             ListCard {
                 ListRow("Profiles", icon = ArclightIcons.Users, onClick = { onOpen(SettingsLink.Profiles) }, isSelected = selected == SettingsLink.Profiles)

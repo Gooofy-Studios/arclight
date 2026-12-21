@@ -39,7 +39,6 @@ fun PlaybackSettingsScreen(
     val downloadsWholeVideo by playback.downloadsWholeVideo.collectAsStateWithLifecycle()
     val warnsAwayFromServer by playback.warnsAwayFromServer.collectAsStateWithLifecycle()
     val playsTrailersInApp by playback.playsTrailersInApp.collectAsStateWithLifecycle()
-    val autoRotates by playback.autoRotates.collectAsStateWithLifecycle()
     val episodes by playback.episodes.collectAsStateWithLifecycle()
     var picksWatchedAt by remember { mutableStateOf(false) }
     val act = playback::onAction
@@ -74,13 +73,6 @@ fun PlaybackSettingsScreen(
         }
         SettingsGroup {
             ListRow(WATCHED_AT_TITLE, value = watchedThreshold.label, onClick = { picksWatchedAt = true })
-            ListDivider()
-            ToggleRow(
-                "Auto-rotate player",
-                autoRotates,
-                { act(PlaybackSettingsAction.SetAutoRotates(it)) },
-                subtitle = "Turns the video with your device. When off, tap the rotate button that appears when you turn your device.",
-            )
         }
         SettingsGroup {
             ToggleRow(

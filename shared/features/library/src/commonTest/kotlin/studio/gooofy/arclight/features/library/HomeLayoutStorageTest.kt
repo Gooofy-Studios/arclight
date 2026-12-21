@@ -19,6 +19,16 @@ class HomeLayoutStorageTest {
     }
 
     @Test
+    fun chosenServerIsStoredAndReloaded() {
+        val store = InMemoryPreferenceStore()
+        DefaultHomeLayoutRepository(store).chooseServer("office")
+        assertEquals("office", DefaultHomeLayoutRepository(store).server.value)
+
+        DefaultHomeLayoutRepository(store).chooseServer(null)
+        assertEquals(null, DefaultHomeLayoutRepository(store).server.value)
+    }
+
+    @Test
     fun hiddenItemsAreStoredAndReloaded() {
         val store = InMemoryPreferenceStore()
         val item = HiddenItem(HomeRow.ContinueWatching, "server", "movie")

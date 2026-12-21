@@ -13,6 +13,7 @@ enum Route: Hashable, Identifiable {
     case playbackSettings
     case subtitleSettings
     case appearance
+    case motionSettings
     case trakt
     case about
     case homeLayout

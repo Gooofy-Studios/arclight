@@ -53,6 +53,18 @@ class UnifiedLibraryScreensTest {
     }
 
     @Test
+    fun favoritingFavoritesEveryCopy() = runViewModelTest {
+        sources.connector.catalog[office.sourceId] = listOf(movie("b", office.sourceId))
+        val viewModel = ItemMenuViewModel(repository, DefaultHomeLayoutRepository(InMemoryPreferenceStore()), unified.finder)
+
+        viewModel.onAction(ItemMenuAction.Select(ItemMenu(movie("a", home.sourceId)), ItemMenuEntry.RemoveFromFavorites))
+        testScheduler.runCurrent()
+
+        assertEquals(listOf(ItemId("b") to false, ItemId("a") to false), sources.connector.favoriteChanges)
+        viewModel.clear()
+    }
+
+    @Test
     fun continueWatchingShowsOneItemPerTitle() = runViewModelTest {
         sources.connector.continueWatching[home.sourceId] = listOf(movie("a", home.sourceId).copy(userData = testItem(positionSeconds = 60.0).userData))
         sources.connector.continueWatching[office.sourceId] = listOf(movie("b", office.sourceId).copy(userData = testItem(positionSeconds = 600.0).userData))

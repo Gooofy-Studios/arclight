@@ -4,35 +4,42 @@ import SwiftUI
 struct HomeCarousel<Header: View>: View {
     let picks: [HomePick]
     let topInset: CGFloat
+    let tint: HomeTint
     @ViewBuilder let header: Header
     @State private var current: Int? = 0
+    @State private var position: CGFloat = 0
+    @State private var isTouched = false
+    @State private var tints: [String: Color] = [:]
     @Environment(\.windowLayout) private var layout
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+
+    private static var advanceDelay: Duration { .seconds(6) }
 
     private var size: CarouselSize { layout.isTablet ? .tablet : .phone }
     private var index: Int { min(current ?? 0, picks.count - 1) }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            backdrops
+        ZStack(alignment: .bottomTrailing) {
+            pages
             header
                 .padding(.top, topInset)
                 .frame(maxHeight: .infinity, alignment: .top)
-            HStack(alignment: .bottom) {
-                PickDetails(pick: picks[index], size: size)
-                Spacer(minLength: Space.l)
-                PickDial(index: index, count: picks.count, size: size)
-            }
-            .padding(.horizontal, size.inset)
-            .padding(.bottom, size.bottom)
+            PickDial(position: position, count: picks.count, size: size)
+                .padding(.trailing, size.inset)
+                .padding(.bottom, size.bottom)
         }
         .frame(height: size.height + topInset)
+        .task(id: AdvanceTimer(page: index, isTouched: isTouched)) { await advanceLater() }
+        .task(id: picks.map(\.item.idValue)) { await loadTints() }
+        .onChange(of: position) { blendTint() }
+        .onChange(of: tints) { blendTint() }
     }
 
-    private var backdrops: some View {
+    private var pages: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: 0) {
                 ForEach(Array(picks.enumerated()), id: \.offset) { offset, pick in
-                    PickBackdrop(item: pick.item)
+                    PickPage(pick: pick, size: size)
                         .containerRelativeFrame(.horizontal)
                         .id(offset)
                 }
@@ -41,6 +48,65 @@ struct HomeCarousel<Header: View>: View {
         }
         .scrollTargetBehavior(.paging)
         .scrollPosition(id: $current)
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x / max($0.containerSize.width, 1) } action: { position = $1 }
+        .onScrollPhaseChange { _, phase in isTouched = phase.isTouched }
+    }
+
+    private func advanceLater() async {
+        guard !isTouched, picks.count > 1 else { return }
+        try? await Task.sleep(for: Self.advanceDelay)
+        guard !Task.isCancelled else { return }
+        withAnimation(reducesMotion ? nil : .smooth(duration: 0.7)) { current = (index + 1) % picks.count }
+    }
+
+    private func loadTints() async {
+        for pick in picks {
+            guard let url = pick.item.backdropArtUrl, tints[url] == nil else { continue }
+            if let color = await ArtworkTintStore.tint(for: url) { tints[url] = color }
+        }
+    }
+
+    private func blendTint() {
+        let lower = max(0, min(Int(position.rounded(.down)), picks.count - 1))
+        let upper = min(lower + 1, picks.count - 1)
+        guard let from = tintOf(lower) ?? tintOf(upper) else { return }
+        let to = tintOf(upper) ?? from
+        tint.color = from.mix(with: to, by: Double(position) - Double(lower))
+    }
+
+    private func tintOf(_ page: Int) -> Color? {
+        picks[page].item.backdropArtUrl.flatMap { tints[$0] }
+    }
+}
+
+private struct AdvanceTimer: Hashable {
+    let page: Int
+    let isTouched: Bool
+}
+
+private extension ScrollPhase {
+    var isTouched: Bool { self == .tracking || self == .interacting }
+}
+
+private extension MediaItem {
+    var backdropArtUrl: String? { backdropUrl ?? wideArtUrl }
+}
+
+private struct PickPage: View {
+    let pick: HomePick
+    let size: CarouselSize
+
+    var body: some View {
+        PickBackdrop(item: pick.item)
+            .overlay(alignment: .bottomLeading) {
+                HStack(alignment: .bottom) {
+                    PickDetails(pick: pick, size: size)
+                    Spacer(minLength: Space.l)
+                    Color.clear.frame(width: size.dialWidth, height: 1)
+                }
+                .padding(.horizontal, size.inset)
+                .padding(.bottom, size.bottom)
+            }
     }
 }
 
@@ -63,7 +129,7 @@ private struct PickBackdrop: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        RemoteImage(url: item.backdropUrl ?? item.wideArtUrl, resolvesFromStatic: true)
+        RemoteImage(url: item.backdropArtUrl, showsPlaceholder: true)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
             .overlay { shades }
@@ -129,12 +195,13 @@ private struct PickActions: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            SweepPlayButton { if let target = pick.playTarget { navigate(Route(playing: target)) } } label: {
+            Button { if let target = pick.playTarget { navigate(Route(playing: target)) } } label: {
                 HStack(spacing: 10) {
                     RingPlay(size: size.play)
                     Text("Play").textStyle(.bodyStrong)
                 }
             }
+            .buttonStyle(.plain)
             if size.showsBlurb {
                 Button { navigate(Route(opening: pick.item)) } label: {
                     Label { Text("Details") } icon: { IconImage(.info, size: 19) }
@@ -149,19 +216,19 @@ private struct PickActions: View {
 }
 
 private struct PickDial: View {
-    let index: Int
+    let position: CGFloat
     let count: Int
     let size: CarouselSize
     @Environment(\.theme) private var theme
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 8) {
-            Text(HomePicksKt.pickPosition(index: Int32(index), count: Int32(count)))
+            Text(HomePicksKt.pickPosition(index: Int32(min(max(Int(position.rounded()), 0), count - 1)), count: Int32(count)))
                 .textStyle(.caption)
                 .tracking(1.1)
                 .monospacedDigit()
                 .foregroundStyle(theme.colors.muted)
-            TuningDial(count: count, needle: Double(index)).frame(width: size.dialWidth)
+            TuningDial(count: count, needle: Double(position)).frame(width: size.dialWidth)
         }
         .padding(.bottom, 4)
     }

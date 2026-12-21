@@ -9,7 +9,6 @@ data class PlayerControlSettings(
     val swipeSeeks: Boolean = true,
     val holdSpeed: HoldSpeed = HoldSpeed.Twice,
     val showsDownloadSpeed: Boolean = true,
-    val autoRotates: Boolean = false,
     val boostsVolume: Boolean = false,
 ) {
     companion object {

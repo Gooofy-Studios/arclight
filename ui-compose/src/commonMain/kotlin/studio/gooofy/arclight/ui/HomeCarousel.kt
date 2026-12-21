@@ -10,10 +10,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -25,11 +31,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.features.library.presentation.HomePick
 import studio.gooofy.arclight.features.library.presentation.facts
@@ -38,6 +47,7 @@ import studio.gooofy.arclight.features.library.presentation.tag
 import studio.gooofy.arclight.ui.components.ArclightButton
 import studio.gooofy.arclight.ui.components.ButtonStyle
 import studio.gooofy.arclight.ui.components.CircleButton
+import studio.gooofy.arclight.ui.components.LocalReducesMotion
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.ResolvingImage
 import studio.gooofy.arclight.ui.components.RingPlayButton
@@ -63,15 +73,69 @@ private val ContentMaxWidth = 520.dp
 private val BlurbMaxWidth = 460.dp
 private const val BLURB_LINES = 3
 
+private const val ADVANCE_MILLIS = 6_000L
+private const val SLIDE_MILLIS = 700
+
 @Composable
-fun HomeCarousel(picks: List<HomePick>, topInset: Dp, onPlay: (MediaItem) -> Unit, onOpen: (MediaItem) -> Unit, header: @Composable () -> Unit) {
+fun HomeCarousel(
+    picks: List<HomePick>,
+    topInset: Dp,
+    tint: PageTint,
+    onPlay: (MediaItem) -> Unit,
+    onOpen: (MediaItem) -> Unit,
+    header: @Composable () -> Unit,
+) {
     val size = if (LocalWindowLayout.current.isTablet) TabletCarousel else PhoneCarousel
     val pagerState = rememberPagerState { picks.size }
+    AutoAdvance(pagerState)
+    TintFollowsPages(pagerState, picks, tint)
     Box(Modifier.fillMaxWidth().height(size.height + topInset)) {
-        HorizontalPager(pagerState, Modifier.fillMaxSize()) { page -> PickBackdrop(picks[page].item) }
+        HorizontalPager(pagerState, Modifier.fillMaxSize()) { page -> PickPage(picks[page], size, onPlay, onOpen) }
         Box(Modifier.padding(top = topInset)) { header() }
-        PickDetails(picks[pagerState.currentPage], size, onPlay, onOpen, Modifier.align(Alignment.BottomStart))
-        PickDial(pagerState.currentPage, picks.size, size, Modifier.align(Alignment.BottomEnd))
+        PickDial(pagerState, size, Modifier.align(Alignment.BottomEnd))
+    }
+}
+
+@Composable
+private fun AutoAdvance(pagerState: PagerState) {
+    val isDragged by pagerState.interactionSource.collectIsDraggedAsState()
+    val reducesMotion = LocalReducesMotion.current
+    LaunchedEffect(pagerState.settledPage, isDragged, pagerState.pageCount) {
+        if (isDragged || pagerState.pageCount < 2) return@LaunchedEffect
+        delay(ADVANCE_MILLIS)
+        val next = (pagerState.settledPage + 1) % pagerState.pageCount
+        if (reducesMotion) pagerState.scrollToPage(next) else pagerState.animateScrollToPage(next, animationSpec = tween(SLIDE_MILLIS))
+    }
+}
+
+@Composable
+private fun TintFollowsPages(pagerState: PagerState, picks: List<HomePick>, tint: PageTint) {
+    val tints = rememberArtworkTints(picks.mapNotNull { it.item.backdropArtUrl })
+    DisposableEffect(pagerState, picks, tints) {
+        tint.color = { blendedTint(pagerState.position, picks.map { pick -> pick.item.backdropArtUrl?.let(tints::get) }) }
+        onDispose {
+            val last = tint.color()
+            tint.color = { last }
+        }
+    }
+}
+
+private fun blendedTint(position: Float, tints: List<Color?>): Color? {
+    val lower = position.toInt().coerceIn(0, tints.lastIndex)
+    val upper = (lower + 1).coerceAtMost(tints.lastIndex)
+    val from = tints[lower] ?: tints[upper] ?: return null
+    return lerp(from, tints[upper] ?: from, position - lower)
+}
+
+private val PagerState.position: Float get() = currentPage + currentPageOffsetFraction
+
+private val MediaItem.backdropArtUrl: String? get() = backdropUrl ?: wideArtUrl
+
+@Composable
+private fun PickPage(pick: HomePick, size: CarouselSize, onPlay: (MediaItem) -> Unit, onOpen: (MediaItem) -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        PickBackdrop(pick.item)
+        PickDetails(pick, size, onPlay, onOpen, Modifier.align(Alignment.BottomStart).padding(end = size.dialWidth + ArclightSpace.l))
     }
 }
 
@@ -79,7 +143,7 @@ fun HomeCarousel(picks: List<HomePick>, topInset: Dp, onPlay: (MediaItem) -> Uni
 private fun PickBackdrop(item: MediaItem) {
     val colors = ArclightTheme.colors
     Box(Modifier.fillMaxSize().fadingBottom()) {
-        ResolvingImage(item.backdropUrl ?: item.wideArtUrl, contentDescription = null, Modifier.fillMaxSize(), alignment = BackdropFocus)
+        ResolvingImage(item.backdropArtUrl, contentDescription = null, Modifier.fillMaxSize(), alignment = BackdropFocus)
         Box(Modifier.fillMaxSize().drawBehind { drawShades(colors.bg) })
     }
 }
@@ -140,13 +204,15 @@ private fun PickActions(pick: HomePick, size: CarouselSize, onPlay: (MediaItem) 
 }
 
 @Composable
-private fun PickDial(index: Int, count: Int, size: CarouselSize, modifier: Modifier) {
+private fun PickDial(pagerState: PagerState, size: CarouselSize, modifier: Modifier) {
+    val position = pagerState.position
+    val count = pagerState.pageCount
     Column(
         modifier.padding(end = size.inset, bottom = size.bottom + 4.dp),
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(pickPosition(index, count), style = ArclightTheme.typography.caption.copy(fontFeatureSettings = "tnum", letterSpacing = 0.1.em), color = ArclightTheme.colors.muted)
-        TuningDial(count, index.toFloat(), Modifier.width(size.dialWidth))
+        Text(pickPosition(position.roundToInt().coerceIn(0, count - 1), count), style = ArclightTheme.typography.caption.copy(fontFeatureSettings = "tnum", letterSpacing = 0.1.em), color = ArclightTheme.colors.muted)
+        TuningDial(count, position, Modifier.width(size.dialWidth))
     }
 }

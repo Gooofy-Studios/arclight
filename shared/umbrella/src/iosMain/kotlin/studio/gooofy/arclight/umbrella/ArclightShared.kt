@@ -96,8 +96,6 @@ object ArclightShared {
 
     fun homeReadiness(): HomeReadiness = koin.get()
 
-    fun playerAutoRotates(): Boolean = koin.get<PlaybackPreferences>().controls.value.autoRotates
-
     fun profilesViewModel(): ProfilesViewModel = koin.get()
 
     fun pinViewModel(profileId: String): PinViewModel = koin.get { parametersOf(profileId) }

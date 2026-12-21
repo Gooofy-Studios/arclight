@@ -1,11 +1,20 @@
 import SwiftUI
 
-struct StaticPlaceholder: View {
-    var seed: UInt32 = 5
+struct ArtworkPlaceholder: View {
+    private static var markShare: CGFloat { 0.28 }
+    private static var largestMark: CGFloat { 56 }
+    private static var markOpacity: Double { 0.35 }
+
     @Environment(\.theme) private var theme
 
     var body: some View {
-        theme.colors.surface.overlay { StaticTexture(density: 0.6, alpha: 0.45, seed: seed) }
+        GeometryReader { proxy in
+            ArclightMark(height: min(min(proxy.size.width, proxy.size.height) * Self.markShare, Self.largestMark))
+                .opacity(Self.markOpacity)
+                .idleTear()
+                .frame(width: proxy.size.width, height: proxy.size.height)
+        }
+        .background(theme.colors.surface)
     }
 }
 
@@ -15,8 +24,8 @@ struct LoadingPosters: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: Space.s) {
-            ForEach(0..<Self.count, id: \.self) { index in
-                LoadingPoster(width: Self.width, seed: UInt32(index + 5))
+            ForEach(0..<Self.count, id: \.self) { _ in
+                LoadingPoster(width: Self.width)
             }
             Spacer(minLength: 0)
         }
@@ -26,12 +35,11 @@ struct LoadingPosters: View {
 
 private struct LoadingPoster: View {
     let width: CGFloat
-    let seed: UInt32
     @Environment(\.theme) private var theme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            StaticPlaceholder(seed: seed)
+            ArtworkPlaceholder()
                 .aspectRatio(posterRatio, contentMode: .fit)
                 .clipShape(.rect(cornerRadius: Radius.m))
                 .padding(.bottom, 4)

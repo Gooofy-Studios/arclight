@@ -43,9 +43,12 @@ struct StaticTexture: View {
             while x < size.width {
                 let length = Self.minDash + random.next() * Self.dashSpread
                 let weight = falloff?.weight(x: x / size.width, y: y / size.height) ?? 1
-                if random.next() < density {
-                    let color = ink(random.next())
-                    let dashAlpha = (Self.minDashAlpha + Double(random.next()) * (1 - Self.minDashAlpha)) * weight * alpha * fadeAt(y: y, height: size.height)
+                let presence = random.next()
+                let inkRoll = random.next()
+                let alphaRoll = random.next()
+                if presence < density {
+                    let color = ink(inkRoll)
+                    let dashAlpha = (Self.minDashAlpha + Double(alphaRoll) * (1 - Self.minDashAlpha)) * weight * alpha * fadeAt(y: y, height: size.height)
                     context.fill(Path(CGRect(x: x, y: y, width: length, height: Self.dashHeight)), with: .color(color.opacity(min(max(dashAlpha, 0), 1))))
                 }
                 x += length + random.next() * Self.gapSpread

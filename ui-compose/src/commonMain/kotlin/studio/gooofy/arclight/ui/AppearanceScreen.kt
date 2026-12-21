@@ -32,14 +32,12 @@ import studio.gooofy.arclight.features.settings.domain.Appearance
 import studio.gooofy.arclight.features.settings.domain.ThemeName
 import studio.gooofy.arclight.features.settings.presentation.AppearanceAction
 import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
-import studio.gooofy.arclight.ui.components.ListDivider
 import studio.gooofy.arclight.ui.components.ListRow
 import studio.gooofy.arclight.ui.components.SegmentedControl
 import studio.gooofy.arclight.ui.components.SettingsGroup
 import studio.gooofy.arclight.ui.components.SettingsGroupFooter
 import studio.gooofy.arclight.ui.components.SettingsGroupHeader
 import studio.gooofy.arclight.ui.components.SettingsPage
-import studio.gooofy.arclight.ui.components.ToggleRow
 import studio.gooofy.arclight.ui.theme.ArclightColors
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightPalettes
@@ -80,57 +78,6 @@ fun AppearanceScreen(viewModel: AppearanceViewModel, onBack: () -> Unit, content
                     isCompact = true,
                 )
             })
-            ListDivider()
-            ToggleRow(
-                "Show media badges",
-                settings.showsMediaBadges,
-                { viewModel.onAction(AppearanceAction.ShowMediaBadges(it)) },
-                subtitle = "4K and Dolby Vision on posters",
-            )
-            ListDivider()
-            ToggleRow(
-                "Blur backgrounds",
-                settings.blursBackdrops,
-                { viewModel.onAction(AppearanceAction.BlurBackdrops(it)) },
-                subtitle = "Softens the artwork behind movies and shows",
-            )
-            ListDivider()
-            ToggleRow(
-                "Home carousel",
-                settings.showsCarousel,
-                { viewModel.onAction(AppearanceAction.ShowCarousel(it)) },
-                subtitle = "Featured picks at the top of Home",
-            )
-            ListDivider()
-            ToggleRow(
-                "Tab switch glitch",
-                settings.glitchesTabSwitch,
-                { viewModel.onAction(AppearanceAction.GlitchTabSwitch(it)) },
-                subtitle = "A quick flicker of static when you change tabs",
-            )
-            ListDivider()
-            ToggleRow(
-                "Zoom into titles",
-                settings.zoomsIntoTitles,
-                { viewModel.onAction(AppearanceAction.ZoomIntoTitles(it)) },
-                subtitle = "A movie or show grows out of the poster you tap",
-            )
-            ListDivider()
-            ToggleRow(
-                "Animated splash",
-                settings.showsSplash,
-                { viewModel.onAction(AppearanceAction.ShowSplash(it)) },
-                subtitle = "When off, Arclight opens on the still logo",
-            )
-            if (settings.showsSplash) {
-                ListDivider()
-                ToggleRow(
-                    "Splash sound",
-                    settings.playsSplashSound,
-                    { viewModel.onAction(AppearanceAction.PlaySplashSound(it)) },
-                    subtitle = "Plays with the splash, unless your phone is on silent",
-                )
-            }
         }
     }
 }

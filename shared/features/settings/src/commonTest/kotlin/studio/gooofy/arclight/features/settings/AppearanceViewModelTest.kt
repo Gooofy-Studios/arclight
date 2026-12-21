@@ -32,7 +32,10 @@ class AppearanceViewModelTest {
         viewModel.onAction(AppearanceAction.ShowMediaBadges(false))
         viewModel.onAction(AppearanceAction.BlurBackdrops(false))
         viewModel.onAction(AppearanceAction.ShowCarousel(false))
-        viewModel.onAction(AppearanceAction.GlitchTabSwitch(false))
+        viewModel.onAction(AppearanceAction.TintHome(true))
+        viewModel.onAction(AppearanceAction.GlitchTabSwitch(true))
+        viewModel.onAction(AppearanceAction.GlitchRows(false))
+        viewModel.onAction(AppearanceAction.GlitchTitles(false))
         viewModel.onAction(AppearanceAction.ZoomIntoTitles(false))
         viewModel.clear()
 
@@ -42,7 +45,10 @@ class AppearanceViewModelTest {
             showsMediaBadges = false,
             blursBackdrops = false,
             showsCarousel = false,
-            glitchesTabSwitch = false,
+            tintsHome = true,
+            glitchesTabSwitch = true,
+            glitchesRows = false,
+            glitchesTitles = false,
             zoomsIntoTitles = false,
         )
         assertEquals(expected, DefaultAppearanceRepository(store).settings.value)

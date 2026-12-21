@@ -1,20 +1,30 @@
 import SwiftUI
 
-struct GlitchPulse {
-    static let arrival: Duration = .milliseconds(250)
+struct GlitchStyle {
+    let duration: Duration
+    let peak: Double
+    var fringe = 0.6
 
+    static let full = GlitchStyle(duration: .milliseconds(250), peak: 1)
+    static let light = GlitchStyle(duration: .milliseconds(180), peak: 0.5)
+    static let blip = GlitchStyle(duration: .milliseconds(250), peak: 1, fringe: 0.85)
+}
+
+struct GlitchPulse {
     var strength: Double = 0
     var sweep: Double = 1
+    var fringe = GlitchStyle.full.fringe
 
     var isRunning: Bool { sweep < 1 }
 
     init() {}
 
-    init(start: Date?, duration: Duration, at date: Date) {
+    init(start: Date?, style: GlitchStyle, at date: Date) {
         guard let start else { return }
-        let length = Double(duration.components.attoseconds) / 1e18 + Double(duration.components.seconds)
+        let length = Double(style.duration.components.attoseconds) / 1e18 + Double(style.duration.components.seconds)
         sweep = min(1, date.timeIntervalSince(start) / length)
-        strength = Self.strength(at: sweep)
+        strength = Self.strength(at: sweep) * style.peak
+        fringe = style.fringe
     }
 
     private static func strength(at progress: Double) -> Double {
@@ -28,23 +38,44 @@ struct GlitchPulse {
 }
 
 extension View {
-    func glitchArrival<Key: Equatable>(on key: Key, isEnabled: Bool = true, duration: Duration = GlitchPulse.arrival) -> some View {
-        modifier(GlitchArrival(key: key, isEnabled: isEnabled, duration: duration))
+    func glitchArrival<Key: Equatable>(on key: Key, isEnabled: Bool = true, style: GlitchStyle = .full) -> some View {
+        modifier(GlitchArrival(key: key, isEnabled: isEnabled, style: style))
     }
 
-    func staticArrival<Key: Equatable>(on key: Key) -> some View {
-        modifier(StaticArrival(key: key))
+    func contentTear<Key: Equatable>(on key: Key, isEnabled: Bool = true) -> some View {
+        modifier(ContentTear(seed: tearSeed(key)))
+            .modifier(PulseOnChange(key: key, isEnabled: isEnabled, style: .blip))
     }
 
-    func glitchTear(_ strength: Double, seed: Int) -> some View {
-        modifier(GlitchTear(strength: strength, seed: seed))
+    func idleTear() -> some View {
+        modifier(IdleTear())
+    }
+}
+
+private struct IdleTear: ViewModifier {
+    private static var pause: ClosedRange<Double> { 3...6 }
+
+    @State private var tears = 0
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+
+    func body(content: Content) -> some View {
+        content
+            .contentTear(on: tears)
+            .task { await tearNowAndThen() }
+    }
+
+    private func tearNowAndThen() async {
+        guard !reducesMotion else { return }
+        while (try? await Task.sleep(for: .seconds(Double.random(in: Self.pause)))) != nil {
+            tears += 1
+        }
     }
 }
 
 private struct GlitchArrival<Key: Equatable>: ViewModifier {
     let key: Key
     let isEnabled: Bool
-    let duration: Duration
+    let style: GlitchStyle
     @State private var frame: CGRect = .zero
     @State private var snapshot: UIImage?
 
@@ -52,7 +83,7 @@ private struct GlitchArrival<Key: Equatable>: ViewModifier {
         content
             .overlay { if let snapshot { PageTear(snapshot: snapshot, seed: tearSeed(key)) } }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
-            .modifier(PulseOnChange(key: key, isEnabled: isEnabled, duration: duration, onStart: captureSnapshot))
+            .modifier(PulseOnChange(key: key, isEnabled: isEnabled, style: style, onStart: captureSnapshot))
     }
 
     private func captureSnapshot() {
@@ -60,69 +91,93 @@ private struct GlitchArrival<Key: Equatable>: ViewModifier {
     }
 }
 
-private struct StaticArrival<Key: Equatable>: ViewModifier {
-    let key: Key
+private struct ContentTear: ViewModifier {
+    let seed: Int
+    @Environment(\.theme) private var theme
+    @Environment(\.glitchPulse) private var pulse
+
+    private static var fringeOffset: CGFloat { 3 }
 
     func body(content: Content) -> some View {
+        if pulse.isRunning {
+            let bands = TearBand.chunkBands(seed: seed)
+            content
+                .mask { BandMask(bands: bands, isInverted: true) }
+                .overlay {
+                    ForEach(bands.indices, id: \.self) { index in
+                        shiftedSlice(of: content, band: bands[index])
+                    }
+                }
+        } else {
+            content
+        }
+    }
+
+    private func shiftedSlice(of content: Content, band: TearBand) -> some View {
+        let strength = pulse.strength
+        return ZStack {
+            fringe(of: content, color: theme.colors.glitchWarm, offset: -Self.fringeOffset)
+            fringe(of: content, color: theme.colors.glitchCool, offset: Self.fringeOffset)
+            content
+        }
+        .visualEffect { effect, proxy in
+            effect.offset(x: band.shift * strength * TearBand.shiftDistance(width: proxy.size.width))
+        }
+        .mask { BandMask(bands: [band], isInverted: false) }
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
+    }
+
+    private func fringe(of content: Content, color: Color, offset: CGFloat) -> some View {
         content
-            .modifier(PulsedTear(seed: tearSeed(key)))
-            .overlay { StaticSweep(seed: tearSeed(key)) }
-            .modifier(PulseOnChange(key: key, isEnabled: true, duration: GlitchPulse.arrival))
+            .colorMultiply(color)
+            .blendMode(.screen)
+            .opacity(pulse.fringe * pulse.strength)
+            .offset(x: offset)
     }
 }
 
-private struct PulsedTear: ViewModifier {
-    let seed: Int
-    @Environment(\.glitchPulse) private var pulse
-
-    func body(content: Content) -> some View {
-        content.glitchTear(pulse.strength, seed: seed)
-    }
-}
-
-private struct StaticSweep: View {
-    private static var share: CGFloat { 0.14 }
-
-    let seed: Int
-    @Environment(\.glitchPulse) private var pulse
+private struct BandMask: View {
+    let bands: [TearBand]
+    let isInverted: Bool
 
     var body: some View {
-        if pulse.isRunning { band(pulse.sweep) }
-    }
-
-    private func band(_ progress: Double) -> some View {
-        GeometryReader { proxy in
-            let height = proxy.size.height * Self.share
-            StaticTexture(density: 0.75, alpha: 0.9, seed: UInt32(seed))
-                .frame(height: height)
-                .offset(y: (proxy.size.height + height) * progress - height)
+        Canvas { context, size in
+            let slices = Path { path in bands.forEach { path.addRect($0.slice(in: size)) } }
+            if isInverted {
+                var page = Path(CGRect(origin: .zero, size: size))
+                page.addPath(slices)
+                context.fill(page, with: .color(.black), style: FillStyle(eoFill: true))
+            } else {
+                context.fill(slices, with: .color(.black))
+            }
         }
-        .allowsHitTesting(false)
     }
 }
 
 extension EnvironmentValues {
     @Entry fileprivate var glitchPulse = GlitchPulse()
+    @Entry var glitchesArtwork = true
 }
 
 private struct PulseOnChange<Key: Equatable>: ViewModifier {
     let key: Key
     let isEnabled: Bool
-    let duration: Duration
+    let style: GlitchStyle
     var onStart: () -> Void = {}
     @State private var start: Date?
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     func body(content: Content) -> some View {
         TimelineView(.animation(paused: start == nil)) { timeline in
-            content.environment(\.glitchPulse, GlitchPulse(start: start, duration: duration, at: timeline.date))
+            content.environment(\.glitchPulse, GlitchPulse(start: start, style: style, at: timeline.date))
         }
         .onChange(of: key) {
             guard isEnabled, !reducesMotion else { return }
             onStart()
             start = .now
             Task {
-                try? await Task.sleep(for: duration)
+                try? await Task.sleep(for: style.duration)
                 start = nil
             }
         }
@@ -143,6 +198,8 @@ private struct PageTear: View {
 
     private static var fringeOffset: CGFloat { 4 }
     private static var edgeWidth: CGFloat { 2 }
+    private static var minBandHeight: CGFloat { 3 }
+    private static var minShift: CGFloat { 10 }
 
     var body: some View {
         if pulse.isRunning { tear }
@@ -153,8 +210,8 @@ private struct PageTear: View {
             let image = context.resolve(Image(uiImage: snapshot))
             let page = CGRect(origin: .zero, size: size)
             for band in TearBand.pageBands(seed: seed) {
-                let slice = CGRect(x: 0, y: band.top * size.height, width: size.width, height: band.height * size.height)
-                let shifted = page.offsetBy(dx: band.shift * strength * size.width * TearBand.pageShiftShare, dy: 0)
+                let slice = CGRect(x: 0, y: band.top * size.height, width: size.width, height: max(band.height * size.height, Self.minBandHeight))
+                let shifted = page.offsetBy(dx: band.shift * strength * max(size.width * TearBand.pageShiftShare, Self.minShift), dy: 0)
                 context.drawLayer { layer in
                     layer.clip(to: Path(slice))
                     layer.draw(image, in: shifted)
@@ -170,7 +227,7 @@ private struct PageTear: View {
     private func drawFringe(in context: inout GraphicsContext, image: GraphicsContext.ResolvedImage, rect: CGRect, color: Color) {
         context.drawLayer { fringe in
             fringe.blendMode = .screen
-            fringe.opacity = 0.6 * strength
+            fringe.opacity = pulse.fringe * strength
             fringe.addFilter(.colorMultiply(color))
             fringe.draw(image, in: rect)
         }
@@ -211,64 +268,34 @@ private enum WindowSnapshot {
     }
 }
 
-private struct GlitchTear: ViewModifier {
-    let strength: Double
-    let seed: Int
-    @Environment(\.theme) private var theme
-
-    private static var maxShiftShare: CGFloat { 0.06 }
-    private static var edgeWidth: CGFloat { 2 }
-
-    func body(content: Content) -> some View {
-        content
-            .offset(x: strength * 6 * (seed.isMultiple(of: 2) ? 1 : -1))
-            .overlay {
-                if strength > 0 {
-                    Canvas { context, size in drawBands(in: &context, size: size) }
-                        .allowsHitTesting(false)
-                }
-            }
-    }
-
-    private func drawBands(in context: inout GraphicsContext, size: CGSize) {
-        for band in TearBand.bands(seed: seed) {
-            let top = band.top * size.height
-            let height = band.height * size.height
-            let shift = band.shift * strength * size.width * Self.maxShiftShare
-            let slice = CGRect(x: max(0, shift), y: top, width: size.width - abs(shift), height: height)
-            context.fill(Path(slice), with: .color(theme.colors.bg.opacity(0.55 * strength)))
-            drawDashes(in: &context, slice: slice, seed: band.seed)
-            let leading = shift > 0 ? shift - Self.edgeWidth : size.width + shift
-            context.fill(Path(CGRect(x: leading, y: top, width: Self.edgeWidth, height: height)), with: .color(theme.colors.glitchWarm.opacity(0.85 * strength)))
-            context.fill(Path(CGRect(x: 0, y: top + height - Self.edgeWidth, width: size.width * strength, height: Self.edgeWidth)), with: .color(theme.colors.glitchCool.opacity(0.85 * strength)))
-        }
-    }
-
-    private func drawDashes(in context: inout GraphicsContext, slice: CGRect, seed: UInt64) {
-        var random = SplitMix(state: seed)
-        var y = slice.minY
-        while y < slice.maxY {
-            var x = slice.minX - random.unit() * 8
-            while x < slice.maxX {
-                let length = 2 + random.unit() * 9
-                if random.unit() < 0.6 {
-                    let color = random.unit() > 0.6 ? theme.colors.accentBright : theme.colors.accent
-                    context.fill(Path(CGRect(x: x, y: y, width: length, height: 1.6)), with: .color(color.opacity(strength * 0.8)))
-                }
-                x += length + random.unit() * 5
-            }
-            y += 2.6
-        }
-    }
-}
-
 private struct TearBand {
     let top: CGFloat
     let height: CGFloat
     let shift: CGFloat
-    let seed: UInt64
 
     static let pageShiftShare: CGFloat = 0.09
+    private static let chunkShiftShare: CGFloat = 0.12
+    private static let minChunkShift: CGFloat = 12
+    private static let minChunkHeight: CGFloat = 4
+
+    static func shiftDistance(width: CGFloat) -> CGFloat {
+        max(width * chunkShiftShare, minChunkShift)
+    }
+
+    func slice(in size: CGSize) -> CGRect {
+        CGRect(x: -size.width, y: top * size.height, width: size.width * 3, height: max(height * size.height, Self.minChunkHeight))
+    }
+
+    static func chunkBands(seed: Int) -> [TearBand] {
+        var random = SplitMix(state: UInt64(seed) &+ 13)
+        return (0..<4).map { index in
+            TearBand(
+                top: (CGFloat(index) + random.unit() * 0.6) / 4,
+                height: 0.08 + random.unit() * 0.14,
+                shift: (random.unit() > 0.5 ? 1 : -1) * (0.5 + random.unit() * 0.5)
+            )
+        }
+    }
 
     static func pageBands(seed: Int) -> [TearBand] {
         var random = SplitMix(state: UInt64(seed) &+ 7)
@@ -276,20 +303,7 @@ private struct TearBand {
             TearBand(
                 top: random.unit(),
                 height: 0.015 + random.unit() * 0.055,
-                shift: (random.unit() > 0.5 ? 1 : -1) * (0.4 + random.unit() * 0.6),
-                seed: random.next()
-            )
-        }
-    }
-
-    static func bands(seed: Int) -> [TearBand] {
-        var random = SplitMix(state: UInt64(seed) &+ 1)
-        return (0..<5).map { _ in
-            TearBand(
-                top: random.unit(),
-                height: 0.03 + random.unit() * 0.04,
-                shift: (random.unit() > 0.5 ? 1 : -1) * (0.4 + random.unit() * 0.6),
-                seed: random.next()
+                shift: (random.unit() > 0.5 ? 1 : -1) * (0.4 + random.unit() * 0.6)
             )
         }
     }

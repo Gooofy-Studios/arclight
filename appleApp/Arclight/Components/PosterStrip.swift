@@ -7,12 +7,13 @@ struct PosterStrip: View {
     let inset: CGFloat
     let showsMediaBadges: Bool
     var visibleCount: Int?
+    var isLandscape = false
     @Environment(\.windowLayout) private var layout
 
     private var spacing: CGFloat { visibleCount == nil ? Space.s : Space.l }
 
     private var cardWidth: CGFloat {
-        guard let visibleCount, visibleCount > 0 else { return 132 }
+        guard let visibleCount, visibleCount > 0 else { return isLandscape ? landscapeCardWidth : 132 }
         let available = layout.size.width - inset * 2 - spacing * CGFloat(visibleCount - 1)
         return max(available / CGFloat(visibleCount), 1)
     }
@@ -25,9 +26,10 @@ struct PosterStrip: View {
                         PosterCard(
                             title: item.headline,
                             isCollection: item.isCollection,
-                            imageUrl: item.posterUrl,
+                            imageUrl: isLandscape ? item.landscapeArtUrl : item.posterUrl,
                             collageUrls: item.collageUrls,
                             subtitle: item.year.map { "\($0)" },
+                            aspectRatio: isLandscape ? wideRatio : posterRatio,
                             badge: showsMediaBadges ? item.qualityBadge : nil,
                             isWatched: item.userData.played
                         )
@@ -40,3 +42,5 @@ struct PosterStrip: View {
         }
     }
 }
+
+let landscapeCardWidth: CGFloat = 220

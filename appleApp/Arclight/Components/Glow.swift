@@ -44,8 +44,8 @@ extension View {
     func bulbGlow(_ color: Color, isLit: Bool) -> some View {
         background {
             Circle()
-                .fill(EllipticalGradient(colors: [color.opacity(0.6), color.opacity(0)], center: .center, startRadiusFraction: 0.2, endRadiusFraction: 0.5))
-                .scaleEffect(2.1)
+                .fill(EllipticalGradient(colors: [color.opacity(0.3), color.opacity(0)], center: .center, startRadiusFraction: 0.2, endRadiusFraction: 0.5))
+                .scaleEffect(1.7)
                 .opacity(isLit ? 1 : 0)
         }
     }

@@ -15,7 +15,8 @@ import coil3.compose.AsyncImage
 import coil3.decode.DataSource
 import kotlinx.coroutines.launch
 
-private const val RESOLVE_MILLIS = 350
+private const val RESOLVE_MILLIS = 250
+private const val TEAR_PEAK = 0.6f
 
 @Composable
 fun ResolvingImage(
@@ -28,8 +29,9 @@ fun ResolvingImage(
     val shown = remember(url) { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val reducesMotion = LocalReducesMotion.current
-    Box(modifier.glitchTear({ shown.resolvingTear }, seed = url.hashCode())) {
-        if (shown.value < 1f) StaticPlaceholder(Modifier.fillMaxSize())
+    val glitches = LocalGlitchesArtwork.current
+    Box(modifier.contentTear({ if (glitches) shown.resolvingTear else 0f }, seed = url.hashCode())) {
+        if (shown.value < 1f) ArtworkPlaceholder(Modifier.fillMaxSize())
         AsyncImage(
             url,
             contentDescription,
@@ -46,4 +48,4 @@ fun ResolvingImage(
 }
 
 private val Animatable<Float, *>.resolvingTear: Float
-    get() = if (value > 0f && value < 1f) 1f - value else 0f
+    get() = if (value > 0f && value < 1f) (1f - value) * TEAR_PEAK else 0f

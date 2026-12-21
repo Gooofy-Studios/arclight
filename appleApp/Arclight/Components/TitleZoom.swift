@@ -18,16 +18,22 @@ extension View {
         modifier(TitleZoomSource(route: route))
     }
 
-    @ViewBuilder func titleZoomDestination(_ route: Route, in namespace: Namespace.ID?) -> some View {
-        if let namespace, route.opensTitle {
-            navigationTransition(.zoom(sourceID: route, in: namespace)).glitchOnArrival()
+    @ViewBuilder func titleZoomDestination(_ route: Route, in namespace: Namespace.ID?, glitches: Bool) -> some View {
+        if route.opensTitle {
+            zoomed(from: route, in: namespace)
+                .modifier(GlitchOnArrival(isEnabled: glitches))
+                .environment(\.glitchesArtwork, glitches)
         } else {
             self
         }
     }
 
-    func glitchOnArrival() -> some View {
-        modifier(GlitchOnArrival())
+    @ViewBuilder private func zoomed(from route: Route, in namespace: Namespace.ID?) -> some View {
+        if let namespace {
+            navigationTransition(.zoom(sourceID: route, in: namespace))
+        } else {
+            self
+        }
     }
 }
 
@@ -45,11 +51,12 @@ private struct TitleZoomSource: ViewModifier {
 }
 
 private struct GlitchOnArrival: ViewModifier {
+    let isEnabled: Bool
     @State private var hasArrived = false
 
     func body(content: Content) -> some View {
         content
-            .glitchArrival(on: hasArrived)
+            .glitchArrival(on: hasArrived, isEnabled: isEnabled)
             .task {
                 try? await Task.sleep(for: .milliseconds(400))
                 hasArrived = true

@@ -9,7 +9,7 @@ enum PlayerOrientation {
         UIDevice.current.userInterfaceIdiom == .pad ? .all : .portrait
     }
 
-    static var followsDevice: UIInterfaceOrientationMask {
+    private static var followsDevice: UIInterfaceOrientationMask {
         UIDevice.current.userInterfaceIdiom == .pad ? .all : .allButUpsideDown
     }
 
@@ -27,7 +27,7 @@ enum PlayerOrientation {
 
     private static func relockOnceRotated(to orientations: UIInterfaceOrientationMask, in scene: UIWindowScene) {
         relock?.cancel()
-        guard UIDevice.current.userInterfaceIdiom == .pad, orientations != followsDevice else { return }
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return }
         relock = Task {
             for _ in 0..<20 where !Task.isCancelled {
                 let current = scene.effectiveGeometry.interfaceOrientation.mask

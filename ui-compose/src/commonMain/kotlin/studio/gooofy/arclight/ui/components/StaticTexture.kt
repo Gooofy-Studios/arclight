@@ -4,13 +4,20 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.CacheDrawScope
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.dp
@@ -56,6 +63,26 @@ fun StaticTexture(
     Spacer(modifier.then(texture))
 }
 
+fun Modifier.staticDissolve(solid: () -> Float, grain: () -> Float, seed: Int = 11): Modifier = composed {
+    val ink = StaticInk(ArclightTheme.colors)
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
+        var grains: Pair<Float, ImageBitmap>? = null
+        val maskPaint = Paint().apply { blendMode = BlendMode.DstIn }
+        onDrawWithContent {
+            drawContent()
+            val density = grain()
+            val image = grains?.takeIf { it.first == density }?.second
+                ?: staticImage(StaticSpec(density, 1f, seed, null, StaticFade.None), ink).also { grains = density to it }
+            drawIntoCanvas { canvas ->
+                canvas.saveLayer(size.toRect(), maskPaint)
+                drawRect(Color.Black.copy(alpha = solid().coerceIn(0f, 1f)))
+                drawImage(image)
+                canvas.restore()
+            }
+        }
+    }
+}
+
 private data class StaticSpec(val density: Float, val alpha: Float, val seed: Int, val falloff: StaticFalloff?, val fade: StaticFade)
 
 private class StaticInk(colors: ArclightColors) {
@@ -81,9 +108,12 @@ private fun DrawScope.drawDashes(spec: StaticSpec, ink: StaticInk) {
         while (x < size.width) {
             val length = MinDash.toPx() + random.next() * DashSpread.toPx()
             val weight = spec.falloff?.weightAt(x / size.width, y / size.height) ?: 1f
-            if (random.next() < spec.density) {
-                val color = ink.pick(random.next())
-                val alpha = (MIN_DASH_ALPHA + random.next() * (1 - MIN_DASH_ALPHA)) * weight * spec.alpha * fadeAt(y, spec.fade)
+            val presence = random.next()
+            val inkRoll = random.next()
+            val alphaRoll = random.next()
+            if (presence < spec.density) {
+                val color = ink.pick(inkRoll)
+                val alpha = (MIN_DASH_ALPHA + alphaRoll * (1 - MIN_DASH_ALPHA)) * weight * spec.alpha * fadeAt(y, spec.fade)
                 drawRect(color.copy(alpha = alpha.coerceIn(0f, 1f)), Offset(x, y), Size(length, dashHeight))
             }
             x += length + random.next() * GapSpread.toPx()

@@ -36,9 +36,11 @@ private struct SettingsList: View {
                     ListDivider()
                     NavigationRow(route: .subtitleSettings, title: "Subtitles", icon: .cc)
                     ListDivider()
-                    proRow(route: .homeLayout, title: "Home screen", icon: .layout)
+                    NavigationRow(route: .homeLayout, title: "Home screen", icon: .layout)
                     ListDivider()
                     NavigationRow(route: .appearance, title: "Appearance", icon: .palette, value: appearance.state.theme.name)
+                    ListDivider()
+                    NavigationRow(route: .motionSettings, title: "Motion and effects", icon: .sparkle)
                 }
                 ListCard {
                     proRow(route: .profile(.manage), title: "Profiles", icon: .users)

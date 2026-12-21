@@ -26,7 +26,7 @@ struct FloatingTabBar<Value: Hashable>: View {
         .background(.ultraThinMaterial, in: Capsule())
         .background(theme.colors.glass, in: Capsule())
         .overlay(Capsule().stroke(theme.colors.line))
-        .glitchArrival(on: selection, isEnabled: glitches)
+        .glitchArrival(on: selection, isEnabled: glitches, style: .light)
         .shadow(color: theme.colors.shadow, radius: 18, y: 14)
     }
 

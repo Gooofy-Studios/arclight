@@ -222,9 +222,14 @@ class PlaybackPlanner(private val sourceNames: SourceNames = SourceNames { null 
         val HDR_BASE_LAYERS = setOf(1, 2, 4, 6)
         val TRANSCODE_QUALITIES = listOf(
             QualityOption("1080p · 20 Mbps", maxBitrate = 20_000_000, maxHeight = 1080),
+            QualityOption("1080p · 12 Mbps", maxBitrate = 12_000_000, maxHeight = 1080),
             QualityOption("1080p · 10 Mbps", maxBitrate = 10_000_000, maxHeight = 1080),
+            QualityOption("1080p · 8 Mbps", maxBitrate = 8_000_000, maxHeight = 1080),
+            QualityOption("1080p · 6 Mbps", maxBitrate = 6_000_000, maxHeight = 1080),
             QualityOption("720p · 4 Mbps", maxBitrate = 4_000_000, maxHeight = 720),
+            QualityOption("720p · 3 Mbps", maxBitrate = 3_000_000, maxHeight = 720),
             QualityOption("480p · 1.5 Mbps", maxBitrate = 1_500_000, maxHeight = 480),
+            QualityOption("360p · 0.4 Mbps", maxBitrate = 400_000, maxHeight = 360),
         )
     }
 }

@@ -1,9 +1,10 @@
 import SwiftUI
 
-struct StaticPanel<Content: View>: View {
+struct StatePanel<Content: View>: View {
     private static var maxWidth: CGFloat { 340 }
-    private static var height: CGFloat { 150 }
+    private static var minHeight: CGFloat { 150 }
     private static var edgeShift: CGFloat { 4 }
+    private static var markHeight: CGFloat { 22 }
 
     var shakes = false
     @ViewBuilder let content: () -> Content
@@ -12,15 +13,18 @@ struct StaticPanel<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     var body: some View {
-        VStack(spacing: Space.xxs, content: content)
-            .padding(Space.l)
-            .frame(maxWidth: Self.maxWidth, minHeight: Self.height, maxHeight: Self.height)
-            .background { StaticTexture(density: 0.7, alpha: 0.35) }
-            .background(theme.colors.surface)
-            .clipShape(.rect(cornerRadius: Radius.xl))
-            .background { edges }
-            .offset(x: shake * Self.edgeShift * 2)
-            .task { await shakeOnce() }
+        VStack(spacing: Space.xxs) {
+            ArclightMark(height: Self.markHeight).padding(.bottom, Space.xs)
+            content()
+        }
+        .idleTear()
+        .padding(Space.l)
+        .frame(maxWidth: Self.maxWidth, minHeight: Self.minHeight)
+        .background(theme.colors.surface)
+        .clipShape(.rect(cornerRadius: Radius.xl))
+        .background { edges }
+        .offset(x: shake * Self.edgeShift * 2)
+        .task { await shakeOnce() }
     }
 
     @ViewBuilder private var edges: some View {
@@ -48,7 +52,7 @@ struct ErrorCard: View {
 
     var body: some View {
         VStack(spacing: Space.l) {
-            StaticPanel(shakes: true) {
+            StatePanel(shakes: true) {
                 Text(message).textStyle(.bodyStrong).foregroundStyle(theme.colors.text).multilineTextAlignment(.center)
             }
             if let onRetry {
@@ -69,7 +73,7 @@ struct OffTheAirCard: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        StaticPanel {
+        StatePanel {
             Text(title).textStyle(.title).foregroundStyle(theme.colors.text)
             Text(notice).textStyle(.caption).foregroundStyle(theme.colors.muted).multilineTextAlignment(.center)
             ZStack {

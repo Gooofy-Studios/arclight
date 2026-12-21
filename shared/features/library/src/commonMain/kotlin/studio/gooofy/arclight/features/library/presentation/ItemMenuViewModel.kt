@@ -151,27 +151,37 @@ class ItemMenuViewModel(
             apply = {
                 items.forEach { repository.setPlayed(it.sourceId, it.id, played) }
                 otherCopies += items.flatMap { copies.copiesOf(it) }
-                setPlayedOnCopies(otherCopies, played)
+                otherCopies.changeEach { repository.setPlayed(it.sourceId, it.id, played) }
             },
             revert = {
                 items.forEach { repository.setPlayed(it.sourceId, it.id, !played) }
-                setPlayedOnCopies(otherCopies, !played)
+                otherCopies.changeEach { repository.setPlayed(it.sourceId, it.id, !played) }
             },
         )
     }
 
-    private suspend fun setPlayedOnCopies(items: List<MediaItem>, played: Boolean) = items.forEach {
+    private fun setFavorite(item: MediaItem, favorite: Boolean) {
+        val otherCopies = mutableListOf<MediaItem>()
+        change(
+            notice = if (favorite) "Added to favorites" else "Removed from favorites",
+            apply = {
+                otherCopies += copies.copiesOf(item)
+                otherCopies.changeEach { repository.setFavorite(it.sourceId, it.id, favorite) }
+                repository.setFavorite(item.sourceId, item.id, favorite)
+            },
+            revert = {
+                otherCopies.changeEach { repository.setFavorite(it.sourceId, it.id, !favorite) }
+                repository.setFavorite(item.sourceId, item.id, !favorite)
+            },
+        )
+    }
+
+    private suspend fun List<MediaItem>.changeEach(change: suspend (MediaItem) -> Unit) = forEach {
         try {
-            repository.setPlayed(it.sourceId, it.id, played)
+            change(it)
         } catch (_: AppException) {
         }
     }
-
-    private fun setFavorite(item: MediaItem, favorite: Boolean) = change(
-        notice = if (favorite) "Added to favorites" else "Removed from favorites",
-        apply = { repository.setFavorite(item.sourceId, item.id, favorite) },
-        revert = { repository.setFavorite(item.sourceId, item.id, !favorite) },
-    )
 
     private fun hide(hidden: HiddenItem, row: HomeRow) = change(
         notice = "Removed from ${row.title}",

@@ -16,11 +16,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,7 +35,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -45,20 +44,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.round
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
@@ -68,6 +63,7 @@ import studio.gooofy.arclight.features.library.presentation.HomeAction
 import studio.gooofy.arclight.features.library.presentation.HomeCopy
 import studio.gooofy.arclight.features.library.presentation.HomeSection
 import studio.gooofy.arclight.features.library.presentation.HomeSeeAll
+import studio.gooofy.arclight.features.library.presentation.HomeServerMenu
 import studio.gooofy.arclight.features.library.presentation.HomeState
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
 import studio.gooofy.arclight.features.library.presentation.episodeLabel
@@ -79,7 +75,6 @@ import studio.gooofy.arclight.features.library.presentation.title
 import studio.gooofy.arclight.features.profiles.presentation.ProfileTile
 import studio.gooofy.arclight.ui.components.Artwork
 import studio.gooofy.arclight.ui.components.AvatarRing
-import studio.gooofy.arclight.ui.components.CollapsingWordmark
 import studio.gooofy.arclight.ui.components.Filament
 import studio.gooofy.arclight.ui.components.GlowingCaret
 import studio.gooofy.arclight.ui.components.ListCard
@@ -98,7 +93,6 @@ import studio.gooofy.arclight.ui.components.SplashHandoff
 import studio.gooofy.arclight.ui.components.Toast
 import studio.gooofy.arclight.ui.components.WIDE_RATIO
 import studio.gooofy.arclight.ui.components.Wordmark
-import studio.gooofy.arclight.ui.components.rememberRingSweep
 import studio.gooofy.arclight.ui.components.rememberRowReveal
 import studio.gooofy.arclight.ui.components.rowArrival
 import studio.gooofy.arclight.ui.components.withTop
@@ -121,6 +115,8 @@ fun HomeScreen(
     greeting: String,
     showsMediaBadges: Boolean,
     isCarouselOn: Boolean,
+    tintsPage: Boolean,
+    glitchesRows: Boolean,
     onOpenItem: (MediaItem) -> Unit,
     onPlayItem: (MediaItem) -> Unit,
     contentPadding: PaddingValues,
@@ -131,23 +127,26 @@ fun HomeScreen(
     onSeeAll: (HomeSeeAll) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val reveal = rememberRowReveal(isReady = state.sections.isNotEmpty())
+    val reveal = rememberRowReveal(isReady = state.sections.isNotEmpty(), glitches = glitchesRows)
     val listState = rememberLazyListState()
-    val pin = remember { WordmarkPin() }
-    Box(Modifier.fillMaxSize().onGloballyPositioned { pin.container = it }) {
-        val showsCarousel = isCarouselOn && state.picks.isNotEmpty()
+    val tint = remember { PageTint() }
+    val showsCarousel = isCarouselOn && state.picks.isNotEmpty()
+    Box(Modifier.fillMaxSize().pageTint(tint, isShown = showsCarousel && tintsPage)) {
         val wordmarkSpot = Modifier.onGloballyPositioned {
-            pin.place(it, listState.isAtTop)
             if (SplashHandoff.isShowing && listState.isAtTop) SplashHandoff.landing = it.boundsInWindow()
         }
         val rise by animateDpAsState(if (SplashHandoff.isHomeRaised) 0.dp else SplashRise, tween(SPLASH_RISE_MILLIS))
-        LazyColumn(Modifier.fillMaxSize().graphicsLayer { translationY = rise.toPx() }, listState, contentPadding = if (showsCarousel) contentPadding.withTop(0.dp) else contentPadding) {
+        val risen = Modifier.graphicsLayer { translationY = rise.toPx() }
+        val header = @Composable {
+            HomeHeader(showsWordmark, wordmarkSpot, profile, onProfiles, state.serverMenu) { viewModel.onAction(HomeAction.ChooseServer(it)) }
+        }
+        LazyColumn(Modifier.fillMaxSize().then(risen), listState, contentPadding = if (showsCarousel) contentPadding.withTop(0.dp) else contentPadding) {
             if (showsCarousel) {
                 item {
-                    HomeCarousel(state.picks, contentPadding.calculateTopPadding(), onPlayItem, onOpenItem) { HomeHeader(showsWordmark, profile, onProfiles, wordmarkSpot) }
+                    HomeCarousel(state.picks, contentPadding.calculateTopPadding(), tint, onPlayItem, onOpenItem, header)
                 }
             } else {
-                if (showsWordmark || profile != null) item { HomeHeader(showsWordmark, profile, onProfiles, wordmarkSpot) }
+                if (showsWordmark || profile != null || state.serverMenu != null) item { header() }
                 item { Greeting(greeting, state.servers.size) }
             }
             if (state.isOffTheAir) {
@@ -173,31 +172,12 @@ fun HomeScreen(
             }
             item { EditHomeButton(onEditHome) }
         }
-        if (showsWordmark) PinnedWordmark(pin, isCollapsed = !listState.isAtTop)
         HomeToast(state, Modifier.align(Alignment.BottomCenter).padding(contentPadding)) { viewModel.onAction(HomeAction.Refresh) }
     }
 }
 
-@Composable
-private fun PinnedWordmark(pin: WordmarkPin, isCollapsed: Boolean) {
-    val spot = pin.spot ?: return
-    CollapsingWordmark(isCollapsed, Modifier.offset { spot }.alpha(if (SplashHandoff.isShowing) 0f else 1f))
-}
-
 private val SplashRise = 48.dp
 private const val SPLASH_RISE_MILLIS = 450
-
-@Stable
-private class WordmarkPin {
-    var container: LayoutCoordinates? = null
-    var spot by mutableStateOf<IntOffset?>(null)
-        private set
-
-    fun place(wordmark: LayoutCoordinates, isAtTop: Boolean) {
-        val container = container ?: return
-        if (isAtTop) spot = container.localPositionOf(wordmark, Offset.Zero).round()
-    }
-}
 
 private val LazyListState.isAtTop: Boolean
     get() = firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0
@@ -211,17 +191,28 @@ private fun EditHomeButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun HomeHeader(showsWordmark: Boolean, profile: ProfileTile?, onProfiles: () -> Unit, wordmarkSpot: Modifier) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = ArclightSpace.xl, end = ArclightSpace.xl, top = ArclightSpace.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (showsWordmark) Wordmark(wordmarkSpot.alpha(0f))
+private fun HomeHeader(showsWordmark: Boolean, wordmarkSpot: Modifier, profile: ProfileTile?, onProfiles: () -> Unit, serverMenu: HomeServerMenu?, onChooseServer: (String?) -> Unit) {
+    HeaderRow {
+        if (showsWordmark) Wordmark(wordmarkSpot.alpha(if (SplashHandoff.isShowing) 0f else 1f))
         Spacer(Modifier.weight(1f))
-        profile?.let {
-            AvatarRing { ProfileFace(it.initial, it.avatar, Modifier.clip(CircleShape).clickable(onClickLabel = "Switch profile", onClick = onProfiles), size = 38.dp) }
-        }
+        serverMenu?.let { HomeServerButton(it, onChooseServer) }
+        profile?.let { ProfileButton(it, onProfiles) }
     }
+}
+
+@Composable
+private fun HeaderRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier.fillMaxWidth().padding(start = ArclightSpace.xl, end = ArclightSpace.xl, top = ArclightSpace.xs),
+        horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+@Composable
+private fun ProfileButton(profile: ProfileTile, onClick: () -> Unit) {
+    AvatarRing { ProfileFace(profile.initial, profile.avatar, Modifier.clip(CircleShape).clickable(onClickLabel = "Switch profile", onClick = onClick), size = 38.dp) }
 }
 
 @Composable
@@ -318,13 +309,12 @@ private val ResumeLogoWidth = 240.dp
 
 @Composable
 private fun ResumeHero(item: MediaItem, row: HomeRow, size: ResumeHeroSize, modifier: Modifier, onClick: () -> Unit) {
-    val sweep = rememberRingSweep()
     Artwork(
         item.wideArtUrl,
         item.headline,
         modifier,
         radius = ArclightRadius.xl,
-        onClick = { sweep.run(onClick) },
+        onClick = onClick,
         onLongClick = itemMenuOpener(item, row),
     ) {
         Box(Modifier.fillMaxSize().background(ArtShade))
@@ -339,7 +329,7 @@ private fun ResumeHero(item: MediaItem, row: HomeRow, size: ResumeHeroSize, modi
                     }
                     item.resumeLabel?.let { Text(it, style = ArclightTheme.typography.secondary, color = Color.White.copy(alpha = 0.85f), maxLines = 2) }
                 }
-                RingPlayButton(onClick, size = size.play, progress = item.progressFraction ?: 0f, sweep = sweep)
+                RingPlayButton(onClick, size = size.play, progress = item.progressFraction ?: 0f)
             }
             item.progressFraction?.let { Filament(it, Modifier.fillMaxWidth()) }
         }
@@ -384,7 +374,8 @@ private fun ItemsRow(row: HomeSection.Items, showsMediaBadges: Boolean, onOpenIt
             showsMediaBadges,
             onOpenItem,
             row.row,
-            visibleCount = window.fitColumns(PosterMinWidth, ArclightSpace.l).takeIf { window.isTablet },
+            visibleCount = window.fitColumns(if (row.isLandscape) LandscapePosterWidth else PosterMinWidth, ArclightSpace.l).takeIf { window.isTablet },
+            isLandscape = row.isLandscape,
         )
     }
 }

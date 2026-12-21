@@ -22,11 +22,13 @@ import kotlinx.coroutines.delay
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 private const val GLOW_REACH = 1.1f
+private const val BULB_REACH = 0.7f
+private const val BULB_ALPHA = 0.5f
 
 fun Modifier.bulbGlow(color: Color, strength: Float = 1f): Modifier = drawBehind {
     if (strength <= 0f) return@drawBehind
-    val radius = size.minDimension / 2 * (1 + GLOW_REACH)
-    drawCircle(Brush.radialGradient(listOf(color.copy(alpha = color.alpha * strength), Color.Transparent), center, radius), radius)
+    val radius = size.minDimension / 2 * (1 + BULB_REACH)
+    drawCircle(Brush.radialGradient(listOf(color.copy(alpha = color.alpha * strength * BULB_ALPHA), Color.Transparent), center, radius), radius)
 }
 
 fun Modifier.pressGlitch(interactionSource: InteractionSource): Modifier = composed {

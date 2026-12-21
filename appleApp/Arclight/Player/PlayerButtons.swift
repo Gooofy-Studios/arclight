@@ -3,10 +3,11 @@ import Shared
 import SwiftUI
 
 enum PlayerButtonSize {
-    static var round: CGFloat { 40 }
-    static var bar: CGFloat { 40 }
-    static var playWidth: CGFloat { 70 }
-    static var playHeight: CGFloat { 52 }
+    static var round: CGFloat { 48 }
+    static var bar: CGFloat { 48 }
+    static var barIcon: CGFloat { 28 }
+    static var playWidth: CGFloat { 78 }
+    static var playHeight: CGFloat { 58 }
 }
 
 struct RoundPlayerButton: View {
@@ -14,18 +15,22 @@ struct RoundPlayerButton: View {
     let label: String
     var isActive = false
     var diameter = PlayerButtonSize.round
+    var extraTouch: CGFloat = 0
     let action: () -> Void
     @Environment(\.theme) private var theme
 
     var body: some View {
         Button(action: action) {
-            IconImage(icon, size: diameter * 0.52)
+            IconImage(icon, size: diameter * 0.5)
                 .foregroundStyle(isActive ? theme.colors.onAccent : .white)
                 .frame(width: diameter, height: diameter)
                 .background(isActive ? AnyShapeStyle(theme.colors.accent) : AnyShapeStyle(.white.opacity(0.14)), in: Circle())
                 .background(.ultraThinMaterial.opacity(isActive ? 0 : 0.6), in: Circle())
+                .padding(extraTouch)
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .padding(-extraTouch)
         .accessibilityLabel(label)
     }
 }
@@ -33,7 +38,7 @@ struct RoundPlayerButton: View {
 struct BarPlayerButton: View {
     let icon: ArclightIcon
     let label: String
-    var size: CGFloat = 24
+    var size = PlayerButtonSize.barIcon
     var isActive = false
     let action: () -> Void
     @Environment(\.theme) private var theme

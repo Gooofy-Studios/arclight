@@ -2,9 +2,12 @@ import Shared
 import SwiftUI
 
 struct HomeLayoutView: View {
+    let appearance: AppearanceStore
+    let pro: ProStore
+
     var body: some View {
         WithViewModel(make: { ViewModelStore(ArclightShared.shared.homeLayoutViewModel(), state: \.state) }) { store in
-            HomeLayoutList(store: store)
+            HomeLayoutList(store: store, appearance: appearance, pro: pro)
         }
         .denScreen()
     }
@@ -12,47 +15,83 @@ struct HomeLayoutView: View {
 
 private struct HomeLayoutList: View {
     let store: ViewModelStore<HomeLayoutViewModel, HomeLayoutState>
+    let appearance: AppearanceStore
+    let pro: ProStore
     @State private var dragging: String?
     @Environment(\.theme) private var theme
     @Environment(\.windowLayout) private var layout
+    @Environment(\.openPaywall) private var openPaywall
 
     private var rows: [HomeLayoutRow] { store.state.rows }
 
     var body: some View {
         SettingsPage(title: "Home screen") {
-            Text("Drag to reorder. Turn off what you don't need.")
-                .textStyle(.body)
-                .foregroundStyle(theme.colors.muted)
-                .padding(.horizontal, Space.xl - Space.l)
-                .padding(.top, -Space.s)
-            ListCard {
-                NavigationLink(value: Route.addHomeRow) {
-                    ListRow("Add a row", icon: .plus, subtitle: "A genre, collection, playlist or filter")
+            SettingsGroup {
+                ToggleRow(
+                    title: "Home carousel",
+                    subtitle: "Featured picks at the top of Home",
+                    isOn: appearanceBinding(\.showsCarousel) { AppearanceActionShowCarousel(shows: $0) }
+                )
+                if appearance.state.showsCarousel {
+                    ListDivider()
+                    ToggleRow(
+                        title: "Carousel colour",
+                        subtitle: "Tints Home with the colours of the featured pick",
+                        isOn: appearanceBinding(\.tintsHome) { AppearanceActionTintHome(tints: $0) }
+                    )
                 }
-                .buttonStyle(.plain)
+                ListDivider()
+                ToggleRow(
+                    title: "Show media badges",
+                    subtitle: "4K and Dolby Vision on posters",
+                    isOn: appearanceBinding(\.showsMediaBadges) { AppearanceActionShowMediaBadges(shows: $0) }
+                )
             }
-            if store.state.isLoading {
-                ProgressView().frame(maxWidth: .infinity)
-            } else if layout.isTablet {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: layoutCardMinWidth), spacing: Space.m)], spacing: Space.m) {
-                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                        ListCard { layoutRow(row, at: index) }
-                    }
-                }
+            if pro.state.isPro {
+                rowEditor
             } else {
                 ListCard {
-                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                        if index > 0 { ListDivider() }
-                        layoutRow(row, at: index)
+                    Button(action: openPaywall.callAsFunction) {
+                        ListRow("Edit rows", icon: .layout, subtitle: "Reorder, hide or add rows")
                     }
+                    .buttonStyle(.plain)
                 }
             }
         }
         .animation(.snappy, value: rows.map(\.id))
     }
 
+    @ViewBuilder private var rowEditor: some View {
+        Text("Drag to reorder. Turn off what you don't need.")
+            .textStyle(.body)
+            .foregroundStyle(theme.colors.muted)
+            .padding(.horizontal, Space.xl - Space.l)
+        ListCard {
+            NavigationLink(value: Route.addHomeRow) {
+                ListRow("Add a row", icon: .plus, subtitle: "A genre, collection, playlist or filter")
+            }
+            .buttonStyle(.plain)
+        }
+        if store.state.isLoading {
+            ProgressView().frame(maxWidth: .infinity)
+        } else if layout.isTablet {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: layoutCardMinWidth), spacing: Space.m)], spacing: Space.m) {
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                    ListCard { layoutRow(row, at: index) }
+                }
+            }
+        } else {
+            ListCard {
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                    if index > 0 { ListDivider() }
+                    layoutRow(row, at: index)
+                }
+            }
+        }
+    }
+
     private func layoutRow(_ row: HomeLayoutRow, at index: Int) -> some View {
-        LayoutRow(row: row, index: index, send: send)
+        LayoutRow(row: row, index: index, posterOptions: store.state.posterOptions, send: send)
             .opacity(dragging == row.id ? 0.4 : 1)
             .onDrag {
                 dragging = row.id
@@ -65,6 +104,10 @@ private struct HomeLayoutList: View {
 
     private func send(_ action: HomeLayoutAction) {
         store.viewModel.onAction(action: action)
+    }
+
+    private func appearanceBinding(_ value: KeyPath<AppearanceSettings, Bool>, action: @escaping (Bool) -> AppearanceAction) -> Binding<Bool> {
+        Binding(get: { appearance.state[keyPath: value] }, set: { appearance.viewModel.onAction(action: action($0)) })
     }
 }
 
@@ -94,10 +137,44 @@ private struct RowDropDelegate: DropDelegate {
 private struct LayoutRow: View {
     let row: HomeLayoutRow
     let index: Int
+    let posterOptions: [RowPoster]
     let send: (HomeLayoutAction) -> Void
     @Environment(\.theme) private var theme
 
+    private static var posterInset: CGFloat { Space.l + 20 + Space.s + 24 + Space.s }
+
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            listRow
+            if row.choosesPoster {
+                posterMenu
+                    .padding(.leading, Self.posterInset)
+                    .padding(.top, -Space.xs)
+                    .padding(.bottom, 14)
+            }
+        }
+        .foregroundStyle(row.shown ? theme.colors.text : theme.colors.muted)
+        .contentShape(.rect)
+    }
+
+    private var posterMenu: some View {
+        Menu {
+            ForEach(posterOptions, id: \.self) { poster in
+                CheckedMenuButton(title: poster.label, isSelected: poster == row.poster) {
+                    send(HomeLayoutActionSetPoster(index: Int32(index), poster: poster))
+                }
+            }
+        } label: {
+            HStack(spacing: Space.xxs) {
+                Text(row.posterLabel).textStyle(.secondary)
+                IconImage(.down, size: 12)
+            }
+            .foregroundStyle(theme.colors.accent)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var listRow: some View {
         ListRow(
             title: row.title,
             subtitle: row.subtitle,
@@ -121,8 +198,6 @@ private struct LayoutRow: View {
                 Toggle(isOn: shown) { EmptyView() }.toggleStyle(ArclightToggleStyle()).fixedSize()
             }
         )
-        .foregroundStyle(row.shown ? theme.colors.text : theme.colors.muted)
-        .contentShape(.rect)
     }
 
     private var shown: Binding<Bool> {

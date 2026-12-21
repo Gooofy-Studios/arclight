@@ -111,7 +111,6 @@ extension PlayerControlSettings {
         swipeSeeks: Bool? = nil,
         holdSpeed: HoldSpeed? = nil,
         showsDownloadSpeed: Bool? = nil,
-        autoRotates: Bool? = nil,
         boostsVolume: Bool? = nil
     ) -> PlayerControlSettings {
         doCopy(
@@ -123,7 +122,6 @@ extension PlayerControlSettings {
             swipeSeeks: swipeSeeks ?? self.swipeSeeks,
             holdSpeed: holdSpeed ?? self.holdSpeed,
             showsDownloadSpeed: showsDownloadSpeed ?? self.showsDownloadSpeed,
-            autoRotates: autoRotates ?? self.autoRotates,
             boostsVolume: boostsVolume ?? self.boostsVolume
         )
     }
@@ -139,7 +137,6 @@ final class PlayerViewState: ObservableObject {
     @Published private(set) var suggestedOrientation: UIInterfaceOrientation?
     private var chosenOrientation: UIInterfaceOrientationMask?
     private var deviceTurns: NSObjectProtocol?
-    private var autoRotates = ArclightShared.shared.playerAutoRotates()
 
     func enter() {
         PlayerOrientation.lock(orientations)
@@ -151,14 +148,6 @@ final class PlayerViewState: ObservableObject {
         guard let target = suggestedOrientation else { return }
         suggestedOrientation = nil
         chosenOrientation = target.mask
-        PlayerOrientation.lock(orientations)
-    }
-
-    func setAutoRotates(_ autoRotates: Bool) {
-        guard autoRotates != self.autoRotates else { return }
-        self.autoRotates = autoRotates
-        chosenOrientation = nil
-        suggestedOrientation = nil
         PlayerOrientation.lock(orientations)
     }
 
@@ -183,13 +172,12 @@ final class PlayerViewState: ObservableObject {
     }
 
     private func deviceTurned() {
-        guard !autoRotates else { return suggestedOrientation = nil }
         guard let held = PlayerOrientation.held else { return }
         suggestedOrientation = PlayerOrientation.blocks(held) ? held : nil
     }
 
     private var orientations: UIInterfaceOrientationMask {
-        chosenOrientation ?? (autoRotates ? PlayerOrientation.followsDevice : .landscape)
+        chosenOrientation ?? .landscape
     }
 }
 

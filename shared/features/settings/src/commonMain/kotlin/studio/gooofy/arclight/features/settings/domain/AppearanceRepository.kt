@@ -14,7 +14,10 @@ data class AppearanceSettings(
     val showsSplash: Boolean = true,
     val playsSplashSound: Boolean = true,
     val showsCarousel: Boolean = true,
-    val glitchesTabSwitch: Boolean = true,
+    val tintsHome: Boolean = false,
+    val glitchesTabSwitch: Boolean = false,
+    val glitchesRows: Boolean = true,
+    val glitchesTitles: Boolean = true,
     val zoomsIntoTitles: Boolean = true,
 )
 
@@ -28,6 +31,9 @@ interface AppearanceRepository {
     fun setShowsSplash(shows: Boolean)
     fun setPlaysSplashSound(plays: Boolean)
     fun setShowsCarousel(shows: Boolean)
+    fun setTintsHome(tints: Boolean)
     fun setGlitchesTabSwitch(glitches: Boolean)
+    fun setGlitchesRows(glitches: Boolean)
+    fun setGlitchesTitles(glitches: Boolean)
     fun setZoomsIntoTitles(zooms: Boolean)
 }

@@ -111,7 +111,7 @@ private fun TopBar(engine: PlaybackEngine, ready: PlayerState.Ready, isPortrait:
 fun TitleRow(ready: PlayerState.Ready, actions: PlayerControlActions) {
     val item = ready.plan.item
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s), verticalAlignment = Alignment.CenterVertically) {
-        RoundPlayerButton(ArclightIcons.X, "Close", actions.close)
+        RoundPlayerButton(ArclightIcons.X, "Close", actions.close, extraTouch = ArclightSpace.l)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(item.headline, style = ArclightTheme.typography.section, maxLines = 1, overflow = TextOverflow.Ellipsis)
             item.playerSubtitle?.let {
@@ -185,7 +185,7 @@ fun Transport(
     val controls = ready.controls
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(spacing), verticalAlignment = Alignment.CenterVertically) {
         if (controls.showsEpisodeButtons && ready.previousItem != null) {
-            BarPlayerButton(ArclightIcons.Previous, "Previous episode", { onAction(PlayerAction.PlayPreviousItem) }, size = 26.dp * scale)
+            BarPlayerButton(ArclightIcons.Previous, "Previous episode", { onAction(PlayerAction.PlayPreviousItem) }, size = 30.dp * scale)
         }
         if (showsSkipButtons) {
             SkipButton(controls.skipSeconds, isForward = false, { actions.skip(-controls.skipSeconds.toDouble()) }, scale)
@@ -203,7 +203,7 @@ fun Transport(
             SkipButton(controls.skipSeconds, isForward = true, { actions.skip(controls.skipSeconds.toDouble()) }, scale)
         }
         if (controls.showsEpisodeButtons && ready.nextItem != null) {
-            BarPlayerButton(ArclightIcons.Next, "Next episode", { onAction(PlayerAction.PlayNextItem) }, size = 26.dp * scale)
+            BarPlayerButton(ArclightIcons.Next, "Next episode", { onAction(PlayerAction.PlayNextItem) }, size = 30.dp * scale)
         }
     }
 }

@@ -91,6 +91,7 @@ import studio.gooofy.arclight.ui.AccountScreen
 import studio.gooofy.arclight.ui.AddServerScreen
 import studio.gooofy.arclight.ui.AddHomeRowScreen
 import studio.gooofy.arclight.ui.AppearanceScreen
+import studio.gooofy.arclight.ui.MotionSettingsScreen
 import studio.gooofy.arclight.ui.HomeLayoutScreen
 import studio.gooofy.arclight.ui.AudioLanguageScreen
 import studio.gooofy.arclight.ui.BrowseScreen
@@ -134,7 +135,9 @@ import java.time.LocalTime
 import studio.gooofy.arclight.features.library.presentation.LibraryTabAction
 import studio.gooofy.arclight.features.library.presentation.LibraryTabViewModel
 import studio.gooofy.arclight.ui.components.GlitchArrival
+import studio.gooofy.arclight.ui.components.GlitchStyle
 import studio.gooofy.arclight.ui.components.GlitchOnArrival
+import studio.gooofy.arclight.ui.components.LocalGlitchesArtwork
 import studio.gooofy.arclight.ui.components.LocalTitleZoom
 import studio.gooofy.arclight.ui.components.TitleZoom
 
@@ -143,6 +146,7 @@ import studio.gooofy.arclight.ui.components.TitleZoom
 @Serializable private data object SearchRoute
 @Serializable private data object SettingsRoute
 @Serializable private data object AppearanceRoute
+@Serializable private data object MotionSettingsRoute
 @Serializable private data object HomeLayoutRoute
 @Serializable private data object AddHomeRowRoute
 @Serializable private data object AudioLanguageRoute
@@ -258,7 +262,7 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
     val shellTransitions = remember { NavTransitions(titleZoom, { it.opensTitle() }) { isTabSwitch() || involvesPlayer() } }
     SideEffect { titleZoom.isEnabled = appearanceSettings.zoomsIntoTitles }
     ProvideWindowLayout {
-        CompositionLocalProvider(LocalBlursBackdrops provides appearanceSettings.blursBackdrops, LocalReducesMotion provides rememberReducesMotion(), LocalTitleZoom provides titleZoom) {
+        CompositionLocalProvider(LocalBlursBackdrops provides appearanceSettings.blursBackdrops, LocalGlitchesArtwork provides appearanceSettings.glitchesRows, LocalReducesMotion provides rememberReducesMotion(), LocalTitleZoom provides titleZoom) {
             val layout = ShellLayout(isWide = LocalWindowLayout.current.isTablet, hasTabBar = currentTab != null)
             DenBackground {
                 ItemMenuHost(
@@ -314,9 +318,9 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                                 )
                             }
                             screen<BrowseRoute> { entry -> BrowseDestination(entry.toRoute(), navController, appearance, layout) }
-                            screen<DetailRoute> { entry -> TitleScreen(entry) { DetailDestination(entry.toRoute(), navController, appearance, layout) } }
-                            screen<PlaylistRoute> { entry -> TitleScreen(entry) { PlaylistDestination(entry.toRoute(), navController, layout) } }
-                            screen<CollectionRoute> { entry -> TitleScreen(entry) { CollectionDestination(entry.toRoute(), navController, appearance, layout) } }
+                            screen<DetailRoute> { entry -> TitleScreen(entry, glitches = appearanceSettings.glitchesTitles) { DetailDestination(entry.toRoute(), navController, appearance, layout) } }
+                            screen<PlaylistRoute> { entry -> TitleScreen(entry, glitches = appearanceSettings.glitchesTitles) { PlaylistDestination(entry.toRoute(), navController, layout) } }
+                            screen<CollectionRoute> { entry -> TitleScreen(entry, glitches = appearanceSettings.glitchesTitles) { CollectionDestination(entry.toRoute(), navController, appearance, layout) } }
                             screen<PersonRoute> { entry -> PersonDestination(entry.toRoute(), navController, appearance, layout) }
                             screen<TrailerRoute> { entry -> TrailerScreen(entry.toRoute<TrailerRoute>().videoId, onClose = { navController.popBackStack() }) }
                             screen<FavoritesRoute> { FavoritesDestination(navController, appearance, layout) }
@@ -371,8 +375,18 @@ private fun NavGraphBuilder.settingsPages(
     screen<PinRoute> { entry -> PinDestination(entry.toRoute(), nav, profiles, layout) }
     screen<AccountRoute> { AccountDestination(nav, shell, pro, layout) }
     screen<AppearanceRoute> { AppearanceScreen(appearance, onBack = { nav.popBackStack() }, layout.contentPadding()) }
+    screen<MotionSettingsRoute> { MotionSettingsScreen(appearance, onBack = { nav.popBackStack() }, layout.contentPadding()) }
     screen<HomeLayoutRoute> {
-        HomeLayoutScreen(koinViewModel(), onBack = { nav.popBackStack() }, onAddRow = { nav.navigate(AddHomeRowRoute) }, layout.contentPadding())
+        val proState by pro.state.collectAsStateWithLifecycle()
+        HomeLayoutScreen(
+            koinViewModel(),
+            appearance,
+            isPro = proState.isPro,
+            onBack = { nav.popBackStack() },
+            onAddRow = { nav.navigate(AddHomeRowRoute) },
+            onOpenPaywall = { shell.navigate(PaywallRoute) },
+            contentPadding = layout.contentPadding(),
+        )
     }
     screen<AddHomeRowRoute> { AddHomeRowScreen(koinViewModel(), onFinished = { nav.popBackStack() }, layout.contentPadding()) }
     screen<AudioLanguageRoute> { AudioLanguageScreen(koinViewModel(), onBack = { nav.popBackStack() }, layout.contentPadding()) }
@@ -446,6 +460,8 @@ private fun HomeDestination(navController: NavController, appearance: Appearance
         greeting = HomeGreeting.forHour(LocalTime.now().hour),
         showsMediaBadges = settings.showsMediaBadges,
         isCarouselOn = settings.showsCarousel,
+        tintsPage = settings.tintsHome,
+        glitchesRows = settings.glitchesRows,
         onOpenItem = { navController.open(it) },
         onPlayItem = { navController.play(it) },
         contentPadding = layout.contentPadding(),
@@ -454,7 +470,7 @@ private fun HomeDestination(navController: NavController, appearance: Appearance
         onProfiles = {
             if (profilesState.hasProfiles) profiles.onAction(ProfilesAction.ShowPicker) else navController.navigate(SettingsLink.Profiles.route(proState.isPro))
         },
-        onEditHome = { navController.navigate(if (proState.isPro) HomeLayoutRoute else PaywallRoute) },
+        onEditHome = { navController.navigate(HomeLayoutRoute) },
         onSeeAll = { navController.seeAll(it) },
     )
 }
@@ -620,8 +636,9 @@ private fun SettingsLink.route(isPro: Boolean): Any = when (this) {
     SettingsLink.Servers -> ServersRoute
     SettingsLink.Playback -> PlaybackSettingsRoute
     SettingsLink.Subtitles -> SubtitleSettingsRoute
-    SettingsLink.HomeScreen -> if (isPro) HomeLayoutRoute else PaywallRoute
+    SettingsLink.HomeScreen -> HomeLayoutRoute
     SettingsLink.Appearance -> AppearanceRoute
+    SettingsLink.Motion -> MotionSettingsRoute
     SettingsLink.Profiles -> if (isPro) ManageProfilesRoute else PaywallRoute
     SettingsLink.Account -> AccountRoute
     SettingsLink.Trakt -> TraktRoute
@@ -778,14 +795,16 @@ private fun MediaInfoDestination(route: MediaInfoRoute, navController: NavContro
 
 @Composable
 private fun ShellArrival(tab: ShellTab?, profileId: String?, glitchesTabs: Boolean, content: @Composable () -> Unit) {
-    GlitchArrival(profileId) { GlitchArrival(tab, isEnabled = glitchesTabs, content = content) }
+    GlitchArrival(profileId, style = GlitchStyle.Light) { GlitchArrival(tab, isEnabled = glitchesTabs, style = GlitchStyle.Light, content = content) }
 }
 
 @Composable
-private fun TitleScreen(entry: NavBackStackEntry, content: @Composable () -> Unit) {
+private fun TitleScreen(entry: NavBackStackEntry, glitches: Boolean, content: @Composable () -> Unit) {
     val titleZoom = LocalTitleZoom.current
     DisposableEffect(entry.id) { onDispose { titleZoom.release(entry.id) } }
-    if (titleZoom.isEnabled) GlitchOnArrival(content = content) else content()
+    CompositionLocalProvider(LocalGlitchesArtwork provides glitches) {
+        if (glitches) GlitchOnArrival(content = content) else content()
+    }
 }
 
 private fun NavBackStackEntry.opensTitle() = destination.hasRoute<DetailRoute>() || destination.hasRoute<PlaylistRoute>() || destination.hasRoute<CollectionRoute>()

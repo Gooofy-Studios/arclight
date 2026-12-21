@@ -37,15 +37,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -73,18 +69,21 @@ import studio.gooofy.arclight.features.library.domain.HomeReadiness
 import studio.gooofy.arclight.ui.components.SplashHandoff
 import studio.gooofy.arclight.ui.components.StaticTexture
 import studio.gooofy.arclight.ui.components.Wordmark
+import studio.gooofy.arclight.ui.components.staticDissolve
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
+import kotlin.math.ceil
 
-private const val DRAIN_MS = 450
+private const val EXIT_MS = 700
 private const val COVER_SHARE = 0.27f
 private const val CREAM_HOLD_SHARE = 0.55f
 private const val COVER_WIDTH = 1.3f
 private const val COVER_HEIGHT = 3f
 private const val COVER_DENSITY = 0.45f
 private const val COVER_ALPHA = 0.5f
-private const val SOLID_SHARE = 0.75f
-private const val MASK_REACH = 1.4f
+private const val SOLID_SHARE = 0.3f
+private const val GRAIN_START = 0.15f
+private const val GRAIN_STEPS = 8
 private const val STUCK_VIDEO_TIMEOUT_MS = 7_500L
 private const val POSITION_POLL_MS = 50L
 private const val LONGEST_HOME_WAIT_MS = 10_000L
@@ -97,9 +96,9 @@ fun SplashOverlay(animates: Boolean, playsSound: Boolean) {
     var isFading by remember { mutableStateOf(false) }
     var hasFinishedPlaying by remember { mutableStateOf(false) }
     val isHomeReady = rememberHomeReady()
-    val drain by animateFloatAsState(
+    val exit by animateFloatAsState(
         if (isFading) 1f else 0f,
-        tween(DRAIN_MS, easing = FastOutSlowInEasing),
+        tween(EXIT_MS, easing = FastOutSlowInEasing),
         finishedListener = {
             isDone = true
             SplashHandoff.finish()
@@ -115,19 +114,19 @@ fun SplashOverlay(animates: Boolean, playsSound: Boolean) {
     BoxWithConstraints(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null, enabled = !isFading) {}) {
         val landing = SplashHandoff.landing.takeIf { animates }
         val logo = landing?.let { splashLogo(Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()), it.width / it.height) }
-        Box(Modifier.fillMaxSize().drainUpward { drain }.background(splashBackground).clipToBounds()) {
+        Box(Modifier.fillMaxSize().fizzleOut(rememberReducesMotion()) { exit }.background(splashBackground).clipToBounds()) {
             val finishPlaying = { hasFinishedPlaying = true }
             if (animates) SplashVideo(playsSound, onFinishing = finishPlaying) else SplashStill(onFinishing = finishPlaying)
-            logo?.let { LogoCover(it) { coverAlpha(drain) } }
+            logo?.let { LogoCover(it) { coverAlpha(exit) } }
         }
-        if (landing != null && logo != null) FlyingWordmark(logo, landing) { drain }
+        if (landing != null && logo != null) FlyingWordmark(logo, landing) { exit }
         AnimatedVisibility(animates && isHomeReady, Modifier.align(Alignment.BottomEnd), enter = fadeIn(), exit = fadeOut()) {
             SplashSkipButton(enabled = !isFading, onClick = startFade)
         }
     }
 }
 
-private fun coverAlpha(drain: Float): Float = (drain / COVER_SHARE).coerceAtMost(1f)
+private fun coverAlpha(exit: Float): Float = (exit / COVER_SHARE).coerceAtMost(1f)
 
 @Composable
 private fun LogoCover(logo: Rect, alpha: () -> Float) {
@@ -187,15 +186,19 @@ private fun splashLogo(screen: Size, landingAspect: Float): Rect {
     return Rect(middle.x - width / 2, middle.y - height / 2, middle.x + width / 2, middle.y + height / 2)
 }
 
-private fun Modifier.drainUpward(drain: () -> Float): Modifier =
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-        drawContent()
-        val reach = size.height * MASK_REACH * (1 - drain())
-        drawRect(
-            Brush.verticalGradient(0f to Color.Black, SOLID_SHARE to Color.Black, 1f to Color.Transparent, startY = 0f, endY = reach.coerceAtLeast(1f)),
-            blendMode = BlendMode.DstIn,
-        )
+private fun Modifier.fizzleOut(reducesMotion: Boolean, progress: () -> Float): Modifier =
+    if (reducesMotion) {
+        graphicsLayer { alpha = 1 - progress() }
+    } else {
+        staticDissolve(solid = { solidLeft(progress()) }, grain = { grainLeft(progress()) })
     }
+
+private fun solidLeft(progress: Float): Float = (1 - progress / SOLID_SHARE).coerceAtLeast(0f)
+
+private fun grainLeft(progress: Float): Float {
+    val thinned = ((progress - GRAIN_START) / (1 - GRAIN_START)).coerceIn(0f, 1f)
+    return ceil((1 - thinned) * GRAIN_STEPS) / GRAIN_STEPS
+}
 
 @Composable
 private fun rememberHomeReady(): Boolean {
@@ -261,7 +264,7 @@ private fun SplashVideo(playsSound: Boolean, onFinishing: () -> Unit) {
 }
 
 private val ExoPlayer.isFadeDue: Boolean
-    get() = duration != C.TIME_UNSET && currentPosition >= duration - DRAIN_MS
+    get() = duration != C.TIME_UNSET && currentPosition >= duration - EXIT_MS
 
 private fun splashPlayer(context: Context, playsSound: Boolean): ExoPlayer {
     val video = if (context.resources.configuration.isPhone) R.raw.splash_phone else R.raw.splash_tablet

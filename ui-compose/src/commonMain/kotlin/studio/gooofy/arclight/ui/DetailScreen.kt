@@ -172,7 +172,7 @@ private const val HEART_SHARE = 0.42f
 internal fun FavoriteButton(item: MediaItem, size: Dp = ArclightControl.iconButton) {
     val select = itemMenuSelector()
     val haptics = LocalHapticFeedback.current
-    var pending by remember(item) { mutableStateOf<Boolean?>(null) }
+    var pending by remember(item.sourceId, item.id, item.userData.isFavorite) { mutableStateOf<Boolean?>(null) }
     val isFavorite = pending ?: item.userData.isFavorite
     val flash = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
