@@ -105,7 +105,6 @@ struct RemoteImage: View {
     @State private var loaded: LoadedImage?
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
-    @Environment(\.glitchesArtwork) private var glitchesArtwork
 
     var body: some View {
         GeometryReader { proxy in
@@ -120,7 +119,6 @@ struct RemoteImage: View {
                 }
                 .task(id: "\(url ?? "")#\(maxPixelSize)") { await load(maxPixelSize) }
         }
-        .contentTear(on: showsPlaceholder ? loaded?.url : nil, isEnabled: glitchesArtwork)
     }
 
     private var loadedForURL: UIImage? {

@@ -33,14 +33,6 @@ extension View {
         modifier(PressGlitch(isPressed: isPressed))
     }
 
-    func pressGlitchTarget() -> some View {
-        modifier(PressGlitchTarget())
-    }
-
-    func flickerArrival(on key: some Equatable) -> some View {
-        modifier(FlickerArrival(key: key))
-    }
-
     func bulbGlow(_ color: Color, isLit: Bool) -> some View {
         background {
             Circle()
@@ -48,26 +40,6 @@ extension View {
                 .scaleEffect(1.7)
                 .opacity(isLit ? 1 : 0)
         }
-    }
-}
-
-struct PressGlitchStyle: ButtonStyle {
-    var isEnabled = true
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.environment(\.isGlitchPressed, isEnabled && configuration.isPressed)
-    }
-}
-
-extension EnvironmentValues {
-    @Entry var isGlitchPressed = false
-}
-
-private struct PressGlitchTarget: ViewModifier {
-    @Environment(\.isGlitchPressed) private var isPressed
-
-    func body(content: Content) -> some View {
-        content.pressGlitch(isPressed)
     }
 }
 
@@ -79,10 +51,11 @@ private struct PressGlitch: ViewModifier {
     let isPressed: Bool
     @State private var isShowing = false
     @Environment(\.theme) private var theme
+    @Environment(\.showsGlitches) private var showsGlitches
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     func body(content: Content) -> some View {
-        let isOn = isShowing && !reducesMotion
+        let isOn = isShowing && showsGlitches && !reducesMotion
         content
             .background {
                 if isOn {
@@ -97,27 +70,6 @@ private struct PressGlitch: ViewModifier {
                 if isPressed { return isShowing = true }
                 try? await Task.sleep(for: Self.linger)
                 isShowing = false
-            }
-    }
-}
-
-private struct FlickerArrival<Key: Equatable>: ViewModifier {
-    private static var levels: [Double] { [0.35, 1, 0.6, 1] }
-    private static var step: Duration { .milliseconds(40) }
-
-    let key: Key
-    @State private var opacity = 1.0
-    @Environment(\.accessibilityReduceMotion) private var reducesMotion
-
-    func body(content: Content) -> some View {
-        content
-            .opacity(opacity)
-            .task(id: key) {
-                guard !reducesMotion else { return }
-                for level in Self.levels {
-                    opacity = level
-                    try? await Task.sleep(for: Self.step)
-                }
             }
     }
 }

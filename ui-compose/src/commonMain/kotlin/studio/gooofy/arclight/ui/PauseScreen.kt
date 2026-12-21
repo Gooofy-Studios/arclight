@@ -12,14 +12,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -27,24 +21,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.features.library.presentation.headline
 import studio.gooofy.arclight.features.library.presentation.pausedLabel
-import studio.gooofy.arclight.ui.components.LocalReducesMotion
 import studio.gooofy.arclight.ui.components.DigitTileSize
 import studio.gooofy.arclight.ui.components.RingPlayButton
 import studio.gooofy.arclight.ui.components.RollingDigits
-import studio.gooofy.arclight.ui.components.StaticTexture
 import studio.gooofy.arclight.ui.components.TuningDial
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 import kotlin.math.roundToInt
-import kotlin.time.Duration.Companion.milliseconds
 
-private val Dim = Color.Black.copy(alpha = 0.5f)
-private val StaticSeeds = listOf(11, 23, 37)
-private val StaticFrameTime = 420.milliseconds
+private val Dim = Color.Black.copy(alpha = 0.7f)
 private val LogoHeight = 64.dp
 private val LogoWidth = 360.dp
 private val PlaySize = 64.dp
@@ -63,7 +51,6 @@ fun PauseScreen(item: MediaItem, positionSeconds: Double, durationSeconds: Doubl
     val colors = ArclightTheme.colors
     val watched = (positionSeconds / durationSeconds.coerceAtLeast(1.0)).toFloat()
     BoxWithConstraints(Modifier.fillMaxSize().background(Dim)) {
-        SlowStatic()
         PauseClockFace(clock, watched, isCompact = maxHeight < CompactHeight, Modifier.align(Alignment.Center).padding(bottom = ClockLift))
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(ScreenInset)) {
             Column(Modifier.align(Alignment.BottomStart), verticalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
@@ -100,20 +87,5 @@ private fun PauseClockFace(clock: PauseClock, watched: Float, isCompact: Boolean
             color = ArclightTheme.colors.accentBright,
             modifier = Modifier.padding(top = 18.dp),
         )
-    }
-}
-
-@Composable
-private fun SlowStatic() {
-    var frame by remember { mutableIntStateOf(0) }
-    val reducesMotion = LocalReducesMotion.current
-    LaunchedEffect(reducesMotion) {
-        while (!reducesMotion) {
-            delay(StaticFrameTime)
-            frame = (frame + 1) % StaticSeeds.size
-        }
-    }
-    StaticSeeds.forEachIndexed { index, seed ->
-        StaticTexture(Modifier.fillMaxSize().alpha(if (index == frame) 1f else 0f), density = 0.25f, alpha = 0.3f, seed = seed)
     }
 }

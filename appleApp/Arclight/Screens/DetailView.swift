@@ -270,7 +270,7 @@ struct PlayActions: View {
             Button { navigate(Route(playing: target, start: state.start(fromBeginning: false))) } label: {
                 GoldPlayLabel(label: label, progress: Double(target.resumeFraction))
             }
-            .buttonStyle(PressGlitchStyle())
+            .buttonStyle(.plain)
         }
     }
 

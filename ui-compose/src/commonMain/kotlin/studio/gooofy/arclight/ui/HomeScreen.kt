@@ -1,8 +1,6 @@
 package studio.gooofy.arclight.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -46,7 +44,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -116,7 +113,6 @@ fun HomeScreen(
     showsMediaBadges: Boolean,
     isCarouselOn: Boolean,
     tintsPage: Boolean,
-    glitchesRows: Boolean,
     onOpenItem: (MediaItem) -> Unit,
     onPlayItem: (MediaItem) -> Unit,
     contentPadding: PaddingValues,
@@ -127,7 +123,7 @@ fun HomeScreen(
     onSeeAll: (HomeSeeAll) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val reveal = rememberRowReveal(isReady = state.sections.isNotEmpty(), glitches = glitchesRows)
+    val reveal = rememberRowReveal(isReady = state.sections.isNotEmpty())
     val listState = rememberLazyListState()
     val tint = remember { PageTint() }
     val showsCarousel = isCarouselOn && state.picks.isNotEmpty()
@@ -135,12 +131,10 @@ fun HomeScreen(
         val wordmarkSpot = Modifier.onGloballyPositioned {
             if (SplashHandoff.isShowing && listState.isAtTop) SplashHandoff.landing = it.boundsInWindow()
         }
-        val rise by animateDpAsState(if (SplashHandoff.isHomeRaised) 0.dp else SplashRise, tween(SPLASH_RISE_MILLIS))
-        val risen = Modifier.graphicsLayer { translationY = rise.toPx() }
         val header = @Composable {
             HomeHeader(showsWordmark, wordmarkSpot, profile, onProfiles, state.serverMenu) { viewModel.onAction(HomeAction.ChooseServer(it)) }
         }
-        LazyColumn(Modifier.fillMaxSize().then(risen), listState, contentPadding = if (showsCarousel) contentPadding.withTop(0.dp) else contentPadding) {
+        LazyColumn(Modifier.fillMaxSize(), listState, contentPadding = if (showsCarousel) contentPadding.withTop(0.dp) else contentPadding) {
             if (showsCarousel) {
                 item {
                     HomeCarousel(state.picks, contentPadding.calculateTopPadding(), tint, onPlayItem, onOpenItem, header)
@@ -176,9 +170,6 @@ fun HomeScreen(
     }
 }
 
-private val SplashRise = 48.dp
-private const val SPLASH_RISE_MILLIS = 450
-
 private val LazyListState.isAtTop: Boolean
     get() = firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0
 
@@ -193,7 +184,7 @@ private fun EditHomeButton(onClick: () -> Unit) {
 @Composable
 private fun HomeHeader(showsWordmark: Boolean, wordmarkSpot: Modifier, profile: ProfileTile?, onProfiles: () -> Unit, serverMenu: HomeServerMenu?, onChooseServer: (String?) -> Unit) {
     HeaderRow {
-        if (showsWordmark) Wordmark(wordmarkSpot.alpha(if (SplashHandoff.isShowing) 0f else 1f))
+        if (showsWordmark) Wordmark(wordmarkSpot.alpha(if (SplashHandoff.isShowing && !LocalReducesMotion.current) 0f else 1f))
         Spacer(Modifier.weight(1f))
         serverMenu?.let { HomeServerButton(it, onChooseServer) }
         profile?.let { ProfileButton(it, onProfiles) }

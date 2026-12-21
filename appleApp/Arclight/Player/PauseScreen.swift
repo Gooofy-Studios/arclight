@@ -16,8 +16,7 @@ struct PauseScreen: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            Color.black.opacity(0.5).allowsHitTesting(false)
-            SlowStatic()
+            Color.black.opacity(0.7).allowsHitTesting(false)
             GeometryReader { proxy in
                 PauseClockFace(watched: watched, remaining: max(duration - position, 0) / speed, isCompact: proxy.size.height < 500)
                     .padding(.bottom, 70)
@@ -85,32 +84,6 @@ private struct PauseClockFace: View {
                     .foregroundStyle(theme.colors.accentBright)
                     .padding(.top, 18)
             }
-        }
-    }
-}
-
-private struct SlowStatic: View {
-    private static var seeds: [UInt32] { [11, 23, 37] }
-    private static var frameTime: Duration { .milliseconds(420) }
-
-    @State private var frame = 0
-    @Environment(\.accessibilityReduceMotion) private var reducesMotion
-
-    var body: some View {
-        ZStack {
-            ForEach(Array(Self.seeds.enumerated()), id: \.offset) { index, seed in
-                StaticTexture(density: 0.25, alpha: 0.3, seed: seed).opacity(index == frame ? 1 : 0)
-            }
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .task(id: reducesMotion) { await cycle() }
-    }
-
-    private func cycle() async {
-        while !reducesMotion, !Task.isCancelled {
-            try? await Task.sleep(for: Self.frameTime)
-            frame = (frame + 1) % Self.seeds.count
         }
     }
 }

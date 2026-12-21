@@ -33,9 +33,6 @@ class AppearanceViewModelTest {
         viewModel.onAction(AppearanceAction.BlurBackdrops(false))
         viewModel.onAction(AppearanceAction.ShowCarousel(false))
         viewModel.onAction(AppearanceAction.TintHome(true))
-        viewModel.onAction(AppearanceAction.GlitchTabSwitch(true))
-        viewModel.onAction(AppearanceAction.GlitchRows(false))
-        viewModel.onAction(AppearanceAction.GlitchTitles(false))
         viewModel.onAction(AppearanceAction.ZoomIntoTitles(false))
         viewModel.clear()
 
@@ -46,9 +43,6 @@ class AppearanceViewModelTest {
             blursBackdrops = false,
             showsCarousel = false,
             tintsHome = true,
-            glitchesTabSwitch = true,
-            glitchesRows = false,
-            glitchesTitles = false,
             zoomsIntoTitles = false,
         )
         assertEquals(expected, DefaultAppearanceRepository(store).settings.value)

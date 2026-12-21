@@ -11,6 +11,10 @@ extension Route {
         default: false
         }
     }
+
+    var isDetails: Bool {
+        if case .person = self { true } else { opensTitle }
+    }
 }
 
 extension View {
@@ -18,19 +22,11 @@ extension View {
         modifier(TitleZoomSource(route: route))
     }
 
-    @ViewBuilder func titleZoomDestination(_ route: Route, in namespace: Namespace.ID?, glitches: Bool) -> some View {
-        if route.opensTitle {
-            zoomed(from: route, in: namespace)
-                .modifier(GlitchOnArrival(isEnabled: glitches))
-                .environment(\.glitchesArtwork, glitches)
-        } else {
-            self
-        }
-    }
-
-    @ViewBuilder private func zoomed(from route: Route, in namespace: Namespace.ID?) -> some View {
-        if let namespace {
-            navigationTransition(.zoom(sourceID: route, in: namespace))
+    @ViewBuilder func titleZoomDestination(_ route: Route, in namespace: Namespace.ID?) -> some View {
+        if let namespace, route.opensTitle {
+            navigationTransition(.zoom(sourceID: route, in: namespace)).withoutGlitches()
+        } else if route.isDetails {
+            withoutGlitches()
         } else {
             self
         }
@@ -47,19 +43,5 @@ private struct TitleZoomSource: ViewModifier {
         } else {
             content
         }
-    }
-}
-
-private struct GlitchOnArrival: ViewModifier {
-    let isEnabled: Bool
-    @State private var hasArrived = false
-
-    func body(content: Content) -> some View {
-        content
-            .glitchArrival(on: hasArrived, isEnabled: isEnabled)
-            .task {
-                try? await Task.sleep(for: .milliseconds(400))
-                hasArrived = true
-            }
     }
 }

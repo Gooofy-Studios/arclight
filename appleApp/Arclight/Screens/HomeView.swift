@@ -6,14 +6,13 @@ struct HomeView: View {
     let showsMediaBadges: Bool
     let isCarouselOn: Bool
     let tintsPage: Bool
-    let glitchesRows: Bool
     let profile: ProfileTile?
     let onProfiles: () -> Void
     let onNeedsServer: () -> Void
 
     var body: some View {
         WithViewModel(make: { ViewModelStore(ArclightShared.shared.homeViewModel(), state: \.state) }) { store in
-            HomeContent(store: store, isWide: isWide, showsMediaBadges: showsMediaBadges, isCarouselOn: isCarouselOn, tintsPage: tintsPage, glitchesRows: glitchesRows, profile: profile, onProfiles: onProfiles, onNeedsServer: onNeedsServer)
+            HomeContent(store: store, isWide: isWide, showsMediaBadges: showsMediaBadges, isCarouselOn: isCarouselOn, tintsPage: tintsPage, profile: profile, onProfiles: onProfiles, onNeedsServer: onNeedsServer)
         }
         .denScreen(showsAmbient: true)
     }
@@ -25,7 +24,6 @@ private struct HomeContent: View {
     let showsMediaBadges: Bool
     let isCarouselOn: Bool
     let tintsPage: Bool
-    let glitchesRows: Bool
     let profile: ProfileTile?
     let onProfiles: () -> Void
     let onNeedsServer: () -> Void
@@ -34,7 +32,7 @@ private struct HomeContent: View {
     @Environment(\.theme) private var theme
     @Environment(\.navigate) private var navigate
 
-    private static var riseDistance: CGFloat { 48 }
+    private static var pageSpace: String { "homePage" }
 
     private var inset: CGFloat { isWide ? 40 : Space.xl }
     private var splash: SplashHandoff { .shared }
@@ -44,13 +42,14 @@ private struct HomeContent: View {
 
     var body: some View {
         GeometryReader { proxy in
+            let restingTop = showsCarousel ? 0 : proxy.safeAreaInsets.top
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.xxl) {
                     if showsCarousel {
-                        HomeCarousel(picks: state.picks, topInset: proxy.safeAreaInsets.top, tint: tint) { header.padding(.horizontal, inset) }
+                        HomeCarousel(picks: state.picks, topInset: proxy.safeAreaInsets.top, tint: tint) { header(restingTop: restingTop).padding(.horizontal, inset) }
                     } else {
                         VStack(alignment: .leading, spacing: Space.l) {
-                            header
+                            header(restingTop: restingTop)
                             greeting
                         }
                         .padding(.horizontal, inset)
@@ -66,7 +65,7 @@ private struct HomeContent: View {
                             .padding(.horizontal, inset)
                     }
                     ForEach(Array(state.sections.enumerated()), id: \.offset) { index, section in
-                        sectionView(section).rowArrival(index, glitches: glitchesRows)
+                        sectionView(section).rowArrival(index)
                     }
                     editHomeButton.padding(.horizontal, inset - Space.xxs)
                 }
@@ -74,11 +73,11 @@ private struct HomeContent: View {
                 .padding(.top, showsCarousel ? 0 : Space.xs)
                 .padding(.bottom, Space.xl)
                 .locksTopBounce()
+                .coordinateSpace(.named(Self.pageSpace))
             }
             .ignoresSafeArea(edges: showsCarousel ? .top : [])
         }
         .background { if showsCarousel, tintsPage { PageTint(tint: tint) } }
-        .offset(y: splash.isHomeRaised ? 0 : Self.riseDistance)
         .overlay(alignment: .bottom) {
             if let toast = toastText {
                 Toast(text: toast, actionLabel: toastNotice != nil ? HomeCopy.shared.TRY_AGAIN : nil, action: refresh)
@@ -94,11 +93,11 @@ private struct HomeContent: View {
         .onChange(of: state.hasServers) { _, hasServers in if !hasServers { onNeedsServer() } }
     }
 
-    private var header: some View {
+    private func header(restingTop: CGFloat) -> some View {
         HStack(spacing: Space.s) {
             Wordmark()
-                .opacity(splash.isShowing ? 0 : 1)
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                .opacity(splash.carriesWordmark ? 0 : 1)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.pageSpace)).offsetBy(dx: 0, dy: restingTop) } action: { frame in
                     if splash.isShowing { splash.landing = WordmarkLanding(frame: frame, theme: theme) }
                 }
             Spacer()

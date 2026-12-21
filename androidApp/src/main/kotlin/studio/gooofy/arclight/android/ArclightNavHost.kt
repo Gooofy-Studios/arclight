@@ -135,11 +135,9 @@ import java.time.LocalTime
 import studio.gooofy.arclight.features.library.presentation.LibraryTabAction
 import studio.gooofy.arclight.features.library.presentation.LibraryTabViewModel
 import studio.gooofy.arclight.ui.components.GlitchArrival
-import studio.gooofy.arclight.ui.components.GlitchStyle
-import studio.gooofy.arclight.ui.components.GlitchOnArrival
-import studio.gooofy.arclight.ui.components.LocalGlitchesArtwork
 import studio.gooofy.arclight.ui.components.LocalTitleZoom
 import studio.gooofy.arclight.ui.components.TitleZoom
+import studio.gooofy.arclight.ui.components.WithoutGlitches
 
 @Serializable private data object HomeRoute
 @Serializable private data object LibraryRoute
@@ -251,7 +249,6 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
     val navController = rememberNavController()
     val entry by navController.currentBackStackEntryAsState()
     val currentTab = entry?.destination?.tab()
-    val shownTab = rememberShownTab(currentTab)
     val pro: ProViewModel = koinViewModel()
     val profiles: ProfilesViewModel = koinViewModel()
     val profilesState by profiles.state.collectAsStateWithLifecycle()
@@ -262,7 +259,7 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
     val shellTransitions = remember { NavTransitions(titleZoom, { it.opensTitle() }) { isTabSwitch() || involvesPlayer() } }
     SideEffect { titleZoom.isEnabled = appearanceSettings.zoomsIntoTitles }
     ProvideWindowLayout {
-        CompositionLocalProvider(LocalBlursBackdrops provides appearanceSettings.blursBackdrops, LocalGlitchesArtwork provides appearanceSettings.glitchesRows, LocalReducesMotion provides rememberReducesMotion(), LocalTitleZoom provides titleZoom) {
+        CompositionLocalProvider(LocalBlursBackdrops provides appearanceSettings.blursBackdrops, LocalReducesMotion provides rememberReducesMotion(), LocalTitleZoom provides titleZoom) {
             val layout = ShellLayout(isWide = LocalWindowLayout.current.isTablet, hasTabBar = currentTab != null)
             DenBackground {
                 ItemMenuHost(
@@ -271,7 +268,7 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                     onOpen = { navController.open(it) },
                     contentPadding = PaddingValues(bottom = layout.contentPadding().calculateBottomPadding()),
                 ) {
-                    ShellArrival(shownTab, profilesState.active?.id, glitchesTabs = appearanceSettings.glitchesTabSwitch) {
+                    GlitchArrival(profilesState.active?.id) {
                         NavHost(
                             navController,
                             startDestination = HomeRoute,
@@ -283,16 +280,18 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                             mainScreen<HomeRoute> { HomeDestination(navController, appearance, pro, profiles, layout) }
                             mainScreen<LibraryRoute> { LibraryDestination(navController, appearance, layout) }
                             mainScreen<SearchRoute> {
-                                SearchScreen(
-                                    koinViewModel(),
-                                    SearchCallbacks(
-                                        onOpenItem = { navController.open(it) },
-                                        onPlay = { navController.play(it) },
-                                        onOpenPerson = { navController.navigate(PersonRoute(it.sourceId.value, it.person.id.value)) },
-                                        onBrowse = { navController.navigate(BrowseRoute(it.target, it.name)) },
-                                    ),
-                                    contentPadding = layout.contentPadding(),
-                                )
+                                WithoutGlitches {
+                                    SearchScreen(
+                                        koinViewModel(),
+                                        SearchCallbacks(
+                                            onOpenItem = { navController.open(it) },
+                                            onPlay = { navController.play(it) },
+                                            onOpenPerson = { navController.navigate(PersonRoute(it.sourceId.value, it.person.id.value)) },
+                                            onBrowse = { navController.navigate(BrowseRoute(it.target, it.name)) },
+                                        ),
+                                        contentPadding = layout.contentPadding(),
+                                    )
+                                }
                             }
                             mainScreen<SettingsRoute> { SettingsDestination(navController, appearance, pro, profiles, layout) }
                             screen<ProfilePickerRoute> {
@@ -318,10 +317,10 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                                 )
                             }
                             screen<BrowseRoute> { entry -> BrowseDestination(entry.toRoute(), navController, appearance, layout) }
-                            screen<DetailRoute> { entry -> TitleScreen(entry, glitches = appearanceSettings.glitchesTitles) { DetailDestination(entry.toRoute(), navController, appearance, layout) } }
-                            screen<PlaylistRoute> { entry -> TitleScreen(entry, glitches = appearanceSettings.glitchesTitles) { PlaylistDestination(entry.toRoute(), navController, layout) } }
-                            screen<CollectionRoute> { entry -> TitleScreen(entry, glitches = appearanceSettings.glitchesTitles) { CollectionDestination(entry.toRoute(), navController, appearance, layout) } }
-                            screen<PersonRoute> { entry -> PersonDestination(entry.toRoute(), navController, appearance, layout) }
+                            screen<DetailRoute> { entry -> TitleScreen(entry) { DetailDestination(entry.toRoute(), navController, appearance, layout) } }
+                            screen<PlaylistRoute> { entry -> TitleScreen(entry) { PlaylistDestination(entry.toRoute(), navController, layout) } }
+                            screen<CollectionRoute> { entry -> TitleScreen(entry) { CollectionDestination(entry.toRoute(), navController, appearance, layout) } }
+                            screen<PersonRoute> { entry -> WithoutGlitches { PersonDestination(entry.toRoute(), navController, appearance, layout) } }
                             screen<TrailerRoute> { entry -> TrailerScreen(entry.toRoute<TrailerRoute>().videoId, onClose = { navController.popBackStack() }) }
                             screen<FavoritesRoute> { FavoritesDestination(navController, appearance, layout) }
                             screen<MediaInfoRoute> { entry -> MediaInfoDestination(entry.toRoute(), navController, layout) }
@@ -334,7 +333,7 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                         }
                     }
                     currentTab?.let { tab ->
-                        ShellTabBar(tab, layout.isWide, showsSettings = !profilesState.isKid, glitches = appearanceSettings.glitchesTabSwitch) { navController.selectTab(it) }
+                        ShellTabBar(tab, layout.isWide, showsSettings = !profilesState.isKid) { navController.selectTab(it) }
                     }
                 }
                 CastSignInOverlay()
@@ -461,7 +460,6 @@ private fun HomeDestination(navController: NavController, appearance: Appearance
         showsMediaBadges = settings.showsMediaBadges,
         isCarouselOn = settings.showsCarousel,
         tintsPage = settings.tintsHome,
-        glitchesRows = settings.glitchesRows,
         onOpenItem = { navController.open(it) },
         onPlayItem = { navController.play(it) },
         contentPadding = layout.contentPadding(),
@@ -794,17 +792,10 @@ private fun MediaInfoDestination(route: MediaInfoRoute, navController: NavContro
 }
 
 @Composable
-private fun ShellArrival(tab: ShellTab?, profileId: String?, glitchesTabs: Boolean, content: @Composable () -> Unit) {
-    GlitchArrival(profileId, style = GlitchStyle.Light) { GlitchArrival(tab, isEnabled = glitchesTabs, style = GlitchStyle.Light, content = content) }
-}
-
-@Composable
-private fun TitleScreen(entry: NavBackStackEntry, glitches: Boolean, content: @Composable () -> Unit) {
+private fun TitleScreen(entry: NavBackStackEntry, content: @Composable () -> Unit) {
     val titleZoom = LocalTitleZoom.current
     DisposableEffect(entry.id) { onDispose { titleZoom.release(entry.id) } }
-    CompositionLocalProvider(LocalGlitchesArtwork provides glitches) {
-        if (glitches) GlitchOnArrival(content = content) else content()
-    }
+    WithoutGlitches(content)
 }
 
 private fun NavBackStackEntry.opensTitle() = destination.hasRoute<DetailRoute>() || destination.hasRoute<PlaylistRoute>() || destination.hasRoute<CollectionRoute>()
@@ -812,13 +803,6 @@ private fun NavBackStackEntry.opensTitle() = destination.hasRoute<DetailRoute>()
 private fun NavScope.isTabSwitch() = initialState.destination.tab() != null && targetState.destination.tab() != null
 
 private fun NavScope.involvesPlayer() = initialState.destination.hasRoute<PlayerRoute>() || targetState.destination.hasRoute<PlayerRoute>()
-
-@Composable
-private fun rememberShownTab(currentTab: ShellTab?): ShellTab {
-    val shown = remember { mutableStateOf(currentTab ?: ShellTab.Home) }
-    if (currentTab != null) shown.value = currentTab
-    return shown.value
-}
 
 private fun NavDestination.tab(): ShellTab? = when {
     hasRoute<HomeRoute>() -> ShellTab.Home

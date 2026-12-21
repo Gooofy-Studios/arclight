@@ -1,7 +1,5 @@
 package studio.gooofy.arclight.ui.components
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.keyframes
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.LaunchedEffect
@@ -40,7 +38,7 @@ fun Modifier.pressGlitch(interactionSource: InteractionSource): Modifier = compo
         delay(PRESS_LINGER_MILLIS)
         isShowing = false
     }
-    val isOn = isShowing && !LocalReducesMotion.current
+    val isOn = isShowing && LocalShowsGlitches.current && !LocalReducesMotion.current
     graphicsLayer { translationX = if (isOn) PRESS_JUMP.toPx() else 0f }.drawBehind {
         if (!isOn) return@drawBehind
         val corner = CornerRadius(size.height / 2)
@@ -50,22 +48,6 @@ fun Modifier.pressGlitch(interactionSource: InteractionSource): Modifier = compo
     }
 }
 
-fun Modifier.flickerArrival(key: Any?): Modifier = composed {
-    val reducesMotion = LocalReducesMotion.current
-    val alpha = remember { Animatable(1f) }
-    LaunchedEffect(key) {
-        if (reducesMotion) return@LaunchedEffect
-        alpha.animateTo(1f, keyframes {
-            durationMillis = FLICKER_MILLIS
-            0.35f at FLICKER_MILLIS / 4
-            1f at FLICKER_MILLIS / 2
-            0.6f at FLICKER_MILLIS * 3 / 4
-        })
-    }
-    graphicsLayer { this.alpha = alpha.value }
-}
-
-private const val FLICKER_MILLIS = 160
 private val PRESS_JUMP = 2.dp
 private val PRESS_SPLIT = 3.dp
 private const val PRESS_LINGER_MILLIS = 150L

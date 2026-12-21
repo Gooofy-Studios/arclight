@@ -26,7 +26,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +62,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.ContentFrame
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.compose.koinInject
 import studio.gooofy.arclight.features.library.domain.HomeReadiness
@@ -75,7 +75,7 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 import kotlin.math.ceil
 
 private const val EXIT_MS = 700
-private const val COVER_SHARE = 0.27f
+private const val COVER_SHARE = 0.12f
 private const val CREAM_HOLD_SHARE = 0.55f
 private const val COVER_WIDTH = 1.3f
 private const val COVER_HEIGHT = 3f
@@ -87,6 +87,7 @@ private const val GRAIN_STEPS = 8
 private const val STUCK_VIDEO_TIMEOUT_MS = 7_500L
 private const val POSITION_POLL_MS = 50L
 private const val LONGEST_HOME_WAIT_MS = 10_000L
+private const val HOME_SETTLE_MS = 300L
 private val splashBackground = Color(0xFF13100E)
 
 @Composable
@@ -104,24 +105,22 @@ fun SplashOverlay(animates: Boolean, playsSound: Boolean) {
             SplashHandoff.finish()
         },
     )
-    val startFade = {
-        isFading = true
-        SplashHandoff.raiseHome()
-    }
+    val startFade = { isFading = true }
+    val reducesMotion = rememberReducesMotion()
     LaunchedEffect(isHomeReady, hasFinishedPlaying) {
         if (isHomeReady && hasFinishedPlaying) startFade()
     }
     BoxWithConstraints(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null, enabled = !isFading) {}) {
-        val landing = SplashHandoff.landing.takeIf { animates }
+        val landing = SplashHandoff.landing.takeUnless { reducesMotion }
         val logo = landing?.let { splashLogo(Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()), it.width / it.height) }
-        Box(Modifier.fillMaxSize().fizzleOut(rememberReducesMotion()) { exit }.background(splashBackground).clipToBounds()) {
+        Box(Modifier.fillMaxSize().fizzleOut(reducesMotion) { exit }.background(splashBackground).clipToBounds()) {
             val finishPlaying = { hasFinishedPlaying = true }
             if (animates) SplashVideo(playsSound, onFinishing = finishPlaying) else SplashStill(onFinishing = finishPlaying)
             logo?.let { LogoCover(it) { coverAlpha(exit) } }
         }
         if (landing != null && logo != null) FlyingWordmark(logo, landing) { exit }
-        AnimatedVisibility(animates && isHomeReady, Modifier.align(Alignment.BottomEnd), enter = fadeIn(), exit = fadeOut()) {
-            SplashSkipButton(enabled = !isFading, onClick = startFade)
+        AnimatedVisibility(animates && isHomeReady && !isFading, Modifier.align(Alignment.BottomEnd), enter = fadeIn(), exit = fadeOut()) {
+            SplashSkipButton(onClick = startFade)
         }
     }
 }
@@ -152,19 +151,19 @@ private fun LogoCover(logo: Rect, alpha: () -> Float) {
 private fun FlyingWordmark(start: Rect, landing: Rect, progress: () -> Float) {
     val isDark = ArclightTheme.isDark
     val density = LocalDensity.current
-    val travel = progress()
+    val exit = progress()
+    val travel = ((exit - COVER_SHARE) / (1f - COVER_SHARE)).coerceAtLeast(0f)
     val rect = lerp(start, landing, travel)
     val modifier = Modifier.offset { IntOffset(rect.left.toInt(), rect.top.toInt()) }
     val height = with(density) { rect.height.toDp() }
-    Wordmark(modifier.alpha(creamAlpha(travel, isDark)), height, isDark = true)
+    Wordmark(modifier.alpha(creamAlpha(exit, isDark)), height, isDark = true)
     if (!isDark) Wordmark(modifier.alpha(travel), height)
 }
 
-private fun creamAlpha(travel: Float, keepsCream: Boolean): Float = when {
-    travel <= 0f -> 0f
-    travel < COVER_SHARE -> travel / COVER_SHARE
-    keepsCream || travel < CREAM_HOLD_SHARE -> 1f
-    else -> 1f - (travel - CREAM_HOLD_SHARE) / (1f - CREAM_HOLD_SHARE)
+private fun creamAlpha(exit: Float, keepsCream: Boolean): Float = when {
+    exit < COVER_SHARE -> coverAlpha(exit)
+    keepsCream || exit < CREAM_HOLD_SHARE -> 1f
+    else -> 1f - (exit - CREAM_HOLD_SHARE) / (1f - CREAM_HOLD_SHARE)
 }
 
 private object OvalShape : Shape {
@@ -203,17 +202,19 @@ private fun grainLeft(progress: Float): Float {
 @Composable
 private fun rememberHomeReady(): Boolean {
     val readiness = koinInject<HomeReadiness>()
-    val isReady by readiness.isReady.collectAsState()
-    var hasGivenUp by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(LONGEST_HOME_WAIT_MS)
-        hasGivenUp = true
+    var isReady by remember { mutableStateOf(false) }
+    LaunchedEffect(readiness) {
+        withTimeoutOrNull(LONGEST_HOME_WAIT_MS) {
+            readiness.isReady.first { it }
+            delay(HOME_SETTLE_MS)
+        }
+        isReady = true
     }
-    return isReady || hasGivenUp
+    return isReady
 }
 
 @Composable
-private fun SplashSkipButton(enabled: Boolean, onClick: () -> Unit) {
+private fun SplashSkipButton(onClick: () -> Unit) {
     Text(
         "Skip",
         style = ArclightTheme.typography.button,
@@ -225,7 +226,7 @@ private fun SplashSkipButton(enabled: Boolean, onClick: () -> Unit) {
             .clip(CircleShape)
             .background(Color.White.copy(alpha = 0.12f))
             .border(1.dp, Color.White.copy(alpha = 0.2f), CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .wrapContentHeight()
             .padding(horizontal = ArclightSpace.l),
     )

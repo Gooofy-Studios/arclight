@@ -117,7 +117,6 @@ struct GoldPlayLabel: View {
         .padding(.horizontal, Space.xl)
         .frame(maxWidth: .infinity, minHeight: Control.button)
         .background(theme.colors.accent, in: Capsule())
-        .pressGlitchTarget()
         .padding(Self.edgeGap)
         .overlay { progressEdge(lit: min(progress, 1)) }
         .contentShape(Capsule())

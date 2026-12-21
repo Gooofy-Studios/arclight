@@ -6,6 +6,7 @@ private let fizzleDuration = 0.7
 private let wordmarkFadeIn = 0.12
 private let stuckVideoTimeout = 7.5
 private let longestHomeWait = 10.0
+private let homeSettleTime = 0.3
 private let tallestTabletShape: CGFloat = 0.6
 
 struct WordmarkLanding: Equatable {
@@ -19,9 +20,9 @@ final class SplashHandoff {
 
     var landing: WordmarkLanding?
     private(set) var isShowing = true
-    private(set) var isHomeRaised = false
 
-    fileprivate func raiseHome() { isHomeRaised = true }
+    var carriesWordmark: Bool { isShowing && !UIAccessibility.isReduceMotionEnabled }
+
     fileprivate func finish() { isShowing = false }
 }
 
@@ -38,7 +39,7 @@ struct SplashOverlay: View {
         if !isDone {
             GeometryReader { proxy in
                 let asset = SplashAsset(fitting: proxy.size)
-                let landing = animates ? handoff.landing : nil
+                let landing = handoff.carriesWordmark ? handoff.landing : nil
                 let logo = landing.map { asset.logoFrame(in: proxy.size, landingAspect: $0.frame.width / $0.frame.height) }
                 content(asset)
                     .overlay { if let logo { logoCover(logo) } }
@@ -49,7 +50,7 @@ struct SplashOverlay: View {
             }
             .ignoresSafeArea()
             .overlay(alignment: .bottomTrailing) {
-                if animates, isHomeReady { SplashSkipButton(action: fadeOut).transition(.opacity) }
+                if animates, isHomeReady, !isFading { SplashSkipButton(action: fadeOut).transition(.opacity) }
             }
             .animation(.easeOut, value: isHomeReady)
             .allowsHitTesting(!isFading)
@@ -64,6 +65,7 @@ struct SplashOverlay: View {
         }
         for await ready in ArclightShared.shared.homeReadiness().isReady where ready.boolValue {
             gaveUp.cancel()
+            try? await Task.sleep(for: .seconds(homeSettleTime))
             return homeIsReady()
         }
     }
@@ -124,7 +126,6 @@ struct SplashOverlay: View {
         fizzleStart = .now
         withAnimation(.easeInOut(duration: fizzleDuration)) {
             isFading = true
-            handoff.raiseHome()
         } completion: {
             isDone = true
             handoff.finish()

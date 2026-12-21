@@ -69,7 +69,7 @@ private struct SearchContent: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     SectionTitle(text: "Best match")
-                    BestMatchCard(match: best, onOpen: opened).padding(.horizontal, Space.l).flickerArrival(on: best.hit.item.idValue)
+                    BestMatchCard(match: best, onOpen: opened).padding(.horizontal, Space.l)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -121,7 +121,6 @@ private struct SearchContent: View {
                 BestMatchCard(match: best, onOpen: opened)
                     .padding(.horizontal, Space.l)
                     .padding(.top, Space.l)
-                    .flickerArrival(on: best.hit.item.idValue)
             }
             resultGroups
         }

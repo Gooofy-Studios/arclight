@@ -9,12 +9,6 @@ object SplashHandoff {
     var landing by mutableStateOf<Rect?>(null)
     var isShowing by mutableStateOf(true)
         private set
-    var isHomeRaised by mutableStateOf(false)
-        private set
-
-    fun raiseHome() {
-        isHomeRaised = true
-    }
 
     fun finish() {
         isShowing = false

@@ -5,7 +5,6 @@ struct GlitchStyle {
     let peak: Double
     var fringe = 0.6
 
-    static let full = GlitchStyle(duration: .milliseconds(250), peak: 1)
     static let light = GlitchStyle(duration: .milliseconds(180), peak: 0.5)
     static let blip = GlitchStyle(duration: .milliseconds(250), peak: 1, fringe: 0.85)
 }
@@ -13,7 +12,7 @@ struct GlitchStyle {
 struct GlitchPulse {
     var strength: Double = 0
     var sweep: Double = 1
-    var fringe = GlitchStyle.full.fringe
+    var fringe = GlitchStyle.light.fringe
 
     var isRunning: Bool { sweep < 1 }
 
@@ -38,8 +37,12 @@ struct GlitchPulse {
 }
 
 extension View {
-    func glitchArrival<Key: Equatable>(on key: Key, isEnabled: Bool = true, style: GlitchStyle = .full) -> some View {
-        modifier(GlitchArrival(key: key, isEnabled: isEnabled, style: style))
+    func glitchArrival<Key: Equatable>(on key: Key) -> some View {
+        modifier(GlitchArrival(key: key))
+    }
+
+    func withoutGlitches() -> some View {
+        environment(\.showsGlitches, false)
     }
 
     func contentTear<Key: Equatable>(on key: Key, isEnabled: Bool = true) -> some View {
@@ -56,11 +59,12 @@ private struct IdleTear: ViewModifier {
     private static var pause: ClosedRange<Double> { 3...6 }
 
     @State private var tears = 0
+    @Environment(\.showsGlitches) private var showsGlitches
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     func body(content: Content) -> some View {
         content
-            .contentTear(on: tears)
+            .contentTear(on: tears, isEnabled: showsGlitches)
             .task { await tearNowAndThen() }
     }
 
@@ -74,8 +78,6 @@ private struct IdleTear: ViewModifier {
 
 private struct GlitchArrival<Key: Equatable>: ViewModifier {
     let key: Key
-    let isEnabled: Bool
-    let style: GlitchStyle
     @State private var frame: CGRect = .zero
     @State private var snapshot: UIImage?
 
@@ -83,7 +85,7 @@ private struct GlitchArrival<Key: Equatable>: ViewModifier {
         content
             .overlay { if let snapshot { PageTear(snapshot: snapshot, seed: tearSeed(key)) } }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
-            .modifier(PulseOnChange(key: key, isEnabled: isEnabled, style: style, onStart: captureSnapshot))
+            .modifier(PulseOnChange(key: key, isEnabled: true, style: .light, onStart: captureSnapshot))
     }
 
     private func captureSnapshot() {
@@ -157,7 +159,7 @@ private struct BandMask: View {
 
 extension EnvironmentValues {
     @Entry fileprivate var glitchPulse = GlitchPulse()
-    @Entry var glitchesArtwork = true
+    @Entry var showsGlitches = true
 }
 
 private struct PulseOnChange<Key: Equatable>: ViewModifier {

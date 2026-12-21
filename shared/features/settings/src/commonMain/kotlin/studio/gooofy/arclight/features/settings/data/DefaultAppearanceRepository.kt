@@ -37,12 +37,6 @@ class DefaultAppearanceRepository(private val store: PreferenceStore) : Appearan
 
     override fun setTintsHome(tints: Boolean) = setFlag(HOME_TINT_KEY, tints) { copy(tintsHome = tints) }
 
-    override fun setGlitchesTabSwitch(glitches: Boolean) = setFlag(TAB_GLITCH_KEY, glitches) { copy(glitchesTabSwitch = glitches) }
-
-    override fun setGlitchesRows(glitches: Boolean) = setFlag(ROW_GLITCH_KEY, glitches) { copy(glitchesRows = glitches) }
-
-    override fun setGlitchesTitles(glitches: Boolean) = setFlag(TITLE_GLITCH_KEY, glitches) { copy(glitchesTitles = glitches) }
-
     override fun setZoomsIntoTitles(zooms: Boolean) = setFlag(TITLE_ZOOM_KEY, zooms) { copy(zoomsIntoTitles = zooms) }
 
     fun reload() {
@@ -65,9 +59,6 @@ class DefaultAppearanceRepository(private val store: PreferenceStore) : Appearan
             playsSplashSound = store.flag(SPLASH_SOUND_KEY) ?: defaults.playsSplashSound,
             showsCarousel = store.flag(CAROUSEL_KEY) ?: defaults.showsCarousel,
             tintsHome = store.flag(HOME_TINT_KEY) ?: defaults.tintsHome,
-            glitchesTabSwitch = store.flag(TAB_GLITCH_KEY) ?: defaults.glitchesTabSwitch,
-            glitchesRows = store.flag(ROW_GLITCH_KEY) ?: defaults.glitchesRows,
-            glitchesTitles = store.flag(TITLE_GLITCH_KEY) ?: defaults.glitchesTitles,
             zoomsIntoTitles = store.flag(TITLE_ZOOM_KEY) ?: defaults.zoomsIntoTitles,
         )
     }
@@ -86,9 +77,6 @@ class DefaultAppearanceRepository(private val store: PreferenceStore) : Appearan
         private const val SPLASH_SOUND_KEY = "appearance_splash_sound"
         private const val CAROUSEL_KEY = "appearance_home_carousel"
         private const val HOME_TINT_KEY = "appearance_home_tint"
-        private const val TAB_GLITCH_KEY = "appearance_tab_glitch"
-        private const val ROW_GLITCH_KEY = "appearance_row_glitch"
-        private const val TITLE_GLITCH_KEY = "appearance_title_glitch"
         private const val TITLE_ZOOM_KEY = "appearance_title_zoom"
 
         val SYNCED_KEYS = setOf(
@@ -99,9 +87,6 @@ class DefaultAppearanceRepository(private val store: PreferenceStore) : Appearan
             SPLASH_SOUND_KEY,
             CAROUSEL_KEY,
             HOME_TINT_KEY,
-            TAB_GLITCH_KEY,
-            ROW_GLITCH_KEY,
-            TITLE_GLITCH_KEY,
             TITLE_ZOOM_KEY,
         )
     }

@@ -17,27 +17,6 @@ fun MotionSettingsScreen(viewModel: AppearanceViewModel, onBack: () -> Unit, con
     SettingsPage("Motion and effects", onBack, contentPadding) {
         SettingsGroup {
             ToggleRow(
-                "Tab switch glitch",
-                settings.glitchesTabSwitch,
-                { viewModel.onAction(AppearanceAction.GlitchTabSwitch(it)) },
-                subtitle = "A quick glitch when you change tabs",
-            )
-            ListDivider()
-            ToggleRow(
-                "Row glitch",
-                settings.glitchesRows,
-                { viewModel.onAction(AppearanceAction.GlitchRows(it)) },
-                subtitle = "Home rows tear in as they appear",
-            )
-            ListDivider()
-            ToggleRow(
-                "Details page glitch",
-                settings.glitchesTitles,
-                { viewModel.onAction(AppearanceAction.GlitchTitles(it)) },
-                subtitle = "A quick glitch when a movie or show opens",
-            )
-            ListDivider()
-            ToggleRow(
                 "Zoom into titles",
                 settings.zoomsIntoTitles,
                 { viewModel.onAction(AppearanceAction.ZoomIntoTitles(it)) },

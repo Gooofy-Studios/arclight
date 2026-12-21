@@ -8,24 +8,6 @@ struct MotionSettingsView: View {
         SettingsPage(title: "Motion and effects") {
             SettingsGroup {
                 ToggleRow(
-                    title: "Tab switch glitch",
-                    subtitle: "A quick glitch when you change tabs",
-                    isOn: appearance.binding(\.glitchesTabSwitch) { AppearanceActionGlitchTabSwitch(glitches: $0) }
-                )
-                ListDivider()
-                ToggleRow(
-                    title: "Row glitch",
-                    subtitle: "Home rows tear in as they appear",
-                    isOn: appearance.binding(\.glitchesRows) { AppearanceActionGlitchRows(glitches: $0) }
-                )
-                ListDivider()
-                ToggleRow(
-                    title: "Details page glitch",
-                    subtitle: "A quick glitch when a movie or show opens",
-                    isOn: appearance.binding(\.glitchesTitles) { AppearanceActionGlitchTitles(glitches: $0) }
-                )
-                ListDivider()
-                ToggleRow(
                     title: "Zoom into titles",
                     subtitle: "A movie or show grows out of the poster you tap",
                     isOn: appearance.binding(\.zoomsIntoTitles) { AppearanceActionZoomIntoTitles(zooms: $0) }

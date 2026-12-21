@@ -60,7 +60,7 @@ private struct PlaylistItems: View {
             Button { navigate(Route(playing: start, start: state.start)) } label: {
                 GoldPlayLabel(label: label, progress: Double(start.resumeFraction))
             }
-            .buttonStyle(PressGlitchStyle())
+            .buttonStyle(.plain)
             .padding(.bottom, Space.m)
         }
         ForEach(Array(state.items.enumerated()), id: \.offset) { index, item in

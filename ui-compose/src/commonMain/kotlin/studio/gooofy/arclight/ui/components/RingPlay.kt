@@ -135,7 +135,6 @@ fun GoldPlayButton(title: String, detail: String?, progress: Float, fillsWidth: 
             .progressEdge(colors, progress.coerceIn(0f, 1f))
             .padding(GoldEdgeGap)
             .height(ArclightControl.button)
-            .pressGlitch(interaction)
             .clip(CircleShape)
             .background(colors.accent)
             .clickable(interaction, LocalIndication.current, role = Role.Button, onClick = onClick)

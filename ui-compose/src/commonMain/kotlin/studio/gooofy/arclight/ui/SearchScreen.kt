@@ -64,7 +64,6 @@ import studio.gooofy.arclight.ui.components.SweepingDial
 import studio.gooofy.arclight.ui.components.TabletInset
 import studio.gooofy.arclight.ui.components.WIDE_RATIO
 import studio.gooofy.arclight.ui.components.WindowTier
-import studio.gooofy.arclight.ui.components.flickerArrival
 import studio.gooofy.arclight.ui.components.highlighted
 import studio.gooofy.arclight.ui.components.withHorizontal
 import studio.gooofy.arclight.ui.theme.ArclightIcons
@@ -159,7 +158,7 @@ private fun SplitSearch(state: SearchState, onAction: (SearchAction) -> Unit, ca
             else -> Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xxl)) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     SectionHeader("Best match", Modifier.padding(top = ArclightSpace.xxl, bottom = ArclightSpace.xs))
-                    BestMatchCard(best, callbacks, Modifier.padding(horizontal = ArclightSpace.l).flickerArrival(best.hit.item.id), isLarge = true)
+                    BestMatchCard(best, callbacks, Modifier.padding(horizontal = ArclightSpace.l), isLarge = true)
                 }
                 Box(Modifier.weight(1f).fillMaxSize().verticalScroll(rememberScrollState())) { Box(bottom) { ResultGroups(state, callbacks) } }
             }
@@ -253,7 +252,7 @@ private fun LazyListScope.results(state: SearchState, onAction: (SearchAction) -
     }
     state.shownBestMatch?.let {
         item(key = "best") {
-            BestMatchCard(it, callbacks, Modifier.padding(start = ArclightSpace.l, end = ArclightSpace.l, top = ArclightSpace.l).flickerArrival(it.hit.item.id))
+            BestMatchCard(it, callbacks, Modifier.padding(start = ArclightSpace.l, end = ArclightSpace.l, top = ArclightSpace.l))
         }
     }
     item(key = "groups") { ResultGroups(state, callbacks) }

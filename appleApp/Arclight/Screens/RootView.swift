@@ -52,7 +52,6 @@ struct RootView: View {
                     showsMediaBadges: appearance.state.showsMediaBadges,
                     isCarouselOn: appearance.state.showsCarousel,
                     tintsPage: appearance.state.tintsHome,
-                    glitchesRows: appearance.state.glitchesRows,
                     profile: profiles.state.active,
                     onProfiles: openProfiles,
                     onNeedsServer: { if profiles.state.isMainActive { addServer = .onboarding } }
@@ -64,6 +63,7 @@ struct RootView: View {
             stack(.search, path: $searchPath) {
                 SearchView()
             }
+            .withoutGlitches()
             if splitsSettings {
                 settingsSplit
             } else {
@@ -72,11 +72,10 @@ struct RootView: View {
                 }
             }
         }
-        .glitchArrival(on: tab, isEnabled: appearance.state.glitchesTabSwitch, style: .light)
-        .glitchArrival(on: profiles.state.active?.id, style: .light)
+        .glitchArrival(on: profiles.state.active?.id)
         .overlay(alignment: .bottom) {
             if showsTabBar {
-                FloatingTabBar(tabs: tabs, selection: $tab, showsAllLabels: isWide, glitches: appearance.state.glitchesTabSwitch).padding(.bottom, Space.xs)
+                FloatingTabBar(tabs: tabs, selection: $tab, showsAllLabels: isWide).padding(.bottom, Space.xs)
             }
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -107,7 +106,6 @@ struct RootView: View {
         .onChange(of: profiles.state.active?.id) { resetNavigation() }
         .task { await playCasts() }
         .environment(\.openPaywall, OpenPaywallAction { showsPaywall = true })
-        .environment(\.glitchesArtwork, appearance.state.glitchesRows)
     }
 
     private var paywall: some View {
@@ -154,7 +152,7 @@ struct RootView: View {
         NavigationStack(path: presentingPlayer(path)) {
             root()
                 .safeAreaPadding(.bottom, tabBarClearance)
-                .navigationDestination(for: Route.self) { destination($0).titleZoomDestination($0, in: zoomNamespace, glitches: appearance.state.glitchesTitles) }
+                .navigationDestination(for: Route.self) { destination($0).titleZoomDestination($0, in: zoomNamespace) }
         }
         .shown(tab == value)
     }
