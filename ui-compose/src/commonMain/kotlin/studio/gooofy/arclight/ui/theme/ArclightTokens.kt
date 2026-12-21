@@ -34,6 +34,8 @@ data class ArclightColors(
     val filamentTrack: Color,
     val filamentFill: Color,
     val filamentGlow: Color,
+    val glitchWarm: Color,
+    val glitchCool: Color,
 )
 
 object ArclightPalettes {
@@ -61,6 +63,8 @@ object ArclightPalettes {
         filamentTrack = Color(0x1FF4EDE0),
         filamentFill = Color(0xFFE6B46C),
         filamentGlow = Color(0xAAE6B46C),
+        glitchWarm = Color(0xFFE08A4A),
+        glitchCool = Color(0xFF6FB3D6),
     )
     val CharcoalLight = ArclightColors(
         bg = Color(0xFFEFE9E0),
@@ -86,6 +90,8 @@ object ArclightPalettes {
         filamentTrack = Color(0x1FF4EDE0),
         filamentFill = Color(0xFFE6B46C),
         filamentGlow = Color(0xAAE6B46C),
+        glitchWarm = Color(0xFFE08A4A),
+        glitchCool = Color(0xFF6FB3D6),
     )
     val StormDark = ArclightColors(
         bg = Color(0xFF111518),
@@ -111,6 +117,8 @@ object ArclightPalettes {
         filamentTrack = Color(0x1FEEF0EC),
         filamentFill = Color(0xFFDC915F),
         filamentGlow = Color(0xAADC915F),
+        glitchWarm = Color(0xFFE08A4A),
+        glitchCool = Color(0xFF6FB3D6),
     )
     val StormLight = ArclightColors(
         bg = Color(0xFFEAEEEF),
@@ -136,6 +144,8 @@ object ArclightPalettes {
         filamentTrack = Color(0x1FEEF0EC),
         filamentFill = Color(0xFFDC915F),
         filamentGlow = Color(0xAADC915F),
+        glitchWarm = Color(0xFFE08A4A),
+        glitchCool = Color(0xFF6FB3D6),
     )
 }
 

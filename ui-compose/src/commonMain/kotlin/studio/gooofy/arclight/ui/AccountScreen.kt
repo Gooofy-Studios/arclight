@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -31,13 +32,16 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import studio.gooofy.arclight.features.account.domain.AccountNumber
 import studio.gooofy.arclight.features.account.domain.SyncGroup
+import studio.gooofy.arclight.features.account.domain.SyncProgress
 import studio.gooofy.arclight.features.account.presentation.AccountAction
 import studio.gooofy.arclight.features.account.presentation.AccountActivity
 import studio.gooofy.arclight.features.account.presentation.AccountCopy
 import studio.gooofy.arclight.features.account.presentation.AccountState
 import studio.gooofy.arclight.features.account.presentation.AccountViewModel
 import studio.gooofy.arclight.features.account.presentation.buttonLabel
+import studio.gooofy.arclight.features.account.presentation.countLabel
 import studio.gooofy.arclight.features.account.presentation.masked
+import studio.gooofy.arclight.features.account.presentation.percentLabel
 import studio.gooofy.arclight.features.account.presentation.text
 import studio.gooofy.arclight.features.account.presentation.title
 import studio.gooofy.arclight.features.account.presentation.twoLines
@@ -51,6 +55,7 @@ import studio.gooofy.arclight.ui.components.DangerRow
 import studio.gooofy.arclight.ui.components.DenDialog
 import studio.gooofy.arclight.ui.components.ListDivider
 import studio.gooofy.arclight.ui.components.ListRow
+import studio.gooofy.arclight.ui.components.RingLabel
 import studio.gooofy.arclight.ui.components.SettingsGroup
 import studio.gooofy.arclight.ui.components.SettingsPage
 import studio.gooofy.arclight.ui.components.ToggleRow
@@ -134,8 +139,24 @@ private fun SignedInAccount(
         SyncRow(SyncGroup.Servers, ArclightIcons.Server, state, pro, onAction, onOpenPaywall)
         ListDivider()
         SyncRow(SyncGroup.Settings, ArclightIcons.Gear, state, pro, onAction, onOpenPaywall)
+        state.syncProgress?.let {
+            ListDivider()
+            SyncProgressRow(it)
+        }
     }
 }
+
+@Composable
+private fun SyncProgressRow(progress: SyncProgress) {
+    ListRow(
+        AccountCopy.SYNCING,
+        subtitle = progress.countLabel,
+        showsChevron = false,
+        leading = { RingLabel(progress.percentLabel, Modifier.size(SyncRingSize), progress = progress.fraction) },
+    )
+}
+
+private val SyncRingSize = 40.dp
 
 @Composable
 private fun SyncRow(

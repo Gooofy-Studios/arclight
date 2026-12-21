@@ -13,13 +13,16 @@ private struct TopBounceLock: UIViewRepresentable {
 }
 
 private final class LockView: UIView {
+    private static var pixelSlack: CGFloat { 0.5 }
+
     private var observation: NSKeyValueObservation?
+    private var isClamping = false
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
         guard observation == nil, let scrollView = enclosingScrollView else { return }
-        observation = scrollView.observe(\.contentOffset) { scrollView, _ in
-            MainActor.assumeIsolated { Self.clampTop(of: scrollView) }
+        observation = scrollView.observe(\.contentOffset) { [weak self] scrollView, _ in
+            MainActor.assumeIsolated { self?.clampTop(of: scrollView) }
         }
     }
 
@@ -27,10 +30,11 @@ private final class LockView: UIView {
         sequence(first: superview, next: { $0?.superview }).lazy.compactMap { $0 as? UIScrollView }.first
     }
 
-    private static func clampTop(of scrollView: UIScrollView) {
+    private func clampTop(of scrollView: UIScrollView) {
         let top = -scrollView.adjustedContentInset.top
-        if scrollView.contentOffset.y < top {
-            scrollView.contentOffset.y = top
-        }
+        guard !isClamping, scrollView.contentOffset.y < top - Self.pixelSlack else { return }
+        isClamping = true
+        scrollView.contentOffset.y = top
+        isClamping = false
     }
 }

@@ -17,6 +17,7 @@ import studio.gooofy.arclight.core.model.SourceSession
 interface LibraryRepository {
     val sessions: StateFlow<List<SourceSession>>
     val changes: SharedFlow<ItemId>
+    val reconnected: SharedFlow<SourceId>
 
     suspend fun libraries(sourceId: SourceId): List<Library>
     suspend fun items(

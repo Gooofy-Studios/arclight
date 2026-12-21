@@ -6,7 +6,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,6 +37,7 @@ import studio.gooofy.arclight.features.library.presentation.LibraryTabViewModel
 import studio.gooofy.arclight.features.library.presentation.emptyState
 import studio.gooofy.arclight.ui.components.CircleButton
 import studio.gooofy.arclight.ui.components.LargeTitle
+import studio.gooofy.arclight.ui.components.LoadingPosters
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.WindowTier
 import studio.gooofy.arclight.ui.components.PickerOption
@@ -46,7 +45,6 @@ import studio.gooofy.arclight.ui.components.PickerSheet
 import studio.gooofy.arclight.ui.components.SegmentedControl
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
-import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 private const val MORE = -1
 
@@ -82,7 +80,7 @@ fun LibraryScreen(
         val pages = state.pages
         if (pages.isEmpty()) {
             if (state.isLoading) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = ArclightTheme.colors.accent) }
+                LoadingPosters(Modifier.padding(top = ArclightSpace.l))
             }
         } else {
             AnimatedContent(

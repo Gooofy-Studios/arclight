@@ -48,6 +48,16 @@ private struct HomeContent: View {
                         }
                         .padding(.horizontal, inset)
                     }
+                    if state.isOffTheAir {
+                        OffTheAirCard(
+                            title: HomeCopy.shared.OFF_THE_AIR,
+                            notice: state.unreachableNotice ?? "",
+                            retryLabel: HomeCopy.shared.TRY_AGAIN,
+                            tuningLabel: HomeCopy.shared.TUNING_IN,
+                            isTuning: state.isRetrying
+                        ) { store.viewModel.onAction(action: HomeActionRetry.shared) }
+                            .padding(.horizontal, inset)
+                    }
                     ForEach(Array(state.sections.enumerated()), id: \.offset) { _, section in
                         sectionView(section)
                     }
@@ -56,17 +66,17 @@ private struct HomeContent: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, showsCarousel ? 0 : Space.xs)
                 .padding(.bottom, Space.xl)
+                .locksTopBounce()
             }
             .ignoresSafeArea(edges: showsCarousel ? .top : [])
         }
-        .refreshable { refresh() }
         .overlay(alignment: .bottom) {
-            if let notice = state.unreachableNotice {
-                Toast(icon: .wifiOff, text: notice, actionLabel: "Retry", action: refresh)
+            if let toast = toastText {
+                Toast(text: toast, actionLabel: toastNotice != nil ? HomeCopy.shared.TRY_AGAIN : nil, action: refresh)
                     .padding(.bottom, Space.xs)
             }
         }
-        .animation(.snappy, value: state.unreachableNotice)
+        .animation(.snappy, value: toastText)
         .onAppear {
             if hasAppeared { refresh() }
             hasAppeared = true
@@ -106,14 +116,21 @@ private struct HomeContent: View {
         .buttonStyle(.plain)
     }
 
+    private var toastNotice: String? {
+        state.isOffTheAir ? nil : state.unreachableNotice
+    }
+
+    private var toastText: String? {
+        toastNotice ?? (state.isBackOnAir ? HomeCopy.shared.BACK_ON_AIR : nil)
+    }
+
     private func refresh() {
         store.viewModel.onAction(action: HomeActionRefresh.shared)
     }
 
     private var greeting: some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text(HomeGreeting.shared.forHour(hour: Int32(Calendar.current.component(.hour, from: .now))))
-                .textStyle(.largeTitle)
+            TypedGreeting(text: HomeGreeting.shared.forHour(hour: Int32(Calendar.current.component(.hour, from: .now))))
             if let summary {
                 Text(summary).textStyle(.body).foregroundStyle(theme.colors.muted)
             }
@@ -345,3 +362,34 @@ private struct ItemsRow: View {
 }
 
 private let artShade = LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom)
+
+private struct TypedGreeting: View {
+    private static var step: Duration { .milliseconds(45) }
+    @MainActor private static var hasTyped = false
+
+    let text: String
+    @State private var typed = 0
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+
+    var body: some View {
+        HStack(spacing: 2) {
+            Text(String(text.prefix(typed))).textStyle(.largeTitle)
+            if typed < text.count {
+                GlowingCaret(width: 3, height: 30, blinks: false)
+            }
+        }
+        .task(id: text) { await type() }
+    }
+
+    private func type() async {
+        guard !Self.hasTyped, !reducesMotion else {
+            typed = text.count
+            return
+        }
+        while typed < text.count, !Task.isCancelled {
+            try? await Task.sleep(for: Self.step)
+            typed += 1
+        }
+        Self.hasTyped = true
+    }
+}

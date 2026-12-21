@@ -74,6 +74,10 @@ private struct SignedInAccount: View {
             syncRow(.servers, icon: .server)
             ListDivider()
             syncRow(.settings, icon: .gear)
+            if let progress = store.state.syncProgress {
+                ListDivider()
+                SyncProgressRow(progress: progress)
+            }
         }
     }
 
@@ -85,6 +89,18 @@ private struct SignedInAccount: View {
                 store.viewModel.onAction(action: AccountActionSetSync(group: group, enabled: enabled))
             }
         ))
+    }
+}
+
+private struct SyncProgressRow: View {
+    let progress: SyncProgress
+
+    var body: some View {
+        ListRow(title: AccountCopy.shared.SYNCING, subtitle: progress.countLabel, showsChevron: false) {
+            RingLabel(text: progress.percentLabel, size: 40, progress: Double(progress.fraction))
+        } trailing: {
+            EmptyView()
+        }
     }
 }
 

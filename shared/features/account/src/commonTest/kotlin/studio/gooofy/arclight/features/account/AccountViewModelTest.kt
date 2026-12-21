@@ -24,7 +24,7 @@ class AccountViewModelTest {
 
     @Test
     fun aNewAccountShowsItsNumber() = runViewModelTest {
-        val viewModel = AccountViewModel(repository, StoredSyncChoices(InMemoryPreferenceStore()))
+        val viewModel = AccountViewModel(repository, StoredSyncChoices(InMemoryPreferenceStore()), IdleSyncEngine)
 
         viewModel.onAction(AccountAction.Create)
         advanceUntilIdle()
@@ -37,7 +37,7 @@ class AccountViewModelTest {
 
     @Test
     fun savingTheNumberLeavesTheNewAccountScreen() = runViewModelTest {
-        val viewModel = AccountViewModel(repository, StoredSyncChoices(InMemoryPreferenceStore()))
+        val viewModel = AccountViewModel(repository, StoredSyncChoices(InMemoryPreferenceStore()), IdleSyncEngine)
         viewModel.onAction(AccountAction.Create)
         advanceUntilIdle()
 
@@ -48,7 +48,7 @@ class AccountViewModelTest {
 
     @Test
     fun syncCanBeTurnedOffPerGroup() = runViewModelTest {
-        val viewModel = AccountViewModel(repository, StoredSyncChoices(InMemoryPreferenceStore()))
+        val viewModel = AccountViewModel(repository, StoredSyncChoices(InMemoryPreferenceStore()), IdleSyncEngine)
 
         viewModel.onAction(AccountAction.SetSync(SyncGroup.Servers, enabled = false))
         advanceUntilIdle()
@@ -59,7 +59,7 @@ class AccountViewModelTest {
     @Test
     fun aRefusedCreateShowsWhy() = runViewModelTest {
         backend.error = AccountError.TooManyAttempts
-        val viewModel = AccountViewModel(repository, StoredSyncChoices(InMemoryPreferenceStore()))
+        val viewModel = AccountViewModel(repository, StoredSyncChoices(InMemoryPreferenceStore()), IdleSyncEngine)
 
         viewModel.onAction(AccountAction.Create)
         advanceUntilIdle()
@@ -71,7 +71,7 @@ class AccountViewModelTest {
 
     @Test
     fun signInWaitsForAFullNumber() = runViewModelTest {
-        val viewModel = AccountViewModel(repository, StoredSyncChoices(InMemoryPreferenceStore()))
+        val viewModel = AccountViewModel(repository, StoredSyncChoices(InMemoryPreferenceStore()), IdleSyncEngine)
 
         viewModel.onAction(AccountAction.EntryChanged("1234 5678"))
         assertFalse(viewModel.state.value.canSignIn)
@@ -82,7 +82,7 @@ class AccountViewModelTest {
 
     @Test
     fun aFailedSignInShowsWhy() = runViewModelTest {
-        val viewModel = AccountViewModel(repository, StoredSyncChoices(InMemoryPreferenceStore()))
+        val viewModel = AccountViewModel(repository, StoredSyncChoices(InMemoryPreferenceStore()), IdleSyncEngine)
 
         signIn(viewModel, "1234 5678 1234 5678")
 
@@ -93,7 +93,7 @@ class AccountViewModelTest {
     @Test
     fun signingInOnAnotherDeviceFindsTheAccount() = runViewModelTest {
         backend.accounts["1234567812345678@test"] = "user-9"
-        val viewModel = AccountViewModel(repository, StoredSyncChoices(InMemoryPreferenceStore()))
+        val viewModel = AccountViewModel(repository, StoredSyncChoices(InMemoryPreferenceStore()), IdleSyncEngine)
 
         signIn(viewModel, "1234 5678 1234 5678")
 

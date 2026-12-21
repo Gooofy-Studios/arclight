@@ -1,10 +1,14 @@
 package studio.gooofy.arclight.features.account
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import studio.gooofy.arclight.features.account.domain.Exported
 import studio.gooofy.arclight.features.account.domain.SyncBackend
 import studio.gooofy.arclight.features.account.domain.SyncCipher
 import studio.gooofy.arclight.features.account.domain.SyncCollection
+import studio.gooofy.arclight.features.account.domain.SyncEngine
 import studio.gooofy.arclight.features.account.domain.SyncGroup
+import studio.gooofy.arclight.features.account.domain.SyncProgress
 import studio.gooofy.arclight.features.account.domain.SyncRow
 import studio.gooofy.arclight.features.account.domain.SyncUpload
 import kotlin.time.Instant
@@ -47,4 +51,10 @@ class FakeCollection(override val name: String = "settings", override val group:
     override suspend fun apply(key: String, value: String?) {
         if (value == null) values.remove(key) else values[key] = value
     }
+}
+
+object IdleSyncEngine : SyncEngine {
+    override val progress: StateFlow<SyncProgress?> = MutableStateFlow(null)
+    override fun start() = Unit
+    override fun resume() = Unit
 }

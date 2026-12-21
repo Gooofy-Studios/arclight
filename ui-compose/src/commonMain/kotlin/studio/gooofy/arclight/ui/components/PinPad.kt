@@ -28,6 +28,8 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 private val KeySize = 76.dp
 private val KeyRows = listOf(listOf(1, 2, 3), listOf(4, 5, 6), listOf(7, 8, 9))
 
+private const val EMPTY_DOT_ALPHA = 0.27f
+
 @Composable
 fun PinPad(digits: Int, onDigit: (Int) -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
     val colors = ArclightTheme.colors
@@ -37,8 +39,9 @@ fun PinPad(digits: Int, onDigit: (Int) -> Unit, onDelete: () -> Unit, modifier: 
                 val isFilled = index < digits
                 Box(
                     Modifier.size(18.dp)
-                        .background(if (isFilled) colors.accent else Color.Transparent, CircleShape)
-                        .border(1.5.dp, if (isFilled) Color.Transparent else colors.muted, CircleShape),
+                        .bulbGlow(colors.accentBright, if (isFilled) 1f else 0f)
+                        .background(if (isFilled) colors.ringMark else Color.Transparent, CircleShape)
+                        .border(2.dp, if (isFilled) Color.Transparent else colors.text.copy(alpha = EMPTY_DOT_ALPHA), CircleShape),
                 )
             }
         }

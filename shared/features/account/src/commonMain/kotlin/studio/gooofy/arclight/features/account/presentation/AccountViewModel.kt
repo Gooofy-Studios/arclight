@@ -2,9 +2,11 @@ package studio.gooofy.arclight.features.account.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import studio.gooofy.arclight.features.account.domain.Account
@@ -13,7 +15,10 @@ import studio.gooofy.arclight.features.account.domain.AccountException
 import studio.gooofy.arclight.features.account.domain.AccountNumber
 import studio.gooofy.arclight.features.account.domain.AccountRepository
 import studio.gooofy.arclight.features.account.domain.SyncChoices
+import studio.gooofy.arclight.features.account.domain.SyncEngine
 import studio.gooofy.arclight.features.account.domain.SyncGroup
+import studio.gooofy.arclight.features.account.domain.SyncProgress
+import kotlin.time.Duration.Companion.seconds
 
 enum class AccountActivity { Creating, SigningIn, SigningOut }
 
@@ -25,6 +30,7 @@ data class AccountState(
     val error: AccountError? = null,
     val isNew: Boolean = false,
     val syncGroups: Set<SyncGroup> = SyncGroup.entries.toSet(),
+    val syncProgress: SyncProgress? = null,
 ) {
     val isBusy: Boolean get() = activity != null
     val canSignIn: Boolean get() = !isBusy && AccountNumber.parse(entry) != null
@@ -43,6 +49,7 @@ sealed interface AccountAction {
 class AccountViewModel(
     private val repository: AccountRepository,
     private val syncChoices: SyncChoices,
+    private val syncEngine: SyncEngine,
 ) : ViewModel() {
     private val _state = MutableStateFlow(AccountState(repository.isAvailable, repository.account.value, syncGroups = syncChoices.enabled.value))
 
@@ -51,6 +58,7 @@ class AccountViewModel(
     init {
         viewModelScope.launch { repository.account.collect { account -> _state.update { it.copy(account = account) } } }
         viewModelScope.launch { syncChoices.enabled.collect { groups -> _state.update { it.copy(syncGroups = groups) } } }
+        viewModelScope.launch { syncEngine.progress.collectLatest(::showSyncProgress) }
     }
 
     fun onAction(action: AccountAction) {
@@ -62,6 +70,11 @@ class AccountViewModel(
             AccountAction.SavedNumber -> _state.update { it.copy(isNew = false) }
             is AccountAction.SetSync -> syncChoices.set(action.group, action.enabled)
         }
+    }
+
+    private suspend fun showSyncProgress(progress: SyncProgress?) {
+        if (progress == null) delay(SYNC_FINISHED_HOLD)
+        _state.update { it.copy(syncProgress = progress) }
     }
 
     private fun signIn() {
@@ -84,3 +97,5 @@ class AccountViewModel(
 
     private fun finish(isNew: Boolean) = _state.update { it.copy(entry = "", isNew = isNew) }
 }
+
+private val SYNC_FINISHED_HOLD = 1.seconds

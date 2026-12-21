@@ -3,8 +3,13 @@ package studio.gooofy.arclight.features.account.domain
 import kotlinx.coroutines.flow.StateFlow
 
 interface SyncEngine {
+    val progress: StateFlow<SyncProgress?>
     fun start()
     fun resume()
+}
+
+data class SyncProgress(val done: Int, val total: Int) {
+    val fraction: Float get() = if (total == 0) 0f else (done.toFloat() / total).coerceIn(0f, 1f)
 }
 
 interface SyncCipher {

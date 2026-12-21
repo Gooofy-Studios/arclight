@@ -13,6 +13,7 @@ struct SearchField: View {
             IconImage(.search, size: 20).foregroundStyle(theme.colors.muted)
             TextField("Search", text: $text, prompt: Text(placeholder).foregroundStyle(theme.colors.muted))
                 .textStyle(.body)
+                .tint(theme.colors.accentBright)
                 .focused($isFocused)
                 .submitLabel(.search)
                 .autocorrectionDisabled()
@@ -32,7 +33,8 @@ struct SearchField: View {
         .padding(.trailing, Space.l)
         .frame(height: Control.field)
         .background(theme.colors.surface, in: Capsule())
-        .overlay(Capsule().stroke(theme.colors.line))
+        .overlay(Capsule().stroke(theme.colors.accentBright.opacity(0.27)))
+        .shadow(color: theme.colors.accent.opacity(0.13), radius: 18)
     }
 }
 

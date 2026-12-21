@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
@@ -30,6 +31,9 @@ import studio.gooofy.arclight.ui.theme.ArclightControl
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
+
+private const val FIELD_EDGE_ALPHA = 0.27f
+private const val FIELD_GLOW_ALPHA = 0.13f
 
 @Composable
 fun SearchField(
@@ -48,7 +52,7 @@ fun SearchField(
         modifier = modifier.fillMaxWidth(),
         singleLine = true,
         textStyle = ArclightTheme.typography.body.copy(color = colors.text),
-        cursorBrush = SolidColor(colors.accent),
+        cursorBrush = SolidColor(colors.accentBright),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = {
             onSubmit()
@@ -59,8 +63,9 @@ fun SearchField(
                 Modifier
                     .fillMaxWidth()
                     .height(ArclightControl.field)
+                    .shadow(18.dp, CircleShape, ambientColor = colors.accent, spotColor = colors.accent.copy(alpha = FIELD_GLOW_ALPHA))
                     .background(colors.surface, CircleShape)
-                    .border(1.dp, colors.line, CircleShape)
+                    .border(1.dp, colors.accentBright.copy(alpha = FIELD_EDGE_ALPHA), CircleShape)
                     .padding(start = 20.dp, end = ArclightSpace.l),
                 horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s),
                 verticalAlignment = Alignment.CenterVertically,

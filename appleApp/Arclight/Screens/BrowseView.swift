@@ -46,12 +46,8 @@ struct BrowseContent: View {
                     .padding(.horizontal, gridInset)
             }
             if let error = state.error {
-                VStack(alignment: .leading, spacing: Space.s) {
-                    Text(error.userMessage).textStyle(.body).foregroundStyle(theme.colors.muted)
-                    Button("Try again") { send(BrowseActionRetry.shared) }
-                        .buttonStyle(ArclightButtonStyle(kind: .secondary))
-                }
-                .padding(.horizontal, Space.xl)
+                ErrorCard(message: error.userMessage) { send(BrowseActionRetry.shared) }
+                    .padding(.horizontal, Space.xl)
             }
             LazyVGrid(columns: columns, spacing: rowSpacing) {
                 Section {
@@ -90,7 +86,6 @@ struct BrowseContent: View {
                 .padding(.horizontal, Space.xl)
         } else if let emptyState {
             EmptyState(
-                icon: emptyState.canCreateCollection ? .layout : .lib,
                 title: emptyState.title,
                 message: emptyState.message,
                 actionTitle: emptyState.canCreateCollection ? "New collection" : nil
@@ -128,8 +123,8 @@ struct BrowseContent: View {
     }
 
     private var loadingMore: some View {
-        ProgressView()
-            .tint(theme.colors.accent)
+        SweepingDial(count: 18)
+            .frame(width: 170)
             .frame(maxWidth: .infinity, minHeight: 64)
             .task(id: state.loadedCount) { send(BrowseActionLoadMore.shared) }
     }

@@ -1,6 +1,8 @@
 package studio.gooofy.arclight.features.account
 
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -14,6 +16,7 @@ import studio.gooofy.arclight.features.account.data.DefaultSyncEngine
 import studio.gooofy.arclight.features.account.data.StoredSyncChoices
 import studio.gooofy.arclight.features.account.domain.SyncGroup
 import studio.gooofy.arclight.features.account.domain.AccountNumber
+import studio.gooofy.arclight.features.account.domain.SyncProgress
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -44,6 +47,21 @@ class SyncEngineTest {
 
     private fun remote(key: String, value: String) =
         backend.put("settings", cipher.itemKey("settings", key), cipher.seal("""{"key":"$key","value":"$value"}"""))
+
+    @Test
+    fun syncReportsProgressThenGoesIdle() = runTest {
+        settings.values["theme"] = "storm"
+        remote("volume", "loud")
+        val engine = engine()
+        val seen = mutableListOf<SyncProgress?>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { engine.progress.collect { seen += it } }
+
+        signIn()
+        settle()
+
+        assertTrue(SyncProgress(done = 2, total = 2) in seen)
+        assertNull(engine.progress.value)
+    }
 
     @Test
     fun signingInUploadsWhatThisDeviceHas() = runTest {

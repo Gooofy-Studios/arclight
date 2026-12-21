@@ -1,6 +1,7 @@
 package studio.gooofy.arclight.features.library
 
 import kotlinx.coroutines.test.TestScope
+import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.model.LibraryType
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.testing.TestSources
@@ -77,6 +78,37 @@ class LibraryTabViewModelTest {
         testScheduler.advanceUntilIdle()
 
         assertEquals("Kids", viewModel.state.value.segment?.title)
+        viewModel.clear()
+    }
+
+    @Test
+    fun refreshFillsTheTabOnceAServerIsBack() = runViewModelTest {
+        sources.connector.failingSources[living.sourceId] = AppError.Unreachable
+        sources.connector.failingSources[office.sourceId] = AppError.Unreachable
+        val viewModel = libraryTab()
+        assertTrue(viewModel.state.value.segments.isEmpty())
+
+        sources.connector.failingSources.clear()
+        viewModel.onAction(LibraryTabAction.Refresh)
+        testScheduler.advanceUntilIdle()
+
+        assertTrue(viewModel.state.value.segments.isNotEmpty())
+        viewModel.clear()
+    }
+
+    @Test
+    fun theTabFillsWhenAServerIsReachedAgainElsewhere() = runViewModelTest {
+        sources.connector.failingSources[living.sourceId] = AppError.Unreachable
+        sources.connector.failingSources[office.sourceId] = AppError.Unreachable
+        val repository = DefaultLibraryRepository(sources.access, sources.sessionStore)
+        val viewModel = LibraryTabViewModel(repository).also { testScheduler.advanceUntilIdle() }
+        assertTrue(viewModel.state.value.segments.isEmpty())
+
+        sources.connector.failingSources.clear()
+        repository.libraries(living.sourceId)
+        testScheduler.advanceUntilIdle()
+
+        assertTrue(viewModel.state.value.segments.isNotEmpty())
         viewModel.clear()
     }
 

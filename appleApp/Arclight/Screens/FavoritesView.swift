@@ -35,11 +35,11 @@ private struct FavoritesContent: View {
 
     @ViewBuilder private var content: some View {
         if state.isLoading {
-            ProgressView().frame(maxWidth: .infinity)
+            LoadingPosters()
         } else if let error = state.error {
-            Text(error.userMessage).textStyle(.body).foregroundStyle(theme.colors.muted).padding(.horizontal, Space.xl)
+            ErrorCard(message: error.userMessage).padding(.horizontal, Space.xl)
         } else if state.isEmpty {
-            EmptyState(icon: .heart, title: state.emptyTitle, message: state.emptyMessage)
+            EmptyState(title: state.emptyTitle, message: state.emptyMessage)
         } else {
             ForEach(state.sections, id: \.title) { section in
                 VStack(alignment: .leading, spacing: Space.s) {

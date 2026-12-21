@@ -25,6 +25,8 @@ struct ThemeColors: Equatable {
     let filamentTrack: Color
     let filamentFill: Color
     let filamentGlow: Color
+    let glitchWarm: Color
+    let glitchCool: Color
 }
 
 extension ThemeColors {
@@ -51,7 +53,9 @@ extension ThemeColors {
         ringMark: Color(red: 0.9569, green: 0.9294, blue: 0.8784, opacity: 1),
         filamentTrack: Color(red: 0.9569, green: 0.9294, blue: 0.8784, opacity: 0.1216),
         filamentFill: Color(red: 0.902, green: 0.7059, blue: 0.4235, opacity: 1),
-        filamentGlow: Color(red: 0.902, green: 0.7059, blue: 0.4235, opacity: 0.6667)
+        filamentGlow: Color(red: 0.902, green: 0.7059, blue: 0.4235, opacity: 0.6667),
+        glitchWarm: Color(red: 0.8784, green: 0.5412, blue: 0.2902, opacity: 1),
+        glitchCool: Color(red: 0.4353, green: 0.702, blue: 0.8392, opacity: 1)
     )
     static let charcoalLight = ThemeColors(
         bg: Color(red: 0.9373, green: 0.9137, blue: 0.8784, opacity: 1),
@@ -76,7 +80,9 @@ extension ThemeColors {
         ringMark: Color(red: 0.9569, green: 0.9294, blue: 0.8784, opacity: 1),
         filamentTrack: Color(red: 0.9569, green: 0.9294, blue: 0.8784, opacity: 0.1216),
         filamentFill: Color(red: 0.902, green: 0.7059, blue: 0.4235, opacity: 1),
-        filamentGlow: Color(red: 0.902, green: 0.7059, blue: 0.4235, opacity: 0.6667)
+        filamentGlow: Color(red: 0.902, green: 0.7059, blue: 0.4235, opacity: 0.6667),
+        glitchWarm: Color(red: 0.8784, green: 0.5412, blue: 0.2902, opacity: 1),
+        glitchCool: Color(red: 0.4353, green: 0.702, blue: 0.8392, opacity: 1)
     )
     static let stormDark = ThemeColors(
         bg: Color(red: 0.0667, green: 0.0824, blue: 0.0941, opacity: 1),
@@ -101,7 +107,9 @@ extension ThemeColors {
         ringMark: Color(red: 0.9333, green: 0.9412, blue: 0.9255, opacity: 1),
         filamentTrack: Color(red: 0.9333, green: 0.9412, blue: 0.9255, opacity: 0.1216),
         filamentFill: Color(red: 0.8627, green: 0.5686, blue: 0.3725, opacity: 1),
-        filamentGlow: Color(red: 0.8627, green: 0.5686, blue: 0.3725, opacity: 0.6667)
+        filamentGlow: Color(red: 0.8627, green: 0.5686, blue: 0.3725, opacity: 0.6667),
+        glitchWarm: Color(red: 0.8784, green: 0.5412, blue: 0.2902, opacity: 1),
+        glitchCool: Color(red: 0.4353, green: 0.702, blue: 0.8392, opacity: 1)
     )
     static let stormLight = ThemeColors(
         bg: Color(red: 0.9176, green: 0.9333, blue: 0.9373, opacity: 1),
@@ -126,7 +134,9 @@ extension ThemeColors {
         ringMark: Color(red: 0.9333, green: 0.9412, blue: 0.9255, opacity: 1),
         filamentTrack: Color(red: 0.9333, green: 0.9412, blue: 0.9255, opacity: 0.1216),
         filamentFill: Color(red: 0.8627, green: 0.5686, blue: 0.3725, opacity: 1),
-        filamentGlow: Color(red: 0.8627, green: 0.5686, blue: 0.3725, opacity: 0.6667)
+        filamentGlow: Color(red: 0.8627, green: 0.5686, blue: 0.3725, opacity: 0.6667),
+        glitchWarm: Color(red: 0.8784, green: 0.5412, blue: 0.2902, opacity: 1),
+        glitchCool: Color(red: 0.4353, green: 0.702, blue: 0.8392, opacity: 1)
     )
 }
 

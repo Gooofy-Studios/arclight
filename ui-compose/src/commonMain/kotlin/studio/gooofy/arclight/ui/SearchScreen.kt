@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,6 +55,7 @@ import studio.gooofy.arclight.features.library.presentation.SearchHit
 import studio.gooofy.arclight.features.library.presentation.searchDetail
 import studio.gooofy.arclight.ui.components.Artwork
 import studio.gooofy.arclight.ui.components.EmptyState
+import studio.gooofy.arclight.ui.components.ErrorCard
 import studio.gooofy.arclight.ui.components.Pills
 import studio.gooofy.arclight.ui.components.highlighted
 import studio.gooofy.arclight.ui.components.FilterChips
@@ -64,6 +64,7 @@ import studio.gooofy.arclight.ui.components.MediaRow
 import studio.gooofy.arclight.ui.components.SearchField
 import studio.gooofy.arclight.ui.components.POSTER_RATIO
 import studio.gooofy.arclight.ui.components.SectionHeader
+import studio.gooofy.arclight.ui.components.SweepingDial
 import studio.gooofy.arclight.ui.components.WIDE_RATIO
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightRadius
@@ -122,7 +123,7 @@ private fun QueryField(state: SearchState, onAction: (SearchAction) -> Unit) {
         SearchField(
             value = state.query,
             onValueChange = { onAction(SearchAction.ChangeQuery(it)) },
-            placeholder = "Movies, shows, people",
+            placeholder = "Tune to a title",
             onSubmit = { onAction(SearchAction.Submit) },
             onCancel = { onAction(SearchAction.Cancel) },
             modifier = Modifier.widthIn(max = TabletSearchWidth).padding(start = ArclightSpace.l, end = ArclightSpace.l, top = ArclightSpace.xl),
@@ -171,8 +172,8 @@ private val SearchState.hasResultMessage get() = error != null || showsNoMatches
 private fun ResultMessage(state: SearchState) {
     val error = state.error
     when {
-        error != null -> Message(error.userMessage)
-        state.showsNoMatches -> EmptyState(ArclightIcons.Search, "No matches", state.noMatchesMessage, Modifier.padding(top = 72.dp))
+        error != null -> ErrorCard(error.userMessage, Modifier.padding(horizontal = ArclightSpace.xl, vertical = ArclightSpace.xxl))
+        state.showsNoMatches -> EmptyState("No matches", state.noMatchesMessage, Modifier.padding(top = 72.dp))
         state.isLoading -> Searching()
     }
 }
@@ -354,11 +355,13 @@ private val BestMatchPosterWidth = 104.dp
 private val TabletBestMatchPosterWidth = 150.dp
 private val TabletSearchWidth = 700.dp
 private val GenreMinWidth = 220.dp
+private const val SEARCH_DIAL_TICKS = 18
+private val SearchDialWidth = 170.dp
 
 @Composable
 private fun Searching() {
     Box(Modifier.fillMaxWidth().padding(top = 72.dp), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(Modifier.size(28.dp), color = ArclightTheme.colors.accent, strokeWidth = 2.dp)
+        SweepingDial(SEARCH_DIAL_TICKS, Modifier.width(SearchDialWidth))
     }
 }
 

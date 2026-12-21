@@ -3,6 +3,8 @@ package studio.gooofy.arclight.features.account.presentation
 import studio.gooofy.arclight.features.account.domain.AccountError
 import studio.gooofy.arclight.features.account.domain.AccountNumber
 import studio.gooofy.arclight.features.account.domain.SyncGroup
+import studio.gooofy.arclight.features.account.domain.SyncProgress
+import kotlin.math.roundToInt
 
 object AccountCopy {
     const val TITLE = "Account and sync"
@@ -20,6 +22,7 @@ object AccountCopy {
     const val LOSS_LEAD = "If you lose it,"
     const val SAVED = "I've saved it"
     const val SYNC_HEADER = "Sync"
+    const val SYNCING = "Syncing"
     const val SYNC_NOTE = "Server passwords are encrypted on this device with a key made from your account number. We can't read them."
     const val SIGN_OUT = "Sign out of this device"
     const val SIGN_OUT_CONFIRM = "Sign out"
@@ -63,3 +66,10 @@ val AccountError.text: String
         AccountError.Unavailable -> "Accounts aren't available in this version of the app."
         AccountError.Unknown -> "Something went wrong. Try again in a moment."
     }
+
+val SyncProgress.countLabel: String
+    get() = if (total == 0) "Starting" else "$done of $total"
+
+val SyncProgress.percentLabel: String
+    get() = "${(fraction * 100).roundToInt()}%"
+

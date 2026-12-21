@@ -2,15 +2,18 @@ package studio.gooofy.arclight.features.library.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import studio.gooofy.arclight.core.common.AppError
@@ -38,6 +41,8 @@ import studio.gooofy.arclight.features.library.domain.UnifiedTitles
 import studio.gooofy.arclight.features.library.domain.withoutHidden
 import studio.gooofy.arclight.features.library.domain.itemId
 import studio.gooofy.arclight.features.library.domain.playTarget
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 data class ServerSection(
     val sourceId: SourceId,
@@ -70,7 +75,12 @@ data class HomeState(
     val picks: List<HomePick> = emptyList(),
     val isLoading: Boolean = false,
     val hasServers: Boolean = true,
+    val isBackOnAir: Boolean = false,
+    val isRetrying: Boolean = false,
 ) {
+    val isOffTheAir: Boolean
+        get() = unreachableNotice != null && sections.isEmpty() && picks.isEmpty() && (!isLoading || isRetrying)
+
     val unreachableNotice: String?
         get() {
             val failed = servers.filter { it.error != null }
@@ -84,6 +94,7 @@ data class HomeState(
 
 sealed interface HomeAction {
     data object Refresh : HomeAction
+    data object Retry : HomeAction
     data class RemoveServer(val sourceId: SourceId) : HomeAction
 }
 
@@ -99,14 +110,17 @@ class HomeViewModel(
     private var input = HomeInput(emptyList(), null, mergesTitles = true)
     private var loaded: List<HomeSection> = emptyList()
     private var picksSources: List<SourceId>? = null
+    private var picksJob: Job? = null
 
     val state: StateFlow<HomeState> = _state.asStateFlow()
 
     init {
         viewModelScope.launch {
-            combine(repository.sessions, layout.saved, pro.isPro.distinctUntilChanged(), unified.settings) { sessions, saved, isPro, settings ->
-                HomeInput(sessions, saved.takeIf { isPro }, settings.mergesTitles)
+            val mergesTitles = unified.settings.map { it.mergesTitles }.distinctUntilChanged()
+            combine(repository.sessions, layout.saved, pro.isPro.distinctUntilChanged(), mergesTitles) { sessions, saved, isPro, merges ->
+                HomeInput(sessions, saved.takeIf { isPro }, merges)
             }.collectLatest {
+                if (input.sessions.isNotEmpty() && it.mergesTitles != input.mergesTitles) delay(SETTING_SETTLE)
                 input = it
                 load(it)
             }
@@ -118,6 +132,7 @@ class HomeViewModel(
     fun onAction(action: HomeAction) {
         when (action) {
             HomeAction.Refresh -> viewModelScope.launch { load(input) }
+            HomeAction.Retry -> retry()
             is HomeAction.RemoveServer -> repository.removeServer(action.sourceId)
         }
     }
@@ -128,7 +143,9 @@ class HomeViewModel(
         val servers = coroutineScope { input.sessions.map { async { serverHome(it) } }.awaitAll() }
         val content = HomeContent(servers, input.sessions, continueWatching(servers))
         val rows = HomeLayout.rows(input.saved, content.libraries).filter(HomeRowSetting::shown).map(HomeRowSetting::row)
+        val wasUnreachable = _state.value.unreachableNotice != null
         _state.update { it.copy(servers = servers.map(ServerHome::section)) }
+        if (wasUnreachable && _state.value.unreachableNotice == null) announceBackOnAir()
         publish(rows.mapNotNull { row -> content.fixedSection(row) ?: loaded.firstOrNull { it.row == row } })
         val sections = coroutineScope { rows.map { async { content.fixedSection(it) ?: itemsSection(it, content) } }.awaitAll() }
         publish(sections.filterNotNull())
@@ -136,11 +153,32 @@ class HomeViewModel(
         readiness.markReady()
     }
 
+    private fun retry() {
+        if (_state.value.isRetrying) return
+        _state.update { it.copy(isRetrying = true) }
+        viewModelScope.launch {
+            coroutineScope {
+                launch { delay(RETRY_SHOWN_AT_LEAST) }
+                load(input)
+            }
+            _state.update { it.copy(isRetrying = false) }
+        }
+    }
+
+    private fun announceBackOnAir() {
+        _state.update { it.copy(isBackOnAir = true) }
+        viewModelScope.launch {
+            delay(BACK_ON_AIR_SHOWN)
+            _state.update { it.copy(isBackOnAir = false) }
+        }
+    }
+
     private fun pickOnce(sessions: List<SourceSession>) {
         val sources = sessions.map { it.sourceId }
-        if (sources == picksSources) return
+        val hasPicks = _state.value.picks.isNotEmpty() || picksJob?.isActive == true
+        if (sources == picksSources && hasPicks) return
         picksSources = sources
-        viewModelScope.launch { loadPicks(sources) }
+        picksJob = viewModelScope.launch { loadPicks(sources) }
     }
 
     private suspend fun loadPicks(sources: List<SourceId>) {
@@ -244,6 +282,9 @@ class HomeViewModel(
     )
 
     private companion object {
+        val BACK_ON_AIR_SHOWN = 3.seconds
+        val SETTING_SETTLE = 400.milliseconds
+        val RETRY_SHOWN_AT_LEAST = 1.seconds
         const val CONTINUE_WATCHING_SIZE = 50
         const val ROW_SIZE = 20
         const val PICKS_SIZE = 12

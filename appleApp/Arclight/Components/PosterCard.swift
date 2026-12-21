@@ -48,7 +48,7 @@ struct Artwork: View {
             Rectangle()
                 .fill(theme.colors.raised)
                 .aspectRatio(aspectRatio, contentMode: .fit)
-                .overlay { RemoteImage(url: imageUrl) }
+                .overlay { RemoteImage(url: imageUrl, resolvesFromStatic: true) }
                 .clipShape(.rect(cornerRadius: radius))
                 .shadow(color: theme.colors.shadow, radius: 10, y: 8)
                 .itemMenuArtwork(imageUrl: imageUrl, collageUrls: [], ratio: aspectRatio, radius: radius)
@@ -101,8 +101,10 @@ enum FanShape {
 struct RemoteImage: View {
     let url: String?
     var contentMode: ContentMode = .fill
+    var resolvesFromStatic = false
     @State private var loaded: LoadedImage?
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     var body: some View {
         GeometryReader { proxy in
@@ -110,7 +112,9 @@ struct RemoteImage: View {
             Color.clear
                 .overlay {
                     if let image = cached(maxPixelSize) ?? loadedForURL {
-                        Image(uiImage: image).resizable().aspectRatio(contentMode: contentMode)
+                        Image(uiImage: image).resizable().aspectRatio(contentMode: contentMode).transition(.opacity)
+                    } else if resolvesFromStatic {
+                        StaticPlaceholder().transition(.opacity)
                     }
                 }
                 .task(id: "\(url ?? "")#\(maxPixelSize)") { await load(maxPixelSize) }
@@ -129,7 +133,9 @@ struct RemoteImage: View {
         guard let url, maxPixelSize > 0, cached(maxPixelSize) == nil else { return }
         let image = await ImageStore.shared.image(url, maxPixelSize: maxPixelSize)
         guard !Task.isCancelled else { return }
-        loaded = image.map { LoadedImage(url: url, image: $0) }
+        withAnimation(resolvesFromStatic && !reducesMotion ? .easeOut(duration: 0.35) : nil) {
+            loaded = image.map { LoadedImage(url: url, image: $0) }
+        }
     }
 
     private func pixelSize(for size: CGSize) -> Int {

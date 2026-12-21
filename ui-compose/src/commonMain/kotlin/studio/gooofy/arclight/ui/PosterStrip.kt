@@ -17,7 +17,7 @@ import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.PosterCard
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 
-private val PosterWidth = 132.dp
+internal val PosterWidth = 132.dp
 
 @Composable
 fun PosterStrip(

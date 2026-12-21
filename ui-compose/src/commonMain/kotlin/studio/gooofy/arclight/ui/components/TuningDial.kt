@@ -1,8 +1,15 @@
 package studio.gooofy.arclight.ui.components
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -20,11 +27,25 @@ private val MinorTick = 7.dp
 private const val MAJOR_EVERY = 3
 private const val TICK_ALPHA = 0.35f
 private const val NEEDLE_GLOW_ALPHA = 0.3f
+private const val SWEEP_MILLIS = 1800
 
 @Composable
 fun TuningDial(count: Int, needle: Float, modifier: Modifier = Modifier) {
     val colors = ArclightTheme.colors
     Spacer(modifier.height(NeedleHeight).drawBehind { drawDial(count, needle, colors.text, colors.accentBright) })
+}
+
+@Composable
+fun SweepingDial(count: Int, modifier: Modifier = Modifier) {
+    TuningDial(count, sweepingNeedle(count), modifier)
+}
+
+@Composable
+private fun sweepingNeedle(count: Int): Float {
+    val last = (count - 1).toFloat()
+    if (LocalReducesMotion.current) return last / 2
+    val needle by rememberInfiniteTransition().animateFloat(0f, last, infiniteRepeatable(tween(SWEEP_MILLIS, easing = FastOutSlowInEasing), RepeatMode.Reverse))
+    return needle
 }
 
 private fun DrawScope.drawDial(count: Int, needle: Float, tick: Color, glow: Color) {

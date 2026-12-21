@@ -57,10 +57,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
@@ -87,6 +89,7 @@ import studio.gooofy.arclight.ui.components.ListDivider
 import studio.gooofy.arclight.ui.components.ListRow
 import studio.gooofy.arclight.ui.components.POSTER_RATIO
 import studio.gooofy.arclight.ui.components.PressAnchor
+import studio.gooofy.arclight.ui.components.StaticTexture
 import studio.gooofy.arclight.ui.components.Toast
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightRadius
@@ -104,6 +107,8 @@ private val MenuBackdropBlur = 14.dp
 private val MenuInset = 40.dp
 private const val MENU_SURFACE_ALPHA = 0.92f
 private const val DIM_ALPHA = 0.4f
+private const val MENU_STATIC_DENSITY = 0.5f
+private const val MENU_STATIC_ALPHA = 0.1f
 
 @Composable
 fun itemMenuOpener(item: MediaItem, row: HomeRow? = null): (PressAnchor) -> Unit {
@@ -186,7 +191,7 @@ fun ItemMenuHost(
             exit = fadeOut() + slideOutVertically { it },
         ) {
             state.notice?.let { notice ->
-                Toast(ArclightIcons.CheckCircle, notice.text, actionLabel = "Undo".takeIf { notice.canUndo }) {
+                Toast(notice.text, actionLabel = "Undo".takeIf { notice.canUndo }) {
                     viewModel.onAction(ItemMenuAction.Undo)
                 }
             }
@@ -230,6 +235,7 @@ private fun ItemMenuOverlay(presented: PresentedMenu, lift: Float, isOpen: Boole
             .padding(horizontal = MenuInset),
         contentAlignment = Alignment.CenterStart,
     ) {
+        StaticTexture(Modifier.matchParentSize().bleedHorizontally(MenuInset).graphicsLayer { alpha = lift }, density = MENU_STATIC_DENSITY, alpha = MENU_STATIC_ALPHA, seed = 2)
         Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.m)) {
             Spacer(
                 Modifier.width(liftedWidth).aspectRatio(ratio).onGloballyPositioned {
@@ -353,3 +359,10 @@ private fun CollectionPickerSheet(picker: CollectionPicker, onAction: (ItemMenuA
         }
     }
 }
+
+private fun Modifier.bleedHorizontally(bleed: Dp): Modifier = layout { measurable, constraints ->
+    val extra = bleed.roundToPx() * 2
+    val placeable = measurable.measure(constraints.copy(minWidth = constraints.minWidth + extra, maxWidth = constraints.maxWidth + extra))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
+}
+

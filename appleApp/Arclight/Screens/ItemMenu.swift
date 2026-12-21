@@ -176,7 +176,13 @@ private struct ItemMenuHost: ViewModifier {
             .environment(\.presentedItemMenuID, presented?.menu.item.listId)
             .overlay {
                 if presented != nil {
-                    Rectangle().fill(.ultraThinMaterial).ignoresSafeArea().opacity(isLifted ? 1 : 0).allowsHitTesting(false)
+                    ZStack {
+                        Rectangle().fill(.ultraThinMaterial)
+                        StaticTexture(density: 0.5, alpha: 0.1, seed: 2)
+                    }
+                    .ignoresSafeArea()
+                    .opacity(isLifted ? 1 : 0)
+                    .allowsHitTesting(false)
                 }
             }
             .overlay {
@@ -194,7 +200,7 @@ private struct ItemMenuHost: ViewModifier {
             .sensoryFeedback(.impact, trigger: presented?.menu.item.listId) { _, new in new != nil }
             .overlay(alignment: .bottom) {
                 if let notice = store.state.notice {
-                    Toast(icon: .checkCircle, text: notice.text, actionLabel: notice.canUndo ? "Undo" : nil) {
+                    Toast(text: notice.text, actionLabel: notice.canUndo ? "Undo" : nil) {
                         store.viewModel.onAction(action: ItemMenuActionUndo.shared)
                     }
                     .padding(.bottom, bottomInset)

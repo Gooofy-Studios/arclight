@@ -2,6 +2,8 @@ package studio.gooofy.arclight.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -34,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,6 +55,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.launch
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.Person
@@ -82,16 +86,19 @@ import studio.gooofy.arclight.ui.components.EpisodeRow
 import studio.gooofy.arclight.ui.components.FilterChips
 import studio.gooofy.arclight.ui.components.ImdbMark
 import studio.gooofy.arclight.ui.components.DenSheet
+import studio.gooofy.arclight.ui.components.ErrorCard
 import studio.gooofy.arclight.ui.components.GlassPlayButton
 import studio.gooofy.arclight.ui.components.ListCard
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.PanelOptionRow
 import studio.gooofy.arclight.ui.components.ToggleRow
 import studio.gooofy.arclight.ui.components.ListDivider
+import studio.gooofy.arclight.ui.components.LocalReducesMotion
 import studio.gooofy.arclight.ui.components.PickerOption
 import studio.gooofy.arclight.ui.components.PickerSheet
 import studio.gooofy.arclight.ui.components.TomatoMark
 import studio.gooofy.arclight.ui.components.WIDE_RATIO
+import studio.gooofy.arclight.ui.components.glitchFlash
 import studio.gooofy.arclight.ui.theme.ArclightControl
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
@@ -151,10 +158,12 @@ private fun PhoneDetail(
         state.item?.let { item ->
             DetailBody(item, state, showsMediaBadges, onAction, onPlay, onOpenItem, onOpenPerson, onOpenMediaInfo, onOpenRemoteTrailer)
         } ?: state.error?.let { error ->
-            Text(error.userMessage, style = ArclightTheme.typography.body, color = ArclightTheme.colors.muted)
+            ErrorCard(error.userMessage)
         }
     }
 }
+
+private const val FAVORITE_FLASH_MILLIS = 450
 
 @Composable
 internal fun FavoriteButton(item: MediaItem, size: Dp = ArclightControl.iconButton) {
@@ -163,14 +172,19 @@ internal fun FavoriteButton(item: MediaItem, size: Dp = ArclightControl.iconButt
     var pending by remember(item) { mutableStateOf<Boolean?>(null) }
     val isFavorite = pending ?: item.userData.isFavorite
     val colors = ArclightTheme.colors
+    val flash = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val reducesMotion = LocalReducesMotion.current
     CircleButton(
         ArclightIcons.Heart,
         if (isFavorite) "Remove from favorites" else "Add to favorites",
         onClick = {
             select(item, if (isFavorite) ItemMenuEntry.RemoveFromFavorites else ItemMenuEntry.AddToFavorites)
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            if (!isFavorite && !reducesMotion) scope.launch { flash.snapTo(1f); flash.animateTo(0f, tween(FAVORITE_FLASH_MILLIS)) }
             pending = !isFavorite
         },
+        modifier = Modifier.glitchFlash(flash.value),
         size = size,
         container = if (isFavorite) colors.accent else colors.glass,
         tint = if (isFavorite) colors.onAccent else colors.text,

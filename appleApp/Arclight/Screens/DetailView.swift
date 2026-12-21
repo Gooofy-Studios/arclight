@@ -90,7 +90,7 @@ private struct DetailContent: View {
                 .padding(.bottom, Space.xxl)
                 .frame(maxWidth: .infinity)
             } else if let error = state.error {
-                Text(error.userMessage).textStyle(.body).foregroundStyle(theme.colors.muted)
+                ErrorCard(message: error.userMessage)
             }
         } buttons: {
             HStack {
@@ -145,8 +145,10 @@ struct FavoriteButton: View {
     let item: MediaItem
     var size: CGFloat = Control.iconButton
     @State private var pending: Bool?
+    @State private var flash = 0.0
     @Environment(\.sendItemMenu) private var send
     @Environment(\.theme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     private var isFavorite: Bool { pending ?? item.userData.isFavorite }
 
@@ -159,10 +161,17 @@ struct FavoriteButton: View {
             tint: isFavorite ? theme.colors.onAccent : nil
         ) {
             send.select(isFavorite ? .removeFromFavorites : .addToFavorites, for: item)
+            if !isFavorite, !reducesMotion { flashOnce() }
             pending = !isFavorite
         }
+        .glitchFlash(flash, warm: theme.colors.glitchWarm, cool: theme.colors.glitchCool, glow: theme.colors.accent)
         .sensoryFeedback(.impact, trigger: isFavorite)
         .onChange(of: item.userData.isFavorite) { pending = nil }
+    }
+
+    private func flashOnce() {
+        flash = 1
+        withAnimation(.easeOut(duration: 0.45)) { flash = 0 }
     }
 }
 

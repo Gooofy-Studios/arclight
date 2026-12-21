@@ -1,8 +1,12 @@
 package studio.gooofy.arclight.features.library.data
 
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
+import studio.gooofy.arclight.core.common.AppException
 import studio.gooofy.arclight.core.model.ItemFilters
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.ItemQuery
@@ -19,13 +23,20 @@ internal class DefaultLibraryRepository(
     private val sessionStore: SessionStore,
 ) : LibraryRepository {
     private val _changes = MutableSharedFlow<ItemId>(extraBufferCapacity = CHANGES_BUFFER)
+    private val _reconnected = MutableSharedFlow<SourceId>(extraBufferCapacity = CHANGES_BUFFER)
+    private val unreachable = MutableStateFlow(emptySet<SourceId>())
     private val titleIndex = mutableMapOf<SourceId, List<MediaItem>>()
 
     override val sessions = sessionStore.sessions
     override val changes: SharedFlow<ItemId> = _changes.asSharedFlow()
+    override val reconnected: SharedFlow<SourceId> = _reconnected.asSharedFlow()
 
-    override suspend fun libraries(sourceId: SourceId) =
-        sources.withSource(sourceId) { libraries(it) }
+    override suspend fun libraries(sourceId: SourceId) = try {
+        sources.withSource(sourceId) { libraries(it) }.also { noteReached(sourceId) }
+    } catch (e: AppException) {
+        unreachable.update { it + sourceId }
+        throw e
+    }
 
     override suspend fun items(
         sourceId: SourceId,
@@ -120,6 +131,11 @@ internal class DefaultLibraryRepository(
     private suspend fun changing(itemId: ItemId, change: suspend () -> Unit) {
         change()
         _changes.emit(itemId)
+    }
+
+    private fun noteReached(sourceId: SourceId) {
+        val wasUnreachable = sourceId in unreachable.getAndUpdate { it - sourceId }
+        if (wasUnreachable) _reconnected.tryEmit(sourceId)
     }
 
     private companion object {

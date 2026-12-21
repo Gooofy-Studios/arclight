@@ -1,0 +1,38 @@
+package studio.gooofy.arclight.ui.components
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import coil3.decode.DataSource
+import kotlinx.coroutines.launch
+
+private const val RESOLVE_MILLIS = 350
+
+@Composable
+fun ResolvingImage(url: String?, contentDescription: String?, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Crop) {
+    val shown = remember(url) { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val reducesMotion = LocalReducesMotion.current
+    Box(modifier) {
+        if (shown.value < 1f) StaticPlaceholder(Modifier.fillMaxSize())
+        AsyncImage(
+            url,
+            contentDescription,
+            contentScale = contentScale,
+            onSuccess = { success ->
+                scope.launch {
+                    if (reducesMotion || success.result.dataSource == DataSource.MEMORY_CACHE) shown.snapTo(1f) else shown.animateTo(1f, tween(RESOLVE_MILLIS))
+                }
+            },
+            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = shown.value },
+        )
+    }
+}

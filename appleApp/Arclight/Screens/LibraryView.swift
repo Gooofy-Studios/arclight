@@ -16,6 +16,7 @@ nonisolated private let pagerSpace = "pager"
 
 private struct LibraryContent: View {
     let store: ViewModelStore<LibraryTabViewModel, LibraryTabState>
+    @State private var hasAppeared = false
     let showsMediaBadges: Bool
     @State private var showsMore = false
     @Environment(\.navigate) private var navigate
@@ -43,7 +44,7 @@ private struct LibraryContent: View {
             }
             if state.segments.isEmpty {
                 if state.isLoading {
-                    ProgressView().frame(maxWidth: .infinity)
+                    LoadingPosters().padding(.top, Space.l)
                 }
                 Spacer()
             } else if state.isMoreSelected {
@@ -55,7 +56,11 @@ private struct LibraryContent: View {
         .clippedHorizontally()
         .animation(.snappy, value: state.isMoreSelected)
         .padding(.top, Space.xs)
-        .onAppear { page = Int(state.selected) }
+        .onAppear {
+            page = Int(state.selected)
+            if hasAppeared { store.viewModel.onAction(action: LibraryTabActionRefresh.shared) }
+            hasAppeared = true
+        }
         .onChange(of: layout.isTablet, initial: true) { _, isWide in
             store.viewModel.onAction(action: LibraryTabActionChangeWidth(isWide: isWide))
         }

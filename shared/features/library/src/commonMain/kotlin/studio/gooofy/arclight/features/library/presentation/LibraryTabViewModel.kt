@@ -51,6 +51,7 @@ val LibrarySegment.emptyState: SegmentEmptyState
 sealed interface LibraryTabAction {
     data class Select(val index: Int) : LibraryTabAction
     data class ChangeWidth(val isWide: Boolean) : LibraryTabAction
+    data object Refresh : LibraryTabAction
 }
 
 class LibraryTabViewModel(private val repository: LibraryRepository) : ViewModel() {
@@ -60,13 +61,10 @@ class LibraryTabViewModel(private val repository: LibraryRepository) : ViewModel
 
     init {
         viewModelScope.launch {
-            repository.sessions.collectLatest {
-                val segments = LibrarySegments.from(HomeLibraries.load(repository).libraries)
-                _state.update { state ->
-                    val selected = segments.indexOfFirst { it.title == state.segment?.title }.coerceAtLeast(0)
-                    state.copy(segments = segments, selected = selected, isLoading = false)
-                }
-            }
+            repository.sessions.collectLatest { load() }
+        }
+        viewModelScope.launch {
+            repository.reconnected.collectLatest { load() }
         }
     }
 
@@ -74,6 +72,15 @@ class LibraryTabViewModel(private val repository: LibraryRepository) : ViewModel
         when (action) {
             is LibraryTabAction.Select -> _state.update { it.copy(selected = action.index.coerceIn(0, (it.segments.size - 1).coerceAtLeast(0))) }
             is LibraryTabAction.ChangeWidth -> _state.update { it.copy(isWide = action.isWide) }
+            LibraryTabAction.Refresh -> viewModelScope.launch { load() }
+        }
+    }
+
+    private suspend fun load() {
+        val segments = LibrarySegments.from(HomeLibraries.load(repository).libraries)
+        _state.update { state ->
+            val selected = segments.indexOfFirst { it.title == state.segment?.title }.coerceAtLeast(0)
+            state.copy(segments = segments, selected = selected, isLoading = false)
         }
     }
 }

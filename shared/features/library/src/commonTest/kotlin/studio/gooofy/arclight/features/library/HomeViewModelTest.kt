@@ -174,6 +174,39 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun tryingAgainKeepsTheOffTheAirCardWhileItTunes() = runViewModelTest {
+        sources.connector.failingSources[living.sourceId] = AppError.Unreachable
+        sources.connector.failingSources[office.sourceId] = AppError.Unreachable
+        val viewModel = homeViewModel()
+        assertTrue(viewModel.state.value.isOffTheAir)
+
+        viewModel.onAction(HomeAction.Retry)
+        testScheduler.runCurrent()
+        assertTrue(viewModel.state.value.isRetrying)
+        assertTrue(viewModel.state.value.isOffTheAir)
+
+        testScheduler.advanceUntilIdle()
+        assertFalse(viewModel.state.value.isRetrying)
+        assertTrue(viewModel.state.value.isOffTheAir)
+        viewModel.clear()
+    }
+
+    @Test
+    fun aServerComingBackIsAnnouncedBriefly() = runViewModelTest {
+        sources.connector.failingSources[office.sourceId] = AppError.Unreachable
+        val viewModel = homeViewModel()
+
+        sources.connector.failingSources.remove(office.sourceId)
+        viewModel.onAction(HomeAction.Refresh)
+        testScheduler.runCurrent()
+        assertTrue(viewModel.state.value.isBackOnAir)
+
+        testScheduler.advanceUntilIdle()
+        assertFalse(viewModel.state.value.isBackOnAir)
+        viewModel.clear()
+    }
+
+    @Test
     fun theHomeIsReadyOnceItsFirstLoadFinishes() = runViewModelTest {
         val repository = DefaultLibraryRepository(sources.access, sources.sessionStore)
         val readiness = HomeReadiness()

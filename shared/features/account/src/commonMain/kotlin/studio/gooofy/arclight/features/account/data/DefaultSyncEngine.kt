@@ -5,11 +5,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -29,6 +33,7 @@ import studio.gooofy.arclight.features.account.domain.SyncChoices
 import studio.gooofy.arclight.features.account.domain.SyncCipher
 import studio.gooofy.arclight.features.account.domain.SyncCollection
 import studio.gooofy.arclight.features.account.domain.SyncEngine
+import studio.gooofy.arclight.features.account.domain.SyncProgress
 import studio.gooofy.arclight.features.account.domain.SyncRow
 import studio.gooofy.arclight.features.account.domain.SyncUpload
 import kotlin.time.Instant
@@ -46,6 +51,9 @@ class DefaultSyncEngine(
 ) : SyncEngine {
     private val mutex = Mutex()
     private var active: Account? = null
+    private val _progress = MutableStateFlow<SyncProgress?>(null)
+
+    override val progress: StateFlow<SyncProgress?> = _progress.asStateFlow()
 
     @OptIn(FlowPreview::class)
     override fun start() {
@@ -74,12 +82,15 @@ class DefaultSyncEngine(
         val vaultKey = accounts.vaultKey() ?: return
         mutex.withLock {
             try {
+                _progress.value = SyncProgress(done = 0, total = 0)
                 val cipher = crypto.syncCipher(vaultKey)
                 pull(backend, cipher)
                 push(backend, cipher, account)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
+            } finally {
+                _progress.value = null
             }
         }
     }
@@ -112,7 +123,11 @@ class DefaultSyncEngine(
     private suspend fun pull(backend: SyncBackend, cipher: SyncCipher) {
         collections.forEach { it.retry() }
         val rows = backend.pull(store.getString(CURSOR_KEY)?.ifEmpty { null })
-        rows.forEach { apply(it, cipher) }
+        _progress.value = SyncProgress(done = 0, total = rows.size + edits.edits.value.size)
+        rows.forEach {
+            apply(it, cipher)
+            advance(1)
+        }
         rows.lastOrNull()?.let { store.putString(CURSOR_KEY, it.updatedAt) }
     }
 
@@ -132,6 +147,11 @@ class DefaultSyncEngine(
         val uploads = pending.keys.mapNotNull { upload(it, cipher) }
         if (uploads.isNotEmpty()) backend.push(account.userId, uploads)
         pending.forEach { (key, editedAt) -> edits.settled(key, editedAt) }
+        advance(pending.size)
+    }
+
+    private fun advance(steps: Int) {
+        _progress.update { current -> current?.let { it.copy(done = minOf(it.done + steps, it.total)) } }
     }
 
     private fun upload(key: SyncItemKey, cipher: SyncCipher): SyncUpload? {

@@ -24,7 +24,7 @@ private struct SearchContent: View {
             LargeTitle(text: "Search").padding(.horizontal, layout.inset).padding(.top, Space.l)
             SearchField(
                 text: $query,
-                placeholder: "Movies, shows, people",
+                placeholder: "Tune to a title",
                 onSubmit: { send(SearchActionSubmit.shared) },
                 onCancel: { query = "" }
             )
@@ -105,13 +105,13 @@ private struct SearchContent: View {
 
     @ViewBuilder private var results: some View {
         if let error = state.error {
-            Text(error.userMessage).textStyle(.body).foregroundStyle(theme.colors.muted)
+            ErrorCard(message: error.userMessage)
                 .padding(.horizontal, Space.xl)
                 .padding(.vertical, Space.xxl)
         } else if state.showsNoMatches {
-            EmptyState(icon: .search, title: "No matches", message: state.noMatchesMessage).padding(.top, 72)
+            EmptyState(title: "No matches", message: state.noMatchesMessage).padding(.top, 72)
         } else if state.isLoading {
-            ProgressView().tint(theme.colors.accent).frame(maxWidth: .infinity).padding(.top, 72)
+            SweepingDial(count: 18).frame(width: 170).frame(maxWidth: .infinity).padding(.top, 72)
         } else {
             if let best = state.shownBestMatch {
                 BestMatchCard(match: best, onOpen: opened).padding(.horizontal, Space.l).padding(.top, Space.l)

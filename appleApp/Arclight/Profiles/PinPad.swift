@@ -14,9 +14,10 @@ struct PinPad: View {
             HStack(spacing: 20) {
                 ForEach(0..<Int(PinViewModelKt.PIN_LENGTH), id: \.self) { index in
                     Circle()
-                        .fill(index < digits ? theme.colors.accent : .clear)
-                        .overlay(Circle().stroke(index < digits ? .clear : theme.colors.muted, lineWidth: 1.5))
+                        .fill(index < digits ? theme.colors.ringMark : .clear)
+                        .overlay(Circle().stroke(index < digits ? .clear : theme.colors.text.opacity(0.27), lineWidth: 2))
                         .frame(width: 18, height: 18)
+                        .bulbGlow(theme.colors.accentBright, isLit: index < digits)
                 }
             }
             Grid(horizontalSpacing: 20, verticalSpacing: 16) {

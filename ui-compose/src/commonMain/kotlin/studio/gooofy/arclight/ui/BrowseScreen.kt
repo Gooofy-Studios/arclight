@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -24,7 +25,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -69,6 +69,7 @@ import studio.gooofy.arclight.ui.components.ChipGroup
 import studio.gooofy.arclight.ui.components.CircleButton
 import studio.gooofy.arclight.ui.components.EmptyState
 import studio.gooofy.arclight.ui.components.EpisodeRow
+import studio.gooofy.arclight.ui.components.ErrorCard
 import studio.gooofy.arclight.ui.components.LargeTitle
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.TabletGridSpacing
@@ -78,6 +79,7 @@ import studio.gooofy.arclight.ui.components.PickerOption
 import studio.gooofy.arclight.ui.components.PickerSheet
 import studio.gooofy.arclight.ui.components.PosterCard
 import studio.gooofy.arclight.ui.components.ScrollToTopButton
+import studio.gooofy.arclight.ui.components.SweepingDial
 import studio.gooofy.arclight.ui.components.withHorizontal
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
@@ -154,10 +156,7 @@ fun BrowseGrid(
             }
             state.error?.let { error ->
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Column(Modifier.padding(horizontal = window.titleInset), verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
-                        Text(error.userMessage, style = ArclightTheme.typography.body, color = ArclightTheme.colors.muted)
-                        ArclightButton("Try again", onClick = { onAction(BrowseAction.Retry) }, style = ButtonStyle.Secondary)
-                    }
+                    ErrorCard(error.userMessage, Modifier.padding(horizontal = window.titleInset)) { onAction(BrowseAction.Retry) }
                 }
             }
             items(state.items, key = { item -> "${item.sourceId.value}/${item.id.value}" }) { item ->
@@ -194,11 +193,13 @@ fun BrowseGrid(
 private fun LoadingMore(loadedCount: Int, onAction: (BrowseAction) -> Unit) {
     LaunchedEffect(loadedCount) { onAction(BrowseAction.LoadMore) }
     Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(color = ArclightTheme.colors.accent)
+        SweepingDial(SMALL_DIAL_TICKS, Modifier.width(SmallDialWidth))
     }
 }
 
 private const val LOADING_MORE_KEY = "loading-more"
+private const val SMALL_DIAL_TICKS = 18
+private val SmallDialWidth = 170.dp
 
 @Composable
 private fun EmptyBrowse(state: BrowseState, emptyState: SegmentEmptyState?, onNewCollection: () -> Unit) {
@@ -206,7 +207,6 @@ private fun EmptyBrowse(state: BrowseState, emptyState: SegmentEmptyState?, onNe
         !state.filters.isEmpty ->
             Text("Nothing here matches these filters.", style = ArclightTheme.typography.body, color = ArclightTheme.colors.muted, modifier = Modifier.padding(horizontal = LocalWindowLayout.current.titleInset))
         emptyState != null -> EmptyState(
-            if (emptyState.canCreateCollection) ArclightIcons.Layout else ArclightIcons.Lib,
             emptyState.title,
             emptyState.message,
             Modifier.padding(top = 72.dp),

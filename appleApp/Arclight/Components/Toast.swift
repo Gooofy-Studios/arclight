@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct Toast: View {
-    let icon: ArclightIcon?
     let text: String
     var actionLabel: String?
     var action: () -> Void = {}
@@ -9,9 +8,7 @@ struct Toast: View {
 
     var body: some View {
         HStack(spacing: Space.s) {
-            if let icon {
-                IconImage(icon, size: 18).foregroundStyle(theme.colors.accent)
-            }
+            ArclightMark(height: 15)
             Text(text).textStyle(.bodyStrong).lineLimit(1)
             if let actionLabel {
                 Button(actionLabel, action: action)
@@ -25,9 +22,9 @@ struct Toast: View {
         .padding(.leading, Space.l)
         .padding(.trailing, Space.m)
         .padding(.vertical, Space.s)
-        .background(theme.colors.surface, in: Capsule())
-        .overlay(Capsule().stroke(theme.colors.line))
-        .shadow(color: theme.colors.shadow, radius: 15, y: 14)
+        .background(theme.colors.surface.opacity(0.94), in: Capsule())
+        .overlay(Capsule().stroke(theme.colors.accentBright.opacity(0.27)))
+        .shadow(color: theme.colors.accent.opacity(0.2), radius: 24)
         .padding(.horizontal, Space.l)
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }

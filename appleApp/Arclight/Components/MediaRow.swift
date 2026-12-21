@@ -42,7 +42,6 @@ extension MediaRow where Trailing == EmptyView {
 }
 
 struct EmptyState: View {
-    let icon: ArclightIcon
     let title: String
     let message: String?
     var actionTitle: String?
@@ -51,14 +50,11 @@ struct EmptyState: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            IconImage(icon, size: 32)
-                .foregroundStyle(theme.colors.accent)
-                .frame(width: 84, height: 84)
-                .background(theme.colors.surface, in: .rect(cornerRadius: Radius.xl))
-                .overlay(RoundedRectangle(cornerRadius: Radius.xl).stroke(theme.colors.line))
-            Text(title).textStyle(.title).multilineTextAlignment(.center).padding(.top, Space.xl)
+            StaticPanel {
+                Text(title).textStyle(.title).multilineTextAlignment(.center)
+            }
             if let message {
-                Text(message).textStyle(.body).foregroundStyle(theme.colors.muted).multilineTextAlignment(.center).padding(.top, Space.s)
+                Text(message).textStyle(.body).foregroundStyle(theme.colors.muted).multilineTextAlignment(.center).padding(.top, Space.l)
             }
             if let actionTitle {
                 Button(actionTitle, action: action)

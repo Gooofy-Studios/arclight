@@ -8,10 +8,14 @@ struct ArclightToggleStyle: ToggleStyle {
             configuration.label
             Spacer(minLength: Space.s)
             Capsule()
-                .fill(configuration.isOn ? theme.colors.accent : theme.colors.raised)
+                .fill(configuration.isOn ? theme.colors.accent.opacity(0.33) : theme.colors.raised)
                 .frame(width: 52, height: 32)
                 .overlay(alignment: configuration.isOn ? .trailing : .leading) {
-                    Circle().fill(.white).frame(width: 26, height: 26).padding(3).shadow(radius: 1, y: 1)
+                    Circle()
+                        .fill(configuration.isOn ? theme.colors.ringMark : theme.colors.muted)
+                        .frame(width: 26, height: 26)
+                        .bulbGlow(theme.colors.accentBright, isLit: configuration.isOn)
+                        .padding(3)
                 }
                 .animation(.snappy(duration: 0.2), value: configuration.isOn)
                 .onTapGesture { configuration.isOn.toggle() }

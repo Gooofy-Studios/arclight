@@ -128,6 +128,8 @@ import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 import studio.gooofy.arclight.ui.theme.ArclightDarkTheme
 import java.time.LocalTime
+import studio.gooofy.arclight.features.library.presentation.LibraryTabAction
+import studio.gooofy.arclight.features.library.presentation.LibraryTabViewModel
 
 @Serializable private data object HomeRoute
 @Serializable private data object LibraryRoute
@@ -445,8 +447,15 @@ private fun HomeDestination(navController: NavController, appearance: Appearance
 @Composable
 private fun LibraryDestination(navController: NavController, appearance: AppearanceViewModel, layout: ShellLayout) {
     val settings by appearance.state.collectAsStateWithLifecycle()
+    val viewModel: LibraryTabViewModel = koinViewModel()
+    var hasResumed by rememberSaveable { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        if (hasResumed) viewModel.onAction(LibraryTabAction.Refresh)
+        hasResumed = true
+        onPauseOrDispose {}
+    }
     LibraryScreen(
-        koinViewModel(),
+        viewModel,
         browseViewModel = { segment -> koinViewModel(key = segment.title) { parametersOf(segment.target) } },
         showsMediaBadges = settings.showsMediaBadges,
         onOpenItem = { navController.open(it) },

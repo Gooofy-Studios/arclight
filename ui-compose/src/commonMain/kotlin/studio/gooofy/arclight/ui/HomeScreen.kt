@@ -1,5 +1,10 @@
 package studio.gooofy.arclight.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,7 +31,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,12 +46,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.features.library.domain.HomeRow
 import studio.gooofy.arclight.features.library.presentation.HomeAction
+import studio.gooofy.arclight.features.library.presentation.HomeCopy
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
 import studio.gooofy.arclight.features.library.presentation.HomeSection
 import studio.gooofy.arclight.features.library.presentation.HomeSeeAll
+import studio.gooofy.arclight.features.library.presentation.HomeState
 import studio.gooofy.arclight.features.library.presentation.episodeLabel
 import studio.gooofy.arclight.features.library.presentation.headline
 import studio.gooofy.arclight.features.library.presentation.progressFraction
@@ -52,9 +65,12 @@ import studio.gooofy.arclight.features.profiles.presentation.ProfileTile
 import studio.gooofy.arclight.ui.components.Artwork
 import studio.gooofy.arclight.ui.components.AvatarRing
 import studio.gooofy.arclight.ui.components.Filament
+import studio.gooofy.arclight.ui.components.GlowingCaret
 import studio.gooofy.arclight.ui.components.ListCard
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.ListRow
+import studio.gooofy.arclight.ui.components.LocalReducesMotion
+import studio.gooofy.arclight.ui.components.OffTheAirCard
 import studio.gooofy.arclight.ui.components.PagedRow
 import studio.gooofy.arclight.ui.components.ProfileFace
 import studio.gooofy.arclight.ui.components.SectionHeader
@@ -68,6 +84,7 @@ import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightRadius
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val HERO_SPAN = 2
 private val ResumeSpacing = 14.dp
@@ -103,6 +120,19 @@ fun HomeScreen(
                 if (showsWordmark || profile != null) item { HomeHeader(showsWordmark, profile, onProfiles) }
                 item { Greeting(greeting, state.servers.size) }
             }
+            if (state.isOffTheAir) {
+                item {
+                    OffTheAirCard(
+                        HomeCopy.OFF_THE_AIR,
+                        state.unreachableNotice.orEmpty(),
+                        HomeCopy.TRY_AGAIN,
+                        HomeCopy.TUNING_IN,
+                        state.isRetrying,
+                        onRetry = { viewModel.onAction(HomeAction.Retry) },
+                        modifier = Modifier.padding(horizontal = ArclightSpace.l, vertical = ArclightSpace.xl),
+                    )
+                }
+            }
             items(state.sections) { section ->
                 when (section) {
                     is HomeSection.ContinueWatching -> ContinueWatching(section.items, section.row, onPlayItem)
@@ -111,14 +141,7 @@ fun HomeScreen(
             }
             item { EditHomeButton(onEditHome) }
         }
-        state.unreachableNotice?.let { notice ->
-            Toast(
-                ArclightIcons.WifiOff,
-                notice,
-                Modifier.align(Alignment.BottomCenter).padding(contentPadding),
-                actionLabel = "Retry",
-            ) { viewModel.onAction(HomeAction.Refresh) }
-        }
+        HomeToast(state, Modifier.align(Alignment.BottomCenter).padding(contentPadding)) { viewModel.onAction(HomeAction.Refresh) }
     }
 }
 
@@ -148,7 +171,7 @@ private fun HomeHeader(showsWordmark: Boolean, profile: ProfileTile?, onProfiles
 private fun Greeting(greeting: String, serverCount: Int) {
     val inset = LocalWindowLayout.current.inset
     Column(Modifier.padding(start = inset, end = inset, top = ArclightSpace.l)) {
-        Text(greeting, style = ArclightTheme.typography.largeTitle)
+        TypedGreeting(greeting)
         if (serverCount > 0) {
             Text(
                 if (serverCount == 1) "Your libraries are ready." else "Your libraries from $serverCount servers.",
@@ -304,3 +327,37 @@ private fun ItemsRow(row: HomeSection.Items, showsMediaBadges: Boolean, onOpenIt
         )
     }
 }
+
+@Composable
+private fun HomeToast(state: HomeState, modifier: Modifier, onRetry: () -> Unit) {
+    val notice = state.unreachableNotice?.takeUnless { state.isOffTheAir }
+    val text = notice ?: HomeCopy.BACK_ON_AIR.takeIf { state.isBackOnAir }
+    AnimatedVisibility(text != null, modifier, enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it }) {
+        var shown by remember { mutableStateOf(text.orEmpty()) }
+        text?.let { shown = it }
+        Toast(shown, actionLabel = HomeCopy.TRY_AGAIN.takeIf { notice != null }, onAction = onRetry)
+    }
+}
+
+private var hasTypedGreeting = false
+private val TypeStep = 45.milliseconds
+private val GreetingCaretWidth = 3.dp
+private val GreetingCaretHeight = 30.dp
+
+@Composable
+private fun TypedGreeting(text: String) {
+    val reducesMotion = LocalReducesMotion.current
+    var typed by remember { mutableIntStateOf(if (hasTypedGreeting || reducesMotion) text.length else 0) }
+    LaunchedEffect(text) {
+        while (typed < text.length) {
+            delay(TypeStep)
+            typed++
+        }
+        hasTypedGreeting = true
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(text.take(typed), style = ArclightTheme.typography.largeTitle)
+        if (typed < text.length) GlowingCaret(GreetingCaretWidth, GreetingCaretHeight, blinks = false)
+    }
+}
+
