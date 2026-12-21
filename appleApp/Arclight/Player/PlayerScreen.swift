@@ -31,7 +31,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     @State private var controlsOpacity = 1.0
     @State private var nowPlaying: NowPlaying<Engine>?
     @State private var pictureInPicture: PictureInPicture?
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.closePlayer) private var closePlayer
 
     var body: some View {
         GeometryReader { proxy in
@@ -359,7 +359,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     }
 
     private func close() {
-        dismiss.rotatingBack()
+        closePlayer()
     }
 
     private func stopPlayback() {

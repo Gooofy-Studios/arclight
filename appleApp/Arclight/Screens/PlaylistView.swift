@@ -53,13 +53,13 @@ private let playlistMaxWidth: CGFloat = 640
 
 private struct PlaylistItems: View {
     let state: PlaylistStateReady
+    @Environment(\.navigate) private var navigate
 
     var body: some View {
         if let start = state.startItem, let label = state.playLabel {
-            NavigationLink(value: Route(playing: start, start: state.start)) {
+            SweepPlayButton { navigate(Route(playing: start, start: state.start)) } label: {
                 GlassPlayLabel(label: label, progress: Double(start.resumeFraction))
             }
-            .buttonStyle(.plain)
             .padding(.bottom, Space.m)
         }
         ForEach(Array(state.items.enumerated()), id: \.offset) { index, item in

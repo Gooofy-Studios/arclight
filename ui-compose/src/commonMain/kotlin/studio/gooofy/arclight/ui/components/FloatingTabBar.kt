@@ -39,11 +39,14 @@ fun <T> FloatingTabBar(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     showsAllLabels: Boolean = false,
+    glitches: Boolean = true,
 ) {
     val colors = ArclightTheme.colors
     val pills = rememberPillTracker()
+    val flicker = rememberGlitchPulse(selected, isEnabled = glitches)
     Row(
         modifier
+            .glitchTear({ flicker.value }, seed = tabs.indexOfFirst { it.value == selected })
             .shadow(24.dp, CircleShape, spotColor = colors.shadow)
             .clip(CircleShape)
             .background(colors.glass)

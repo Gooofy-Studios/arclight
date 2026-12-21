@@ -63,7 +63,7 @@ private struct PickBackdrop: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        RemoteImage(url: item.backdropUrl ?? item.wideArtUrl)
+        RemoteImage(url: item.backdropUrl ?? item.wideArtUrl, resolvesFromStatic: true)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
             .overlay { shades }
@@ -129,13 +129,12 @@ private struct PickActions: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Button { if let target = pick.playTarget { navigate(Route(playing: target)) } } label: {
+            SweepPlayButton { if let target = pick.playTarget { navigate(Route(playing: target)) } } label: {
                 HStack(spacing: 10) {
                     RingPlay(size: size.play)
                     Text("Play").textStyle(.bodyStrong)
                 }
             }
-            .buttonStyle(.plain)
             if size.showsBlurb {
                 Button { navigate(Route(opening: pick.item)) } label: {
                     Label { Text("Details") } icon: { IconImage(.info, size: 19) }

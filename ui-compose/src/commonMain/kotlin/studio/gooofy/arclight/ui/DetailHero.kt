@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import studio.gooofy.arclight.ui.components.Backdrop
+import studio.gooofy.arclight.ui.components.ResolvingImage
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 
 private const val HERO_SCREEN_SHARE = 0.6f
@@ -76,7 +77,7 @@ private fun DetailHero(imageUrl: String?, height: Dp, showsWholeImage: Boolean) 
             Backdrop(imageUrl, Modifier.fillMaxSize(), fades = false, alwaysBlurs = true)
             AsyncImage(imageUrl, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
         } else {
-            AsyncImage(imageUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            ResolvingImage(imageUrl, contentDescription = null, Modifier.fillMaxSize())
         }
     }
 }

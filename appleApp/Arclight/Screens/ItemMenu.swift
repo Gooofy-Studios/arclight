@@ -60,13 +60,16 @@ struct ItemButton<Label: View>: View {
     @State private var frame = CGRect.zero
     @State private var artwork: MenuArtwork?
     @State private var isPressing = false
+    @State private var sweep = 0.0
     @Environment(\.navigate) private var navigate
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @Environment(\.showItemMenu) private var showItemMenu
     @Environment(\.presentedItemMenuID) private var presentedID
 
     var body: some View {
         label()
             .environment(\.itemMenuSourceID, item.listId)
+            .environment(\.ringSweep, sweep)
             .opacity(presentedID == item.listId ? 0 : 1)
             .onPreferenceChange(MenuArtworkKey.self) { artwork = $0 }
             .background {
@@ -75,14 +78,20 @@ struct ItemButton<Label: View>: View {
                 }
             }
             .onPreferenceChange(LabelFrameKey.self) { frame = $0 }
+            .titleZoomSource(route)
             .scaleEffect(isPressing ? PressFeel.scale : 1)
             .contentShape(.rect)
-            .onTapGesture { navigate(route) }
+            .onTapGesture(perform: open)
             .onLongPressGesture(minimumDuration: PressFeel.duration, perform: showMenu) { pressing in
                 withAnimation(pressing ? .easeOut(duration: PressFeel.duration) : .spring(duration: 0.3)) { isPressing = pressing }
             }
             .accessibilityAddTraits(.isButton)
             .accessibilityAction(named: "More options", showMenu)
+    }
+
+    private func open() {
+        guard route.startsPlayback else { return navigate(route) }
+        RingSweep.run($sweep, reducesMotion: reducesMotion) { navigate(route) }
     }
 
     private func showMenu() {

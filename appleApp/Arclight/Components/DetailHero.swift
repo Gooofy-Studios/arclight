@@ -22,7 +22,7 @@ struct DetailHero: View {
                 .blur(radius: backdropBlurRadius, opaque: true)
                 .overlay { RemoteImage(url: imageUrl, contentMode: .fit) }
         } else {
-            RemoteImage(url: imageUrl)
+            RemoteImage(url: imageUrl, resolvesFromStatic: true)
         }
     }
 

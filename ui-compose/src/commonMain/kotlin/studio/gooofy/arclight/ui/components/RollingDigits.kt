@@ -18,9 +18,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
@@ -51,6 +53,16 @@ fun RollingDigits(text: String, size: DigitTileSize, modifier: Modifier = Modifi
         }
         if (suffix.isNotEmpty()) {
             Text(suffix, style = style.copy(fontSize = size.fontSize * SUFFIX_SCALE, color = colors.muted), modifier = Modifier.padding(start = 4.dp).align(Alignment.Bottom))
+        }
+    }
+}
+
+@Composable
+fun RollingText(text: String, style: TextStyle, modifier: Modifier = Modifier) {
+    val roll = rollTransition(LocalReducesMotion.current)
+    Row(modifier.clipToBounds()) {
+        text.forEachIndexed { index, character ->
+            key(index) { AnimatedContent(character, transitionSpec = { roll }) { Text(it.toString(), style = style, maxLines = 1) } }
         }
     }
 }

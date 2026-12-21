@@ -45,6 +45,24 @@ struct AppearanceView: View {
                 )
                 ListDivider()
                 ToggleRow(
+                    title: "Home carousel",
+                    subtitle: "Featured picks at the top of Home",
+                    isOn: binding(\.showsCarousel) { AppearanceActionShowCarousel(shows: $0) }
+                )
+                ListDivider()
+                ToggleRow(
+                    title: "Tab switch glitch",
+                    subtitle: "A quick flicker of static when you change tabs",
+                    isOn: binding(\.glitchesTabSwitch) { AppearanceActionGlitchTabSwitch(glitches: $0) }
+                )
+                ListDivider()
+                ToggleRow(
+                    title: "Zoom into titles",
+                    subtitle: "A movie or show grows out of the poster you tap",
+                    isOn: binding(\.zoomsIntoTitles) { AppearanceActionZoomIntoTitles(zooms: $0) }
+                )
+                ListDivider()
+                ToggleRow(
                     title: "Animated splash",
                     subtitle: "When off, Arclight opens on the still logo",
                     isOn: binding(\.showsSplash) { AppearanceActionShowSplash(shows: $0) }

@@ -3,6 +3,7 @@ package studio.gooofy.arclight.android
 import android.content.Context
 import android.media.AudioManager
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -32,7 +33,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -53,7 +58,10 @@ import studio.gooofy.arclight.features.library.domain.HomeReadiness
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
-private const val FADE_MS = 600
+private const val DRAIN_MS = 450
+private const val DRAINED_LIFT = 0.42f
+private const val SOLID_SHARE = 0.75f
+private const val MASK_REACH = 1.4f
 private const val STUCK_VIDEO_TIMEOUT_MS = 7_500L
 private const val POSITION_POLL_MS = 50L
 private const val LONGEST_HOME_WAIT_MS = 10_000L
@@ -66,9 +74,9 @@ fun SplashOverlay(animates: Boolean, playsSound: Boolean) {
     var isFading by remember { mutableStateOf(false) }
     var hasFinishedPlaying by remember { mutableStateOf(false) }
     val isHomeReady = rememberHomeReady()
-    val alpha by animateFloatAsState(
-        if (isFading) 0f else 1f,
-        tween(FADE_MS),
+    val drain by animateFloatAsState(
+        if (isFading) 1f else 0f,
+        tween(DRAIN_MS, easing = FastOutLinearInEasing),
         finishedListener = { isDone = true },
     )
     val startFade = { isFading = true }
@@ -78,18 +86,30 @@ fun SplashOverlay(animates: Boolean, playsSound: Boolean) {
     Box(
         Modifier
             .fillMaxSize()
-            .graphicsLayer { this.alpha = alpha }
+            .drainUpward { drain }
             .background(splashBackground)
             .clipToBounds()
             .clickable(interactionSource = null, indication = null, enabled = !isFading) {},
     ) {
         val finishPlaying = { hasFinishedPlaying = true }
-        if (animates) SplashVideo(playsSound, onFinishing = finishPlaying) else SplashStill(onFinishing = finishPlaying)
+        Box(Modifier.fillMaxSize().graphicsLayer { translationY = -size.height * DRAINED_LIFT * drain }) {
+            if (animates) SplashVideo(playsSound, onFinishing = finishPlaying) else SplashStill(onFinishing = finishPlaying)
+        }
         AnimatedVisibility(animates && isHomeReady, Modifier.align(Alignment.BottomEnd), enter = fadeIn(), exit = fadeOut()) {
             SplashSkipButton(enabled = !isFading, onClick = startFade)
         }
     }
 }
+
+private fun Modifier.drainUpward(drain: () -> Float): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        val reach = size.height * MASK_REACH * (1 - drain())
+        drawRect(
+            Brush.verticalGradient(0f to Color.Black, SOLID_SHARE to Color.Black, 1f to Color.Transparent, startY = 0f, endY = reach.coerceAtLeast(1f)),
+            blendMode = BlendMode.DstIn,
+        )
+    }
 
 @Composable
 private fun rememberHomeReady(): Boolean {
@@ -155,7 +175,7 @@ private fun SplashVideo(playsSound: Boolean, onFinishing: () -> Unit) {
 }
 
 private val ExoPlayer.isFadeDue: Boolean
-    get() = duration != C.TIME_UNSET && currentPosition >= duration - FADE_MS
+    get() = duration != C.TIME_UNSET && currentPosition >= duration - DRAIN_MS
 
 private fun splashPlayer(context: Context, playsSound: Boolean): ExoPlayer {
     val video = if (context.resources.configuration.isPhone) R.raw.splash_phone else R.raw.splash_tablet

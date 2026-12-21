@@ -96,6 +96,27 @@ fun AppearanceScreen(viewModel: AppearanceViewModel, onBack: () -> Unit, content
             )
             ListDivider()
             ToggleRow(
+                "Home carousel",
+                settings.showsCarousel,
+                { viewModel.onAction(AppearanceAction.ShowCarousel(it)) },
+                subtitle = "Featured picks at the top of Home",
+            )
+            ListDivider()
+            ToggleRow(
+                "Tab switch glitch",
+                settings.glitchesTabSwitch,
+                { viewModel.onAction(AppearanceAction.GlitchTabSwitch(it)) },
+                subtitle = "A quick flicker of static when you change tabs",
+            )
+            ListDivider()
+            ToggleRow(
+                "Zoom into titles",
+                settings.zoomsIntoTitles,
+                { viewModel.onAction(AppearanceAction.ZoomIntoTitles(it)) },
+                subtitle = "A movie or show grows out of the poster you tap",
+            )
+            ListDivider()
+            ToggleRow(
                 "Animated splash",
                 settings.showsSplash,
                 { viewModel.onAction(AppearanceAction.ShowSplash(it)) },

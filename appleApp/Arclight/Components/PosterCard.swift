@@ -119,6 +119,7 @@ struct RemoteImage: View {
                 }
                 .task(id: "\(url ?? "")#\(maxPixelSize)") { await load(maxPixelSize) }
         }
+        .glitchArrival(on: resolvesFromStatic ? loaded?.url : nil)
     }
 
     private var loadedForURL: UIImage? {

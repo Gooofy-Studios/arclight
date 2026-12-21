@@ -139,6 +139,7 @@ private struct BottomSheetContainer<Item, Content: View>: View {
                 .clipShape(UnevenRoundedRectangle(topLeadingRadius: Radius.xl, topTrailingRadius: Radius.xl))
                 .ignoresSafeArea(edges: .bottom)
         }
+        .overlay(alignment: .top) { WarmingEdge().padding(.horizontal, Radius.xl) }
         .offset(y: dragOffset)
         .gesture(dragToDismiss)
     }

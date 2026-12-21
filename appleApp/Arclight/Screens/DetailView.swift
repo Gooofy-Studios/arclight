@@ -244,6 +244,7 @@ struct PlayActions: View {
     var isInline = false
     @Environment(\.sendItemMenu) private var send
     @Environment(\.openURL) private var openURL
+    @Environment(\.navigate) private var navigate
     @State private var trailerVideo: TrailerVideo?
 
     private var state: DetailState { store.state }
@@ -266,10 +267,9 @@ struct PlayActions: View {
     @ViewBuilder
     private var playButton: some View {
         if let target = state.playTarget, let label = state.playLabel {
-            NavigationLink(value: Route(playing: target, start: state.start(fromBeginning: false))) {
+            SweepPlayButton { navigate(Route(playing: target, start: state.start(fromBeginning: false))) } label: {
                 GlassPlayLabel(label: label, progress: Double(target.resumeFraction))
             }
-            .buttonStyle(.plain)
         }
     }
 

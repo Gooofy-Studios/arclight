@@ -2,7 +2,8 @@ import AVFoundation
 import Shared
 import SwiftUI
 
-private let fadeDuration = 0.6
+private let drainDuration = 0.45
+private let drainedLift: CGFloat = 0.42
 private let stuckVideoTimeout = 7.5
 private let longestHomeWait = 10.0
 private let tallestTabletShape: CGFloat = 0.6
@@ -19,13 +20,14 @@ struct SplashOverlay: View {
         if !isDone {
             GeometryReader { proxy in
                 content(SplashAsset(fitting: proxy.size))
+                    .offset(y: isFading ? -proxy.size.height * drainedLift : 0)
+                    .mask(alignment: .top) { drainMask(height: proxy.size.height) }
             }
             .ignoresSafeArea()
             .overlay(alignment: .bottomTrailing) {
                 if animates, isHomeReady { SplashSkipButton(action: fadeOut).transition(.opacity) }
             }
             .animation(.easeOut, value: isHomeReady)
-            .opacity(isFading ? 0 : 1)
             .allowsHitTesting(!isFading)
             .task { await waitForHome() }
         }
@@ -60,9 +62,14 @@ struct SplashOverlay: View {
         }
     }
 
+    private func drainMask(height: CGFloat) -> some View {
+        LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.75), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
+            .frame(height: isFading ? 0 : height * 1.4)
+    }
+
     private func fadeOut() {
         guard !isFading else { return }
-        withAnimation(.easeOut(duration: fadeDuration)) { isFading = true } completion: { isDone = true }
+        withAnimation(.easeIn(duration: drainDuration)) { isFading = true } completion: { isDone = true }
     }
 }
 
@@ -141,7 +148,7 @@ private final class SplashPlayerView: UIView {
 
     private func fadeBeforeEnd(of player: AVPlayer, onFinishing: @escaping @MainActor () -> Void) async {
         guard let duration = try? await player.currentItem?.asset.load(.duration) else { return }
-        let fadeStart = duration - CMTime(seconds: fadeDuration, preferredTimescale: duration.timescale)
+        let fadeStart = duration - CMTime(seconds: drainDuration, preferredTimescale: duration.timescale)
         fadeObserver = player.addBoundaryTimeObserver(forTimes: [NSValue(time: fadeStart)], queue: .main) {
             MainActor.assumeIsolated { onFinishing() }
         }

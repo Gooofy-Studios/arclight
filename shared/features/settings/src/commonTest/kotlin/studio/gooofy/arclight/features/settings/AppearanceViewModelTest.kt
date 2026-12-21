@@ -31,9 +31,21 @@ class AppearanceViewModelTest {
         viewModel.onAction(AppearanceAction.SelectAppearance(Appearance.Light))
         viewModel.onAction(AppearanceAction.ShowMediaBadges(false))
         viewModel.onAction(AppearanceAction.BlurBackdrops(false))
+        viewModel.onAction(AppearanceAction.ShowCarousel(false))
+        viewModel.onAction(AppearanceAction.GlitchTabSwitch(false))
+        viewModel.onAction(AppearanceAction.ZoomIntoTitles(false))
         viewModel.clear()
 
-        assertEquals(AppearanceSettings(ThemeName.Storm, Appearance.Light, showsMediaBadges = false, blursBackdrops = false), DefaultAppearanceRepository(store).settings.value)
+        val expected = AppearanceSettings(
+            ThemeName.Storm,
+            Appearance.Light,
+            showsMediaBadges = false,
+            blursBackdrops = false,
+            showsCarousel = false,
+            glitchesTabSwitch = false,
+            zoomsIntoTitles = false,
+        )
+        assertEquals(expected, DefaultAppearanceRepository(store).settings.value)
     }
 
     @Test

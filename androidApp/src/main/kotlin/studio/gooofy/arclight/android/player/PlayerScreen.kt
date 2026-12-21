@@ -91,6 +91,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
 import studio.gooofy.arclight.ui.PauseScreen
+import studio.gooofy.arclight.ui.components.TvScreen
 
 private val CONTROLS_TIMEOUT = 3.seconds
 private val FEEDBACK_TIMEOUT = 800.milliseconds
@@ -116,35 +117,36 @@ fun PlayerScreen(sourceId: SourceId, itemId: ItemId, start: PlaybackStart, onBac
     var fit by rememberSaveable { mutableStateOf(VideoFit.Fit) }
     var zoom by remember { mutableStateOf(VideoZoom.None) }
     val restoreOrientation = rememberPlayerOrientation(playerOrientation(chosenPortrait, autoRotates))
-    val close = {
+    TvScreen(onClosed = {
         restoreOrientation()
         onBack()
-    }
-    BackHandler(onBack = close)
-    CompositionLocalProvider(LocalContentColor provides Color.White) {
-        Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-            when (val current = state) {
-                PlayerState.Preparing -> CircularProgressIndicator(color = ArclightTheme.colors.accent)
-                is PlayerState.Failed -> Text(current.error.userMessage, style = ArclightTheme.typography.body)
-                is PlayerState.AwayFromServer -> AwayFromServerDialog(
-                    onPlay = { viewModel.onAction(PlayerAction.PlayAwayFromServer(it)) },
-                    onCancel = close,
-                )
-                is PlayerState.Ready -> PlayerContent(
-                    ready = current,
-                    commands = viewModel.commands,
-                    onAction = viewModel::onAction,
-                    onBack = close,
-                    view = PlayerViewState(
-                        speed = speed,
-                        onSpeed = { speed = it },
-                        fit = fit,
-                        onFit = { fit = it },
-                        zoom = zoom,
-                        onZoom = { zoom = it },
-                        onRotate = if (isTurnedAway) ({ chosenPortrait = !isPortraitNow }) else null,
-                    ),
-                )
+    }) { close ->
+        BackHandler(onBack = close)
+        CompositionLocalProvider(LocalContentColor provides Color.White) {
+            Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                when (val current = state) {
+                    PlayerState.Preparing -> CircularProgressIndicator(color = ArclightTheme.colors.accent)
+                    is PlayerState.Failed -> Text(current.error.userMessage, style = ArclightTheme.typography.body)
+                    is PlayerState.AwayFromServer -> AwayFromServerDialog(
+                        onPlay = { viewModel.onAction(PlayerAction.PlayAwayFromServer(it)) },
+                        onCancel = close,
+                    )
+                    is PlayerState.Ready -> PlayerContent(
+                        ready = current,
+                        commands = viewModel.commands,
+                        onAction = viewModel::onAction,
+                        onBack = close,
+                        view = PlayerViewState(
+                            speed = speed,
+                            onSpeed = { speed = it },
+                            fit = fit,
+                            onFit = { fit = it },
+                            zoom = zoom,
+                            onZoom = { zoom = it },
+                            onRotate = if (isTurnedAway) ({ chosenPortrait = !isPortraitNow }) else null,
+                        ),
+                    )
+                }
             }
         }
     }

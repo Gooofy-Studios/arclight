@@ -4,6 +4,7 @@ import SwiftUI
 struct HomeView: View {
     let isWide: Bool
     let showsMediaBadges: Bool
+    let isCarouselOn: Bool
     let profile: ProfileTile?
     let isPro: Bool
     let onProfiles: () -> Void
@@ -11,7 +12,7 @@ struct HomeView: View {
 
     var body: some View {
         WithViewModel(make: { ViewModelStore(ArclightShared.shared.homeViewModel(), state: \.state) }) { store in
-            HomeContent(store: store, isWide: isWide, showsMediaBadges: showsMediaBadges, profile: profile, isPro: isPro, onProfiles: onProfiles, onNeedsServer: onNeedsServer)
+            HomeContent(store: store, isWide: isWide, showsMediaBadges: showsMediaBadges, isCarouselOn: isCarouselOn, profile: profile, isPro: isPro, onProfiles: onProfiles, onNeedsServer: onNeedsServer)
         }
         .denScreen(showsAmbient: true)
     }
@@ -21,11 +22,14 @@ private struct HomeContent: View {
     let store: ViewModelStore<HomeViewModel, HomeState>
     let isWide: Bool
     let showsMediaBadges: Bool
+    let isCarouselOn: Bool
     let profile: ProfileTile?
     let isPro: Bool
     let onProfiles: () -> Void
     let onNeedsServer: () -> Void
     @State private var hasAppeared = false
+    @State private var isScrolled = false
+    @State private var wordmarkSpot: CGPoint?
     @Environment(\.theme) private var theme
     @Environment(\.navigate) private var navigate
     @Environment(\.openPaywall) private var openPaywall
@@ -33,7 +37,7 @@ private struct HomeContent: View {
     private var inset: CGFloat { isWide ? 40 : Space.xl }
     private var state: HomeState { store.state }
 
-    private var showsCarousel: Bool { !state.picks.isEmpty }
+    private var showsCarousel: Bool { isCarouselOn && !state.picks.isEmpty }
 
     var body: some View {
         GeometryReader { proxy in
@@ -58,8 +62,8 @@ private struct HomeContent: View {
                         ) { store.viewModel.onAction(action: HomeActionRetry.shared) }
                             .padding(.horizontal, inset)
                     }
-                    ForEach(Array(state.sections.enumerated()), id: \.offset) { _, section in
-                        sectionView(section)
+                    ForEach(Array(state.sections.enumerated()), id: \.offset) { index, section in
+                        sectionView(section).rowArrival(index)
                     }
                     editHomeButton.padding(.horizontal, inset - Space.xxs)
                 }
@@ -68,8 +72,10 @@ private struct HomeContent: View {
                 .padding(.bottom, Space.xl)
                 .locksTopBounce()
             }
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 0.5 } action: { isScrolled = $1 }
             .ignoresSafeArea(edges: showsCarousel ? .top : [])
         }
+        .overlay(alignment: .topLeading) { pinnedWordmark }
         .overlay(alignment: .bottom) {
             if let toast = toastText {
                 Toast(text: toast, actionLabel: toastNotice != nil ? HomeCopy.shared.TRY_AGAIN : nil, action: refresh)
@@ -85,9 +91,23 @@ private struct HomeContent: View {
         .onChange(of: state.hasServers) { _, hasServers in if !hasServers { onNeedsServer() } }
     }
 
+    @ViewBuilder private var pinnedWordmark: some View {
+        if let wordmarkSpot {
+            CollapsingWordmark(isCollapsed: isScrolled)
+                .offset(x: wordmarkSpot.x, y: wordmarkSpot.y)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+        }
+    }
+
     private var header: some View {
         HStack {
             Wordmark()
+                .opacity(0)
+                .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { spot in
+                    if !isScrolled { wordmarkSpot = spot }
+                }
             Spacer()
             if let profile {
                 Button(action: onProfiles) { ProfileFace(initial: profile.initial, avatar: profile.avatar, size: 38).avatarRing() }
@@ -329,6 +349,8 @@ private struct ResumeCard: View {
                         }
                         if let label = item.timeLeftLabel {
                             Text(label).textStyle(.secondary).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
+                                .contentTransition(.numericText())
+                                .animation(.snappy, value: label)
                         }
                     }
                     .padding(Space.s)

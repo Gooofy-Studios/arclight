@@ -13,6 +13,9 @@ data class AppearanceSettings(
     val blursBackdrops: Boolean = true,
     val showsSplash: Boolean = true,
     val playsSplashSound: Boolean = true,
+    val showsCarousel: Boolean = true,
+    val glitchesTabSwitch: Boolean = true,
+    val zoomsIntoTitles: Boolean = true,
 )
 
 interface AppearanceRepository {
@@ -24,4 +27,7 @@ interface AppearanceRepository {
     fun setBlursBackdrops(blurs: Boolean)
     fun setShowsSplash(shows: Boolean)
     fun setPlaysSplashSound(plays: Boolean)
+    fun setShowsCarousel(shows: Boolean)
+    fun setGlitchesTabSwitch(glitches: Boolean)
+    fun setZoomsIntoTitles(zooms: Boolean)
 }

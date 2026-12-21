@@ -25,13 +25,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import coil3.compose.AsyncImage
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.features.library.presentation.HomePick
 import studio.gooofy.arclight.features.library.presentation.facts
@@ -41,6 +39,7 @@ import studio.gooofy.arclight.ui.components.ArclightButton
 import studio.gooofy.arclight.ui.components.ButtonStyle
 import studio.gooofy.arclight.ui.components.CircleButton
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
+import studio.gooofy.arclight.ui.components.ResolvingImage
 import studio.gooofy.arclight.ui.components.RingPlayButton
 import studio.gooofy.arclight.ui.components.TuningDial
 import studio.gooofy.arclight.ui.theme.ArclightIcons
@@ -80,7 +79,7 @@ fun HomeCarousel(picks: List<HomePick>, topInset: Dp, onPlay: (MediaItem) -> Uni
 private fun PickBackdrop(item: MediaItem) {
     val colors = ArclightTheme.colors
     Box(Modifier.fillMaxSize().fadingBottom()) {
-        AsyncImage(item.backdropUrl ?: item.wideArtUrl, contentDescription = null, contentScale = ContentScale.Crop, alignment = BackdropFocus, modifier = Modifier.fillMaxSize())
+        ResolvingImage(item.backdropUrl ?: item.wideArtUrl, contentDescription = null, Modifier.fillMaxSize(), alignment = BackdropFocus)
         Box(Modifier.fillMaxSize().drawBehind { drawShades(colors.bg) })
     }
 }

@@ -64,14 +64,15 @@ fun RingPlayButton(
     progress: Float = 0f,
     mark: RingMark = RingMark.Play,
     contentDescription: String = if (mark == RingMark.Play) "Play" else "Pause",
+    sweep: RingSweep = rememberRingSweep(),
 ) {
     RingPlay(
         modifier
             .size(size)
             .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(role = Role.Button) { sweep.run(onClick) }
             .semantics { this.contentDescription = contentDescription },
-        progress,
+        maxOf(progress, sweep.value),
         mark,
     )
 }
@@ -117,6 +118,7 @@ fun PillPlayButton(
 fun GlassPlayButton(title: String, detail: String?, progress: Float, fillsWidth: Boolean = true, onClick: () -> Unit) {
     val colors = ArclightTheme.colors
     val height = ArclightControl.button
+    val sweep = rememberRingSweep()
     Row(
         Modifier
             .then(if (fillsWidth) Modifier.fillMaxWidth() else Modifier)
@@ -124,12 +126,12 @@ fun GlassPlayButton(title: String, detail: String?, progress: Float, fillsWidth:
             .clip(CircleShape)
             .background(colors.glass)
             .border(1.dp, colors.accent.copy(alpha = GLASS_BORDER_ALPHA), CircleShape)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(role = Role.Button) { sweep.run(onClick) }
             .padding(start = GlassRingInset, end = ArclightSpace.xl),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RingPlay(Modifier.size(height - GlassRingInset * 2), progress)
+        RingPlay(Modifier.size(height - GlassRingInset * 2), maxOf(progress, sweep.value))
         Text(title, style = ArclightTheme.typography.button, color = colors.text)
         detail?.let {
             Text(it, style = ArclightTheme.typography.body, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alpha(DETAIL_ALPHA))

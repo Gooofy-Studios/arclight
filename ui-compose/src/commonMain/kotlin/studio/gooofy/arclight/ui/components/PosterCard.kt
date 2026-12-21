@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -144,6 +145,9 @@ class PressAnchor {
     var isHidden by mutableStateOf(false)
 
     val bounds: Rect get() = coordinates?.takeIf { it.isAttached }?.boundsInWindow() ?: Rect.Zero
+
+    val zoomOrigin: ZoomOrigin?
+        get() = coordinates?.takeIf { it.isAttached }?.let { ZoomOrigin(it.boundsInWindow(), it.findRootCoordinates().size) }
 }
 
 @Composable
@@ -152,6 +156,7 @@ fun rememberPressAnchor(): PressAnchor = remember { PressAnchor() }
 @Composable
 fun Modifier.pressable(anchor: PressAnchor, onClick: () -> Unit, onLongClick: ((PressAnchor) -> Unit)?): Modifier {
     val isPressed by anchor.interactions.collectIsPressedAsState()
+    val titleZoom = LocalTitleZoom.current
     val isSinking = isPressed && onLongClick != null
     val scale by animateFloatAsState(
         if (isSinking) PRESS_SCALE else 1f,
@@ -165,7 +170,10 @@ fun Modifier.pressable(anchor: PressAnchor, onClick: () -> Unit, onLongClick: ((
         interactionSource = anchor.interactions,
         indication = null,
         onLongClick = onLongClick?.let { { it(anchor) } },
-        onClick = onClick,
+        onClick = {
+            titleZoom.press(anchor.zoomOrigin)
+            onClick()
+        },
     )
 }
 

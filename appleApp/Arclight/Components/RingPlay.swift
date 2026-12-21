@@ -38,21 +38,22 @@ private struct Ring<Mark: View>: View {
     let progress: Double
     @ViewBuilder let mark: () -> Mark
     @Environment(\.theme) private var theme
+    @Environment(\.ringSweep) private var sweep
 
     var body: some View {
         let stroke = max(2.5, size * 0.045)
         let diameter = size - (stroke + 2) * 2
+        let lit = min(max(progress, sweep), 1)
         ZStack {
             Circle().fill(theme.colors.ringFill).frame(width: diameter, height: diameter)
             Circle().stroke(theme.colors.ringTrack, lineWidth: stroke).frame(width: diameter, height: diameter)
-            if progress > 0 {
-                Circle()
-                    .trim(from: 0, to: min(progress, 1))
-                    .stroke(theme.colors.ringArc, style: StrokeStyle(lineWidth: stroke, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .frame(width: diameter, height: diameter)
-                    .shadow(color: theme.colors.ringGlow, radius: size * 0.03)
-            }
+            Circle()
+                .trim(from: 0, to: lit)
+                .stroke(theme.colors.ringArc, style: StrokeStyle(lineWidth: stroke, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .frame(width: diameter, height: diameter)
+                .shadow(color: theme.colors.ringGlow, radius: size * 0.03)
+                .opacity(lit > 0 ? 1 : 0)
             mark()
         }
         .frame(width: size, height: size)

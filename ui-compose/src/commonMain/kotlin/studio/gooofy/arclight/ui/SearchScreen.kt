@@ -101,7 +101,7 @@ fun SearchScreen(viewModel: SearchViewModel, callbacks: SearchCallbacks, content
         SplitSearch(state, viewModel::onAction, results, padding, genreColumns)
         return
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = padding, userScrollEnabled = !state.showsNoMatches) {
         item { LargeTitle("Search", Modifier.padding(top = ArclightSpace.l)) }
         item { QueryField(state, viewModel::onAction) }
         if (state.hasQuery) {
@@ -156,7 +156,7 @@ private fun SplitSearch(state: SearchState, onAction: (SearchAction) -> Unit, ca
             state.hasResultMessage -> ResultMessage(state)
             best == null -> Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) { Box(bottom) { ResultGroups(state, callbacks) } }
             else -> Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xxl)) {
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     SectionHeader("Best match", Modifier.padding(top = ArclightSpace.xxl, bottom = ArclightSpace.xs))
                     BestMatchCard(best, callbacks, Modifier.padding(horizontal = ArclightSpace.l), isLarge = true)
                 }

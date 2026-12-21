@@ -27,6 +27,7 @@ struct RootView: View {
     @State private var player: Route?
     @State private var addServer: AddServerSheet?
     @State private var showsPaywall = false
+    @Namespace private var titleZoom
     @Environment(\.windowLayout) private var layout
 
     private var isWide: Bool { layout.isTablet }
@@ -49,9 +50,10 @@ struct RootView: View {
                 HomeView(
                     isWide: isWide,
                     showsMediaBadges: appearance.state.showsMediaBadges,
-                    profile: profiles.state.hasProfiles ? profiles.state.active : nil,
+                    isCarouselOn: appearance.state.showsCarousel,
+                    profile: profiles.state.active,
                     isPro: pro.state.isPro,
-                    onProfiles: { profiles.viewModel.onAction(action: ProfilesActionShowPicker.shared) },
+                    onProfiles: openProfiles,
                     onNeedsServer: { if profiles.state.isMainActive { addServer = .onboarding } }
                 )
             }
@@ -69,14 +71,17 @@ struct RootView: View {
                 }
             }
         }
+        .glitchArrival(on: tab, isEnabled: appearance.state.glitchesTabSwitch)
+        .glitchArrival(on: profiles.state.active?.id)
         .overlay(alignment: .bottom) {
             if showsTabBar {
-                FloatingTabBar(tabs: tabs, selection: $tab, showsAllLabels: isWide).padding(.bottom, Space.xs)
+                FloatingTabBar(tabs: tabs, selection: $tab, showsAllLabels: isWide, glitches: appearance.state.glitchesTabSwitch).padding(.bottom, Space.xs)
             }
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .itemMenuHost(itemMenu, bottomInset: showsTabBar ? tabBarClearance : Space.l)
         .environment(\.navigate, NavigateAction { append($0) })
+        .environment(\.titleZoom, zoomNamespace)
         .environment(\.blursBackdrops, appearance.state.blursBackdrops)
         .overlay { CastSignInOverlay() }
         .sheet(item: $addServer) { sheet in
@@ -84,7 +89,7 @@ struct RootView: View {
                 .interactiveDismissDisabled(sheet == .onboarding)
         }
         .sheet(isPresented: $showsPaywall) {
-            if layout.tier >= .medium, layout.isLandscape, #available(iOS 18.0, *) {
+            if layout.tier >= .medium, layout.isLandscape {
                 paywall
                     .frame(width: tabletPaywallWidth, height: min(layout.size.height - Space.xxl * 2, tabletPaywallMaxHeight))
                     .presentationSizing(.fitted)
@@ -107,6 +112,15 @@ struct RootView: View {
         PaywallView(pro: pro) { showsPaywall = false }
     }
 
+    private var zoomNamespace: Namespace.ID? {
+        appearance.state.zoomsIntoTitles ? titleZoom : nil
+    }
+
+    private func openProfiles() {
+        if profiles.state.hasProfiles { return profiles.viewModel.onAction(action: ProfilesActionShowPicker.shared) }
+        if pro.state.isPro { homePath.append(.profile(.manage)) } else { showsPaywall = true }
+    }
+
     private func playCasts() async {
         for await request in ArclightShared.shared.castReceiver().requests {
             play(.player(sourceId: request.sourceId, itemId: request.itemId, start: request.start))
@@ -114,7 +128,9 @@ struct RootView: View {
     }
 
     private func play(_ route: Route) {
-        player = route
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { player = route }
     }
 
     private func append(_ route: Route) {
@@ -136,7 +152,7 @@ struct RootView: View {
         NavigationStack(path: presentingPlayer(path)) {
             root()
                 .safeAreaPadding(.bottom, tabBarClearance)
-                .navigationDestination(for: Route.self, destination: destination)
+                .navigationDestination(for: Route.self) { destination($0).titleZoomDestination($0, in: zoomNamespace) }
         }
         .shown(tab == value)
     }
@@ -207,7 +223,7 @@ struct RootView: View {
 
 private extension View {
     func shown(_ isShown: Bool) -> some View {
-        opacity(isShown ? 1 : 0).allowsHitTesting(isShown)
+        opacity(isShown ? 1 : 0).animation(nil, value: isShown).allowsHitTesting(isShown)
     }
 }
 

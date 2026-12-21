@@ -27,8 +27,7 @@ struct PauseScreen: View {
             HStack(alignment: .bottom) {
                 ident.allowsHitTesting(false)
                 Spacer(minLength: Space.l)
-                Button(action: onPlay) { RingPlay(size: Self.playSize, progress: watched) }
-                    .buttonStyle(.plain)
+                SweepPlayButton(action: onPlay) { RingPlay(size: Self.playSize, progress: watched) }
                     .accessibilityLabel("Play")
             }
             .padding(Self.inset)

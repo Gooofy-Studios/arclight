@@ -40,6 +40,7 @@ private struct SearchContent: View {
                 scrolling {
                     if state.hasQuery { results } else { searchHome }
                 }
+                .scrollDisabled(state.hasQuery && state.showsNoMatches)
             }
         }
         .onChange(of: query) { _, text in
@@ -65,11 +66,14 @@ private struct SearchContent: View {
 
     private func splitResults(_ best: BestMatch) -> some View {
         HStack(alignment: .top, spacing: Space.xl) {
-            VStack(alignment: .leading, spacing: 0) {
-                SectionTitle(text: "Best match")
-                BestMatchCard(match: best, onOpen: opened).padding(.horizontal, Space.l)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    SectionTitle(text: "Best match")
+                    BestMatchCard(match: best, onOpen: opened).padding(.horizontal, Space.l)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .scrollDismissesKeyboard(.immediately)
             .padding(.leading, contentInset)
             scrolling { resultGroups }
                 .frame(maxWidth: .infinity)

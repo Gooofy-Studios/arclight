@@ -14,6 +14,9 @@ sealed interface AppearanceAction {
     data class BlurBackdrops(val blurs: Boolean) : AppearanceAction
     data class ShowSplash(val shows: Boolean) : AppearanceAction
     data class PlaySplashSound(val plays: Boolean) : AppearanceAction
+    data class ShowCarousel(val shows: Boolean) : AppearanceAction
+    data class GlitchTabSwitch(val glitches: Boolean) : AppearanceAction
+    data class ZoomIntoTitles(val zooms: Boolean) : AppearanceAction
 }
 
 class AppearanceViewModel(private val repository: AppearanceRepository) : ViewModel() {
@@ -27,6 +30,9 @@ class AppearanceViewModel(private val repository: AppearanceRepository) : ViewMo
             is AppearanceAction.BlurBackdrops -> repository.setBlursBackdrops(action.blurs)
             is AppearanceAction.ShowSplash -> repository.setShowsSplash(action.shows)
             is AppearanceAction.PlaySplashSound -> repository.setPlaysSplashSound(action.plays)
+            is AppearanceAction.ShowCarousel -> repository.setShowsCarousel(action.shows)
+            is AppearanceAction.GlitchTabSwitch -> repository.setGlitchesTabSwitch(action.glitches)
+            is AppearanceAction.ZoomIntoTitles -> repository.setZoomsIntoTitles(action.zooms)
         }
     }
 }

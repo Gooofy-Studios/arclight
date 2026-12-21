@@ -24,7 +24,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import org.koin.compose.koinInject
 import studio.gooofy.arclight.features.cast.data.CastReceiverHost
 import androidx.compose.runtime.getValue
@@ -38,6 +40,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -130,6 +133,10 @@ import studio.gooofy.arclight.ui.theme.ArclightDarkTheme
 import java.time.LocalTime
 import studio.gooofy.arclight.features.library.presentation.LibraryTabAction
 import studio.gooofy.arclight.features.library.presentation.LibraryTabViewModel
+import studio.gooofy.arclight.ui.components.GlitchArrival
+import studio.gooofy.arclight.ui.components.GlitchOnArrival
+import studio.gooofy.arclight.ui.components.LocalTitleZoom
+import studio.gooofy.arclight.ui.components.TitleZoom
 
 @Serializable private data object HomeRoute
 @Serializable private data object LibraryRoute
@@ -240,15 +247,18 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
     val navController = rememberNavController()
     val entry by navController.currentBackStackEntryAsState()
     val currentTab = entry?.destination?.tab()
+    val shownTab = rememberShownTab(currentTab)
     val pro: ProViewModel = koinViewModel()
     val profiles: ProfilesViewModel = koinViewModel()
     val profilesState by profiles.state.collectAsStateWithLifecycle()
     ProfileNavigation(profiles, navController)
     CastRequests(navController)
     val appearanceSettings by appearance.state.collectAsStateWithLifecycle()
-    val shellTransitions = remember { NavTransitions { initialState.destination.tab() != null && targetState.destination.tab() != null } }
+    val titleZoom = remember { TitleZoom() }
+    val shellTransitions = remember { NavTransitions(titleZoom, { it.opensTitle() }) { isTabSwitch() || involvesPlayer() } }
+    SideEffect { titleZoom.isEnabled = appearanceSettings.zoomsIntoTitles }
     ProvideWindowLayout {
-        CompositionLocalProvider(LocalBlursBackdrops provides appearanceSettings.blursBackdrops, LocalReducesMotion provides rememberReducesMotion()) {
+        CompositionLocalProvider(LocalBlursBackdrops provides appearanceSettings.blursBackdrops, LocalReducesMotion provides rememberReducesMotion(), LocalTitleZoom provides titleZoom) {
             val layout = ShellLayout(isWide = LocalWindowLayout.current.isTablet, hasTabBar = currentTab != null)
             DenBackground {
                 ItemMenuHost(
@@ -257,68 +267,70 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                     onOpen = { navController.open(it) },
                     contentPadding = PaddingValues(bottom = layout.contentPadding().calculateBottomPadding()),
                 ) {
-                    NavHost(
-                        navController,
-                        startDestination = HomeRoute,
-                        enterTransition = shellTransitions.enter,
-                        exitTransition = shellTransitions.exit,
-                        popEnterTransition = shellTransitions.popEnter,
-                        popExitTransition = shellTransitions.popExit,
-                    ) {
-                        mainScreen<HomeRoute> { HomeDestination(navController, appearance, pro, profiles, layout) }
-                        mainScreen<LibraryRoute> { LibraryDestination(navController, appearance, layout) }
-                        mainScreen<SearchRoute> {
-                            SearchScreen(
-                                koinViewModel(),
-                                SearchCallbacks(
-                                    onOpenItem = { navController.open(it) },
-                                    onPlay = { navController.play(it) },
-                                    onOpenPerson = { navController.navigate(PersonRoute(it.sourceId.value, it.person.id.value)) },
-                                    onBrowse = { navController.navigate(BrowseRoute(it.target, it.name)) },
-                                ),
-                                contentPadding = layout.contentPadding(),
-                            )
-                        }
-                        mainScreen<SettingsRoute> { SettingsDestination(navController, appearance, pro, profiles, layout) }
-                        screen<ProfilePickerRoute> {
-                            val activity = LocalActivity.current
-                            BackHandler { activity?.finish() }
-                            ProfilePickerScreen(
-                                profilesState,
-                                onChoose = { profiles.onAction(ProfilesAction.Choose(it)) },
-                                onAdd = { navController.navigate(EditProfileRoute(null)) },
-                                onManage = { navController.navigate(ManageProfilesRoute) },
-                                contentPadding = layout.contentPadding(),
-                            )
-                        }
-                        screen<PaywallRoute> { PaywallDestination(navController, pro, layout) }
-                        settingsPages(navController, navController, appearance, pro, profiles, layout)
-                        screen<AddServerRoute> { entry ->
-                            val route = entry.toRoute<AddServerRoute>()
-                            AddServerScreen(
-                                koinViewModel(),
-                                onServerAdded = { navController.popBackStack() },
-                                onBack = if (route.isOnboarding) null else ({ navController.popBackStack() }),
-                                contentPadding = layout.contentPadding(),
-                            )
-                        }
-                        screen<BrowseRoute> { entry -> BrowseDestination(entry.toRoute(), navController, appearance, layout) }
-                        screen<DetailRoute> { entry -> DetailDestination(entry.toRoute(), navController, appearance, layout) }
-                        screen<PlaylistRoute> { entry -> PlaylistDestination(entry.toRoute(), navController, layout) }
-                        screen<CollectionRoute> { entry -> CollectionDestination(entry.toRoute(), navController, appearance, layout) }
-                        screen<PersonRoute> { entry -> PersonDestination(entry.toRoute(), navController, appearance, layout) }
-                        screen<TrailerRoute> { entry -> TrailerScreen(entry.toRoute<TrailerRoute>().videoId, onClose = { navController.popBackStack() }) }
-                        screen<FavoritesRoute> { FavoritesDestination(navController, appearance, layout) }
-                        screen<MediaInfoRoute> { entry -> MediaInfoDestination(entry.toRoute(), navController, layout) }
-                        screen<PlayerRoute> { entry ->
-                            val route = entry.toRoute<PlayerRoute>()
-                            ArclightDarkTheme {
-                                PlayerScreen(SourceId(route.sourceId), ItemId(route.itemId), route.start, onBack = { navController.popBackStack() })
+                    ShellArrival(shownTab, profilesState.active?.id, glitchesTabs = appearanceSettings.glitchesTabSwitch) {
+                        NavHost(
+                            navController,
+                            startDestination = HomeRoute,
+                            enterTransition = shellTransitions.enter,
+                            exitTransition = shellTransitions.exit,
+                            popEnterTransition = shellTransitions.popEnter,
+                            popExitTransition = shellTransitions.popExit,
+                        ) {
+                            mainScreen<HomeRoute> { HomeDestination(navController, appearance, pro, profiles, layout) }
+                            mainScreen<LibraryRoute> { LibraryDestination(navController, appearance, layout) }
+                            mainScreen<SearchRoute> {
+                                SearchScreen(
+                                    koinViewModel(),
+                                    SearchCallbacks(
+                                        onOpenItem = { navController.open(it) },
+                                        onPlay = { navController.play(it) },
+                                        onOpenPerson = { navController.navigate(PersonRoute(it.sourceId.value, it.person.id.value)) },
+                                        onBrowse = { navController.navigate(BrowseRoute(it.target, it.name)) },
+                                    ),
+                                    contentPadding = layout.contentPadding(),
+                                )
+                            }
+                            mainScreen<SettingsRoute> { SettingsDestination(navController, appearance, pro, profiles, layout) }
+                            screen<ProfilePickerRoute> {
+                                val activity = LocalActivity.current
+                                BackHandler { activity?.finish() }
+                                ProfilePickerScreen(
+                                    profilesState,
+                                    onChoose = { profiles.onAction(ProfilesAction.Choose(it)) },
+                                    onAdd = { navController.navigate(EditProfileRoute(null)) },
+                                    onManage = { navController.navigate(ManageProfilesRoute) },
+                                    contentPadding = layout.contentPadding(),
+                                )
+                            }
+                            screen<PaywallRoute> { PaywallDestination(navController, pro, layout) }
+                            settingsPages(navController, navController, appearance, pro, profiles, layout)
+                            screen<AddServerRoute> { entry ->
+                                val route = entry.toRoute<AddServerRoute>()
+                                AddServerScreen(
+                                    koinViewModel(),
+                                    onServerAdded = { navController.popBackStack() },
+                                    onBack = if (route.isOnboarding) null else ({ navController.popBackStack() }),
+                                    contentPadding = layout.contentPadding(),
+                                )
+                            }
+                            screen<BrowseRoute> { entry -> BrowseDestination(entry.toRoute(), navController, appearance, layout) }
+                            screen<DetailRoute> { entry -> TitleScreen(entry) { DetailDestination(entry.toRoute(), navController, appearance, layout) } }
+                            screen<PlaylistRoute> { entry -> TitleScreen(entry) { PlaylistDestination(entry.toRoute(), navController, layout) } }
+                            screen<CollectionRoute> { entry -> TitleScreen(entry) { CollectionDestination(entry.toRoute(), navController, appearance, layout) } }
+                            screen<PersonRoute> { entry -> PersonDestination(entry.toRoute(), navController, appearance, layout) }
+                            screen<TrailerRoute> { entry -> TrailerScreen(entry.toRoute<TrailerRoute>().videoId, onClose = { navController.popBackStack() }) }
+                            screen<FavoritesRoute> { FavoritesDestination(navController, appearance, layout) }
+                            screen<MediaInfoRoute> { entry -> MediaInfoDestination(entry.toRoute(), navController, layout) }
+                            screen<PlayerRoute> { entry ->
+                                val route = entry.toRoute<PlayerRoute>()
+                                ArclightDarkTheme {
+                                    PlayerScreen(SourceId(route.sourceId), ItemId(route.itemId), route.start, onBack = { navController.popBackStack() })
+                                }
                             }
                         }
                     }
                     currentTab?.let { tab ->
-                        ShellTabBar(tab, layout.isWide, showsSettings = !profilesState.isKid) { navController.selectTab(it) }
+                        ShellTabBar(tab, layout.isWide, showsSettings = !profilesState.isKid, glitches = appearanceSettings.glitchesTabSwitch) { navController.selectTab(it) }
                     }
                 }
                 CastSignInOverlay()
@@ -433,12 +445,15 @@ private fun HomeDestination(navController: NavController, appearance: Appearance
         viewModel,
         greeting = HomeGreeting.forHour(LocalTime.now().hour),
         showsMediaBadges = settings.showsMediaBadges,
+        isCarouselOn = settings.showsCarousel,
         onOpenItem = { navController.open(it) },
         onPlayItem = { navController.play(it) },
         contentPadding = layout.contentPadding(),
         showsWordmark = true,
-        profile = profilesState.active.takeIf { profilesState.hasProfiles },
-        onProfiles = { profiles.onAction(ProfilesAction.ShowPicker) },
+        profile = profilesState.active,
+        onProfiles = {
+            if (profilesState.hasProfiles) profiles.onAction(ProfilesAction.ShowPicker) else navController.navigate(SettingsLink.Profiles.route(proState.isPro))
+        },
         onEditHome = { navController.navigate(if (proState.isPro) HomeLayoutRoute else PaywallRoute) },
         onSeeAll = { navController.seeAll(it) },
     )
@@ -759,6 +774,31 @@ private fun MediaInfoDestination(route: MediaInfoRoute, navController: NavContro
         parametersOf(SourceId(route.sourceId), ItemId(route.itemId), route.versionId?.let(::VersionId), capabilities)
     }
     MediaInfoScreen(viewModel, onBack = { navController.popBackStack() }, layout.contentPadding())
+}
+
+@Composable
+private fun ShellArrival(tab: ShellTab?, profileId: String?, glitchesTabs: Boolean, content: @Composable () -> Unit) {
+    GlitchArrival(profileId) { GlitchArrival(tab, isEnabled = glitchesTabs, content = content) }
+}
+
+@Composable
+private fun TitleScreen(entry: NavBackStackEntry, content: @Composable () -> Unit) {
+    val titleZoom = LocalTitleZoom.current
+    DisposableEffect(entry.id) { onDispose { titleZoom.release(entry.id) } }
+    if (titleZoom.isEnabled) GlitchOnArrival(content = content) else content()
+}
+
+private fun NavBackStackEntry.opensTitle() = destination.hasRoute<DetailRoute>() || destination.hasRoute<PlaylistRoute>() || destination.hasRoute<CollectionRoute>()
+
+private fun NavScope.isTabSwitch() = initialState.destination.tab() != null && targetState.destination.tab() != null
+
+private fun NavScope.involvesPlayer() = initialState.destination.hasRoute<PlayerRoute>() || targetState.destination.hasRoute<PlayerRoute>()
+
+@Composable
+private fun rememberShownTab(currentTab: ShellTab?): ShellTab {
+    val shown = remember { mutableStateOf(currentTab ?: ShellTab.Home) }
+    if (currentTab != null) shown.value = currentTab
+    return shown.value
 }
 
 private fun NavDestination.tab(): ShellTab? = when {

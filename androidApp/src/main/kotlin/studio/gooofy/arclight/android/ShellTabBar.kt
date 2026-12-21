@@ -25,7 +25,7 @@ private val allTabs = listOf(
 )
 
 @Composable
-fun BoxScope.ShellTabBar(selected: ShellTab, isWide: Boolean, showsSettings: Boolean, onSelect: (ShellTab) -> Unit) {
+fun BoxScope.ShellTabBar(selected: ShellTab, isWide: Boolean, showsSettings: Boolean, glitches: Boolean, onSelect: (ShellTab) -> Unit) {
     val tabs = if (showsSettings) allTabs else allTabs.filter { it.value != ShellTab.Settings }
     FloatingTabBar(
         tabs,
@@ -33,5 +33,6 @@ fun BoxScope.ShellTabBar(selected: ShellTab, isWide: Boolean, showsSettings: Boo
         onSelect,
         Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime)).padding(bottom = ArclightSpace.s),
         showsAllLabels = isWide,
+        glitches = glitches,
     )
 }

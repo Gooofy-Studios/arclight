@@ -66,12 +66,12 @@ struct PlaybackErrorDialog: View {
 
 struct AwayFromServerDialog: View {
     let onPlay: (_ remindsAgain: Bool) -> Void
-    let onCancel: () -> Void
     @State private var remindsAgain = true
+    @Environment(\.closePlayer) private var closePlayer
 
     var body: some View {
         PlayerDialog(title: AwayFromServerCopy.shared.TITLE, detail: AwayFromServerCopy.shared.DETAIL, isCentered: true) {
-            DialogButton(label: AwayFromServerCopy.shared.CANCEL, kind: .secondary, action: onCancel)
+            DialogButton(label: AwayFromServerCopy.shared.CANCEL, kind: .secondary) { closePlayer() }
             DialogButton(label: AwayFromServerCopy.shared.PLAY, kind: .primary) { onPlay(remindsAgain) }
         } option: {
             DialogCheck(label: AwayFromServerCopy.shared.DONT_REMIND, isOn: !remindsAgain) { remindsAgain.toggle() }

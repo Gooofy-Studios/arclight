@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -17,16 +18,23 @@ import kotlinx.coroutines.launch
 private const val RESOLVE_MILLIS = 350
 
 @Composable
-fun ResolvingImage(url: String?, contentDescription: String?, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Crop) {
+fun ResolvingImage(
+    url: String?,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop,
+    alignment: Alignment = Alignment.Center,
+) {
     val shown = remember(url) { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val reducesMotion = LocalReducesMotion.current
-    Box(modifier) {
+    Box(modifier.glitchTear({ shown.resolvingTear }, seed = url.hashCode())) {
         if (shown.value < 1f) StaticPlaceholder(Modifier.fillMaxSize())
         AsyncImage(
             url,
             contentDescription,
             contentScale = contentScale,
+            alignment = alignment,
             onSuccess = { success ->
                 scope.launch {
                     if (reducesMotion || success.result.dataSource == DataSource.MEMORY_CACHE) shown.snapTo(1f) else shown.animateTo(1f, tween(RESOLVE_MILLIS))
@@ -36,3 +44,6 @@ fun ResolvingImage(url: String?, contentDescription: String?, modifier: Modifier
         )
     }
 }
+
+private val Animatable<Float, *>.resolvingTear: Float
+    get() = if (value > 0f && value < 1f) 1f - value else 0f

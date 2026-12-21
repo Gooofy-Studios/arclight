@@ -12,6 +12,7 @@ struct FloatingTabBar<Value: Hashable>: View {
     let tabs: [TabItem<Value>]
     @Binding var selection: Value
     var showsAllLabels = false
+    var glitches = true
     @Namespace private var pill
     @Environment(\.theme) private var theme
 
@@ -25,6 +26,7 @@ struct FloatingTabBar<Value: Hashable>: View {
         .background(.ultraThinMaterial, in: Capsule())
         .background(theme.colors.glass, in: Capsule())
         .overlay(Capsule().stroke(theme.colors.line))
+        .glitchArrival(on: selection, isEnabled: glitches)
         .shadow(color: theme.colors.shadow, radius: 18, y: 14)
     }
 

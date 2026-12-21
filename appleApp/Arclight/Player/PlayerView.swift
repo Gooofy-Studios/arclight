@@ -21,6 +21,7 @@ struct PlayerView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.black)
+        .tvTransitions { dismiss.rotatingBack() }
         .toolbar(.hidden, for: .navigationBar)
         .disablesSwipeBack()
         .onAppear(perform: viewState.enter)
@@ -33,8 +34,7 @@ struct PlayerView: View {
         case .failed(let failed): PlayerPlaceholder { Text(failed.error.userMessage).textStyle(.body) }
         case .awayFromServer:
             AwayFromServerDialog(
-                onPlay: { store.viewModel.onAction(action: PlayerActionPlayAwayFromServer(remindsAgain: $0)) },
-                onCancel: { dismiss.rotatingBack() }
+                onPlay: { store.viewModel.onAction(action: PlayerActionPlayAwayFromServer(remindsAgain: $0)) }
             )
         case .ready(let ready):
             StreamRouter(context: PlayerContext(
@@ -69,14 +69,14 @@ struct PlayerView: View {
 
 private struct PlayerPlaceholder<Content: View>: View {
     @ViewBuilder let content: () -> Content
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.closePlayer) private var closePlayer
 
     var body: some View {
         content()
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .topLeading) {
-                CircleButton(icon: .x, label: "Close", action: { dismiss.rotatingBack() }).padding(Space.l)
+                CircleButton(icon: .x, label: "Close", action: { closePlayer() }).padding(Space.l)
             }
     }
 }
