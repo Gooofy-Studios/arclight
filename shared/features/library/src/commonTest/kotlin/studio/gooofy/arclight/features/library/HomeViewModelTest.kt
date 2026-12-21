@@ -361,7 +361,7 @@ class HomeViewModelTest {
 
         val state = viewModel.state.value
         assertEquals(listOf("Recently added in Shows"), state.itemRows.map { it.title })
-        assertEquals(listOf("All servers", "Living room", "Office"), state.serverMenu?.options?.map { it.name })
+        assertEquals(listOf("All", "Living room", "Office"), state.serverMenu?.options?.map { it.name })
         assertEquals("Office", state.serverMenu?.label)
         assertEquals(2, state.servers.size)
         viewModel.clear()

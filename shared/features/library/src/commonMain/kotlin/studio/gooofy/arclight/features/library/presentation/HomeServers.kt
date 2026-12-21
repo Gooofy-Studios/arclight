@@ -8,7 +8,7 @@ data class HomeServerMenu(val options: List<HomeServerOption>, val chosen: Strin
     val label: String get() = options.firstOrNull { it.sourceId == chosen }?.name ?: ALL_SERVERS
 
     companion object {
-        const val ALL_SERVERS = "All servers"
+        const val ALL_SERVERS = "All"
 
         fun of(sessions: List<SourceSession>, chosen: String?): HomeServerMenu? {
             if (sessions.size < 2) return null
