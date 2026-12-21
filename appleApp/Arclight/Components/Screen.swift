@@ -93,9 +93,10 @@ struct SectionHeader: View {
             HStack(spacing: 0) {
                 ArclightMark(height: Self.boltHeight).padding(.trailing, Self.boltGap)
                 Text(text).textStyle(.section)
-                Spacer()
+                Spacer(minLength: Space.s)
                 if let seeAll {
                     NavigationLink("See all", value: seeAll)
+                        .fixedSize()
                         .textStyle(.bodyStrong)
                         .foregroundStyle(theme.colors.accent)
                 }
@@ -151,7 +152,7 @@ private struct BackBarModifier: ViewModifier {
     func body(content: Content) -> some View {
         if showsBackButton || title != nil || action != nil {
             ZStack(alignment: .top) {
-                content.safeAreaPadding(.top, Space.xs + Control.iconButton + Space.s)
+                content.safeAreaPadding(.top, backBarHeight).fadesUnderBackBar()
                 BackBar(title: title, action: action, onBack: onBack)
                     .padding(.horizontal, inset)
                     .padding(.top, Space.xs)

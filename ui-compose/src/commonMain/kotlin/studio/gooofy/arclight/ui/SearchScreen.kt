@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -56,6 +57,7 @@ import studio.gooofy.arclight.ui.components.FilterChips
 import studio.gooofy.arclight.ui.components.LargeTitle
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.MediaRow
+import studio.gooofy.arclight.ui.components.OnTabReselected
 import studio.gooofy.arclight.ui.components.POSTER_RATIO
 import studio.gooofy.arclight.ui.components.Pills
 import studio.gooofy.arclight.ui.components.SearchField
@@ -64,6 +66,7 @@ import studio.gooofy.arclight.ui.components.SweepingDial
 import studio.gooofy.arclight.ui.components.TabletInset
 import studio.gooofy.arclight.ui.components.WIDE_RATIO
 import studio.gooofy.arclight.ui.components.WindowTier
+import studio.gooofy.arclight.ui.components.fadesUnderStatusBar
 import studio.gooofy.arclight.ui.components.highlighted
 import studio.gooofy.arclight.ui.components.withHorizontal
 import studio.gooofy.arclight.ui.theme.ArclightIcons
@@ -101,7 +104,9 @@ fun SearchScreen(viewModel: SearchViewModel, callbacks: SearchCallbacks, content
         SplitSearch(state, viewModel::onAction, results, padding, genreColumns)
         return
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = padding, userScrollEnabled = !state.showsNoMatches) {
+    val listState = rememberLazyListState()
+    OnTabReselected { listState.animateScrollToItem(0) }
+    LazyColumn(Modifier.fillMaxSize().fadesUnderStatusBar(contentPadding.calculateTopPadding()), listState, contentPadding = padding, userScrollEnabled = !state.showsNoMatches) {
         item { LargeTitle("Search", Modifier.padding(top = ArclightSpace.l)) }
         item { QueryField(state, viewModel::onAction) }
         if (state.hasQuery) {

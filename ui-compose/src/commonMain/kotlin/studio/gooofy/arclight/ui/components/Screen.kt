@@ -87,7 +87,7 @@ fun BackBarScreen(
     val showsBackButton = LocalShowsBackButton.current
     if (!showsBackButton && title == null && action == null) return content(contentPadding)
     Box(Modifier.fillMaxSize()) {
-        content(contentPadding.withTop(top + BackBarHeight))
+        Box(Modifier.fillMaxSize().fadesUnderBackBar(top)) { content(contentPadding.withTop(top + BackBarHeight)) }
         BackBar(onBack.takeIf { showsBackButton }, title, action, Modifier.padding(top = top + ArclightSpace.xs).padding(horizontal = inset))
     }
 }
@@ -121,6 +121,9 @@ private fun BackBar(onBack: (() -> Unit)?, title: String?, action: TitleAction?,
 
 private val BackBarHeight = ArclightSpace.xs + ArclightControl.iconButton + ArclightSpace.s
 
+fun Modifier.fadesUnderBackBar(barTop: Dp): Modifier =
+    fadesTopEdge(barTop + ArclightControl.iconButton / 2, barTop + BackBarHeight)
+
 private val SectionBoltHeight = 13.dp
 private val SectionBoltGap = 10.dp
 private val SectionFilamentWidth = 64.dp
@@ -136,9 +139,8 @@ fun SectionHeader(
         Row(verticalAlignment = Alignment.CenterVertically) {
             ArclightMark(height = SectionBoltHeight)
             Spacer(Modifier.width(SectionBoltGap))
-            Text(text, style = ArclightTheme.typography.section)
-            Spacer(Modifier.weight(1f))
-            action?.invoke()
+            Text(text, style = ArclightTheme.typography.section, modifier = Modifier.weight(1f))
+            action?.let { Box(Modifier.padding(start = ArclightSpace.s)) { it() } }
         }
         Filament(
             1f,
@@ -154,6 +156,7 @@ fun SeeAllLink(onClick: () -> Unit) {
         "See all",
         style = ArclightTheme.typography.bodyStrong,
         color = ArclightTheme.colors.accent,
+        maxLines = 1,
         modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
     )
 }

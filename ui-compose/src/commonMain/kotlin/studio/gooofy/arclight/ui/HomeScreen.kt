@@ -79,6 +79,7 @@ import studio.gooofy.arclight.ui.components.ListRow
 import studio.gooofy.arclight.ui.components.LocalReducesMotion
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.OffTheAirCard
+import studio.gooofy.arclight.ui.components.OnTabReselected
 import studio.gooofy.arclight.ui.components.PagedRow
 import studio.gooofy.arclight.ui.components.ProfileFace
 import studio.gooofy.arclight.ui.components.RingPlayButton
@@ -90,6 +91,7 @@ import studio.gooofy.arclight.ui.components.SplashHandoff
 import studio.gooofy.arclight.ui.components.Toast
 import studio.gooofy.arclight.ui.components.WIDE_RATIO
 import studio.gooofy.arclight.ui.components.Wordmark
+import studio.gooofy.arclight.ui.components.fadesUnderStatusBar
 import studio.gooofy.arclight.ui.components.rememberRowReveal
 import studio.gooofy.arclight.ui.components.rowArrival
 import studio.gooofy.arclight.ui.components.withTop
@@ -104,7 +106,8 @@ private const val RESUME_COLUMNS = 2
 private const val BENTO_COLUMNS = 2
 private const val BENTO_HERO_SHARE = 1.55f
 private val PosterMinWidth = 120.dp
-private val ArtShade = Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.8f)))
+private val StatusBarFadeDistance = 80.dp
+private val ArtShade = Brush.verticalGradient(0.15f to Color.Transparent, 0.6f to Color.Black.copy(alpha = 0.55f), 1f to Color.Black.copy(alpha = 0.85f))
 
 @Composable
 fun HomeScreen(
@@ -126,6 +129,8 @@ fun HomeScreen(
     val reveal = rememberRowReveal(isReady = state.sections.isNotEmpty())
     val listState = rememberLazyListState()
     val tint = remember { PageTint() }
+    val fadeDistance = with(LocalDensity.current) { StatusBarFadeDistance.toPx() }
+    OnTabReselected { listState.animateScrollToItem(0) }
     val showsCarousel = isCarouselOn && state.picks.isNotEmpty()
     Box(Modifier.fillMaxSize().pageTint(tint, isShown = showsCarousel && tintsPage)) {
         val wordmarkSpot = Modifier.onGloballyPositioned {
@@ -134,7 +139,7 @@ fun HomeScreen(
         val header = @Composable {
             HomeHeader(showsWordmark, wordmarkSpot, profile, onProfiles, state.serverMenu) { viewModel.onAction(HomeAction.ChooseServer(it)) }
         }
-        LazyColumn(Modifier.fillMaxSize(), listState, contentPadding = if (showsCarousel) contentPadding.withTop(0.dp) else contentPadding) {
+        LazyColumn(Modifier.fillMaxSize().fadesUnderStatusBar(contentPadding.calculateTopPadding()) { listState.leavingTop(fadeDistance) }, listState, contentPadding = if (showsCarousel) contentPadding.withTop(0.dp) else contentPadding) {
             if (showsCarousel) {
                 item {
                     HomeCarousel(state.picks, contentPadding.calculateTopPadding(), tint, onPlayItem, onOpenItem, header)
@@ -172,6 +177,9 @@ fun HomeScreen(
 
 private val LazyListState.isAtTop: Boolean
     get() = firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0
+
+private fun LazyListState.leavingTop(distance: Float): Float =
+    if (firstVisibleItemIndex > 0) 1f else (firstVisibleItemScrollOffset / distance).coerceAtMost(1f)
 
 @Composable
 private fun EditHomeButton(onClick: () -> Unit) {
@@ -301,7 +309,7 @@ private val ResumeLogoWidth = 240.dp
 @Composable
 private fun ResumeHero(item: MediaItem, row: HomeRow, size: ResumeHeroSize, modifier: Modifier, onClick: () -> Unit) {
     Artwork(
-        item.wideArtUrl,
+        item.titlelessArtUrl,
         item.headline,
         modifier,
         radius = ArclightRadius.xl,
@@ -314,7 +322,7 @@ private fun ResumeHero(item: MediaItem, row: HomeRow, size: ResumeHeroSize, modi
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
                     val logo = item.logoUrl
                     if (logo != null) {
-                        Logo(logo, size.logoHeight, Modifier, Alignment.CenterStart, maxWidth = ResumeLogoWidth)
+                        Logo(logo, item.headline, size.logoHeight, Modifier, Alignment.CenterStart, maxWidth = ResumeLogoWidth, titleStyle = ArclightTheme.typography.title.copy(color = Color.White), background = Color.Black)
                     } else {
                         Text(item.headline, style = ArclightTheme.typography.title, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
@@ -330,7 +338,7 @@ private fun ResumeHero(item: MediaItem, row: HomeRow, size: ResumeHeroSize, modi
 @Composable
 private fun ResumeCard(item: MediaItem, row: HomeRow, modifier: Modifier, onClick: () -> Unit) {
     Artwork(
-        item.wideArtUrl,
+        item.titlelessArtUrl,
         item.headline,
         modifier.aspectRatio(WIDE_RATIO),
         radius = ArclightRadius.l,

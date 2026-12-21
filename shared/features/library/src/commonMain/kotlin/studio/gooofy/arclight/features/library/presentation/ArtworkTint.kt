@@ -71,6 +71,6 @@ object ArtworkTint {
     }
 }
 
-private fun channel(argb: Int, shift: Int): Double = ((argb shr shift) and 0xFF) / 255.0
+internal fun channel(argb: Int, shift: Int): Double = ((argb shr shift) and 0xFF) / 255.0
 
-private fun byte(channel: Double): Int = (channel.coerceIn(0.0, 1.0) * 255).toInt()
+internal fun byte(channel: Double): Int = (channel.coerceIn(0.0, 1.0) * 255).toInt()

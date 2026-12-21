@@ -31,7 +31,7 @@ class PersonViewModelTest {
             imageUrl = null,
             born = CalendarDate(1972, 8, 15),
             died = null,
-            birthPlace = "Berkeley, California, USA",
+            birthPlace = " Berkeley, California, USA",
         )
         sources.connector.personItems[personId] = listOf(
             testItem("accountant"),

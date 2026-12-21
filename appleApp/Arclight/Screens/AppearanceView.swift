@@ -1,7 +1,7 @@
 import Shared
 import SwiftUI
 
-private let themeDescriptions: [ThemeName: String] = [.charcoal: "Warm brown, brass", .storm: "Blue-grey, copper"]
+private let themeDescriptions: [ThemeName: String] = [.charcoal: "Warm brown, brass", .storm: "Blue-gray, copper"]
 private let modeOptions: [(value: Appearance, label: String)] = [(.dark, "Dark"), (.light, "Light"), (.system, "System")]
 
 struct AppearanceView: View {

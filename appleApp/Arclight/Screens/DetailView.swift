@@ -55,7 +55,7 @@ private struct DetailContent: View {
     }
 
     private var phoneDetail: some View {
-        DetailHeroScroll(imageUrl: state.item.flatMap { $0.portraitArtUrl ?? $0.backdropUrl ?? $0.thumbUrl }, showsWholeImage: state.item?.type == .episode) {
+        DetailHeroScroll(title: state.item?.title ?? "", imageUrl: state.item.flatMap { $0.portraitArtUrl ?? $0.backdropUrl ?? $0.thumbUrl }, largeImageUrl: state.item?.largePortraitArtUrl, showsWholeImage: state.item?.type == .episode) {
             if let item = state.item {
                 VStack(alignment: .leading, spacing: Space.xl) {
                     DetailHeader(item: item, badges: state.badges)
@@ -93,11 +93,9 @@ private struct DetailContent: View {
                 ErrorCard(message: error.userMessage)
             }
         } buttons: {
-            HStack {
-                CircleButton(icon: .back, label: "Back") { dismiss() }
-                Spacer()
-                if let item = state.item { FavoriteButton(item: item) }
-            }
+            CircleButton(icon: .back, label: "Back") { dismiss() }
+            Spacer()
+            if let item = state.item { FavoriteButton(item: item) }
         }
     }
 
@@ -198,7 +196,7 @@ private struct DetailHeader: View {
     @ViewBuilder
     private var title: some View {
         if item.type != .episode, let logo = item.logoUrl {
-            LogoImage(url: logo, maxHeight: isWide ? 80 : 96).padding(.vertical, Space.xs)
+            LogoImage(url: logo, title: item.title, maxHeight: isWide ? 80 : 96).padding(.vertical, Space.xs)
         } else {
             Text(item.title)
                 .textStyle(.largeTitle)
@@ -562,6 +560,8 @@ struct CastRow: View {
     let cast: [Person]
     @Environment(\.theme) private var theme
 
+    private var showsRoles: Bool { cast.contains { $0.role != nil } }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             SectionHeader(text: "Cast")
@@ -569,7 +569,7 @@ struct CastRow: View {
                 LazyHStack(alignment: .top, spacing: Space.m) {
                     ForEach(Array(cast.enumerated()), id: \.offset) { _, person in
                         NavigationLink(value: Route.person(sourceId: sourceId, personId: person.idValue)) {
-                            CastMember(person: person)
+                            CastMember(person: person, showsRole: showsRoles)
                         }
                         .buttonStyle(.plain)
                     }
@@ -582,15 +582,18 @@ struct CastRow: View {
 
 struct CastMember: View {
     let person: Person
+    let showsRole: Bool
     @Environment(\.theme) private var theme
+
+    private var caption: Text {
+        guard let role = person.role else { return Text(person.name) }
+        return Text("\(Text(person.name))\n\(Text(role).foregroundStyle(theme.colors.muted))")
+    }
 
     var body: some View {
         VStack(spacing: 6) {
-            Artwork(imageUrl: person.imageUrl, aspectRatio: 1, radius: 36).frame(width: 72)
-            Text(person.name).textStyle(.caption).lineLimit(2)
-            if let role = person.role {
-                Text(role).textStyle(.caption).foregroundStyle(theme.colors.muted).lineLimit(2)
-            }
+            Artwork(imageUrl: person.imageUrl, aspectRatio: 1, radius: 36).frame(width: 72, height: 72)
+            caption.textStyle(.caption).lineLimit(showsRole ? 4 : 2, reservesSpace: true).fixedSize(horizontal: false, vertical: true)
         }
         .multilineTextAlignment(.center)
         .frame(width: 80)

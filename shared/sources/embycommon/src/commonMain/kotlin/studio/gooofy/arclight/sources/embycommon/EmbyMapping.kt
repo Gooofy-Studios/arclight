@@ -78,6 +78,8 @@ internal fun BaseItemDto.toMediaItem(session: SourceSession) = MediaItem(
     providerIds = providerIds.filterValues(String::isNotBlank).mapKeys { it.key.lowercase() },
     seriesPosterUrl = seriesId?.let { posterUrl(session, it, seriesPrimaryImageTag) },
     seriesThumbUrl = seriesId?.let { parentWideImageUrl(session) },
+    seriesBackdropUrl = seriesId?.let { parentBackdropUrl(session) },
+    largePortraitArtUrl = largePortraitUrl(session),
 )
 
 private fun BaseItemDto.details(session: SourceSession) = MediaDetails(
@@ -176,7 +178,10 @@ private fun BaseItemDto.thumbUrl(session: SourceSession): String? =
 
 private fun BaseItemDto.parentWideImageUrl(session: SourceSession): String? =
     parentThumbItemId?.let { wideImageUrl(session, it, "Thumb", parentThumbImageTag) }
-        ?: parentBackdropItemId?.let { wideImageUrl(session, it, "Backdrop", parentBackdropImageTags.firstOrNull()) }
+        ?: parentBackdropUrl(session)
+
+private fun BaseItemDto.parentBackdropUrl(session: SourceSession): String? =
+    parentBackdropItemId?.let { wideImageUrl(session, it, "Backdrop", parentBackdropImageTags.firstOrNull()) }
 
 private fun BaseItemDto.logoUrl(session: SourceSession): String? =
     logoUrl(session, id, imageTags["Logo"]) ?: parentLogoItemId?.let { logoUrl(session, it, parentLogoImageTag) }
@@ -186,6 +191,12 @@ private fun logoUrl(session: SourceSession, itemId: String, tag: String?): Strin
 
 private fun posterUrl(session: SourceSession, itemId: String, tag: String?): String? =
     imageUrl(session, itemId, "Primary", tag, "maxHeight=900")
+
+private fun BaseItemDto.largePortraitUrl(session: SourceSession): String? =
+    seriesId?.let { largePosterUrl(session, it, seriesPrimaryImageTag) } ?: largePosterUrl(session, id, imageTags["Primary"])
+
+private fun largePosterUrl(session: SourceSession, itemId: String, tag: String?): String? =
+    imageUrl(session, itemId, "Primary", tag, "maxHeight=1800")
 
 private fun wideImageUrl(session: SourceSession, itemId: String, kind: String, tag: String?): String? =
     imageUrl(session, itemId, kind, tag, "maxWidth=1280")

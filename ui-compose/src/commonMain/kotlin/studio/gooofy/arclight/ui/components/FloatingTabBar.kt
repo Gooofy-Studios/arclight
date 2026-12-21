@@ -29,6 +29,7 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 private const val TAB_GLOW_ALPHA = 0.4f
 private const val TAB_EDGE_ALPHA = 0.67f
+private const val TAB_FILL_ALPHA = 0.95f
 
 data class TabItem<T>(val value: T, val label: String, val icon: ImageVector)
 
@@ -46,7 +47,7 @@ fun <T> FloatingTabBar(
         modifier
             .shadow(24.dp, CircleShape, spotColor = colors.shadow)
             .clip(CircleShape)
-            .background(colors.glass)
+            .background(colors.glass.copy(alpha = TAB_FILL_ALPHA))
             .border(1.dp, colors.line, CircleShape)
             .padding(7.dp)
             .slidingPill(pills, selected, colors.accent, glow = PillGlow(colors.accent.copy(alpha = TAB_GLOW_ALPHA), colors.accentBright.copy(alpha = TAB_EDGE_ALPHA)))

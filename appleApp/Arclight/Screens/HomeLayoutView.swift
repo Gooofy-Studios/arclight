@@ -35,8 +35,8 @@ private struct HomeLayoutList: View {
                 if appearance.state.showsCarousel {
                     ListDivider()
                     ToggleRow(
-                        title: "Carousel colour",
-                        subtitle: "Tints Home with the colours of the featured pick",
+                        title: "Carousel color",
+                        subtitle: "Tints Home with the colors of the featured pick",
                         isOn: appearanceBinding(\.tintsHome) { AppearanceActionTintHome(tints: $0) }
                     )
                 }

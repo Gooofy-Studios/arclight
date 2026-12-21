@@ -31,6 +31,7 @@ private struct PersonContent: View {
                 PersonDetails(ready: ready, showsMediaBadges: showsMediaBadges).locksTopBounce()
             }
         }
+        .fadesUnderBackBar()
         .background(alignment: .top) { Backdrop(imageUrl: readyState?.person.imageUrl, alwaysBlurs: true) }
         .overlay(alignment: .topLeading) {
             CircleButton(icon: .back, label: "Back") { dismiss() }.padding(.horizontal, Space.l)
@@ -53,7 +54,7 @@ private struct PersonDetails: View {
                 Artwork(imageUrl: ready.person.imageUrl, aspectRatio: 1, radius: portraitSize / 2).frame(width: portraitSize)
                 Text(ready.person.name).textStyle(.largeTitle).multilineTextAlignment(.center)
                 ForEach(ready.facts, id: \.self) { fact in
-                    Text(fact).textStyle(.body).foregroundStyle(theme.colors.muted).multilineTextAlignment(.center)
+                    Text(fact).textStyle(.body).foregroundStyle(theme.colors.text.opacity(0.8)).multilineTextAlignment(.center)
                 }
             }
             .frame(maxWidth: .infinity)

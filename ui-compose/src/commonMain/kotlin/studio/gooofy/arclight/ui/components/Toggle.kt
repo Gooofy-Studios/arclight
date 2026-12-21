@@ -24,12 +24,13 @@ private val TrackHeight = 32.dp
 private val KnobSize = 26.dp
 private val KnobInset = 3.dp
 
-private const val ON_TRACK_ALPHA = 0.33f
+private const val DARK_ON_TRACK_ALPHA = 0.33f
 
 @Composable
 fun ArclightToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val colors = ArclightTheme.colors
-    val track by animateColorAsState(if (checked) colors.accent.copy(alpha = ON_TRACK_ALPHA) else colors.raised)
+    val litTrack = if (ArclightTheme.isDark) colors.accent.copy(alpha = DARK_ON_TRACK_ALPHA) else colors.accent
+    val track by animateColorAsState(if (checked) litTrack else colors.raised)
     val knob by animateColorAsState(if (checked) colors.ringMark else colors.muted)
     val glow by animateFloatAsState(if (checked) 1f else 0f)
     val knobOffset by animateDpAsState(if (checked) TrackWidth - KnobSize - KnobInset * 2 else 0.dp)

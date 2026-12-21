@@ -253,7 +253,7 @@ private fun SaveBadge(text: String) {
 private fun PaywallActions(state: PaywallState, onEnterAccount: (() -> Unit)?, onAction: (PaywallAction) -> Unit) {
     val colors = ArclightTheme.colors
     Column(
-        Modifier.padding(top = ArclightSpace.xs),
+        Modifier.padding(top = ArclightSpace.l),
         verticalArrangement = Arrangement.spacedBy(14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

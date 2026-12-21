@@ -113,7 +113,7 @@ private struct PaywallContent: View {
             if let message = state.message {
                 Text(message.text).textStyle(.secondary).foregroundStyle(theme.colors.accent).padding(.top, Space.xs)
             }
-            actions.padding(.top, Space.xs)
+            actions.padding(.top, Space.l)
         }
     }
 

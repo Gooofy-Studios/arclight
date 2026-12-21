@@ -104,10 +104,10 @@ private fun HomeToggles(appearance: AppearanceViewModel) {
         if (settings.showsCarousel) {
             ListDivider()
             ToggleRow(
-                "Carousel colour",
+                "Carousel color",
                 settings.tintsHome,
                 { appearance.onAction(AppearanceAction.TintHome(it)) },
-                subtitle = "Tints Home with the colours of the featured pick",
+                subtitle = "Tints Home with the colors of the featured pick",
             )
         }
         ListDivider()

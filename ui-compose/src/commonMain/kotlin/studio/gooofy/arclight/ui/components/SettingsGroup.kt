@@ -73,7 +73,7 @@ fun SettingsPage(
 
 @Composable
 fun Modifier.settingsWidth(): Modifier =
-    if (LocalIsInSettingsPane.current) fillMaxWidth().wrapContentWidth().widthIn(max = PaneMaxWidth).fillMaxWidth() else widthIn(max = SettingsMaxWidth)
+    fillMaxWidth().wrapContentWidth().widthIn(max = if (LocalIsInSettingsPane.current) PaneMaxWidth else SettingsMaxWidth).fillMaxWidth()
 
 @Composable
 private fun PaneHeader(title: String, action: TitleAction?) {

@@ -192,7 +192,7 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         return FrameGuide.entries.filter { it.name in shown }.toSet()
     }
 
-    private fun storedPreviewBackground() = stored(PREVIEW_BACKGROUND_KEY) ?: PreviewBackground.White
+    private fun storedPreviewBackground() = stored(PREVIEW_BACKGROUND_KEY) ?: PreviewBackground.Black
 
     private fun storedPrefersHdr10() = store.getString(PREFERS_HDR10_KEY) == true.toString()
 

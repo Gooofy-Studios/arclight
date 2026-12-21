@@ -127,6 +127,36 @@ class EmbyMappingTest {
     }
 
     @Test
+    fun titlelessArtPrefersTheShowsBackdrop() {
+        val item = BaseItemDto(
+            id = "ep",
+            type = "Episode",
+            seriesId = "series",
+            parentThumbItemId = "series",
+            parentThumbImageTag = "thumb",
+            parentBackdropItemId = "series",
+            parentBackdropImageTags = listOf("bd"),
+        ).toMediaItem(testSession)
+
+        assertEquals("http://emby.local/Items/series/Images/Backdrop?tag=bd&maxWidth=1280&quality=90", item.titlelessArtUrl)
+    }
+
+    @Test
+    fun episodesUseTheShowsLargePoster() {
+        val item = BaseItemDto(id = "ep", type = "Episode", imageTags = mapOf("Primary" to "still"), seriesId = "series", seriesPrimaryImageTag = "poster")
+            .toMediaItem(testSession)
+
+        assertEquals("http://emby.local/Items/series/Images/Primary?tag=poster&maxHeight=1800&quality=90", item.largePortraitArtUrl)
+    }
+
+    @Test
+    fun titlelessArtFallsBackToTheThumb() {
+        val item = BaseItemDto(id = "m", type = "Movie", imageTags = mapOf("Thumb" to "thumb")).toMediaItem(testSession)
+
+        assertEquals("http://emby.local/Items/m/Images/Thumb?tag=thumb&maxWidth=1280&quality=90", item.titlelessArtUrl)
+    }
+
+    @Test
     fun movieThumbFallsBackToParentBackdrop() {
         val item = BaseItemDto(id = "m", type = "Movie", parentBackdropItemId = "series", parentBackdropImageTags = listOf("bd"))
             .toMediaItem(testSession)

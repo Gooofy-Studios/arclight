@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -35,8 +34,10 @@ import studio.gooofy.arclight.ui.components.LargeTitle
 import studio.gooofy.arclight.ui.components.ListCard
 import studio.gooofy.arclight.ui.components.ListDivider
 import studio.gooofy.arclight.ui.components.ListRow
+import studio.gooofy.arclight.ui.components.OnTabReselected
 import studio.gooofy.arclight.ui.components.ProfileFace
-import studio.gooofy.arclight.ui.components.SettingsMaxWidth
+import studio.gooofy.arclight.ui.components.fadesUnderStatusBar
+import studio.gooofy.arclight.ui.components.settingsWidth
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
@@ -57,8 +58,10 @@ fun SettingsScreen(
     contentPadding: PaddingValues,
     selected: SettingsLink? = null,
 ) {
+    val scrollState = rememberScrollState()
+    OnTabReselected { scrollState.animateScrollTo(0) }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding).widthIn(max = SettingsMaxWidth),
+        Modifier.fillMaxSize().fadesUnderStatusBar(contentPadding.calculateTopPadding()).verticalScroll(scrollState).padding(contentPadding).settingsWidth(),
         verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl),
     ) {
         LargeTitle("Settings")

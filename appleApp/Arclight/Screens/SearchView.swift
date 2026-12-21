@@ -62,6 +62,8 @@ private struct SearchContent: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollDismissesKeyboard(.immediately)
+        .scrollsToTopOnTabReselect()
+        .fadesTopEdge()
     }
 
     private func splitResults(_ best: BestMatch) -> some View {

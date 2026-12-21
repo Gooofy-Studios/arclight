@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import kotlinx.coroutines.flow.MutableSharedFlow
 import org.koin.compose.koinInject
 import studio.gooofy.arclight.features.cast.data.CastReceiverHost
 import androidx.compose.runtime.getValue
@@ -122,6 +123,7 @@ import studio.gooofy.arclight.ui.components.DenBackground
 import studio.gooofy.arclight.ui.components.LocalReducesMotion
 import studio.gooofy.arclight.ui.components.LocalIsInSettingsPane
 import studio.gooofy.arclight.ui.components.LocalShowsBackButton
+import studio.gooofy.arclight.ui.components.LocalTabReselects
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.LocalBlursBackdrops
 import studio.gooofy.arclight.ui.components.ProvideWindowLayout
@@ -258,8 +260,9 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
     val titleZoom = remember { TitleZoom() }
     val shellTransitions = remember { NavTransitions(titleZoom, { it.opensTitle() }) { isTabSwitch() || involvesPlayer() } }
     SideEffect { titleZoom.isEnabled = appearanceSettings.zoomsIntoTitles }
+    val tabReselects = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     ProvideWindowLayout {
-        CompositionLocalProvider(LocalBlursBackdrops provides appearanceSettings.blursBackdrops, LocalReducesMotion provides rememberReducesMotion(), LocalTitleZoom provides titleZoom) {
+        CompositionLocalProvider(LocalTabReselects provides tabReselects, LocalBlursBackdrops provides appearanceSettings.blursBackdrops, LocalReducesMotion provides rememberReducesMotion(), LocalTitleZoom provides titleZoom) {
             val layout = ShellLayout(isWide = LocalWindowLayout.current.isTablet, hasTabBar = currentTab != null)
             DenBackground {
                 ItemMenuHost(
@@ -333,7 +336,7 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                         }
                     }
                     currentTab?.let { tab ->
-                        ShellTabBar(tab, layout.isWide, showsSettings = !profilesState.isKid) { navController.selectTab(it) }
+                        ShellTabBar(tab, layout.isWide, showsSettings = !profilesState.isKid) { if (it == tab) tabReselects.tryEmit(Unit) else navController.selectTab(it) }
                     }
                 }
                 CastSignInOverlay()

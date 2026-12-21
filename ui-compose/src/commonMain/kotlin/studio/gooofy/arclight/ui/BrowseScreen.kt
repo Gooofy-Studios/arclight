@@ -72,6 +72,7 @@ import studio.gooofy.arclight.ui.components.EpisodeRow
 import studio.gooofy.arclight.ui.components.ErrorCard
 import studio.gooofy.arclight.ui.components.LargeTitle
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
+import studio.gooofy.arclight.ui.components.OnTabReselected
 import studio.gooofy.arclight.ui.components.TabletGridSpacing
 import studio.gooofy.arclight.ui.components.TabletRowSpacing
 import studio.gooofy.arclight.ui.components.WindowLayout
@@ -131,6 +132,7 @@ fun BrowseGrid(
     var filterAnchor by remember { mutableStateOf<IntRect?>(null) }
     val isEpisodeList = state.items.isNotEmpty() && state.items.all { it.type == MediaItemType.Episode }
     val gridState = rememberLazyGridState()
+    OnTabReselected { gridState.animateScrollToItem(0) }
     val scope = rememberCoroutineScope()
     val isScrolledDown by remember { derivedStateOf { gridState.firstVisibleItemIndex > SCROLLED_DOWN_ITEMS } }
     val window = LocalWindowLayout.current

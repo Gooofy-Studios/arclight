@@ -84,7 +84,7 @@ private struct EditProfileForm: View {
                             .overlay(Circle().stroke(index == state.avatar ? theme.colors.accent : .clear, lineWidth: 2))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Colour \(index + 1)")
+                    .accessibilityLabel("Color \(index + 1)")
                 }
             }
         }

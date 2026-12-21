@@ -11,7 +11,7 @@ struct RingPlay: View {
     var mark: RingMark = .play
 
     var body: some View {
-        Ring(size: size, progress: progress) { RingMarkView(mark: mark, size: size) }
+        Ring(size: size, progress: progress, isFaint: mark == .faintCheck) { RingMarkView(mark: mark, size: size) }
     }
 }
 
@@ -38,6 +38,7 @@ private struct Ring<Mark: View>: View {
 
     let size: CGFloat
     let progress: Double
+    var isFaint = false
     @ViewBuilder let mark: () -> Mark
     @Environment(\.theme) private var theme
 
@@ -46,7 +47,7 @@ private struct Ring<Mark: View>: View {
         let diameter = size - (stroke + 2) * 2
         let lit = min(progress, 1)
         ZStack {
-            Circle().fill(theme.colors.ringFill).frame(width: diameter, height: diameter)
+            Circle().fill(isFaint ? theme.colors.surface : theme.colors.ringFill).frame(width: diameter, height: diameter)
             Circle().stroke(theme.colors.ringTrack, lineWidth: stroke).frame(width: diameter, height: diameter)
             Circle()
                 .stroke(theme.colors.ringArc.opacity(Self.rimOpacity), lineWidth: stroke)
@@ -151,7 +152,7 @@ private struct RingMarkView: View {
         case .check:
             IconImage(.check, size: size * 0.42).foregroundStyle(theme.colors.ringMark)
         case .faintCheck:
-            IconImage(.check, size: size * 0.42).foregroundStyle(theme.colors.ringMark.opacity(0.35))
+            IconImage(.check, size: size * 0.42).foregroundStyle(theme.colors.muted)
         case .pause:
             HStack(spacing: size * 0.08) {
                 ForEach(0..<2, id: \.self) { _ in

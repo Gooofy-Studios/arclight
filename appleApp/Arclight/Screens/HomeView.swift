@@ -75,7 +75,9 @@ private struct HomeContent: View {
                 .locksTopBounce()
                 .coordinateSpace(.named(Self.pageSpace))
             }
+            .scrollsToTopOnTabReselect()
             .ignoresSafeArea(edges: showsCarousel ? .top : [])
+            .fadesUnderStatusBar()
         }
         .background { if showsCarousel, tintsPage { PageTint(tint: tint) } }
         .overlay(alignment: .bottom) {
@@ -299,7 +301,7 @@ private struct ResumeHero: View {
     private static let logoWidth: CGFloat = 240
 
     var body: some View {
-        Artwork(imageUrl: item.wideArtUrl, aspectRatio: aspectRatio, radius: Radius.xl)
+        Artwork(imageUrl: item.titlelessArtUrl, aspectRatio: aspectRatio, radius: Radius.xl)
             .overlay(alignment: .bottomLeading) {
                 ZStack(alignment: .bottomLeading) {
                     artShade
@@ -326,7 +328,8 @@ private struct ResumeHero: View {
 
     @ViewBuilder private var title: some View {
         if let logo = item.logoUrl {
-            LogoImage(url: logo, maxHeight: size.logoHeight, alignment: .leading, maxWidth: Self.logoWidth)
+            LogoImage(url: logo, title: item.headline, maxHeight: size.logoHeight, alignment: .leading, maxWidth: Self.logoWidth, titleStyle: .title, background: .black)
+                .foregroundStyle(.white)
         } else {
             Text(item.headline).textStyle(.title).foregroundStyle(.white).lineLimit(2)
         }
@@ -337,7 +340,7 @@ private struct ResumeCard: View {
     let item: MediaItem
 
     var body: some View {
-        Artwork(imageUrl: item.wideArtUrl, aspectRatio: wideRatio, radius: Radius.l)
+        Artwork(imageUrl: item.titlelessArtUrl, aspectRatio: wideRatio, radius: Radius.l)
             .overlay(alignment: .bottomLeading) {
                 ZStack(alignment: .bottomLeading) {
                     artShade
@@ -383,7 +386,7 @@ private struct ItemsRow: View {
     }
 }
 
-private let artShade = LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom)
+private let artShade = LinearGradient(stops: [.init(color: .clear, location: 0.15), .init(color: .black.opacity(0.55), location: 0.6), .init(color: .black.opacity(0.85), location: 1)], startPoint: .top, endPoint: .bottom)
 
 private struct TypedGreeting: View {
     private static var step: Duration { .milliseconds(45) }

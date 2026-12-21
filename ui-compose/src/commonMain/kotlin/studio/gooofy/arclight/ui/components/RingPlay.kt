@@ -66,7 +66,6 @@ private val GoldEdgeGap = 3.dp
 private val GoldEdgeWidth = 2.5.dp
 private val GoldEdgeGlow = 4.dp
 private const val DETAIL_ALPHA = 0.72f
-private const val FAINT_MARK_ALPHA = 0.35f
 
 @Composable
 fun RingPlayButton(
@@ -162,7 +161,7 @@ private fun DrawScope.drawRing(colors: ArclightColors, progress: Float, mark: Ri
     val diameter = size.minDimension
     val stroke = maxOf(MinStroke.toPx(), diameter * STROKE_RATIO)
     val radius = diameter / 2 - stroke - RingInset.toPx()
-    drawCircle(colors.ringFill, radius)
+    drawCircle(if (mark == RingMark.FaintCheck) colors.surface else colors.ringFill, radius)
     drawCircle(colors.ringTrack, radius, style = Stroke(stroke))
     if (progress > 0f) drawGlowingArc(colors, radius, stroke, progress, glow = diameter * GLOW_RATIO) else drawRim(colors, radius, stroke, glow = diameter * RIM_GLOW_RATIO)
     mark?.let { drawMark(colors, diameter, it) }
@@ -218,18 +217,18 @@ private fun pillOutlineFromTop(bounds: Rect): Path = Path().apply {
 private fun DrawScope.drawMark(colors: ArclightColors, diameter: Float, mark: RingMark) = when (mark) {
     RingMark.Play -> drawPlayTriangle(colors, diameter)
     RingMark.Pause -> drawPauseBars(colors, diameter)
-    RingMark.Check -> drawCheck(colors, diameter)
-    RingMark.FaintCheck -> drawCheck(colors, diameter, FAINT_MARK_ALPHA)
+    RingMark.Check -> drawCheck(diameter, colors.ringMark)
+    RingMark.FaintCheck -> drawCheck(diameter, colors.muted)
 }
 
-private fun DrawScope.drawCheck(colors: ArclightColors, diameter: Float, alpha: Float = 1f) {
+private fun DrawScope.drawCheck(diameter: Float, color: Color) {
     val half = diameter * CHECK_RATIO
     val path = Path().apply {
         moveTo(center.x - half, center.y)
         lineTo(center.x - half * 0.3f, center.y + half * 0.7f)
         lineTo(center.x + half, center.y - half * 0.65f)
     }
-    drawPath(path, colors.ringMark.copy(alpha = alpha), style = Stroke(diameter * CHECK_STROKE_RATIO, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(path, color, style = Stroke(diameter * CHECK_STROKE_RATIO, cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
 private fun DrawScope.drawPlayTriangle(colors: ArclightColors, diameter: Float) {

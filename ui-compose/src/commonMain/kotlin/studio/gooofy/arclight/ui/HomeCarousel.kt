@@ -158,7 +158,7 @@ private fun Modifier.fadingBottom(): Modifier = graphicsLayer(compositingStrateg
 }
 
 private fun DrawScope.drawShades(bg: Color) {
-    drawRect(Brush.horizontalGradient(0f to bg.copy(alpha = 0.88f), 0.4f to bg.copy(alpha = 0.5f), 0.7f to Color.Transparent))
+    drawRect(Brush.horizontalGradient(0f to bg.copy(alpha = 0.88f), 0.4f to bg.copy(alpha = 0.65f), 0.75f to Color.Transparent))
     drawRect(Brush.verticalGradient(0f to bg.copy(alpha = 0.8f), 0.26f to Color.Transparent))
 }
 
@@ -173,14 +173,14 @@ private fun PickDetails(pick: HomePick, size: CarouselSize, onPlay: (MediaItem) 
         Text(pick.tag.uppercase(), style = ArclightTheme.typography.caption.copy(letterSpacing = 0.14.em, fontWeight = FontWeight.SemiBold), color = colors.accent)
         val logo = item.logoUrl
         if (logo != null) {
-            Logo(logo, size.logoHeight, Modifier, Alignment.CenterStart, maxWidth = size.logoWidth)
+            Logo(logo, item.title, size.logoHeight, Modifier, Alignment.CenterStart, maxWidth = size.logoWidth)
         } else {
             Text(item.title, style = ArclightTheme.typography.largeTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Text(pick.facts, style = ArclightTheme.typography.secondary, color = colors.text.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (size.showsBlurb) {
             item.overview?.let {
-                Text(it, style = ArclightTheme.typography.body, color = colors.text.copy(alpha = 0.7f), maxLines = BLURB_LINES, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = BlurbMaxWidth))
+                Text(it, style = ArclightTheme.typography.body, color = colors.text.copy(alpha = 0.85f), maxLines = BLURB_LINES, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = BlurbMaxWidth))
             }
         }
         PickActions(pick, size, onPlay, onOpen)

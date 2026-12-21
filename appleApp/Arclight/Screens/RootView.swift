@@ -19,6 +19,7 @@ struct RootView: View {
     let profiles: ProfilesStore
     let itemMenu: ItemMenuStore
     @State private var tab = AppTab.home
+    @State private var tabReselects: [AppTab: Int] = [:]
     @State private var homePath: [Route] = []
     @State private var libraryPath: [Route] = []
     @State private var searchPath: [Route] = []
@@ -75,7 +76,7 @@ struct RootView: View {
         .glitchArrival(on: profiles.state.active?.id)
         .overlay(alignment: .bottom) {
             if showsTabBar {
-                FloatingTabBar(tabs: tabs, selection: $tab, showsAllLabels: isWide).padding(.bottom, Space.xs)
+                FloatingTabBar(tabs: tabs, selection: $tab, showsAllLabels: isWide) { tabReselects[tab, default: 0] += 1 }.padding(.bottom, Space.xs)
             }
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -154,6 +155,7 @@ struct RootView: View {
                 .safeAreaPadding(.bottom, tabBarClearance)
                 .navigationDestination(for: Route.self) { destination($0).titleZoomDestination($0, in: zoomNamespace) }
         }
+        .environment(\.tabReselects, tabReselects[value, default: 0])
         .shown(tab == value)
     }
 
@@ -164,6 +166,7 @@ struct RootView: View {
             destination(route)
         }
         .safeAreaPadding(.bottom, tabBarClearance)
+        .environment(\.tabReselects, tabReselects[.settings, default: 0])
         .shown(tab == .settings)
     }
 

@@ -48,9 +48,9 @@ private struct LibraryContent: View {
                 }
                 Spacer()
             } else if state.isMoreSelected {
-                segmentPage(Int(state.selected)).transition(.move(edge: .trailing))
+                segmentPage(Int(state.selected)).fadesUnderSegments().transition(.move(edge: .trailing))
             } else {
-                pager.transition(.move(edge: .leading))
+                pager.fadesUnderSegments().transition(.move(edge: .leading))
             }
         }
         .clippedHorizontally()
@@ -99,6 +99,7 @@ private struct LibraryContent: View {
         if state.segments.indices.contains(index) {
             ScrollToTopScrollView {
                 SegmentContent(segment: state.segments[index], showsMediaBadges: showsMediaBadges)
+                    .padding(.top, segmentsFade)
                     .padding(.bottom, Space.xl)
             }
         }
@@ -161,9 +162,14 @@ private struct SegmentContent: View {
 }
 
 private extension View {
+    func fadesUnderSegments() -> some View {
+        fadesTopEdge().padding(.top, -segmentsFade)
+    }
+
     func clippedHorizontally() -> some View {
         mask { Rectangle().padding(.vertical, -verticalOverflow).ignoresSafeArea() }
     }
 }
 
+private let segmentsFade = Space.s
 private let verticalOverflow: CGFloat = 400

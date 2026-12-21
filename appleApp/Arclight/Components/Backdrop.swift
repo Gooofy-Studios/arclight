@@ -9,7 +9,7 @@ struct Backdrop: View {
     var height: CGFloat? = 470
     var opacity: Double = 0.7
     var fadesLeading = false
-    var fadesBottom = true
+    var bottomOpacity: Double = 0
     var alwaysBlurs = false
     @Environment(\.blursBackdrops) private var blurs
 
@@ -25,14 +25,15 @@ struct Backdrop: View {
     }
 
     private var fade: some View {
-        LinearGradient(stops: [.init(color: .black, location: 0.45), .init(color: fadesBottom ? .clear : .black, location: 1)], startPoint: .top, endPoint: .bottom)
+        LinearGradient(stops: [.init(color: .black, location: 0.45), .init(color: .black.opacity(bottomOpacity), location: 1)], startPoint: .top, endPoint: .bottom)
             .mask {
                 if fadesLeading {
                     LinearGradient(
                         stops: [
-                            .init(color: .black.opacity(0.15), location: 0),
-                            .init(color: .black.opacity(0.35), location: 0.36),
-                            .init(color: .black.opacity(0.9), location: 0.7),
+                            .init(color: .black.opacity(0.12), location: 0),
+                            .init(color: .black.opacity(0.28), location: 0.4),
+                            .init(color: .black.opacity(0.5), location: 0.65),
+                            .init(color: .black.opacity(0.95), location: 0.9),
                             .init(color: .black, location: 1),
                         ],
                         startPoint: .leading,

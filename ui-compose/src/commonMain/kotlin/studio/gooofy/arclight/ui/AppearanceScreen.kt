@@ -48,7 +48,7 @@ import studio.gooofy.arclight.ui.theme.of
 
 private val themeDescriptions = mapOf(
     ThemeName.Charcoal to "Warm brown, brass",
-    ThemeName.Storm to "Blue-grey, copper",
+    ThemeName.Storm to "Blue-gray, copper",
 )
 
 private val appearanceOptions = listOf(Appearance.Dark to "Dark", Appearance.Light to "Light", Appearance.System to "System")

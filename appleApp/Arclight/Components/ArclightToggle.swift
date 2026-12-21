@@ -8,7 +8,7 @@ struct ArclightToggleStyle: ToggleStyle {
             configuration.label
             Spacer(minLength: Space.s)
             Capsule()
-                .fill(configuration.isOn ? theme.colors.accent.opacity(0.33) : theme.colors.raised)
+                .fill(configuration.isOn ? theme.colors.accent.opacity(theme.isDark ? 0.33 : 1) : theme.colors.raised)
                 .frame(width: 52, height: 32)
                 .overlay(alignment: configuration.isOn ? .trailing : .leading) {
                     Circle()

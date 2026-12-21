@@ -17,9 +17,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.ui.components.Backdrop
+import studio.gooofy.arclight.ui.components.SectionHeader
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
@@ -55,15 +57,17 @@ internal fun Overview(text: String) {
 @Composable
 internal fun PosterRow(title: String, items: List<MediaItem>, showsMediaBadges: Boolean, onOpenItem: (MediaItem) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
-        Text(title, style = ArclightTheme.typography.section)
-        Box(Modifier.layout { measurable, constraints ->
-            val bleed = ArclightSpace.l.roundToPx()
-            val placeable = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + bleed * 2))
-            layout(constraints.maxWidth, placeable.height) { placeable.place(-bleed, 0) }
-        }) {
+        SectionHeader(title, inset = 0.dp)
+        Box(Modifier.bleedsHorizontally(ArclightSpace.l)) {
             PosterStrip(items, showsMediaBadges, onOpenItem)
         }
     }
+}
+
+internal fun Modifier.bleedsHorizontally(inset: Dp): Modifier = layout { measurable, constraints ->
+    val bleed = inset.roundToPx()
+    val placeable = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + bleed * 2))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-bleed, 0) }
 }
 
 @Composable

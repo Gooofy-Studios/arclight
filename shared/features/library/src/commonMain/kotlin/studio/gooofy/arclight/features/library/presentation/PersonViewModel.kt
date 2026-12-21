@@ -22,7 +22,7 @@ sealed interface PersonState {
     data class Ready(val person: PersonProfile, val movies: List<MediaItem>, val shows: List<MediaItem>) : PersonState {
         val facts: List<String>
             get() = listOfNotNull(
-                person.born?.let { listOfNotNull("Born ${it.label}", person.birthPlace).joinToString(" in ") },
+                person.born?.let { listOfNotNull("Born ${it.label}", person.birthPlace?.trim()).joinToString(" in ") },
                 person.died?.let { "Died ${it.label}" },
             )
         val isEmpty: Boolean get() = movies.isEmpty() && shows.isEmpty()

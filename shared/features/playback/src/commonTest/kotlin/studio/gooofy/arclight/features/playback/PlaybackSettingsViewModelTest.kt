@@ -72,10 +72,10 @@ class PlaybackSettingsViewModelTest {
     @Test
     fun theChosenPreviewBackgroundIsKeptForTheNextVisit() = runViewModelTest {
         val settings = PlaybackSettingsViewModel(preferences, ProAccess.Locked)
-        assertEquals(PreviewBackground.White, settings.previewBackground.value)
+        assertEquals(PreviewBackground.Black, settings.previewBackground.value)
 
-        settings.onAction(PlaybackSettingsAction.SelectPreviewBackground(PreviewBackground.Black))
+        settings.onAction(PlaybackSettingsAction.SelectPreviewBackground(PreviewBackground.White))
 
-        assertEquals(PreviewBackground.Black, DefaultPlaybackPreferences(store, client).previewBackground.value)
+        assertEquals(PreviewBackground.White, DefaultPlaybackPreferences(store, client).previewBackground.value)
     }
 }

@@ -20,7 +20,7 @@ val LocalBlursBackdrops = staticCompositionLocalOf { true }
 private val BackdropBlur = 26.dp
 
 @Composable
-fun Backdrop(imageUrl: String?, modifier: Modifier = Modifier, alpha: Float = 1f, fadesLeading: Boolean = false, fades: Boolean = true, alwaysBlurs: Boolean = false) {
+fun Backdrop(imageUrl: String?, modifier: Modifier = Modifier, alpha: Float = 1f, fadesLeading: Boolean = false, bottomAlpha: Float = 0f, alwaysBlurs: Boolean = false) {
     val blur = if (LocalBlursBackdrops.current || alwaysBlurs) Modifier.blur(BackdropBlur, BlurredEdgeTreatment.Rectangle) else Modifier
     AsyncImage(
         imageUrl,
@@ -30,7 +30,7 @@ fun Backdrop(imageUrl: String?, modifier: Modifier = Modifier, alpha: Float = 1f
             .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen, alpha = alpha)
             .drawWithContent {
                 drawContent()
-                if (fades) drawRect(Brush.verticalGradient(0f to Color.Black, 0.45f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                if (bottomAlpha < 1f) drawRect(Brush.verticalGradient(0f to Color.Black, 0.45f to Color.Black, 1f to Color.Black.copy(alpha = bottomAlpha)), blendMode = BlendMode.DstIn)
                 if (fadesLeading) drawRect(leadingFade, blendMode = BlendMode.DstIn)
             }
             .then(blur),
@@ -38,8 +38,9 @@ fun Backdrop(imageUrl: String?, modifier: Modifier = Modifier, alpha: Float = 1f
 }
 
 private val leadingFade = Brush.horizontalGradient(
-    0f to Color.Black.copy(alpha = 0.15f),
-    0.36f to Color.Black.copy(alpha = 0.35f),
-    0.7f to Color.Black.copy(alpha = 0.9f),
+    0f to Color.Black.copy(alpha = 0.12f),
+    0.4f to Color.Black.copy(alpha = 0.28f),
+    0.65f to Color.Black.copy(alpha = 0.5f),
+    0.9f to Color.Black.copy(alpha = 0.95f),
     1f to Color.Black,
 )

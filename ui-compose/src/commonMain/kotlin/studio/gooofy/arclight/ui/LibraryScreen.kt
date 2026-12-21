@@ -43,6 +43,7 @@ import studio.gooofy.arclight.ui.components.WindowTier
 import studio.gooofy.arclight.ui.components.PickerOption
 import studio.gooofy.arclight.ui.components.PickerSheet
 import studio.gooofy.arclight.ui.components.SegmentedControl
+import studio.gooofy.arclight.ui.components.fadesTopEdge
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 
@@ -125,7 +126,7 @@ private fun SegmentPager(
         end = contentPadding.calculateEndPadding(layoutDirection),
         bottom = contentPadding.calculateBottomPadding(),
     )
-    HorizontalPager(pagerState, Modifier.fillMaxSize(), key = { pages[it] }) { page ->
+    HorizontalPager(pagerState, Modifier.fillMaxSize().fadesTopEdge(opaqueFrom = ArclightSpace.l), key = { pages[it] }) { page ->
         val segment = pages.getOrNull(page)?.let(state.segments::getOrNull) ?: return@HorizontalPager
         val browse = browseViewModel(segment)
         val browseState by browse.state.collectAsStateWithLifecycle()

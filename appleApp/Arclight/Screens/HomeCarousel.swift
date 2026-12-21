@@ -148,7 +148,7 @@ private struct PickBackdrop: View {
     private var shades: some View {
         let bg = theme.colors.bg
         return ZStack {
-            LinearGradient(stops: [.init(color: bg.opacity(0.88), location: 0), .init(color: bg.opacity(0.5), location: 0.4), .init(color: .clear, location: 0.7)], startPoint: .leading, endPoint: .trailing)
+            LinearGradient(stops: [.init(color: bg.opacity(0.88), location: 0), .init(color: bg.opacity(0.65), location: 0.4), .init(color: .clear, location: 0.75)], startPoint: .leading, endPoint: .trailing)
             LinearGradient(stops: [.init(color: bg.opacity(0.8), location: 0), .init(color: .clear, location: 0.26)], startPoint: .top, endPoint: .bottom)
         }
     }
@@ -170,7 +170,7 @@ private struct PickDetails: View {
                 .tracking(1.7)
                 .foregroundStyle(theme.colors.accent)
             if let logo = pick.item.logoUrl {
-                LogoImage(url: logo, maxHeight: size.logoHeight, alignment: .leading, maxWidth: size.logoWidth)
+                LogoImage(url: logo, title: pick.item.title, maxHeight: size.logoHeight, alignment: .leading, maxWidth: size.logoWidth)
             } else {
                 Text(pick.item.title).textStyle(.largeTitle).lineLimit(2)
             }
@@ -178,7 +178,7 @@ private struct PickDetails: View {
             if size.showsBlurb, let overview = pick.item.overview {
                 Text(overview)
                     .textStyle(.body)
-                    .foregroundStyle(theme.colors.text.opacity(0.7))
+                    .foregroundStyle(theme.colors.text.opacity(0.85))
                     .lineLimit(3)
                     .frame(maxWidth: Self.blurbWidth, alignment: .leading)
             }

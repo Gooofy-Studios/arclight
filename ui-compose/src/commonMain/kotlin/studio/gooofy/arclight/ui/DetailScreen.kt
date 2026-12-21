@@ -25,13 +25,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,14 +50,21 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.request.transformations
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
@@ -98,6 +108,8 @@ import studio.gooofy.arclight.ui.components.PickerSheet
 import studio.gooofy.arclight.ui.components.Pills
 import studio.gooofy.arclight.ui.components.RingMark
 import studio.gooofy.arclight.ui.components.RingPlay
+import studio.gooofy.arclight.ui.components.SectionHeader
+import studio.gooofy.arclight.ui.components.TabletInset
 import studio.gooofy.arclight.ui.components.ToggleRow
 import studio.gooofy.arclight.ui.components.TomatoMark
 import studio.gooofy.arclight.ui.components.WIDE_RATIO
@@ -112,6 +124,7 @@ private val ExtraWidth = 220.dp
 private val WideLogoHeight = 80.dp
 private val TitleLogoHeight = 96.dp
 private val LogoMaxWidth = 300.dp
+private val LogoGracePeriod = 400.milliseconds
 private val ActionMaxWidth = 88.dp
 private val InlineActionSize = 50.dp
 
@@ -149,7 +162,9 @@ private fun PhoneDetail(
     contentPadding: PaddingValues,
 ) {
     DetailHeroScroll(
+        state.item?.title.orEmpty(),
         state.item?.let { it.portraitArtUrl ?: it.backdropUrl ?: it.thumbUrl },
+        state.item?.largePortraitArtUrl,
         contentPadding,
         showsWholeImage = state.item?.type == MediaItemType.Episode,
         buttons = {
@@ -242,7 +257,7 @@ private fun DetailHeader(item: MediaItem, badges: List<String>) {
         item.episodeHeading?.let { Text(it, style = ArclightTheme.typography.bodyStrong, color = ArclightTheme.colors.accent) }
         val logo = item.logoUrl.takeIf { item.type != MediaItemType.Episode }
         if (logo != null) {
-            Logo(logo, if (isWide) WideLogoHeight else TitleLogoHeight, Modifier.padding(vertical = ArclightSpace.xs), Alignment.Center)
+            Logo(logo, item.title, if (isWide) WideLogoHeight else TitleLogoHeight, Modifier.padding(vertical = ArclightSpace.xs), Alignment.Center)
         } else {
             Text(item.title, style = ArclightTheme.typography.largeTitle, textAlign = if (isLeading) TextAlign.Start else TextAlign.Center)
         }
@@ -252,14 +267,37 @@ private fun DetailHeader(item: MediaItem, badges: List<String>) {
 }
 
 @Composable
-internal fun Logo(url: String, maxHeight: Dp, modifier: Modifier, alignment: Alignment, maxWidth: Dp = LogoMaxWidth) {
-    AsyncImage(
-        url,
-        contentDescription = null,
-        contentScale = ContentScale.Fit,
-        alignment = alignment,
-        modifier = modifier.widthIn(max = maxWidth).heightIn(max = maxHeight),
-    )
+internal fun Logo(
+    url: String,
+    title: String,
+    maxHeight: Dp,
+    modifier: Modifier,
+    alignment: Alignment,
+    maxWidth: Dp = LogoMaxWidth,
+    titleStyle: TextStyle = ArclightTheme.typography.largeTitle,
+    background: Color = ArclightTheme.colors.bg,
+) {
+    val context = LocalPlatformContext.current
+    val request = remember(url, background) { ImageRequest.Builder(context).data(url).transformations(LogoContrastTransformation(background)).build() }
+    var isLoaded by remember(url) { mutableStateOf(false) }
+    var isSlow by remember(url) { mutableStateOf(false) }
+    LaunchedEffect(url) {
+        delay(LogoGracePeriod)
+        isSlow = true
+    }
+    Box(modifier.widthIn(max = maxWidth), contentAlignment = alignment) {
+        AsyncImage(
+            request,
+            contentDescription = title,
+            contentScale = ContentScale.Fit,
+            alignment = alignment,
+            onSuccess = { isLoaded = true },
+            modifier = Modifier.heightIn(max = maxHeight),
+        )
+        if (isSlow && !isLoaded) {
+            Text(title, Modifier.clearAndSetSemantics {}, style = titleStyle, textAlign = if (alignment == Alignment.Center) TextAlign.Center else TextAlign.Start, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
 }
 
 @Composable
@@ -363,13 +401,27 @@ private fun RowScope.ActionButton(icon: ImageVector, title: String, showsTitle: 
         return
     }
     Column(
-        Modifier.weight(1f, fill = false).widthIn(max = ActionMaxWidth).clickable(role = Role.Button, onClick = onClick),
+        Modifier.weight(1f, fill = false).width(ActionMaxWidth).clickable(role = Role.Button, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         ActionCircle(icon, isOn, isRing, 52.dp, ArclightTheme.colors.surface)
-        Text(title, style = ArclightTheme.typography.secondary, color = ArclightTheme.colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        ActionTitle(title)
     }
+}
+
+@Composable
+private fun ActionTitle(title: String) {
+    val style = ArclightTheme.typography.secondary
+    Text(
+        title,
+        Modifier.padding(horizontal = 2.dp),
+        style = style,
+        color = ArclightTheme.colors.muted,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        autoSize = TextAutoSize.StepBased(minFontSize = style.fontSize * 0.8f, maxFontSize = style.fontSize),
+    )
 }
 
 @Composable
@@ -484,7 +536,7 @@ private fun SeasonEpisodes(state: DetailState, onAction: (DetailAction) -> Unit,
                 options = state.seasons.map { it.id to it.title },
                 selected = state.seasonId,
                 onSelect = { id -> id?.let { onAction(DetailAction.SelectSeason(it)) } },
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                modifier = Modifier.bleedsHorizontally(ArclightSpace.l).horizontalScroll(rememberScrollState()).padding(horizontal = ArclightSpace.l),
             )
         }
         AnimatedContent(
@@ -514,11 +566,22 @@ private fun slideBetweenSeasons(forward: Boolean): ContentTransform {
 @Composable
 internal fun CastRow(cast: List<Person>, onOpenPerson: (Person) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
-        Text("Cast", style = ArclightTheme.typography.section)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(ArclightSpace.m)) {
+        SectionHeader("Cast", inset = 0.dp)
+        BleedingRow {
             items(cast) { person -> CastMember(person) { onOpenPerson(person) } }
         }
     }
+}
+
+@Composable
+private fun BleedingRow(content: LazyListScope.() -> Unit) {
+    val inset = if (LocalWindowLayout.current.isTablet) TabletInset else ArclightSpace.l
+    LazyRow(
+        Modifier.bleedsHorizontally(inset),
+        contentPadding = PaddingValues(horizontal = inset),
+        horizontalArrangement = Arrangement.spacedBy(ArclightSpace.m),
+        content = content,
+    )
 }
 
 @Composable
@@ -535,8 +598,8 @@ internal fun CastMember(person: Person, onClick: () -> Unit) {
 @Composable
 internal fun ExtrasRow(extras: List<MediaItem>, title: String = "Extras", onPlay: (MediaItem) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
-        Text(title, style = ArclightTheme.typography.section)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(ArclightSpace.m)) {
+        SectionHeader(title, inset = 0.dp)
+        BleedingRow {
             items(extras, key = { it.id.value }) { extra -> ExtraCard(extra) { onPlay(extra) } }
         }
     }

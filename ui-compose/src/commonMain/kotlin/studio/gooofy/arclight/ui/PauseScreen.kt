@@ -62,7 +62,7 @@ fun PauseScreen(item: MediaItem, positionSeconds: Double, durationSeconds: Doubl
                 )
                 val logo = item.logoUrl
                 if (logo != null) {
-                    Logo(logo, LogoHeight, Modifier, Alignment.CenterStart, maxWidth = LogoWidth)
+                    Logo(logo, item.headline, LogoHeight, Modifier, Alignment.CenterStart, maxWidth = LogoWidth, titleStyle = ArclightTheme.typography.largeTitle.copy(color = Color.White))
                 } else {
                     Text(item.headline, style = ArclightTheme.typography.largeTitle, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }

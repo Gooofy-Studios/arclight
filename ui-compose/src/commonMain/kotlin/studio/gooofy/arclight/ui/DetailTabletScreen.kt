@@ -22,15 +22,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import studio.gooofy.arclight.ui.components.ScrollBar
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import studio.gooofy.arclight.core.model.ItemId
@@ -67,6 +72,11 @@ private val TrackCardWidth = 400.dp
 private val TabletLogoWidth = 400.dp
 private val TabletLogoHeight = 120.dp
 private val EpisodeMinWidth = 240.dp
+private val BackdropDimDistance = 320.dp
+private const val BACKDROP_BOTTOM_ALPHA = 0.2f
+private const val SCROLLED_BACKDROP_ALPHA = 0.3f
+
+private fun dimmedAlpha(progress: Float): Float = 1f - (1f - SCROLLED_BACKDROP_ALPHA) * progress.coerceIn(0f, 1f)
 
 @Composable
 internal fun TabletDetail(
@@ -83,19 +93,23 @@ internal fun TabletDetail(
 ) {
     var sheet by remember { mutableStateOf<DetailSheet?>(null) }
     val item = state.item
+    val scrollState = rememberScrollState()
+    var titleBottom by remember(item?.id) { mutableFloatStateOf(Float.MAX_VALUE) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewport = maxHeight
         val top = contentPadding.calculateTopPadding()
         val bottom = contentPadding.calculateBottomPadding()
+        val barBottom = with(LocalDensity.current) { (top + ArclightControl.iconButton).toPx() }
+        val isCollapsed by remember(barBottom) { derivedStateOf { titleBottom < barBottom } }
         Backdrop(
             item?.let { it.backdropUrl ?: it.thumbUrl },
-            Modifier.fillMaxSize(),
+            Modifier.fillMaxSize().graphicsLayer { alpha = dimmedAlpha(scrollState.value / BackdropDimDistance.toPx()) },
             fadesLeading = true,
-            fades = false,
+            bottomAlpha = BACKDROP_BOTTOM_ALPHA,
             alwaysBlurs = item?.type == MediaItemType.Episode,
         )
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState(), overscrollEffect = null).padding(top = top, bottom = bottom + ArclightSpace.xxl),
+            Modifier.fillMaxSize().verticalScroll(scrollState, overscrollEffect = null).padding(top = top, bottom = bottom + ArclightSpace.xxl),
             verticalArrangement = Arrangement.spacedBy(SectionSpacing),
         ) {
             if (item != null) {
@@ -107,13 +121,14 @@ internal fun TabletDetail(
                         onOpenRemoteTrailer,
                         onOpenMediaInfo = { state.versionOwner?.let { onOpenMediaInfo(it, state.tracks?.selection?.versionId) } },
                         onOpenSheet = { sheet = it },
+                        onTitleMoved = { titleBottom = it },
                     )
                 }
                 val tracks: @Composable () -> Unit = { TrackCard(state) { sheet = it } }
                 if (item.type == MediaItemType.Series) {
                     Column(
                         Modifier.fillMaxWidth().heightIn(min = viewport - top),
-                        verticalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.Bottom,
                     ) {
                         Box(Modifier.padding(horizontal = HeroInset).padding(top = HeroTop)) { info() }
                         TabletSeasonEpisodes(state, onAction, onOpenItem, Modifier.padding(top = ArclightSpace.xl, bottom = bottom))
@@ -130,7 +145,7 @@ internal fun TabletDetail(
                 }
             }
         }
-        CircleButton(ArclightIcons.ArrowBack, "Back", onBack, Modifier.padding(top = top, start = TabletInset))
+        HeroBar(item?.title.orEmpty(), isCollapsed, top, TabletInset) { CircleButton(ArclightIcons.ArrowBack, "Back", onBack) }
     }
     sheet?.let { DetailSheetHost(it, state, onAction, onOpenItem) { sheet = null } }
 }
@@ -150,14 +165,17 @@ private fun TabletHeroInfo(
     onOpenRemoteTrailer: (url: String, videoId: String?) -> Unit,
     onOpenMediaInfo: () -> Unit,
     onOpenSheet: (DetailSheet) -> Unit,
+    onTitleMoved: (bottom: Float) -> Unit,
 ) {
     Column(Modifier.widthIn(max = InfoWidth), verticalArrangement = Arrangement.spacedBy(ArclightSpace.m)) {
         item.episodeHeading?.let { Text(it, style = ArclightTheme.typography.bodyStrong, color = ArclightTheme.colors.accent) }
         val logo = item.logoUrl.takeIf { item.type != MediaItemType.Episode }
-        if (logo != null) {
-            Logo(logo, TabletLogoHeight, Modifier, Alignment.CenterStart, maxWidth = TabletLogoWidth)
-        } else {
-            Text(item.title, style = ArclightTheme.typography.largeTitle)
+        Box(Modifier.onGloballyPositioned { onTitleMoved(it.positionInRoot().y + it.size.height) }) {
+            if (logo != null) {
+                Logo(logo, item.title, TabletLogoHeight, Modifier, Alignment.CenterStart, maxWidth = TabletLogoWidth)
+            } else {
+                Text(item.title, style = ArclightTheme.typography.largeTitle)
+            }
         }
         Facts(item)
         if (state.badges.isNotEmpty()) Pills(state.badges)

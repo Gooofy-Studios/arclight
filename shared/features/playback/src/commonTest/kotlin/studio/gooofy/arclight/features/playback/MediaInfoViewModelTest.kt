@@ -66,7 +66,7 @@ class MediaInfoViewModelTest {
         val rows = mediaInfoViewModel().info().tabs.single { it.title == "Video" }.tracks.single().rows
         assertEquals("5.1", rows.value("Level"))
         assertEquals("23.976 fps", rows.value("Frame rate"))
-        assertEquals("BT.2020, PQ", rows.value("Colour"))
+        assertEquals("BT.2020, PQ", rows.value("Color"))
     }
 
     @Test

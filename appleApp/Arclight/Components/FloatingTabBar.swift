@@ -12,6 +12,7 @@ struct FloatingTabBar<Value: Hashable>: View {
     let tabs: [TabItem<Value>]
     @Binding var selection: Value
     var showsAllLabels = false
+    var onReselect: () -> Void = {}
     @Namespace private var pill
     @Environment(\.theme) private var theme
 
@@ -32,7 +33,7 @@ struct FloatingTabBar<Value: Hashable>: View {
         let isSelected = tab.value == selection
         let showsLabel = isSelected || showsAllLabels
         return Button {
-            withAnimation(.snappy) { selection = tab.value }
+            if isSelected { onReselect() } else { withAnimation(.snappy) { selection = tab.value } }
         } label: {
             HStack(spacing: 8) {
                 IconImage(tab.icon, size: 23)

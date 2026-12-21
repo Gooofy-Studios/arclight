@@ -24,6 +24,7 @@ import studio.gooofy.arclight.features.library.presentation.PersonState
 import studio.gooofy.arclight.features.library.presentation.PersonViewModel
 import studio.gooofy.arclight.ui.components.Artwork
 import studio.gooofy.arclight.ui.components.CircleButton
+import studio.gooofy.arclight.ui.components.fadesUnderBackBar
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
@@ -44,7 +45,7 @@ fun PersonScreen(
     Box(Modifier.fillMaxSize()) {
         BlurredBackdrop((state as? PersonState.Ready)?.person?.imageUrl)
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState(), overscrollEffect = null).padding(contentPadding),
+            Modifier.fillMaxSize().fadesUnderBackBar(contentPadding.calculateTopPadding()).verticalScroll(rememberScrollState(), overscrollEffect = null).padding(contentPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             when (val current = state) {
@@ -77,7 +78,7 @@ private fun PersonDetails(ready: PersonState.Ready, showsMediaBadges: Boolean, o
             Artwork(ready.person.imageUrl, ready.person.name, Modifier.size(PortraitSize), radius = PortraitSize / 2)
             Text(ready.person.name, style = ArclightTheme.typography.largeTitle, textAlign = TextAlign.Center)
             ready.facts.forEach {
-                Text(it, style = ArclightTheme.typography.body, color = ArclightTheme.colors.muted, textAlign = TextAlign.Center)
+                Text(it, style = ArclightTheme.typography.body, color = ArclightTheme.colors.text.copy(alpha = 0.8f), textAlign = TextAlign.Center)
             }
         }
         ready.person.overview?.let { Overview(it) }

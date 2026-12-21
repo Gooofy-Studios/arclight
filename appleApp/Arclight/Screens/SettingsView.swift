@@ -55,7 +55,10 @@ private struct SettingsList: View {
             .frame(maxWidth: settingsMaxWidth, alignment: .leading)
             .padding(.horizontal, Space.l)
             .padding(.top, Space.xs)
+            .frame(maxWidth: .infinity)
         }
+        .scrollsToTopOnTabReselect()
+        .fadesUnderStatusBar()
     }
 
     private var profileCard: some View {

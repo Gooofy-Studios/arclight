@@ -74,7 +74,7 @@ private fun videoRows(video: MediaStream): List<InfoRow> {
         details.bitrate?.let { InfoRow("Bitrate", bitrateLabel(it)) },
         InfoRow("Range", video.rangeLabel?.let { range -> video.dvProfile?.let { "$range profile ${it.profile}" } ?: range } ?: SDR_LABEL),
         video.bitDepth?.let { InfoRow("Bit depth", "$it-bit") },
-        colourLabel(details)?.let { InfoRow("Colour", it) },
+        colourLabel(details)?.let { InfoRow("Color", it) },
         InfoRow("Scan", if (details.isInterlaced) "Interlaced" else "Progressive"),
     )
 }

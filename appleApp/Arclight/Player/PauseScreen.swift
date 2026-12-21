@@ -50,7 +50,8 @@ struct PauseScreen: View {
                 .padding(.vertical, 2)
                 .background(theme.colors.accent, in: .rect(cornerRadius: 5))
             if let logo = item.logoUrl {
-                LogoImage(url: logo, maxHeight: Self.logoHeight, alignment: .leading, maxWidth: Self.logoWidth)
+                LogoImage(url: logo, title: item.headline, maxHeight: Self.logoHeight, alignment: .leading, maxWidth: Self.logoWidth)
+                    .foregroundStyle(.white)
             } else {
                 Text(item.headline).textStyle(.largeTitle).foregroundStyle(.white).lineLimit(2)
             }

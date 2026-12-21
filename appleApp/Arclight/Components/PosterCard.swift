@@ -101,6 +101,7 @@ enum FanShape {
 struct RemoteImage: View {
     let url: String?
     var contentMode: ContentMode = .fill
+    var alignment: Alignment = .center
     var showsPlaceholder = false
     @State private var loaded: LoadedImage?
     @Environment(\.displayScale) private var displayScale
@@ -110,7 +111,7 @@ struct RemoteImage: View {
         GeometryReader { proxy in
             let maxPixelSize = pixelSize(for: proxy.size)
             Color.clear
-                .overlay {
+                .overlay(alignment: alignment) {
                     if let image = cached(maxPixelSize) ?? loadedForURL {
                         Image(uiImage: image).resizable().aspectRatio(contentMode: contentMode).transition(.opacity)
                     } else if showsPlaceholder {
