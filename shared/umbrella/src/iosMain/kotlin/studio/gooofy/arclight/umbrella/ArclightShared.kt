@@ -50,6 +50,7 @@ import studio.gooofy.arclight.features.profiles.presentation.EditProfileViewMode
 import studio.gooofy.arclight.features.profiles.presentation.PinViewModel
 import studio.gooofy.arclight.features.profiles.presentation.ProfilesViewModel
 import studio.gooofy.arclight.features.settings.domain.AppearanceRepository
+import studio.gooofy.arclight.features.settings.domain.CrashReportConsent
 import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
 import studio.gooofy.arclight.features.sources.presentation.AddServerViewModel
 import studio.gooofy.arclight.features.sources.presentation.ServerSettingsViewModel
@@ -63,6 +64,8 @@ object ArclightShared {
         koin = startKoin { modules(arclightModules(client, ::KeychainSecureStore, ::UserDefaultsStore, billing, accountServer, ::IosNearbyNetwork)) }.koin
         koin.get<SyncEngine>().start()
     }
+
+    fun crashReportConsent() = CrashReportConsent(UserDefaultsStore())
 
     fun appResumed() = koin.get<AppResume>().resumed()
 

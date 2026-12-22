@@ -2,6 +2,8 @@ import Shared
 import SwiftUI
 
 struct AboutView: View {
+    @State private var sendsCrashReports = CrashReports.areOn
+
     private var version: String {
         let info = Bundle.main.infoDictionary
         let short = info?["CFBundleShortVersionString"] as? String ?? ""
@@ -24,6 +26,14 @@ struct AboutView: View {
                 SoonRow(title: AboutCopy.shared.PLAYBACK_TEST, subtitle: AboutCopy.shared.PLAYBACK_TEST_DETAIL, icon: .film)
                 ListDivider()
                 SoonRow(title: AboutCopy.shared.DIAGNOSTICS, subtitle: AboutCopy.shared.DIAGNOSTICS_DETAIL, icon: .copy)
+                ListDivider()
+                ToggleRow(
+                    title: AboutCopy.shared.CRASH_REPORTS,
+                    subtitle: AboutCopy.shared.CRASH_REPORTS_DETAIL,
+                    icon: .info,
+                    isOn: $sendsCrashReports
+                )
+                .onChange(of: sendsCrashReports) { CrashReports.turn(on: sendsCrashReports) }
             }
             SettingsGroup {
                 SoonRow(title: AboutCopy.shared.PRIVACY)

@@ -14,6 +14,7 @@ android {
     sourceSets.getByName("main").assets.srcDir(rootProject.file("design/fonts"))
     val services = Properties().apply { rootProject.file("Services.xcconfig").reader().use(::load) }
     fun VariantDimension.service(field: String, key: String) = buildConfigField("String", field, "\"${services.getProperty(key)}\"")
+    defaultConfig.service("SENTRY_DSN", "SENTRY_ANDROID_DSN")
     buildTypes {
         getByName("debug") {
             service("REVENUECAT_KEY", "REVENUECAT_TEST_KEY")
@@ -43,5 +44,6 @@ dependencies {
     implementation(libs.media3.cast)
     implementation(libs.mediarouter)
     implementation(libs.revenuecat)
+    implementation(libs.sentry.android)
     implementation(files("ffmpeg/libs/media3-decoder-ffmpeg.aar"))
 }

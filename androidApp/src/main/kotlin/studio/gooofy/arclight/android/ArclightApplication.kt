@@ -11,6 +11,7 @@ import studio.gooofy.arclight.umbrella.arclightAndroidModules
 class ArclightApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        CrashReports.start(this)
         Cast.getSingletonInstance(this).initialize()
         startKoin {
             androidContext(this@ArclightApplication)

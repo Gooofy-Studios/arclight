@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		B10000000000000000000101 /* ArclightPlayer in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000001001 /* ArclightPlayer */; };
 		B10000000000000000000102 /* RevenueCat in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000001002 /* RevenueCat */; };
+		B10000000000000000000103 /* Sentry in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000001003 /* Sentry */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -50,6 +51,7 @@
 			files = (
 				B10000000000000000000101 /* ArclightPlayer in Frameworks */,
 				B10000000000000000000102 /* RevenueCat in Frameworks */,
+				B10000000000000000000103 /* Sentry in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -85,6 +87,7 @@
 				B10000000000000000000702 /* Sources */,
 				B10000000000000000000501 /* Frameworks */,
 				B10000000000000000000703 /* Resources */,
+				B10000000000000000000705 /* Upload crash symbols */,
 			);
 			buildRules = (
 			);
@@ -98,6 +101,7 @@
 			packageProductDependencies = (
 				B10000000000000000001001 /* ArclightPlayer */,
 				B10000000000000000001002 /* RevenueCat */,
+				B10000000000000000001003 /* Sentry */,
 			);
 			productName = Arclight;
 			productReference = B10000000000000000000205 /* Arclight.app */;
@@ -125,6 +129,7 @@
 			packageReferences = (
 				B10000000000000000001101 /* XCLocalSwiftPackageReference "ArclightPlayer" */,
 				B10000000000000000001201 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */,
+				B10000000000000000001202 /* XCRemoteSwiftPackageReference "sentry-cocoa" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = B10000000000000000000603 /* Products */;
@@ -165,6 +170,26 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "if [ -z \"$JAVA_HOME\" ]; then\n  export JAVA_HOME=\"$(/usr/libexec/java_home 2>/dev/null || echo /Applications/Android\\ Studio.app/Contents/jbr/Contents/Home)\"\nfi\ncd \"$SRCROOT/..\"\n./gradlew :shared:umbrella:embedAndSignAppleFrameworkForXcode\n";
+		};
+		B10000000000000000000705 /* Upload crash symbols */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Resources/DWARF/${EXECUTABLE_NAME}",
+			);
+			name = "Upload crash symbols";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 1;
+			shellPath = /bin/sh;
+			shellScript = "export PATH=\"$HOME/.local/bin:/opt/homebrew/bin:$PATH\"\nif ! command -v sentry >/dev/null; then\n  echo \"warning: Sentry CLI not installed, crash symbols were not uploaded\"\n  exit 0\nfi\nexport SENTRY_ORG=gooofy-studios\nexport SENTRY_PROJECT=arclight-ios\nsentry debug-files upload \"$DWARF_DSYM_FOLDER_PATH\" || echo \"warning: Crash symbols were not uploaded\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -327,6 +352,14 @@
 				minimumVersion = 5.0.0;
 			};
 		};
+		B10000000000000000001202 /* XCRemoteSwiftPackageReference "sentry-cocoa" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/getsentry/sentry-cocoa.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 9.37.1;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -338,6 +371,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = B10000000000000000001201 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */;
 			productName = RevenueCat;
+		};
+		B10000000000000000001003 /* Sentry */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B10000000000000000001202 /* XCRemoteSwiftPackageReference "sentry-cocoa" */;
+			productName = Sentry;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

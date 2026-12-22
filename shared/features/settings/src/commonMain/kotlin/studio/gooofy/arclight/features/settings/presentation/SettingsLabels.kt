@@ -20,6 +20,8 @@ object AboutCopy {
     const val PLAYBACK_TEST_DETAIL = "Checks what this device can play directly"
     const val DIAGNOSTICS = "Copy diagnostics"
     const val DIAGNOSTICS_DETAIL = "For bug reports. Contains no passwords."
+    const val CRASH_REPORTS = "Send crash reports"
+    const val CRASH_REPORTS_DETAIL = "Helps fix crashes. Contains no account or server details."
     const val PRIVACY = "Privacy policy"
     const val TERMS = "Terms of use"
     const val LICENSES = "Open-source licenses"

@@ -7,6 +7,7 @@ struct ArclightApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        CrashReports.start()
         MobileData.startWatching()
         ArclightShared.shared.start(
             appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0",

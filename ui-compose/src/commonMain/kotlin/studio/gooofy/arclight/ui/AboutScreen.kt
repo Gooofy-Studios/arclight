@@ -10,10 +10,17 @@ import studio.gooofy.arclight.ui.components.ListDivider
 import studio.gooofy.arclight.ui.components.ListRow
 import studio.gooofy.arclight.ui.components.SettingsGroup
 import studio.gooofy.arclight.ui.components.SettingsPage
+import studio.gooofy.arclight.ui.components.ToggleRow
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 
 @Composable
-fun AboutScreen(version: String, onBack: () -> Unit, contentPadding: PaddingValues) {
+fun AboutScreen(
+    version: String,
+    sendsCrashReports: Boolean,
+    onSendCrashReports: (Boolean) -> Unit,
+    onBack: () -> Unit,
+    contentPadding: PaddingValues,
+) {
     SettingsPage(AboutCopy.TITLE, onBack, contentPadding) {
         SettingsGroup {
             ListRow(AboutCopy.VERSION, icon = ArclightIcons.Info, value = version, showsChevron = false)
@@ -28,6 +35,14 @@ fun AboutScreen(version: String, onBack: () -> Unit, contentPadding: PaddingValu
             SoonRow(AboutCopy.PLAYBACK_TEST, subtitle = AboutCopy.PLAYBACK_TEST_DETAIL, icon = ArclightIcons.Film)
             ListDivider()
             SoonRow(AboutCopy.DIAGNOSTICS, subtitle = AboutCopy.DIAGNOSTICS_DETAIL, icon = ArclightIcons.Copy)
+            ListDivider()
+            ToggleRow(
+                AboutCopy.CRASH_REPORTS,
+                sendsCrashReports,
+                onSendCrashReports,
+                subtitle = AboutCopy.CRASH_REPORTS_DETAIL,
+                icon = ArclightIcons.Info,
+            )
         }
         SettingsGroup {
             SoonRow(AboutCopy.PRIVACY)

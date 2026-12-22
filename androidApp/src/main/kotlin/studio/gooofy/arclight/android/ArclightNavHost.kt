@@ -408,7 +408,20 @@ private fun NavGraphBuilder.settingsPages(
     }
     screen<SubtitleSettingsRoute> { SubtitleSettingsScreen(koinViewModel(), onBack = { nav.popBackStack() }, layout.contentPadding()) }
     screen<TraktRoute> { TraktScreen(onBack = { nav.popBackStack() }, layout.contentPadding()) }
-    screen<AboutRoute> { AboutScreen("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", onBack = { nav.popBackStack() }, layout.contentPadding()) }
+    screen<AboutRoute> {
+        val context = LocalContext.current
+        var sendsCrashReports by remember { mutableStateOf(CrashReports.areOn(context)) }
+        AboutScreen(
+            version = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+            sendsCrashReports = sendsCrashReports,
+            onSendCrashReports = {
+                sendsCrashReports = it
+                CrashReports.turn(context, on = it)
+            },
+            onBack = { nav.popBackStack() },
+            contentPadding = layout.contentPadding(),
+        )
+    }
 }
 
 @Composable

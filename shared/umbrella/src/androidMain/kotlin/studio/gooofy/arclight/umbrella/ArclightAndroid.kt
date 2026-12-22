@@ -10,6 +10,7 @@ import studio.gooofy.arclight.core.storage.SharedPreferencesStore
 import studio.gooofy.arclight.features.account.data.AccountServer
 import studio.gooofy.arclight.features.cast.data.AndroidNearbyNetwork
 import studio.gooofy.arclight.features.pro.domain.StoreBilling
+import studio.gooofy.arclight.features.settings.domain.CrashReportConsent
 
 fun arclightAndroidModules(context: Context, appVersion: String, isDebugBuild: Boolean, billing: StoreBilling?, accountServer: AccountServer?): List<Module> =
     arclightModules(
@@ -20,3 +21,5 @@ fun arclightAndroidModules(context: Context, appVersion: String, isDebugBuild: B
         accountServer = accountServer,
         nearbyNetwork = { AndroidNearbyNetwork(context) },
     )
+
+fun crashReportConsent(context: Context) = CrashReportConsent(SharedPreferencesStore(context))
