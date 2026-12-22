@@ -1,5 +1,8 @@
 package studio.gooofy.arclight.core.model
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlin.time.Instant
 
 interface SourceConnector {
@@ -34,7 +37,7 @@ interface SourceConnector {
     suspend fun stopTranscode(session: SourceSession, playSessionId: String)
     suspend fun subtitleEndpoint(session: SourceSession, item: MediaItem, version: MediaVersion, stream: MediaStream): StreamEndpoint
     suspend fun subtitles(session: SourceSession, endpoint: StreamEndpoint): String
-    suspend fun trickplayImages(session: SourceSession, item: MediaItem, version: MediaVersion): ByteArray
+    suspend fun trickplayImages(session: SourceSession, item: MediaItem, version: MediaVersion): TrickplayImages?
     suspend fun reportPlayback(session: SourceSession, report: PlaybackReport)
     suspend fun setPlayed(session: SourceSession, id: ItemId, played: Boolean, playedAt: Instant? = null)
     suspend fun setFavorite(session: SourceSession, id: ItemId, favorite: Boolean)
@@ -48,4 +51,10 @@ class SourceConnectors(connectors: List<SourceConnector>) {
 
     operator fun get(kind: SourceKind): SourceConnector =
         byKind[kind] ?: error("No connector registered for $kind")
+
+    suspend fun identify(baseUrl: String): IdentifiedServer? = coroutineScope {
+        byKind.values.map { connector -> async { connector.probe(baseUrl)?.let { IdentifiedServer(connector.kind, it.serverId) } } }
+            .awaitAll()
+            .firstNotNullOfOrNull { it }
+    }
 }

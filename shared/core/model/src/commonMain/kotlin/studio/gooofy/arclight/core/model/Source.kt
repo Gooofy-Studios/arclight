@@ -1,9 +1,15 @@
 package studio.gooofy.arclight.core.model
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
-enum class SourceKind { Emby }
+enum class SourceKind(val label: String, val filtersByFormat: Boolean) {
+    Emby("Emby", filtersByFormat = true),
+    Jellyfin("Jellyfin", filtersByFormat = false),
+}
 
 @Serializable
 data class SourceSession(
@@ -24,6 +30,8 @@ data class SourceSession(
 
 data class ServerProbe(val serverId: String, val addresses: List<String>)
 
+data class IdentifiedServer(val kind: SourceKind, val serverId: String)
+
 data class AuthRequest(
     val baseUrl: String,
     val username: String,
@@ -35,4 +43,10 @@ data class DiscoveredServer(val kind: SourceKind, val serverId: String, val name
 
 fun interface ServerDiscovery {
     suspend fun discover(): List<DiscoveredServer>
+}
+
+class CombinedDiscovery(private val discoveries: List<ServerDiscovery>) : ServerDiscovery {
+    override suspend fun discover(): List<DiscoveredServer> = coroutineScope {
+        discoveries.map { async { it.discover() } }.awaitAll().flatten()
+    }
 }

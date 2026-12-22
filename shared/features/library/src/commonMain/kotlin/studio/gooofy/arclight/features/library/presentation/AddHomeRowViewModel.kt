@@ -65,7 +65,7 @@ class AddHomeRowViewModel(
     private val _state = MutableStateFlow(AddHomeRowState())
     private val _effects = Channel<AddHomeRowEffect>(Channel.BUFFERED)
     private var libraries = HomeLibraries(emptyList(), emptyList())
-    private var choices = FilterChoices(emptyList(), includesMediaFilters = true)
+    private var choices = FilterChoices(emptyList(), MediaFilters.All)
 
     val state: StateFlow<AddHomeRowState> = _state.asStateFlow()
     val effects: Flow<AddHomeRowEffect> = _effects.receiveAsFlow()
@@ -125,10 +125,10 @@ class AddHomeRowViewModel(
 
     private fun chooseLibrary(library: LibraryGroup) {
         val target = library.browseTarget
-        choices = FilterChoices(emptyList(), target.includesMediaFilters)
+        choices = FilterChoices(emptyList(), target.mediaFilters(repository.sessions.value))
         _state.update { it.copy(draft = FilteredRowDraft(library, ItemFilters(), choices.groups(ItemFilters()))) }
         viewModelScope.launch {
-            choices = FilterChoices(genres(target), target.includesMediaFilters)
+            choices = FilterChoices(genres(target), target.mediaFilters(repository.sessions.value))
             _state.update { state ->
                 state.copy(draft = state.draft?.takeIf { it.library == library }?.let { it.copy(groups = choices.groups(it.filters)) } ?: state.draft)
             }
@@ -156,6 +156,3 @@ class AddHomeRowViewModel(
 
 private val MediaItem.folderRow: HomeRow.Folder
     get() = HomeRow.Folder(sourceId.value, id.value, headline, isPlaylist = type == MediaItemType.Playlist)
-
-val BrowseTarget.includesMediaFilters: Boolean
-    get() = itemTypes.any { it != MediaItemType.Series }

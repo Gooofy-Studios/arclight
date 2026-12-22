@@ -32,6 +32,7 @@ internal data class PublicUserDto(
 internal data class SystemInfoDto(
     @SerialName("ServerName") val serverName: String? = null,
     @SerialName("Id") val id: String? = null,
+    @SerialName("ProductName") val productName: String? = null,
     @SerialName("LocalAddress") val localAddress: String? = null,
     @SerialName("LocalAddresses") val localAddresses: List<String> = emptyList(),
     @SerialName("WanAddress") val wanAddress: String? = null,
@@ -150,6 +151,7 @@ internal data class MediaStreamDto(
     @SerialName("IsExternal") val isExternal: Boolean = false,
     @SerialName("IsTextSubtitleStream") val isTextSubtitleStream: Boolean = false,
     @SerialName("VideoRange") val videoRange: String? = null,
+    @SerialName("VideoRangeType") val videoRangeType: String? = null,
     @SerialName("ExtendedVideoType") val extendedVideoType: String? = null,
     @SerialName("ExtendedVideoSubType") val extendedVideoSubType: String? = null,
     @SerialName("DvProfile") val dvProfile: Int? = null,

@@ -13,6 +13,7 @@ import studio.gooofy.arclight.core.testing.runViewModelTest
 import studio.gooofy.arclight.features.sources.data.DefaultServerRepository
 import studio.gooofy.arclight.features.sources.presentation.AddServerAction
 import studio.gooofy.arclight.features.sources.presentation.AddServerEffect
+import studio.gooofy.arclight.features.sources.presentation.AddServerState
 import studio.gooofy.arclight.features.sources.presentation.AddServerViewModel
 import studio.gooofy.arclight.features.sources.presentation.ServerScheme
 import kotlin.test.Test
@@ -46,6 +47,45 @@ class AddServerViewModelTest {
 
         assertEquals(ServerScheme.Http, viewModel.state.value.address.scheme)
         assertEquals("192.168.1.10:8096", viewModel.state.value.address.host)
+    }
+
+    @Test
+    fun aFoundServerSkipsPickingItsKind() = runViewModelTest {
+        viewModel.onAction(AddServerAction.ChooseDiscovered(home.copy(kind = SourceKind.Jellyfin)))
+
+        assertEquals(SourceKind.Jellyfin, viewModel.state.value.kind)
+    }
+
+    @Test
+    fun goingBackClearsTheFormButKeepsFoundServers() = runViewModelTest {
+        assertTrue(viewModel.state.value.isSearching)
+        testScheduler.advanceUntilIdle()
+        viewModel.onAction(AddServerAction.ChooseDiscovered(home))
+        viewModel.onAction(AddServerAction.UsernameChanged("ahmed"))
+
+        viewModel.onAction(AddServerAction.BackToSources)
+
+        assertEquals(AddServerState(isSearching = false, discovered = listOf(home)), viewModel.state.value)
+    }
+
+    @Test
+    fun theServerDecidesItsKindNotTheChoice() = runViewModelTest {
+        sources.jellyfin.probes["http://media.local"] = ServerProbe("jelly-id", emptyList())
+        viewModel.onAction(AddServerAction.ChooseKind(SourceKind.Emby))
+
+        signInTo(host = "http://media.local")
+
+        assertTrue(sources.connector.authRequests.isEmpty())
+        assertEquals("http://media.local", sources.jellyfin.authRequests.single().baseUrl)
+    }
+
+    @Test
+    fun aServerThatDoesntIdentifyItselfUsesTheChosenKind() = runViewModelTest {
+        viewModel.onAction(AddServerAction.ChooseKind(SourceKind.Jellyfin))
+
+        signInTo(host = "http://media.local")
+
+        assertEquals("ahmed", sources.jellyfin.authRequests.single().username)
     }
 
     @Test

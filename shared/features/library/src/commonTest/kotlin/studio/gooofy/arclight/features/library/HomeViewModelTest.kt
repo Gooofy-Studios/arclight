@@ -54,8 +54,8 @@ class HomeViewModelTest {
 
         assertEquals(
             listOf(
-                ServerSection(living.sourceId, "Living room", sources.connector.libraries.getValue(living.sourceId)),
-                ServerSection(office.sourceId, "Office", sources.connector.libraries.getValue(office.sourceId)),
+                ServerSection(living.sourceId, "Living room", living.kind, sources.connector.libraries.getValue(living.sourceId)),
+                ServerSection(office.sourceId, "Office", office.kind, sources.connector.libraries.getValue(office.sourceId)),
             ),
             viewModel.state.value.servers,
         )

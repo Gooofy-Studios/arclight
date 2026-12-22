@@ -64,7 +64,7 @@ fun ServersScreen(
                     ListRow(
                         server.name,
                         subtitle = server.summary,
-                        leading = { ServerLogo() },
+                        leading = { ServerLogo(server.kind) },
                         trailing = { StatusDot(isHealthy = server.error == null) },
                         onClick = { onOpenServer(server.sourceId.value) },
                     )
@@ -206,4 +206,4 @@ private fun AddressStepContent(step: AddressStep, onAction: (ServerSettingsActio
 }
 
 private val ServerSection.summary: String
-    get() = error?.userMessage ?: ServersCopy.summary(libraries.size)
+    get() = error?.userMessage ?: ServersCopy.summary(kind, libraries.size)

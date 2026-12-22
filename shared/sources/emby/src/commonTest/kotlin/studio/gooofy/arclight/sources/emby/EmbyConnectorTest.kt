@@ -1,4 +1,4 @@
-package studio.gooofy.arclight.sources.embycommon
+package studio.gooofy.arclight.sources.emby
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -13,7 +13,9 @@ import io.ktor.http.Parameters
 import io.ktor.http.Url
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.model.ContentRating
 import studio.gooofy.arclight.core.model.Conversion
@@ -28,6 +30,7 @@ import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceKind
 import studio.gooofy.arclight.core.model.SourceSession
 import studio.gooofy.arclight.core.model.TranscodeRequest
+import studio.gooofy.arclight.core.model.TrickplayImages
 import studio.gooofy.arclight.core.model.UserData
 import studio.gooofy.arclight.core.model.VersionId
 import studio.gooofy.arclight.core.network.networkJson
@@ -57,6 +60,12 @@ class EmbyConnectorTest {
         assertEquals("PG", latest.parameters["MaxOfficialRating"])
         assertEquals("/Users/user/Items/Resume", adult.encodedPath)
         assertNull(adult.parameters["MaxOfficialRating"])
+    }
+
+    @Test
+    fun aJellyfinServerIsNotEmby() = runTest {
+        assertNull(probe("http://jellyfin.local"))
+        assertEquals("emby-id", probe("http://emby.local")?.serverId)
     }
 
     @Test
@@ -188,16 +197,16 @@ class EmbyConnectorTest {
 
     @Test
     fun trickplayImagesComeWhole() = runTest {
-        assertContentEquals(ByteArray(300_000) { it.toByte() }, trickplay("small"))
+        assertContentEquals(ByteArray(300_000) { it.toByte() }, trickplay("small")?.bytes)
     }
 
     @Test
     fun oversizedTrickplayIsLeftOut() = runTest {
-        assertEquals(0, trickplay("oversized").size)
+        assertNull(trickplay("oversized"))
     }
 
-    private suspend fun trickplay(id: String): ByteArray =
-        connector().trickplayImages(session, testEpisode(id, number = 1), MediaVersion(VersionId("v"), null, "mkv", null, null, emptyList()))
+    private suspend fun trickplay(id: String): TrickplayImages.Bif? =
+        connector().trickplayImages(session, testEpisode(id, number = 1), MediaVersion(VersionId("v"), null, "mkv", null, null, emptyList())) as TrickplayImages.Bif?
 
     private fun testEpisode(id: String, number: Int?) = MediaItem(
         id = ItemId(id),
@@ -214,14 +223,19 @@ class EmbyConnectorTest {
         details = MediaDetails(seriesId = ItemId("show")),
     )
 
-    private fun connector() = TestConnector(
+    private suspend fun probe(address: String) = withContext(Dispatchers.Default) { connector().probe(address) }
+
+    private fun connector() = EmbyConnector(
         HttpClient(MockEngine { request -> requests += request; respondTo(request) }) {
             expectSuccess = true
             install(ContentNegotiation) { json(networkJson) }
         },
+        ClientInfo("Arclight", "1", "Test", "en"),
     )
 
     private fun MockRequestHandleScope.respondTo(request: HttpRequestData) = when {
+        request.url.host == "jellyfin.local" -> json("""{"Id":"jelly-id","ProductName":"Jellyfin Server"}""")
+        request.url.encodedPath.endsWith("System/Info/Public") -> json("""{"Id":"emby-id","ServerName":"Home"}""")
         request.url.encodedPath.endsWith("small/index.bif") -> respond(ByteArray(300_000) { it.toByte() })
         request.url.encodedPath.endsWith("oversized/index.bif") -> respond(ByteArray(33 shl 20))
         request.url.encodedPath.endsWith("Playlists/list/Items") -> json(
@@ -261,10 +275,4 @@ class EmbyConnectorTest {
     private fun poster(id: String) = "http://emby.local/Items/$id/Images/Primary?tag=$id&maxHeight=900&quality=90"
 
     private val session = SourceSession(SourceId("s"), SourceKind.Emby, "Emby", "http://emby.local", "user", "token", "device")
-
-    private class TestConnector(http: HttpClient) : EmbyCompatibleConnector(http, ClientInfo("Arclight", "1", "Test", "en")) {
-        override val kind = SourceKind.Emby
-        override val authorizationHeader = "X-Emby-Authorization"
-        override val tokenHeader = "X-Emby-Token"
-    }
 }

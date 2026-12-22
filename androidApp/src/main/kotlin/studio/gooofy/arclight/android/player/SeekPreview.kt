@@ -19,12 +19,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import studio.gooofy.arclight.features.playback.domain.FrameCrop
 import studio.gooofy.arclight.features.playback.domain.Trickplay
+import studio.gooofy.arclight.features.playback.domain.TrickplayFrame
 import studio.gooofy.arclight.ui.theme.ArclightRadius
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
@@ -40,16 +47,17 @@ fun SeekPreview(trickplay: Trickplay, seconds: Double, fraction: Float) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(ArclightSpace.xxs),
     ) {
-        PreviewFrame(trickplay, trickplay.frameIndexAt(seconds))
+        PreviewFrame(trickplay, trickplay.frameAt(seconds))
         Text(playbackTimestamp(seconds), style = ArclightTheme.typography.caption.copy(fontFeatureSettings = "tnum"))
     }
 }
 
 @Composable
-private fun PreviewFrame(trickplay: Trickplay, index: Int) {
-    val image = remember(trickplay, index) {
-        trickplay.frame(index).let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap()
+private fun PreviewFrame(trickplay: Trickplay, frame: TrickplayFrame) {
+    val image = remember(trickplay, frame.imageIndex) {
+        trickplay.image(frame.imageIndex)?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap()
     }
+    val painter = remember(image, frame) { image?.let { painter(it, frame.crop) } }
     val shape = RoundedCornerShape(ArclightRadius.s)
     Box(
         Modifier
@@ -59,9 +67,12 @@ private fun PreviewFrame(trickplay: Trickplay, index: Int) {
             .background(Color.Black)
             .border(1.dp, ArclightTheme.colors.accentBright.copy(alpha = PREVIEW_EDGE_ALPHA), shape),
     ) {
-        image?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        painter?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
     }
 }
+
+private fun painter(image: ImageBitmap, crop: FrameCrop?): Painter =
+    if (crop == null) BitmapPainter(image) else BitmapPainter(image, IntOffset(crop.x, crop.y), IntSize(crop.width, crop.height))
 
 private fun Modifier.floatingAbove(fraction: Float) = layout { measurable, constraints ->
     val placeable = measurable.measure(Constraints())

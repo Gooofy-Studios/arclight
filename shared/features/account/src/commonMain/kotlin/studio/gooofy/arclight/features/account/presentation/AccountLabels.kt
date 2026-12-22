@@ -44,7 +44,7 @@ object AccountCopy {
 
 val SyncGroup.title: String
     get() = when (this) {
-        SyncGroup.Servers -> "Servers and shares"
+        SyncGroup.Servers -> "Servers"
         SyncGroup.Settings -> "Settings and subtitle style"
     }
 

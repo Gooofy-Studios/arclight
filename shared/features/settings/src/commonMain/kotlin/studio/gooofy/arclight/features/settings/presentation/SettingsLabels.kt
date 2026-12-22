@@ -1,5 +1,7 @@
 package studio.gooofy.arclight.features.settings.presentation
 
+import studio.gooofy.arclight.core.model.SourceKind
+
 object AboutCopy {
     const val TITLE = "About and help"
     const val VERSION = "Version"
@@ -23,13 +25,13 @@ object AboutCopy {
 }
 
 object ServersCopy {
-    const val TITLE = "Servers and shares"
+    const val TITLE = "Servers"
     const val ADD = "Add"
     const val SYNCED_NOTE = "Synced with your account, so they appear on your other devices too."
     const val LIBRARIES = "Libraries"
     const val UNIFIED_LIBRARY = "Unified library"
     const val MERGE_TITLES = "Merge the same title"
-    const val MERGE_TITLES_NOTE = "Show one item when a movie is on more than one source"
+    const val MERGE_TITLES_NOTE = "Show one item when a movie is on more than one server"
     const val BEST_VERSION = "Pick the best version"
     const val BEST_VERSION_NOTE = "Choose the copy this device plays best"
     const val NAME = "Name"
@@ -47,7 +49,7 @@ object ServersCopy {
 
     fun removeTitle(name: String) = "Remove $name?"
 
-    fun summary(libraryCount: Int) = if (libraryCount == 1) "Emby, 1 library" else "Emby, $libraryCount libraries"
+    fun summary(kind: SourceKind, libraryCount: Int) = "${kind.label}, " + if (libraryCount == 1) "1 library" else "$libraryCount libraries"
 
     const val REMOVE_MESSAGE = "Its movies and shows disappear from Arclight on all your devices. Nothing is deleted from the server, and your watch history stays there."
 }

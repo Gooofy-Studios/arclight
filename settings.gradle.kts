@@ -26,6 +26,7 @@ include(
     ":shared:core:testing",
     ":shared:sources:embycommon",
     ":shared:sources:emby",
+    ":shared:sources:jellyfin",
     ":shared:features:sources",
     ":shared:features:library",
     ":shared:features:playback",

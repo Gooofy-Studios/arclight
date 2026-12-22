@@ -131,11 +131,6 @@ fun DangerRow(title: String, enabled: Boolean = true, onClick: () -> Unit) {
 }
 
 @Composable
-fun ServerLogo() {
-    EmbyLogo(38.dp)
-}
-
-@Composable
 fun StatusDot(isHealthy: Boolean) {
     Box(Modifier.size(8.dp).background(if (isHealthy) HealthyGreen else WarningAmber, CircleShape))
 }

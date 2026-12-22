@@ -11,6 +11,7 @@ import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceKind
 import studio.gooofy.arclight.core.model.SourceSession
 import studio.gooofy.arclight.core.storage.SessionStore
+import studio.gooofy.arclight.features.sources.domain.LocatedServer
 import studio.gooofy.arclight.features.sources.domain.ServerRepository
 
 internal class DefaultServerRepository(
@@ -19,18 +20,17 @@ internal class DefaultServerRepository(
     private val allowsOtherUsersOfAddedServers: Boolean = false,
     private val discovery: ServerDiscovery,
 ) : ServerRepository {
-    override suspend fun addServer(baseUrl: String, username: String, password: String): SourceSession {
+    override suspend fun addServer(server: LocatedServer, username: String, password: String): SourceSession {
         val profileId = sessionStore.activeProfileId
-        val request = AuthRequest(baseUrl, username, password, sessionStore.deviceId(profileId))
-        val session = connectors[SourceKind.Emby].authenticate(request)
+        val request = AuthRequest(server.baseUrl, username, password, sessionStore.deviceId(profileId))
+        val session = connectors[server.kind].authenticate(request)
             .copy(username = username, password = password, profileId = profileId)
         refuseIfAdded(session.serverId, session.userId)
         return session.also(sessionStore::save)
     }
 
-    override suspend fun checkNotAdded(baseUrl: String) {
-        if (allowsOtherUsersOfAddedServers) return
-        refuseIfAdded(connectors[SourceKind.Emby].probe(baseUrl)?.serverId, userId = null)
+    override fun checkNotAdded(server: LocatedServer) {
+        if (!allowsOtherUsersOfAddedServers) refuseIfAdded(server.serverId, userId = null)
     }
 
     private fun refuseIfAdded(serverId: String?, userId: String?) {
@@ -44,10 +44,14 @@ internal class DefaultServerRepository(
         return discovery.discover().filterNot { !allowsOtherUsersOfAddedServers && it.serverId in added }
     }
 
-    override suspend fun reachableAddress(candidates: List<String>): String =
-        candidates.dropLast(1).firstOrNull { connectors[SourceKind.Emby].probe(it) != null } ?: candidates.last()
+    override suspend fun locate(candidates: List<String>, expected: SourceKind): LocatedServer {
+        candidates.forEach { address ->
+            connectors.identify(address)?.let { return LocatedServer(it.kind, address, it.serverId) }
+        }
+        return LocatedServer(expected, candidates.last())
+    }
 
-    override suspend fun publicUsers(baseUrl: String): List<ServerUser> = connectors[SourceKind.Emby].publicUsers(baseUrl)
+    override suspend fun publicUsers(server: LocatedServer): List<ServerUser> = connectors[server.kind].publicUsers(server.baseUrl)
 
     override fun server(id: SourceId): SourceSession? = sessionStore.sessions.value.firstOrNull { it.sourceId == id }
 

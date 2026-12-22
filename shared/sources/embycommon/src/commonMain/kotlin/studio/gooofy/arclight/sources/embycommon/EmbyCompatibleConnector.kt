@@ -51,6 +51,7 @@ import studio.gooofy.arclight.core.model.StreamEndpoint
 import studio.gooofy.arclight.core.model.SubtitleFormat
 import studio.gooofy.arclight.core.model.Conversion
 import studio.gooofy.arclight.core.model.TranscodeRequest
+import studio.gooofy.arclight.core.model.TrickplayImages
 import studio.gooofy.arclight.core.model.VideoRange
 import studio.gooofy.arclight.core.model.WatchState
 import studio.gooofy.arclight.core.model.SoundFeature
@@ -63,9 +64,14 @@ abstract class EmbyCompatibleConnector(
     private val client: ClientInfo,
 ) : SourceConnector {
     protected abstract val authorizationHeader: String
+    protected abstract val tokenParameter: String
+    protected abstract val routes: ServerRoutes
     private val localClients = mutableMapOf<String, HttpClient>()
     private val localClientsLock = Mutex()
-    protected abstract val tokenHeader: String
+
+    protected abstract fun recognizes(productName: String?): Boolean
+    protected abstract fun streamHeaders(session: SourceSession): Map<String, String>
+    protected abstract fun playedDate(playedAt: Instant): String
 
     override suspend fun authenticate(request: AuthRequest): SourceSession = safeCall {
         val baseUrl = normalizeBaseUrl(request.baseUrl)
@@ -91,7 +97,7 @@ abstract class EmbyCompatibleConnector(
     override suspend fun probe(baseUrl: String): ServerProbe? = try {
         withTimeoutOrNull(PROBE_TIMEOUT) {
             val info = http.get("${normalizeBaseUrl(baseUrl)}/System/Info/Public").body<SystemInfoDto>()
-            info.id?.let { ServerProbe(it, info.addresses) }
+            info.toProbe()
         }
     } catch (e: CancellationException) {
         throw e
@@ -99,16 +105,18 @@ abstract class EmbyCompatibleConnector(
         null
     }
 
+    private fun SystemInfoDto.toProbe(): ServerProbe? = id?.takeIf { recognizes(productName) }?.let { ServerProbe(it, addresses) }
+
     override suspend fun publicUsers(baseUrl: String): List<ServerUser> = safeCall {
         http.get("${normalizeBaseUrl(baseUrl)}/Users/Public").body<List<PublicUserDto>>().map { ServerUser(it.id, it.name, it.hasPassword) }
     }
 
     override suspend fun libraries(session: SourceSession): List<Library> = safeCall {
-        get<ItemsResultDto>(session, "Users/${session.userId}/Views").items.map { it.toLibrary(session) }
+        get<ItemsResultDto>(session, routes.views(session.userId)).items.map { it.toLibrary(session) }
     }
 
     override suspend fun items(session: SourceSession, query: ItemQuery): ItemPage = safeCall {
-        val result = get<ItemsResultDto>(session, "Users/${session.userId}/Items") {
+        val result = get<ItemsResultDto>(session, routes.items(session.userId)) {
             parameter("ParentId", query.parentId?.value)
             parameter("StartIndex", query.startIndex)
             parameter("Limit", query.limit)
@@ -131,7 +139,7 @@ abstract class EmbyCompatibleConnector(
     }
 
     private suspend fun collageUrls(session: SourceSession, collectionId: ItemId): List<String> = runCatching {
-        list(session, "Users/${session.userId}/Items", COLLAGE_SIZE) {
+        list(session, routes.items(session.userId), COLLAGE_SIZE) {
             parameter("ParentId", collectionId.value)
             parameter("ImageTypes", "Primary")
             sort(ItemSort(SortField.ReleaseDate, descending = false))
@@ -156,14 +164,13 @@ abstract class EmbyCompatibleConnector(
     }
 
     override suspend fun extras(session: SourceSession, id: ItemId): List<MediaItem> = safeCall {
-        val path = "Users/${session.userId}/Items/${id.value}"
-        val trailers = get<List<BaseItemDto>>(session, "$path/LocalTrailers") { parameter("Fields", LIST_FIELDS) }
-        val features = get<List<BaseItemDto>>(session, "$path/SpecialFeatures") { parameter("Fields", LIST_FIELDS) }
+        val trailers = get<List<BaseItemDto>>(session, routes.localTrailers(session.userId, id.value)) { parameter("Fields", LIST_FIELDS) }
+        val features = get<List<BaseItemDto>>(session, routes.specialFeatures(session.userId, id.value)) { parameter("Fields", LIST_FIELDS) }
         (trailers + features).map { it.toMediaItem(session) }
     }
 
     override suspend fun collectionsContaining(session: SourceSession, id: ItemId): List<MediaItem> = safeCall {
-        list(session, "Users/${session.userId}/Items", COLLECTIONS_LIMIT) {
+        list(session, routes.items(session.userId), COLLECTIONS_LIMIT) {
             parameter("Recursive", true)
             parameter("IncludeItemTypes", MediaItemType.Collection.embyType)
             parameter("ListItemIds", id.value)
@@ -182,11 +189,11 @@ abstract class EmbyCompatibleConnector(
     }
 
     override suspend fun person(session: SourceSession, id: ItemId): PersonProfile = safeCall {
-        get<BaseItemDto>(session, "Users/${session.userId}/Items/${id.value}").toPersonProfile(session)
+        get<BaseItemDto>(session, routes.item(session.userId, id.value)).toPersonProfile(session)
     }
 
     override suspend fun personItems(session: SourceSession, id: ItemId): List<MediaItem> = safeCall {
-        list(session, "Users/${session.userId}/Items", PERSON_ITEMS_LIMIT) {
+        list(session, routes.items(session.userId), PERSON_ITEMS_LIMIT) {
             parameter("Recursive", true)
             parameter("PersonIds", id.value)
             parameter("IncludeItemTypes", setOf(MediaItemType.Movie, MediaItemType.Series).embyTypes)
@@ -196,12 +203,12 @@ abstract class EmbyCompatibleConnector(
     }
 
     override suspend fun item(session: SourceSession, id: ItemId): MediaItem = safeCall {
-        get<BaseItemDto>(session, "Users/${session.userId}/Items/${id.value}").toMediaItem(session)
+        get<BaseItemDto>(session, routes.item(session.userId, id.value)).toMediaItem(session)
     }
 
     override suspend fun itemsWithProviderIds(session: SourceSession, type: MediaItemType, providerIds: Map<String, String>): List<MediaItem> =
         if (providerIds.isEmpty()) emptyList() else safeCall {
-            list(session, "Users/${session.userId}/Items", PROVIDER_MATCH_LIMIT) {
+            list(session, routes.items(session.userId), PROVIDER_MATCH_LIMIT) {
                 parameter("Recursive", true)
                 parameter("IncludeItemTypes", type.embyType)
                 parameter("AnyProviderIdEquals", providerIds.entries.joinToString(",") { (name, id) -> "$name.$id" })
@@ -217,7 +224,7 @@ abstract class EmbyCompatibleConnector(
     }
 
     override suspend fun continueWatching(session: SourceSession, limit: Int): List<MediaItem> = safeCall {
-        list(session, if (session.maxRating == null) "Users/${session.userId}/Items/Resume" else "Users/${session.userId}/Items", limit) {
+        list(session, if (session.maxRating == null) routes.resume(session.userId) else routes.items(session.userId), limit) {
             parameter("Recursive", true)
             parameter("MediaTypes", "Video")
             if (session.maxRating != null) {
@@ -260,7 +267,7 @@ abstract class EmbyCompatibleConnector(
 
     override suspend fun recentlyAdded(session: SourceSession, limit: Int, parentId: ItemId?): List<MediaItem> = safeCall {
         if (session.maxRating != null) return@safeCall ratedRecentlyAdded(session, limit, parentId)
-        get<List<BaseItemDto>>(session, "Users/${session.userId}/Items/Latest") {
+        get<List<BaseItemDto>>(session, routes.latest(session.userId)) {
             parameter("ParentId", parentId?.value)
             parameter("Limit", limit)
             parameter("Fields", LIST_FIELDS)
@@ -268,7 +275,7 @@ abstract class EmbyCompatibleConnector(
     }
 
     override suspend fun unwatchedPicks(session: SourceSession, limit: Int): List<MediaItem> = safeCall {
-        get<ItemsResultDto>(session, "Users/${session.userId}/Items") {
+        get<ItemsResultDto>(session, routes.items(session.userId)) {
             parameter("Recursive", true)
             parameter("IncludeItemTypes", "Movie,Series")
             parameter("Filters", "IsUnplayed")
@@ -279,7 +286,7 @@ abstract class EmbyCompatibleConnector(
     }
 
     private suspend fun ratedRecentlyAdded(session: SourceSession, limit: Int, parentId: ItemId?): List<MediaItem> =
-        list(session, "Users/${session.userId}/Items", limit) {
+        list(session, routes.items(session.userId), limit) {
             parameter("ParentId", parentId?.value)
             parameter("Recursive", true)
             parameter("IncludeItemTypes", "Movie,Series,Video")
@@ -288,7 +295,7 @@ abstract class EmbyCompatibleConnector(
         }
 
     override suspend fun search(session: SourceSession, term: String, limit: Int): List<MediaItem> = safeCall {
-        list(session, "Users/${session.userId}/Items", limit) {
+        list(session, routes.items(session.userId), limit) {
             parameter("SearchTerm", term)
             parameter("Recursive", true)
             parameter("IncludeItemTypes", "Movie,Series,Episode")
@@ -296,7 +303,7 @@ abstract class EmbyCompatibleConnector(
     }
 
     override suspend fun titles(session: SourceSession): List<MediaItem> = safeCall {
-        get<ItemsResultDto>(session, "Users/${session.userId}/Items") {
+        get<ItemsResultDto>(session, routes.items(session.userId)) {
             parameter("Recursive", true)
             parameter("IncludeItemTypes", "Movie,Series")
             parameter("Fields", TITLE_FIELDS)
@@ -313,8 +320,8 @@ abstract class EmbyCompatibleConnector(
     }
 
     override suspend fun streamEndpoint(session: SourceSession, item: MediaItem, version: MediaVersion) = StreamEndpoint(
-        url = "${session.baseUrl}/Videos/${item.id.value}/stream.${version.container}?Static=true&MediaSourceId=${version.id.value}&api_key=${session.accessToken}",
-        headers = mapOf(tokenHeader to session.accessToken),
+        url = "${session.baseUrl}/Videos/${item.id.value}/stream.${version.container}?Static=true&MediaSourceId=${version.id.value}&$tokenParameter=${session.accessToken}",
+        headers = streamHeaders(session),
     )
 
     override suspend fun transcodeEndpoint(session: SourceSession, item: MediaItem, version: MediaVersion, request: TranscodeRequest) =
@@ -338,19 +345,19 @@ abstract class EmbyCompatibleConnector(
     override suspend fun subtitleEndpoint(session: SourceSession, item: MediaItem, version: MediaVersion, stream: MediaStream) =
         StreamEndpoint(
             url = "${session.baseUrl}/Videos/${item.id.value}/${version.id.value}/Subtitles/${stream.index}/Stream.${SubtitleFormat.forCodec(stream.codec).extension}",
-            headers = mapOf(tokenHeader to session.accessToken),
+            headers = streamHeaders(session),
         )
 
     override suspend fun subtitles(session: SourceSession, endpoint: StreamEndpoint): String = safeCall {
         http.get(endpoint.url) { endpoint.headers.forEach { (name, value) -> header(name, value) } }.bodyAsText()
     }
 
-    override suspend fun trickplayImages(session: SourceSession, item: MediaItem, version: MediaVersion): ByteArray = safeCall {
+    override suspend fun trickplayImages(session: SourceSession, item: MediaItem, version: MediaVersion): TrickplayImages? = safeCall {
         http.prepareGet("${session.baseUrl}/Videos/${item.id.value}/index.bif") {
             authorize(session.deviceId, session.accessToken)
             parameter("MediaSourceId", version.id.value)
             parameter("Width", TRICKPLAY_WIDTH)
-        }.execute { it.bodyUpTo(TRICKPLAY_MAX_BYTES) } ?: ByteArray(0)
+        }.execute { it.bodyUpTo(TRICKPLAY_MAX_BYTES) }?.let(TrickplayImages::Bif)
     }
 
     private suspend fun HttpResponse.bodyUpTo(maxBytes: Long): ByteArray? =
@@ -360,7 +367,7 @@ abstract class EmbyCompatibleConnector(
         withTimeoutOrNull(LOCAL_PROBE_TIMEOUT) {
             val client = localClientsLock.withLock { localClients.getOrPut(certificateHost) { createLocalProbeClient(certificateHost, LOCAL_PROBE_TIMEOUT) } }
             val info = client.get("${normalizeBaseUrl(baseUrl)}/System/Info/Public").body<SystemInfoDto>()
-            info.id?.let { ServerProbe(it, info.addresses) }
+            info.toProbe()
         }
     } catch (e: CancellationException) {
         throw e
@@ -379,13 +386,13 @@ abstract class EmbyCompatibleConnector(
     }
 
     override suspend fun setPlayed(session: SourceSession, id: ItemId, played: Boolean, playedAt: Instant?) {
-        toggle(session, "Users/${session.userId}/PlayedItems/${id.value}", played) {
-            if (played) parameter("DatePlayed", playedAt?.embyTimestamp)
+        toggle(session, routes.played(session.userId, id.value), played) {
+            if (played) parameter("DatePlayed", playedAt?.let(::playedDate))
         }
     }
 
     override suspend fun setFavorite(session: SourceSession, id: ItemId, favorite: Boolean) {
-        toggle(session, "Users/${session.userId}/FavoriteItems/${id.value}", favorite)
+        toggle(session, routes.favorite(session.userId, id.value), favorite)
     }
 
     override suspend fun addToCollection(session: SourceSession, collectionId: ItemId, id: ItemId) {
@@ -422,7 +429,7 @@ abstract class EmbyCompatibleConnector(
         put("MediaSourceId", version.id.value)
         put("PlaySessionId", request.playSessionId)
         put("DeviceId", session.deviceId)
-        put("api_key", session.accessToken)
+        put(tokenParameter, session.accessToken)
         putAll(conversionParameters(request.conversion))
         put("MinSegments", "1")
         put("BreakOnNonKeyFrames", "True")
@@ -454,11 +461,11 @@ abstract class EmbyCompatibleConnector(
             PlaybackEvent.Stopped -> "Sessions/Playing/Stopped"
         }
 
-    private suspend inline fun list(
+    protected suspend fun list(
         session: SourceSession,
         path: String,
         limit: Int,
-        crossinline configure: HttpRequestBuilder.() -> Unit,
+        configure: HttpRequestBuilder.() -> Unit = {},
     ): List<MediaItem> = get<ItemsResultDto>(session, path) {
         parameter("Limit", limit)
         parameter("Fields", LIST_FIELDS)
@@ -469,17 +476,20 @@ abstract class EmbyCompatibleConnector(
         session: SourceSession,
         path: String,
         crossinline configure: HttpRequestBuilder.() -> Unit = {},
-    ): T = http.get("${session.baseUrl}/$path") {
-        authorize(session.deviceId, session.accessToken)
-        parameter("MaxOfficialRating", session.maxRating?.label)
-        configure()
-    }.body()
+    ): T = request(session, path) { configure() }.body()
+
+    protected suspend fun request(session: SourceSession, path: String, configure: HttpRequestBuilder.() -> Unit = {}): HttpResponse =
+        http.get("${session.baseUrl}/$path") {
+            authorize(session.deviceId, session.accessToken)
+            parameter("MaxOfficialRating", session.maxRating?.label)
+            configure()
+        }
 
     private fun HttpRequestBuilder.authorize(deviceId: String, token: String?) {
         header(authorizationHeader, authorizationValue(deviceId, token))
     }
 
-    private fun authorizationValue(deviceId: String, token: String?): String = buildList {
+    protected fun authorizationValue(deviceId: String, token: String?): String = buildList {
         add("Client=\"${client.appName}\"")
         add("Device=\"${client.deviceName}\"")
         add("DeviceId=\"$deviceId\"")
@@ -540,10 +550,6 @@ private val VideoRange.embyVideoType: String
         VideoRange.HDR10Plus -> "Hdr10Plus"
         VideoRange.HDR10 -> "Hdr10"
     }
-
-private val Instant.embyTimestamp: String get() = toString().filter(Char::isDigit).take(TIMESTAMP_DIGITS)
-
-private const val TIMESTAMP_DIGITS = 14
 
 private val WatchState.embyFilter: String
     get() = when (this) {

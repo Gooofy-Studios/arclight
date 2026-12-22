@@ -2,11 +2,14 @@ package studio.gooofy.arclight.features.library.presentation
 
 import studio.gooofy.arclight.core.model.ItemFilters
 import studio.gooofy.arclight.core.model.ItemSort
+import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.Resolution
 import studio.gooofy.arclight.core.model.SortField
 import studio.gooofy.arclight.core.model.SoundFeature
+import studio.gooofy.arclight.core.model.SourceSession
 import studio.gooofy.arclight.core.model.VideoRange
 import studio.gooofy.arclight.core.model.WatchState
+import studio.gooofy.arclight.features.library.domain.BrowseTarget
 
 enum class FilterGroupKind { Picture, Sound, Activity, Genre }
 
@@ -40,7 +43,9 @@ internal fun sortOptions(current: ItemSort): List<SortOption> = SORT_ORDER.map {
 
 internal fun ItemSort.next(field: SortField): ItemSort = if (field == this.field) copy(descending = !descending) else ItemSort(field)
 
-internal class FilterChoices(private val genres: List<String>, private val includesMediaFilters: Boolean) {
+internal enum class MediaFilters { None, Resolution, All }
+
+internal class FilterChoices(private val genres: List<String>, private val mediaFilters: MediaFilters) {
     fun groups(filters: ItemFilters): List<FilterGroup> = kinds.map { kind ->
         FilterGroup(kind, kind.title, values(kind).map { FilterOption(filterLabel(it), filters.has(it)) })
     }
@@ -58,11 +63,11 @@ internal class FilterChoices(private val genres: List<String>, private val inclu
     }
 
     private val kinds: List<FilterGroupKind>
-        get() = FilterGroupKind.entries.filter { (it != FilterGroupKind.Genre || genres.isNotEmpty()) && (includesMediaFilters || !it.isMediaFilter) }
+        get() = FilterGroupKind.entries.filter { values(it).isNotEmpty() }
 
     private fun values(kind: FilterGroupKind): List<Any> = when (kind) {
-        FilterGroupKind.Picture -> Resolution.entries + VideoRange.entries
-        FilterGroupKind.Sound -> SoundFeature.entries
+        FilterGroupKind.Picture -> Resolution.entries.takeIf { mediaFilters != MediaFilters.None }.orEmpty() + VideoRange.entries.takeIf { mediaFilters == MediaFilters.All }.orEmpty()
+        FilterGroupKind.Sound -> SoundFeature.entries.takeIf { mediaFilters == MediaFilters.All }.orEmpty()
         FilterGroupKind.Activity -> WatchState.entries + Favorites
         FilterGroupKind.Genre -> genres
     }
@@ -101,8 +106,14 @@ private fun filterLabel(value: Any): String = when (value) {
 
 private val SORT_ORDER = listOf(SortField.DateAdded, SortField.Name, SortField.ReleaseDate, SortField.Rating, SortField.Runtime)
 
-private val FilterGroupKind.isMediaFilter: Boolean
-    get() = this == FilterGroupKind.Picture || this == FilterGroupKind.Sound
+internal fun BrowseTarget.mediaFilters(sessions: List<SourceSession>): MediaFilters {
+    val sourceIds = sources.map { it.sourceId }
+    return when {
+        itemTypes.none { it != MediaItemType.Series } -> MediaFilters.None
+        sessions.any { it.sourceId in sourceIds && !it.kind.filtersByFormat } -> MediaFilters.Resolution
+        else -> MediaFilters.All
+    }
+}
 
 private val FilterGroupKind.title: String
     get() = when (this) {

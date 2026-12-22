@@ -28,6 +28,7 @@ import studio.gooofy.arclight.core.model.Library
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.SortField
 import studio.gooofy.arclight.core.model.SourceId
+import studio.gooofy.arclight.core.model.SourceKind
 import studio.gooofy.arclight.core.model.SourceSession
 import studio.gooofy.arclight.core.player.TitleLists
 import studio.gooofy.arclight.core.player.WatchHistory
@@ -53,6 +54,7 @@ import kotlin.time.Duration.Companion.seconds
 data class ServerSection(
     val sourceId: SourceId,
     val name: String,
+    val kind: SourceKind,
     val libraries: List<Library> = emptyList(),
     val error: AppError? = null,
 )
@@ -286,9 +288,9 @@ class HomeViewModel(
     }
 
     private suspend fun section(session: SourceSession): ServerSection = try {
-        ServerSection(session.sourceId, session.name, repository.libraries(session.sourceId))
+        ServerSection(session.sourceId, session.name, session.kind, repository.libraries(session.sourceId))
     } catch (e: AppException) {
-        ServerSection(session.sourceId, session.name, error = e.error)
+        ServerSection(session.sourceId, session.name, session.kind, error = e.error)
     }
 
     private inline fun rowOrEmpty(load: () -> List<MediaItem>): List<MediaItem> = try {

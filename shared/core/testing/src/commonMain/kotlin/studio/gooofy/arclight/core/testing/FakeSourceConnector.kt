@@ -24,11 +24,11 @@ import studio.gooofy.arclight.core.model.SourceKind
 import studio.gooofy.arclight.core.model.SourceSession
 import studio.gooofy.arclight.core.model.StreamEndpoint
 import studio.gooofy.arclight.core.model.TranscodeRequest
+import studio.gooofy.arclight.core.model.TrickplayImages
 import studio.gooofy.arclight.core.model.WatchState
 import kotlin.time.Instant
 
-class FakeSourceConnector : SourceConnector {
-    override val kind = SourceKind.Emby
+class FakeSourceConnector(override val kind: SourceKind = SourceKind.Emby) : SourceConnector {
 
     var failure: AppError? = null
     val failingSources = mutableMapOf<SourceId, AppError>()
@@ -38,7 +38,7 @@ class FakeSourceConnector : SourceConnector {
     val childrenByParent = mutableMapOf<ItemId, List<MediaItem>>()
     var item: MediaItem = testItem()
     var subtitleText = ""
-    var trickplayImages = ByteArray(0)
+    var trickplayImages: TrickplayImages? = null
     val continueWatching = mutableMapOf<SourceId, List<MediaItem>>()
     val nextUp = mutableMapOf<SourceId, List<MediaItem>>()
     val seriesNextUp = mutableMapOf<ItemId, List<MediaItem>>()
@@ -89,8 +89,8 @@ class FakeSourceConnector : SourceConnector {
         val users = publicUsers[request.baseUrl].orEmpty()
         val user = users.firstOrNull { it.name == request.username }
         val serverId = probes[request.baseUrl]?.serverId
-        return if (user == null) testSession(baseUrl = request.baseUrl, deviceId = request.deviceId).copy(serverId = serverId)
-        else testSession(id = "${request.baseUrl}:${user.id}", baseUrl = request.baseUrl, deviceId = request.deviceId).copy(userId = user.id, serverId = serverId)
+        return if (user == null) testSession(baseUrl = request.baseUrl, deviceId = request.deviceId).copy(kind = kind, serverId = serverId)
+        else testSession(id = "${request.baseUrl}:${user.id}", baseUrl = request.baseUrl, deviceId = request.deviceId).copy(kind = kind, userId = user.id, serverId = serverId)
     }
 
     override suspend fun publicUsers(baseUrl: String): List<ServerUser> {

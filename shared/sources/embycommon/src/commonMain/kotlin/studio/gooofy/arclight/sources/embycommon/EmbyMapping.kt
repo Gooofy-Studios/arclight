@@ -268,7 +268,7 @@ private fun MediaStreamDto.dolbyVisionProfile(): DvProfile? {
 }
 
 private fun MediaStreamDto.hdrFormat(): HdrFormat? {
-    val range = listOfNotNull(videoRange, extendedVideoType).joinToString(" ").lowercase()
+    val range = listOfNotNull(videoRange, videoRangeType, extendedVideoType).joinToString(" ").lowercase()
     return when {
         "hdr10+" in range || "hdr10plus" in range -> HdrFormat.HDR10Plus
         "hlg" in range -> HdrFormat.HLG

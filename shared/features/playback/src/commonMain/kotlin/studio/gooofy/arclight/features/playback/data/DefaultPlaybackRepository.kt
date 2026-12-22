@@ -43,7 +43,7 @@ internal class DefaultPlaybackRepository(private val sources: SourceAccess, priv
         sources.withSource(sourceId) { subtitles(it, endpoint) }
 
     override suspend fun trickplay(sourceId: SourceId, item: MediaItem, version: MediaVersion) =
-        sources.withSource(sourceId) { Trickplay.parse(trickplayImages(it, item, version)) }
+        sources.withSource(sourceId) { trickplayImages(it, item, version)?.let(Trickplay::parse) }
 
     override suspend fun reportPlayback(sourceId: SourceId, report: PlaybackReport) =
         sources.withSource(sourceId) { reportPlayback(it, report) }

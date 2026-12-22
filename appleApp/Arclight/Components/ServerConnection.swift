@@ -104,7 +104,7 @@ struct ServerAddressFields: View {
             prefix: FieldPrefix(label: address.scheme.label) { picksScheme = true }
         )
         .urlEntry()
-        ArclightTextField(label: "Path (optional)", text: Binding(get: { address.path }, set: onPathChange), placeholder: "/emby")
+        ArclightTextField(label: "Path (optional)", text: Binding(get: { address.path }, set: onPathChange), placeholder: "/media")
             .urlEntry()
             .bottomSheet(isPresented: $picksScheme) {
                 let schemes = ServerAddressInput.companion.schemes

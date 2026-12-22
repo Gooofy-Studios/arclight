@@ -33,7 +33,7 @@ private struct SettingsList: View {
                 LargeTitle(text: "Settings").padding(.horizontal, Space.xl - Space.l)
                 profileCard
                 ListCard {
-                    NavigationRow(route: .servers, title: "Servers and shares", icon: .server, value: "\(serverCount)")
+                    NavigationRow(route: .servers, title: "Servers", icon: .server, value: "\(serverCount)")
                     ListDivider()
                     NavigationRow(route: .playbackSettings, title: "Playback", icon: .play)
                     ListDivider()

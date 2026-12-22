@@ -110,7 +110,7 @@ fun ServerAddressFields(
         value = address.path,
         onValueChange = onPathChange,
         label = "Path (optional)",
-        placeholder = "/emby",
+        placeholder = "/media",
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
     )
     if (picksScheme) {

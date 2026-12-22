@@ -5,6 +5,7 @@ import org.koin.core.module.Module
 import org.koin.dsl.bind
 import org.koin.dsl.module
 import studio.gooofy.arclight.core.model.ClientInfo
+import studio.gooofy.arclight.core.model.CombinedDiscovery
 import studio.gooofy.arclight.core.model.ServerDiscovery
 import studio.gooofy.arclight.core.model.SourceConnectors
 import studio.gooofy.arclight.core.network.createHttpClient
@@ -34,7 +35,9 @@ import studio.gooofy.arclight.features.settings.settingsFeatureModule
 import studio.gooofy.arclight.features.sources.sourcesFeatureModule
 import studio.gooofy.arclight.features.trakt.traktFeatureModule
 import studio.gooofy.arclight.sources.emby.EmbyConnector
-import studio.gooofy.arclight.sources.emby.EmbyDiscovery
+import studio.gooofy.arclight.sources.emby.embyDiscovery
+import studio.gooofy.arclight.sources.jellyfin.JellyfinConnector
+import studio.gooofy.arclight.sources.jellyfin.jellyfinDiscovery
 
 fun arclightModules(
     client: ClientInfo,
@@ -74,8 +77,8 @@ private fun coreModule(client: ClientInfo, secureStore: () -> SecureStore, prefe
     single { SessionStore(get(), get(), get<SyncedPreferenceStore>().edits) }
     single { SyncedSecrets(get(), get<SyncedPreferenceStore>().edits) }
     single { ActiveProfile(get(), get()) { getAll() } }
-    single { SourceConnectors(listOf(EmbyConnector(get(), get()))) }
-    single<ServerDiscovery> { EmbyDiscovery() }
+    single { SourceConnectors(listOf(EmbyConnector(get(), get()), JellyfinConnector(get(), get()))) }
+    single<ServerDiscovery> { CombinedDiscovery(listOf(embyDiscovery(), jellyfinDiscovery())) }
     single { ConnectionResolver(get(), get()) }
     single { SourceAccess(get(), get()) }
     single { ServerNetwork(get(), ::currentLocalSubnet, rawPreferences) }

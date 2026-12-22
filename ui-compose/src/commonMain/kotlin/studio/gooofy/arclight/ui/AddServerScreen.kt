@@ -1,5 +1,21 @@
 package studio.gooofy.arclight.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
+import studio.gooofy.arclight.core.model.SourceKind
+import studio.gooofy.arclight.features.sources.presentation.AddServerCopy
+import studio.gooofy.arclight.features.sources.presentation.AddServerState
+import studio.gooofy.arclight.features.sources.presentation.summary
+import studio.gooofy.arclight.ui.components.ServerLogo
+import studio.gooofy.arclight.ui.theme.ArclightRadius
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +38,7 @@ import studio.gooofy.arclight.core.model.ServerUser
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -43,56 +60,109 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 internal val FormMaxWidth = 520.dp
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun AddServerScreen(viewModel: AddServerViewModel, onServerAdded: () -> Unit, onBack: (() -> Unit)?, contentPadding: PaddingValues) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { if (it == AddServerEffect.ServerAdded) onServerAdded() }
     }
+    val kind = state.kind
+    if (kind == null) {
+        SourcePicker(state, viewModel::onAction, onBack, contentPadding)
+    } else {
+        BackHandler { viewModel.onAction(AddServerAction.BackToSources) }
+        ConnectForm(state, kind, viewModel::onAction, contentPadding)
+    }
+}
+
+@Composable
+private fun FormColumn(contentPadding: PaddingValues, spacing: Dp, content: @Composable ColumnScope.() -> Unit) {
     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier.widthIn(max = FormMaxWidth).fillMaxWidth().padding(horizontal = ArclightSpace.xl + 2.dp, vertical = ArclightSpace.xl),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            onBack?.let { CircleButton(ArclightIcons.ArrowBack, "Back", it) }
-            Text("Connect your media server", style = ArclightTheme.typography.largeTitle)
-            Text(
-                "Arclight plays from the Emby server you already have. Enter its address and your account.",
-                style = ArclightTheme.typography.body,
-                color = ArclightTheme.colors.muted,
-                modifier = Modifier.padding(bottom = ArclightSpace.s),
-            )
-            DiscoveredServers(state.isSearching, state.discovered) { viewModel.onAction(AddServerAction.ChooseDiscovered(it)) }
-            ServerAddressFields(
-                state.address,
-                onSchemeChange = { viewModel.onAction(AddServerAction.SchemeChanged(it)) },
-                onHostChange = { viewModel.onAction(AddServerAction.HostChanged(it)) },
-                onPathChange = { viewModel.onAction(AddServerAction.PathChanged(it)) },
-            )
-            if (state.users.isNotEmpty()) ServerUsers(state.users) { viewModel.onAction(AddServerAction.PickUser(it)) }
-            ArclightTextField(
-                value = state.username,
-                onValueChange = { viewModel.onAction(AddServerAction.UsernameChanged(it)) },
-                label = "Username",
-                placeholder = "Leave empty to pick from a list",
-            )
-            ArclightTextField(
-                value = state.password,
-                onValueChange = { viewModel.onAction(AddServerAction.PasswordChanged(it)) },
-                label = "Password",
-                placeholder = "Optional",
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                isSecret = true,
-            )
-            state.error?.let { Text(it.userMessage, style = ArclightTheme.typography.secondary, color = ArclightTheme.colors.accent) }
-            ArclightButton(
-                "Connect",
-                onClick = { viewModel.onAction(AddServerAction.Submit) },
-                modifier = Modifier.fillMaxWidth().padding(top = ArclightSpace.xs),
-                enabled = state.canSubmit,
-                isLoading = state.isSubmitting,
-            )
+            verticalArrangement = Arrangement.spacedBy(spacing),
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun SourcePicker(state: AddServerState, onAction: (AddServerAction) -> Unit, onBack: (() -> Unit)?, contentPadding: PaddingValues) {
+    FormColumn(contentPadding, ArclightSpace.l) {
+        onBack?.let { CircleButton(ArclightIcons.ArrowBack, "Back", it) }
+        Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
+            Text(AddServerCopy.TITLE, style = ArclightTheme.typography.largeTitle)
+            Text(AddServerCopy.MESSAGE, style = ArclightTheme.typography.body, color = ArclightTheme.colors.muted)
         }
+        DiscoveredServers(state.isSearching, state.discovered) { onAction(AddServerAction.ChooseDiscovered(it)) }
+        AddServerCopy.kinds.chunked(TILES_PER_ROW).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(ArclightSpace.m)) {
+                row.forEach { kind -> SourceTile(kind, Modifier.weight(1f)) { onAction(AddServerAction.ChooseKind(kind)) } }
+                repeat(TILES_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SourceTile(kind: SourceKind, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(ArclightRadius.l)
+    Column(
+        modifier
+            .clip(shape)
+            .background(ArclightTheme.colors.surface)
+            .border(1.dp, ArclightTheme.colors.line, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(ArclightSpace.l),
+        verticalArrangement = Arrangement.spacedBy(ArclightSpace.xxs),
+    ) {
+        ServerLogo(kind, 42.dp)
+        Text(kind.label, style = ArclightTheme.typography.bodyStrong, modifier = Modifier.padding(top = ArclightSpace.s))
+        Text(kind.summary, style = ArclightTheme.typography.caption, color = ArclightTheme.colors.muted, minLines = 2, maxLines = 2)
+    }
+}
+
+@Composable
+private fun ConnectForm(state: AddServerState, kind: SourceKind, onAction: (AddServerAction) -> Unit, contentPadding: PaddingValues) {
+    FormColumn(contentPadding, 14.dp) {
+        CircleButton(ArclightIcons.ArrowBack, "Back", { onAction(AddServerAction.BackToSources) })
+        Text(AddServerCopy.connectTitle(kind), style = ArclightTheme.typography.largeTitle)
+        Text(
+            AddServerCopy.connectMessage(kind),
+            style = ArclightTheme.typography.body,
+            color = ArclightTheme.colors.muted,
+            modifier = Modifier.padding(bottom = ArclightSpace.s),
+        )
+        ServerAddressFields(
+            state.address,
+            onSchemeChange = { onAction(AddServerAction.SchemeChanged(it)) },
+            onHostChange = { onAction(AddServerAction.HostChanged(it)) },
+            onPathChange = { onAction(AddServerAction.PathChanged(it)) },
+        )
+        if (state.users.isNotEmpty()) ServerUsers(state.users) { onAction(AddServerAction.PickUser(it)) }
+        ArclightTextField(
+            value = state.username,
+            onValueChange = { onAction(AddServerAction.UsernameChanged(it)) },
+            label = "Username",
+            placeholder = "Leave empty to pick from a list",
+        )
+        ArclightTextField(
+            value = state.password,
+            onValueChange = { onAction(AddServerAction.PasswordChanged(it)) },
+            label = "Password",
+            placeholder = "Optional",
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            isSecret = true,
+        )
+        state.error?.let { Text(it.userMessage, style = ArclightTheme.typography.secondary, color = ArclightTheme.colors.accent) }
+        ArclightButton(
+            "Connect",
+            onClick = { onAction(AddServerAction.Submit) },
+            modifier = Modifier.fillMaxWidth().padding(top = ArclightSpace.xs),
+            enabled = state.canSubmit,
+            isLoading = state.isSubmitting,
+        )
     }
 }
 
@@ -117,29 +187,24 @@ private fun ServerUsers(users: List<ServerUser>, onPick: (ServerUser) -> Unit) {
 @Composable
 private fun DiscoveredServers(isSearching: Boolean, servers: List<DiscoveredServer>, onChoose: (DiscoveredServer) -> Unit) {
     if (!isSearching && servers.isEmpty()) return
-    Column(Modifier.padding(bottom = ArclightSpace.s), verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
-        Text("On your network", style = ArclightTheme.typography.section)
-        ListCard {
-            if (isSearching) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = ArclightSpace.l, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CircularProgressIndicator(Modifier.size(20.dp), color = ArclightTheme.colors.accent, strokeWidth = 2.dp)
-                    Text("Looking for servers", style = ArclightTheme.typography.body, color = ArclightTheme.colors.muted)
-                }
-            } else {
+    Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xs), verticalAlignment = Alignment.CenterVertically) {
+            if (isSearching) CircularProgressIndicator(Modifier.size(14.dp), color = ArclightTheme.colors.accent, strokeWidth = 2.dp)
+            Text(
+                if (isSearching) AddServerCopy.SEARCHING else AddServerCopy.FOUND,
+                style = ArclightTheme.typography.secondary,
+                color = ArclightTheme.colors.muted,
+            )
+        }
+        if (servers.isNotEmpty()) {
+            ListCard {
                 servers.forEachIndexed { index, server ->
                     if (index > 0) ListDivider()
-                    ListRow(
-                        title = server.name,
-                        subtitle = server.address,
-                        onClick = { onChoose(server) },
-                        leading = { Avatar(server.name, size = 36.dp) },
-                    )
+                    ListRow(title = server.name, subtitle = server.summary, onClick = { onChoose(server) }, leading = { ServerLogo(server.kind) })
                 }
             }
         }
     }
 }
+
+private const val TILES_PER_ROW = 2

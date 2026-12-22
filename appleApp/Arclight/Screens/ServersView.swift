@@ -59,7 +59,7 @@ private struct ServerRow: View {
     var body: some View {
         NavigationLink(value: Route.server(sourceId: server.sourceIdValue)) {
             ListRow(title: server.name, subtitle: server.summary, showsChevron: true) {
-                ServerLogo()
+                ServerLogo(kind: server.kind)
             } trailing: {
                 StatusDot(isHealthy: server.error == nil)
             }
@@ -208,13 +208,23 @@ private struct AddressStepSheet: View {
 private extension ServerSection {
     var summary: String {
         if let error { return error.userMessage }
-        return ServersCopy.shared.summary(libraryCount: Int32(libraries.count))
+        return ServersCopy.shared.summary(kind: kind, libraryCount: Int32(libraries.count))
     }
 }
 
 struct ServerLogo: View {
+    let kind: SourceKind
+    var size: CGFloat = 38
+
     var body: some View {
-        Image("EmbyLogo").resizable().frame(width: 38, height: 38)
+        Image(asset).resizable().frame(width: size, height: size)
+    }
+
+    private var asset: String {
+        switch kind {
+        case .emby: "EmbyLogo"
+        case .jellyfin: "JellyfinLogo"
+        }
     }
 }
 

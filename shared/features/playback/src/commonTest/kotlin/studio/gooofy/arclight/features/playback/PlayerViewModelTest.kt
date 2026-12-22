@@ -12,6 +12,7 @@ import studio.gooofy.arclight.core.player.PlaybackStart
 import studio.gooofy.arclight.core.player.TrackSelection
 import studio.gooofy.arclight.core.model.PlaybackEvent
 import studio.gooofy.arclight.core.model.StreamType
+import studio.gooofy.arclight.core.model.TrickplayImages
 import studio.gooofy.arclight.core.testing.TestSources
 import studio.gooofy.arclight.core.testing.appleCapabilities
 import studio.gooofy.arclight.core.testing.clear
@@ -432,7 +433,7 @@ class PlayerViewModelTest {
 
     @Test
     fun loadsTrickplayForTheVersion() = runViewModelTest {
-        sources.connector.trickplayImages = bif(listOf(byteArrayOf(1), byteArrayOf(2)))
+        sources.connector.trickplayImages = TrickplayImages.Bif(bif(listOf(byteArrayOf(1), byteArrayOf(2))))
 
         assertEquals(2, playerViewModel().ready().trickplay?.frameCount)
     }

@@ -9,7 +9,7 @@ object PaywallCopy {
     const val TITLE = "Arclight Pro"
     const val SUBTITLE = "Picture and sound quality are always free. Pro adds room for more."
     val features = listOf(
-        "Unlimited servers and shared folders",
+        "Unlimited servers",
         "Profiles, PINs and kid profiles",
         "Sync your setup across every device",
         "Skip intros and credits automatically",

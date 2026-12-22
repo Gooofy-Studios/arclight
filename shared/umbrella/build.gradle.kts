@@ -33,6 +33,7 @@ kotlin {
         implementation(project(":shared:core:network"))
         implementation(project(":shared:core:storage"))
         implementation(project(":shared:sources:emby"))
+        implementation(project(":shared:sources:jellyfin"))
         api(libs.koin.core)
     }
 

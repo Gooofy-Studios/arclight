@@ -7,17 +7,91 @@ struct AddServerView: View {
 
     var body: some View {
         WithViewModel(make: { ViewModelStore(ArclightShared.shared.addServerViewModel(), state: \.state) }) { store in
-            AddServerForm(store: store, isOnboarding: isOnboarding, onFinished: onFinished)
+            AddServerSteps(store: store, isOnboarding: isOnboarding, onFinished: onFinished)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { DenBackground() }
     }
 }
 
-private struct AddServerForm: View {
-    let store: ViewModelStore<AddServerViewModel, AddServerState>
+private typealias AddServerStore = ViewModelStore<AddServerViewModel, AddServerState>
+
+private struct AddServerSteps: View {
+    let store: AddServerStore
     let isOnboarding: Bool
     let onFinished: () -> Void
+
+    var body: some View {
+        Group {
+            if let kind = store.state.kind {
+                ConnectForm(store: store, kind: kind)
+            } else {
+                SourcePicker(store: store, onClose: isOnboarding ? nil : onFinished)
+            }
+        }
+        .task {
+            for await effect in store.viewModel.effects where effect is AddServerEffectServerAdded {
+                onFinished()
+            }
+        }
+    }
+}
+
+private struct SourcePicker: View {
+    let store: AddServerStore
+    let onClose: (() -> Void)?
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.l) {
+                if let onClose {
+                    CircleButton(icon: .x, label: "Close", action: onClose)
+                }
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text(AddServerCopy.shared.TITLE).textStyle(.largeTitle)
+                    Text(AddServerCopy.shared.MESSAGE).textStyle(.body).foregroundStyle(theme.colors.muted)
+                }
+                DiscoveredServers(isSearching: store.state.isSearching, servers: store.state.discovered) {
+                    store.viewModel.onAction(action: AddServerActionChooseDiscovered(server: $0))
+                }
+                LazyVGrid(columns: [GridItem(spacing: Space.m), GridItem()], spacing: Space.m) {
+                    ForEach(AddServerCopy.shared.kinds, id: \.self) { kind in
+                        Button { store.viewModel.onAction(action: AddServerActionChooseKind(kind: kind)) } label: { SourceTile(kind: kind) }
+                            .buttonStyle(.plain)
+                    }
+                }
+            }
+            .frame(maxWidth: 520)
+            .padding(.horizontal, Space.xl + 2)
+            .padding(.vertical, Space.xl)
+            .frame(maxWidth: .infinity)
+        }
+    }
+}
+
+private struct SourceTile: View {
+    let kind: SourceKind
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.xxs) {
+            ServerLogo(kind: kind, size: 42).padding(.bottom, Space.s)
+            Text(kind.label).textStyle(.bodyStrong)
+            Text(kind.summary).textStyle(.caption).foregroundStyle(theme.colors.muted).lineLimit(2, reservesSpace: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Space.l)
+        .background(theme.colors.surface, in: .rect(cornerRadius: Radius.l))
+        .overlay(RoundedRectangle(cornerRadius: Radius.l).stroke(theme.colors.line))
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct ConnectForm: View {
+    let store: AddServerStore
+    let kind: SourceKind
     @Environment(\.theme) private var theme
 
     private var state: AddServerState { store.state }
@@ -25,17 +99,12 @@ private struct AddServerForm: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                if !isOnboarding {
-                    CircleButton(icon: .x, label: "Close", action: onFinished)
-                }
-                Text("Connect your media server").textStyle(.largeTitle).padding(.top, Space.s)
-                Text("Arclight plays from the Emby server you already have. Enter its address and your account.")
+                CircleButton(icon: .back, label: "Back") { send(AddServerActionBackToSources.shared) }
+                Text(AddServerCopy.shared.connectTitle(kind: kind)).textStyle(.largeTitle).padding(.top, Space.s)
+                Text(AddServerCopy.shared.connectMessage(kind: kind))
                     .textStyle(.body)
                     .foregroundStyle(theme.colors.muted)
                     .padding(.bottom, Space.s)
-                DiscoveredServers(isSearching: store.state.isSearching, servers: store.state.discovered) { server in
-                    store.viewModel.onAction(action: AddServerActionChooseDiscovered(server: server))
-                }
                 ServerAddressFields(
                     address: state.address,
                     onSchemeChange: { send(AddServerActionSchemeChanged(scheme: $0)) },
@@ -65,11 +134,6 @@ private struct AddServerForm: View {
             .padding(.horizontal, Space.xl + 2)
             .padding(.vertical, Space.xl)
             .frame(maxWidth: .infinity)
-        }
-        .task {
-            for await effect in store.viewModel.effects where effect is AddServerEffectServerAdded {
-                onFinished()
-            }
         }
     }
 
@@ -116,28 +180,24 @@ private struct DiscoveredServers: View {
     var body: some View {
         if isSearching || !servers.isEmpty {
             VStack(alignment: .leading, spacing: Space.s) {
-                SectionHeader(text: "On your network")
-                ListCard {
-                    if isSearching {
-                        HStack(spacing: Space.s) {
-                            ProgressView()
-                            Text("Looking for servers").textStyle(.body).foregroundStyle(theme.colors.muted)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, Space.l)
-                        .padding(.vertical, 14)
-                    } else {
+                HStack(spacing: Space.xs) {
+                    if isSearching { ProgressView().controlSize(.small).tint(theme.colors.accent) }
+                    Text(isSearching ? AddServerCopy.shared.SEARCHING : AddServerCopy.shared.FOUND)
+                        .textStyle(.secondary)
+                        .foregroundStyle(theme.colors.muted)
+                }
+                if !servers.isEmpty {
+                    ListCard {
                         ForEach(Array(servers.enumerated()), id: \.offset) { index, server in
                             if index > 0 { ListDivider() }
                             Button { onChoose(server) } label: {
-                                ListRow(title: server.name, subtitle: server.address, leading: { Avatar(name: server.name, size: 36) }, trailing: { EmptyView() })
+                                ListRow(title: server.name, subtitle: server.summary, showsChevron: true, leading: { ServerLogo(kind: server.kind) }, trailing: { EmptyView() })
                             }
                             .buttonStyle(.plain)
                         }
                     }
                 }
             }
-            .padding(.bottom, Space.s)
         }
     }
 }
