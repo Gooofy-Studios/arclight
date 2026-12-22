@@ -10,5 +10,6 @@ interface AccountRepository {
     suspend fun create(): Account
     suspend fun signIn(number: AccountNumber): Account
     suspend fun signOut()
+    suspend fun delete()
     fun vaultKey(): String?
 }

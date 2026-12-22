@@ -1,0 +1,21 @@
+package studio.gooofy.arclight.features.settings.presentation
+
+data class Release(val version: String, val changes: List<ReleaseChange>)
+
+data class ReleaseChange(val title: String, val detail: String)
+
+object ReleaseNotes {
+    val releases = listOf(
+        Release(
+            "0.9.0",
+            listOf(
+                ReleaseChange("Plays the original file", "Dolby Vision, HDR10 and lossless sound play directly when your device supports them."),
+                ReleaseChange("One library for all your Emby servers", "A title that's on more than one server shows up once."),
+                ReleaseChange("A Home screen you arrange", "Choose the rows, their order and what they show."),
+                ReleaseChange("Subtitles your way", "Set the size, position, color and timing, and preview them at true size."),
+                ReleaseChange("Accounts without an email", "A 16-digit number syncs your encrypted setup to your other devices."),
+                ReleaseChange("Play on another screen", "Use AirPlay, Google Cast or another device running Arclight."),
+            ),
+        ),
+    )
+}

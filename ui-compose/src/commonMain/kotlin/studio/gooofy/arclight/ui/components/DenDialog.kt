@@ -43,6 +43,7 @@ fun DenDialog(
     confirm: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    link: DialogLink? = null,
 ) {
     val colors = ArclightTheme.colors
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -71,11 +72,14 @@ fun DenDialog(
             )
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 DialogButton(confirm, colors.danger, Color.White, onConfirm)
+                link?.let { DialogButton(it.label, colors.raised, colors.text, it.onClick) }
                 DialogButton("Cancel", colors.raised, colors.text, onDismiss)
             }
         }
     }
 }
+
+class DialogLink(val label: String, val onClick: () -> Unit)
 
 @Composable
 private fun DialogButton(text: String, container: Color, content: Color, onClick: () -> Unit) {

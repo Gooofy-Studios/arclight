@@ -70,6 +70,42 @@ class AccountRepositoryTest {
     }
 
     @Test
+    fun deletingRemovesTheAccountAndUnlinksTheStore() = runTest {
+        val repository = repository()
+        repository.create()
+
+        repository.delete()
+
+        assertTrue(backend.accounts.isEmpty())
+        assertNull(repository.account.value)
+        assertNull(store.getString("account_vault_key"))
+        assertEquals(listOf("user-1", null), linked)
+    }
+
+    @Test
+    fun aFailedDeleteKeepsTheAccount() = runTest {
+        val repository = repository()
+        val account = repository.create()
+        backend.deleteError = AccountError.Network
+
+        assertFailsWith<AccountException> { repository.delete() }
+
+        assertEquals(account, repository.account.value)
+        assertEquals("vault-1111222233334444", store.getString("account_vault_key"))
+    }
+
+    @Test
+    fun anAccountDeletedElsewhereIsForgottenHere() = runTest {
+        val repository = repository()
+        repository.create()
+        backend.accounts.clear()
+
+        repository.delete()
+
+        assertNull(repository.account.value)
+    }
+
+    @Test
     fun withoutABackendAccountsAreUnavailable() = runTest {
         val repository = repository(backend = null)
 

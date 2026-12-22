@@ -468,6 +468,9 @@
   "functions": {
     "create-account": {
       "verify_jwt": false
+    },
+    "delete-account": {
+      "verify_jwt": false
     }
   },
 

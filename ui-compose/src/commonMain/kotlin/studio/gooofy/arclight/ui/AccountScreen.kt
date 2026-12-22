@@ -53,6 +53,7 @@ import studio.gooofy.arclight.ui.components.ArclightTextField
 import studio.gooofy.arclight.ui.components.ButtonStyle
 import studio.gooofy.arclight.ui.components.DangerRow
 import studio.gooofy.arclight.ui.components.DenDialog
+import studio.gooofy.arclight.ui.components.DialogLink
 import studio.gooofy.arclight.ui.components.ListDivider
 import studio.gooofy.arclight.ui.components.ListRow
 import studio.gooofy.arclight.ui.components.RingLabel
@@ -92,7 +93,11 @@ fun AccountScreen(
         }
         state.error?.let { AccountMessage(it.text, isError = true) }
         ProStatusGroup(pro, onOpenPaywall, onManageSubscription) {
-            if (account != null) SignOutRow(state) { viewModel.onAction(AccountAction.SignOut) }
+            if (account != null) {
+                SignOutRow(state) { viewModel.onAction(AccountAction.SignOut) }
+                ListDivider()
+                DeleteAccountRow(state, pro, onManageSubscription) { viewModel.onAction(AccountAction.Delete) }
+            }
         }
     }
 }
@@ -276,6 +281,30 @@ private fun SignOutRow(state: AccountState, onSignOut: () -> Unit) {
                 onSignOut()
             },
             onDismiss = { confirms = false },
+        )
+    }
+}
+
+@Composable
+private fun DeleteAccountRow(state: AccountState, pro: ProState, onManageSubscription: () -> Unit, onDelete: () -> Unit) {
+    var confirms by remember { mutableStateOf(false) }
+    val renews = pro.status.renews
+    DangerRow(
+        if (state.activity == AccountActivity.Deleting) state.buttonLabel else AccountCopy.DELETE,
+        enabled = !state.isBusy,
+    ) { confirms = true }
+    if (confirms) {
+        DenDialog(
+            ArclightIcons.Trash,
+            AccountCopy.DELETE + "?",
+            AccountCopy.deleteMessage(isPro = pro.status.isActive, renews = renews),
+            AccountCopy.DELETE_CONFIRM,
+            onConfirm = {
+                confirms = false
+                onDelete()
+            },
+            onDismiss = { confirms = false },
+            link = DialogLink(PaywallCopy.MANAGE, onManageSubscription).takeIf { renews },
         )
     }
 }

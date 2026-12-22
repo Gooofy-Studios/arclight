@@ -21,7 +21,9 @@ class FakeAccountCrypto(private val numbers: MutableList<String>) : AccountCrypt
 class FakeAccountBackend : AccountBackend {
     val accounts = mutableMapOf<String, String>()
     var error: AccountError? = null
+    var deleteError: AccountError? = null
     var signedOut = false
+    private var signedInEmail: String? = null
 
     override suspend fun create(keys: AccountKeys): CreateResult {
         error?.let { throw AccountException(it) }
@@ -32,10 +34,16 @@ class FakeAccountBackend : AccountBackend {
 
     override suspend fun signIn(keys: AccountKeys): String {
         error?.let { throw AccountException(it) }
+        signedInEmail = keys.email
         return accounts[keys.email] ?: throw AccountException(AccountError.NotFound)
     }
 
     override suspend fun signOut() {
         signedOut = true
+    }
+
+    override suspend fun delete() {
+        deleteError?.let { throw AccountException(it) }
+        accounts.remove(signedInEmail)
     }
 }

@@ -4,28 +4,35 @@ import SwiftUI
 struct AboutView: View {
     @State private var sendsCrashReports = CrashReports.areOn
 
-    private var version: String {
-        let info = Bundle.main.infoDictionary
-        let short = info?["CFBundleShortVersionString"] as? String ?? ""
-        let build = info?["CFBundleVersion"] as? String ?? ""
-        return "\(short) (\(build))"
-    }
+    @State private var hasCopiedDiagnostics = false
 
     var body: some View {
         SettingsPage(title: AboutCopy.shared.TITLE) {
             SettingsGroup {
-                ListRow(title: AboutCopy.shared.VERSION, value: version, showsChevron: false, leading: { IconTile(icon: .info) }, trailing: { EmptyView() })
+                ListRow(title: AboutCopy.shared.VERSION, value: DeviceFacts.current.appVersion, showsChevron: false, leading: { IconTile(icon: .info) }, trailing: { EmptyView() })
                 ListDivider()
-                SoonRow(title: AboutCopy.shared.WHATS_NEW, icon: .list)
+                NavigationRow(route: .whatsNew, title: AboutCopy.shared.WHATS_NEW, icon: .list)
                 ListDivider()
-                SoonRow(title: AboutCopy.shared.HELP, icon: .globe)
+                LinkRow(title: AboutCopy.shared.HELP, icon: .globe, url: ArclightLinks.shared.HELP)
                 ListDivider()
-                SoonRow(title: AboutCopy.shared.FEEDBACK, icon: .share)
+                LinkRow(title: AboutCopy.shared.FEEDBACK, icon: .share, url: ArclightLinks.shared.FEEDBACK)
             }
             SettingsGroup(header: AboutCopy.shared.TROUBLESHOOTING) {
-                SoonRow(title: AboutCopy.shared.PLAYBACK_TEST, subtitle: AboutCopy.shared.PLAYBACK_TEST_DETAIL, icon: .film)
+                NavigationRow(route: .playbackTest, title: AboutCopy.shared.PLAYBACK_TEST, subtitle: AboutCopy.shared.PLAYBACK_TEST_DETAIL) {
+                    IconTile(icon: .film)
+                }
                 ListDivider()
-                SoonRow(title: AboutCopy.shared.DIAGNOSTICS, subtitle: AboutCopy.shared.DIAGNOSTICS_DETAIL, icon: .copy)
+                Button(action: copyDiagnostics) {
+                    ListRow(
+                        title: AboutCopy.shared.DIAGNOSTICS,
+                        subtitle: AboutCopy.shared.DIAGNOSTICS_DETAIL,
+                        value: hasCopiedDiagnostics ? AboutCopy.shared.COPIED : nil,
+                        showsChevron: false,
+                        leading: { IconTile(icon: .copy) },
+                        trailing: { EmptyView() }
+                    )
+                }
+                .buttonStyle(.plain)
                 ListDivider()
                 ToggleRow(
                     title: AboutCopy.shared.CRASH_REPORTS,
@@ -36,13 +43,36 @@ struct AboutView: View {
                 .onChange(of: sendsCrashReports) { CrashReports.turn(on: sendsCrashReports) }
             }
             SettingsGroup {
-                SoonRow(title: AboutCopy.shared.PRIVACY)
+                LinkRow(title: AboutCopy.shared.PRIVACY, url: ArclightLinks.shared.PRIVACY)
                 ListDivider()
-                SoonRow(title: AboutCopy.shared.TERMS)
+                LinkRow(title: AboutCopy.shared.TERMS, url: ArclightLinks.shared.APPLE_TERMS)
                 ListDivider()
-                SoonRow(title: AboutCopy.shared.LICENSES)
+                NavigationRow(route: .licenses, title: AboutCopy.shared.LICENSES)
             }
         }
+    }
+
+    private func copyDiagnostics() {
+        UIPasteboard.general.string = ArclightShared.shared.diagnostics().report(device: .current, capabilities: .current)
+        hasCopiedDiagnostics = true
+    }
+}
+
+private struct LinkRow: View {
+    let title: String
+    var icon: ArclightIcon?
+    let url: String
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Button { openURL(URL(string: url)!) } label: {
+            ListRow(title: title) {
+                if let icon { IconTile(icon: icon) }
+            } trailing: {
+                EmptyView()
+            }
+        }
+        .buttonStyle(.plain)
     }
 }
 

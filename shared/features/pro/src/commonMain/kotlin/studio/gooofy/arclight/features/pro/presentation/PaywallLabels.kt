@@ -19,6 +19,8 @@ object PaywallCopy {
     const val RESTORE = "Restore purchases"
     const val RETRY = "Try again"
     const val RENEWAL_NOTE = "Subscriptions renew automatically until you cancel them in your store account."
+    const val TERMS = "Terms of use"
+    const val PRIVACY = "Privacy policy"
     const val MANAGE = "Manage subscription"
 }
 

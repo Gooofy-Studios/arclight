@@ -40,6 +40,7 @@ import studio.gooofy.arclight.features.library.presentation.LibraryTabViewModel
 import studio.gooofy.arclight.features.library.presentation.PersonViewModel
 import studio.gooofy.arclight.features.library.presentation.PlaylistViewModel
 import studio.gooofy.arclight.features.library.presentation.SearchViewModel
+import studio.gooofy.arclight.features.playback.presentation.Diagnostics
 import studio.gooofy.arclight.features.playback.presentation.MediaInfoViewModel
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsViewModel
 import studio.gooofy.arclight.features.playback.presentation.PlayerViewModel
@@ -66,6 +67,8 @@ object ArclightShared {
     }
 
     fun crashReportConsent() = CrashReportConsent(UserDefaultsStore())
+
+    fun diagnostics(): Diagnostics = koin.get()
 
     fun appResumed() = koin.get<AppResume>().resumed()
 

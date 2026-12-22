@@ -20,6 +20,8 @@ data class ProStatus(
     val endsOn: String? = null,
     val willRenew: Boolean = true,
 ) {
+    val renews: Boolean get() = isActive && !isLifetime && willRenew
+
     companion object {
         val Inactive = ProStatus(isActive = false, isLifetime = false)
     }

@@ -7,6 +7,7 @@ struct DenDialog: View {
     let title: String
     let message: String
     let confirm: String
+    var link: DialogLink?
     let onConfirm: () -> Void
     let onCancel: () -> Void
     @Environment(\.theme) private var theme
@@ -26,6 +27,9 @@ struct DenDialog: View {
                 .padding(.bottom, Space.l)
             VStack(spacing: 10) {
                 Button(confirm, action: onConfirm).buttonStyle(DialogButtonStyle(isDestructive: true))
+                if let link {
+                    Button(link.label, action: link.action).buttonStyle(DialogButtonStyle(isDestructive: false))
+                }
                 Button("Cancel", action: onCancel).buttonStyle(DialogButtonStyle(isDestructive: false))
             }
         }
@@ -38,6 +42,11 @@ struct DenDialog: View {
         .shadow(color: theme.colors.shadow, radius: 30, y: 24)
         .padding(.horizontal, 34)
     }
+}
+
+struct DialogLink {
+    let label: String
+    let action: () -> Void
 }
 
 private struct DialogButtonStyle: ButtonStyle {

@@ -208,6 +208,14 @@ struct RootView: View {
             TraktView()
         case .about:
             AboutView()
+        case .whatsNew:
+            WhatsNewView()
+        case .playbackTest:
+            PlaybackTestView()
+        case .licenses:
+            LicensesView()
+        case .license(let name):
+            LicenseView(library: OpenSourceLibraries.shared.named(name: name, platform: .apple))
         case .appearance:
             AppearanceView(appearance: appearance)
         case .motionSettings:

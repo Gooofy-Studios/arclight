@@ -170,6 +170,12 @@ private struct PaywallContent: View {
                 .textStyle(.caption)
                 .foregroundStyle(theme.colors.muted)
                 .multilineTextAlignment(.center)
+            HStack(spacing: Space.l) {
+                Link(PaywallCopy.shared.TERMS, destination: URL(string: ArclightLinks.shared.APPLE_TERMS)!)
+                Link(PaywallCopy.shared.PRIVACY, destination: URL(string: ArclightLinks.shared.PRIVACY)!)
+            }
+            .textStyle(.caption)
+            .foregroundStyle(theme.colors.muted)
         }
     }
 }

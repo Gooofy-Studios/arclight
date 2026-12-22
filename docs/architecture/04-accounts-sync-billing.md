@@ -51,6 +51,15 @@ numbers, each guess costing a full Argon2id run.
 
 RevenueCat gets the Supabase UUID, never the account number.
 
+## Deleting an account
+
+People can delete their account in Account and sync, or on
+[gooofystudios.com](https://gooofystudios.com/privacy/arclight/delete-account) with their number. The
+number stays in the browser there too. Both call the `delete-account` Edge Function, which deletes
+the user and everything they synced. Servers and settings already on their devices stay.
+
+Deleting an account doesn't cancel a subscription, so both places say so and link to the store.
+
 ## Device linking (TV sign-in)
 
 TVs can take the number directly (16 digits is easy with a remote's number pad), but the nicer path

@@ -45,6 +45,25 @@ class DefaultAccountRepository(
 
     override suspend fun signOut() {
         backend?.signOut()
+        forget()
+    }
+
+    override suspend fun delete() {
+        val number = _account.value?.number ?: return
+        val backend = requireBackend()
+        if (signsIn(backend, number)) backend.delete()
+        forget()
+    }
+
+    private suspend fun signsIn(backend: AccountBackend, number: AccountNumber): Boolean = try {
+        backend.signIn(crypto.deriveKeys(number))
+        true
+    } catch (e: AccountException) {
+        if (e.error != AccountError.NotFound) throw e
+        false
+    }
+
+    private fun forget() {
         listOf(NUMBER_KEY, USER_ID_KEY, VAULT_KEY).forEach(store::remove)
         update(null)
     }

@@ -82,6 +82,7 @@ wrap_framework() {
   done
   cp -R $prefix/include/$lib/. $fw/Headers/
   write_info_plist $lib $sdk > $fw/Info.plist
+  cp $ROOT/scripts/FFmpegPrivacyInfo.xcprivacy $fw/PrivacyInfo.xcprivacy
   echo $fw
 }
 

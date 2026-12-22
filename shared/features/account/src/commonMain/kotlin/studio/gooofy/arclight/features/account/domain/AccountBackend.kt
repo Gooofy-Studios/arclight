@@ -4,6 +4,7 @@ interface AccountBackend {
     suspend fun create(keys: AccountKeys): CreateResult
     suspend fun signIn(keys: AccountKeys): String
     suspend fun signOut()
+    suspend fun delete()
 }
 
 enum class CreateResult { Created, AlreadyExists }

@@ -4,6 +4,7 @@ import SwiftUI
 typealias AccountStore = ViewModelStore<AccountViewModel, AccountState>
 
 private let storeName = "App Store"
+private let subscriptionsURL = URL(string: "https://apps.apple.com/account/subscriptions")!
 
 struct AccountView: View {
     let pro: ProStore
@@ -23,7 +24,11 @@ struct AccountView: View {
                         AccountMessage(text: error.text, isError: true)
                     }
                     ProStatusGroup(pro: pro) {
-                        if store.state.account != nil { SignOutRow(store: store) }
+                        if store.state.account != nil {
+                            SignOutRow(store: store)
+                            ListDivider()
+                            DeleteAccountRow(store: store, pro: pro)
+                        }
                     }
                 }
             }
@@ -214,6 +219,34 @@ private struct SignOutRow: View {
                     onConfirm: {
                         confirms = false
                         store.viewModel.onAction(action: AccountActionSignOut.shared)
+                    },
+                    onCancel: { confirms = false }
+                )
+            }
+    }
+}
+
+private struct DeleteAccountRow: View {
+    let store: AccountStore
+    let pro: ProStore
+    @State private var confirms = false
+    @Environment(\.openURL) private var openURL
+
+    private var renews: Bool { pro.state.status.renews }
+
+    var body: some View {
+        DangerRow(title: store.state.activity == .deleting ? store.state.buttonLabel : AccountCopy.shared.DELETE) { confirms = true }
+            .disabled(store.state.isBusy)
+            .denDialog(isPresented: $confirms) {
+                DenDialog(
+                    icon: .trash,
+                    title: AccountCopy.shared.DELETE + "?",
+                    message: AccountCopy.shared.deleteMessage(isPro: pro.state.status.isActive, renews: renews),
+                    confirm: AccountCopy.shared.DELETE_CONFIRM,
+                    link: renews ? DialogLink(label: PaywallCopy.shared.MANAGE) { openURL(subscriptionsURL) } : nil,
+                    onConfirm: {
+                        confirms = false
+                        store.viewModel.onAction(action: AccountActionDelete.shared)
                     },
                     onCancel: { confirms = false }
                 )

@@ -7,6 +7,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.TextStyle
+import studio.gooofy.arclight.features.settings.presentation.ArclightLinks
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.WindowTier
 import androidx.compose.foundation.background
@@ -272,6 +275,18 @@ private fun PaywallActions(state: PaywallState, onEnterAccount: (() -> Unit)?, o
             LinkText(PaywallCopy.RESTORE, colors.muted, enabled = !state.isBusy) { onAction(PaywallAction.Restore) }
         }
         Text(PaywallCopy.RENEWAL_NOTE, style = ArclightTheme.typography.caption, color = colors.muted, textAlign = TextAlign.Center)
+        LegalLinks()
+    }
+}
+
+@Composable
+private fun LegalLinks() {
+    val uriHandler = LocalUriHandler.current
+    val colors = ArclightTheme.colors
+    val style = ArclightTheme.typography.caption
+    Row(horizontalArrangement = Arrangement.spacedBy(ArclightSpace.l)) {
+        LinkText(PaywallCopy.TERMS, colors.muted, style = style) { uriHandler.openUri(ArclightLinks.TERMS) }
+        LinkText(PaywallCopy.PRIVACY, colors.muted, style = style) { uriHandler.openUri(ArclightLinks.PRIVACY) }
     }
 }
 
@@ -280,12 +295,13 @@ private fun LinkText(
     text: String,
     color: Color,
     weight: FontWeight? = null,
+    style: TextStyle = ArclightTheme.typography.secondary,
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     Text(
         text,
-        style = ArclightTheme.typography.secondary.copy(fontWeight = weight),
+        style = style.copy(fontWeight = weight ?: style.fontWeight),
         color = color,
         modifier = Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick),
     )

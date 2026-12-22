@@ -20,7 +20,7 @@ import studio.gooofy.arclight.features.account.domain.SyncGroup
 import studio.gooofy.arclight.features.account.domain.SyncProgress
 import kotlin.time.Duration.Companion.seconds
 
-enum class AccountActivity { Creating, SigningIn, SigningOut }
+enum class AccountActivity { Creating, SigningIn, SigningOut, Deleting }
 
 data class AccountState(
     val isAvailable: Boolean,
@@ -42,6 +42,7 @@ sealed interface AccountAction {
     data class EntryChanged(val text: String) : AccountAction
     data object SignIn : AccountAction
     data object SignOut : AccountAction
+    data object Delete : AccountAction
     data object SavedNumber : AccountAction
     data class SetSync(val group: SyncGroup, val enabled: Boolean) : AccountAction
 }
@@ -67,6 +68,7 @@ class AccountViewModel(
             is AccountAction.EntryChanged -> _state.update { it.copy(entry = action.text, error = null) }
             AccountAction.SignIn -> signIn()
             AccountAction.SignOut -> run(AccountActivity.SigningOut) { repository.signOut(); finish(isNew = false) }
+            AccountAction.Delete -> run(AccountActivity.Deleting) { repository.delete(); finish(isNew = false) }
             AccountAction.SavedNumber -> _state.update { it.copy(isNew = false) }
             is AccountAction.SetSync -> syncChoices.set(action.group, action.enabled)
         }

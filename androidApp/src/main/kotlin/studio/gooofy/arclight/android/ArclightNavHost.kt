@@ -3,38 +3,35 @@ package studio.gooofy.arclight.android
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.navigation.NavGraphBuilder
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import kotlinx.coroutines.flow.MutableSharedFlow
-import org.koin.compose.koinInject
-import studio.gooofy.arclight.features.cast.data.CastReceiverHost
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.Dp
@@ -46,18 +43,21 @@ import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import java.time.LocalTime
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.serialization.Serializable
-import studio.gooofy.arclight.features.library.presentation.HomeSeeAll
-import studio.gooofy.arclight.core.model.ItemFilters
 import kotlinx.serialization.json.Json
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import studio.gooofy.arclight.android.player.PlayerScreen
 import studio.gooofy.arclight.android.player.rememberDeviceCapabilities
+import studio.gooofy.arclight.core.model.ItemFilters
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.ItemSort
 import studio.gooofy.arclight.core.model.MediaItem
@@ -68,78 +68,89 @@ import studio.gooofy.arclight.core.model.VersionId
 import studio.gooofy.arclight.core.player.PlaybackStart
 import studio.gooofy.arclight.core.player.TrackSelection
 import studio.gooofy.arclight.features.account.presentation.AccountViewModel
+import studio.gooofy.arclight.features.cast.data.CastReceiverHost
 import studio.gooofy.arclight.features.library.domain.BrowseSource
 import studio.gooofy.arclight.features.library.domain.BrowseTarget
-import studio.gooofy.arclight.features.library.presentation.DetailAction
-import studio.gooofy.arclight.features.library.presentation.DetailViewModel
-import studio.gooofy.arclight.features.library.presentation.PersonViewModel
-import studio.gooofy.arclight.features.library.presentation.HomeAction
-import studio.gooofy.arclight.features.library.presentation.HomeGreeting
-import studio.gooofy.arclight.features.library.presentation.HomeViewModel
 import studio.gooofy.arclight.features.library.presentation.CollectionAction
 import studio.gooofy.arclight.features.library.presentation.CollectionViewModel
+import studio.gooofy.arclight.features.library.presentation.DetailAction
+import studio.gooofy.arclight.features.library.presentation.DetailViewModel
+import studio.gooofy.arclight.features.library.presentation.HomeAction
+import studio.gooofy.arclight.features.library.presentation.HomeGreeting
+import studio.gooofy.arclight.features.library.presentation.HomeSeeAll
+import studio.gooofy.arclight.features.library.presentation.HomeViewModel
+import studio.gooofy.arclight.features.library.presentation.LibraryTabAction
+import studio.gooofy.arclight.features.library.presentation.LibraryTabViewModel
+import studio.gooofy.arclight.features.library.presentation.PersonViewModel
 import studio.gooofy.arclight.features.library.presentation.PlaylistAction
 import studio.gooofy.arclight.features.library.presentation.PlaylistViewModel
+import studio.gooofy.arclight.features.playback.presentation.DeviceFacts
+import studio.gooofy.arclight.features.playback.presentation.Diagnostics
 import studio.gooofy.arclight.features.playback.presentation.MediaInfoViewModel
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsViewModel
+import studio.gooofy.arclight.features.playback.presentation.playbackTest
 import studio.gooofy.arclight.features.pro.presentation.ProViewModel
 import studio.gooofy.arclight.features.profiles.presentation.ProfilesAction
 import studio.gooofy.arclight.features.profiles.presentation.ProfilesEffect
 import studio.gooofy.arclight.features.profiles.presentation.ProfilesViewModel
+import studio.gooofy.arclight.features.settings.presentation.AppPlatform
 import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
+import studio.gooofy.arclight.features.settings.presentation.OpenSourceLibraries
+import studio.gooofy.arclight.ui.AboutLink
 import studio.gooofy.arclight.ui.AboutScreen
 import studio.gooofy.arclight.ui.AccountScreen
-import studio.gooofy.arclight.ui.AddServerScreen
 import studio.gooofy.arclight.ui.AddHomeRowScreen
+import studio.gooofy.arclight.ui.AddServerScreen
 import studio.gooofy.arclight.ui.AppearanceScreen
-import studio.gooofy.arclight.ui.MotionSettingsScreen
-import studio.gooofy.arclight.ui.HomeLayoutScreen
 import studio.gooofy.arclight.ui.AudioLanguageScreen
 import studio.gooofy.arclight.ui.BrowseScreen
 import studio.gooofy.arclight.ui.CollectionScreen
+import studio.gooofy.arclight.ui.DetailScreen
+import studio.gooofy.arclight.ui.EditProfileScreen
 import studio.gooofy.arclight.ui.FavoritesScreen
+import studio.gooofy.arclight.ui.HomeLayoutScreen
+import studio.gooofy.arclight.ui.HomeScreen
 import studio.gooofy.arclight.ui.ItemMenuHost
 import studio.gooofy.arclight.ui.LibraryScreen
-import studio.gooofy.arclight.ui.DetailScreen
-import studio.gooofy.arclight.ui.PersonScreen
-import studio.gooofy.arclight.ui.EditProfileScreen
+import studio.gooofy.arclight.ui.LicenseScreen
+import studio.gooofy.arclight.ui.LicensesScreen
 import studio.gooofy.arclight.ui.ManageProfilesScreen
-import studio.gooofy.arclight.ui.PinScreen
-import studio.gooofy.arclight.ui.ProfilePickerScreen
-import studio.gooofy.arclight.ui.HomeScreen
 import studio.gooofy.arclight.ui.MediaInfoScreen
+import studio.gooofy.arclight.ui.MotionSettingsScreen
 import studio.gooofy.arclight.ui.PaywallScreen
+import studio.gooofy.arclight.ui.PersonScreen
+import studio.gooofy.arclight.ui.PinScreen
 import studio.gooofy.arclight.ui.PlaybackSettingsScreen
+import studio.gooofy.arclight.ui.PlaybackTestScreen
 import studio.gooofy.arclight.ui.PlaylistScreen
+import studio.gooofy.arclight.ui.ProfilePickerScreen
 import studio.gooofy.arclight.ui.SearchCallbacks
 import studio.gooofy.arclight.ui.SearchScreen
-import studio.gooofy.arclight.ui.SettingsLink
-import studio.gooofy.arclight.ui.SettingsScreen
 import studio.gooofy.arclight.ui.ServerScreen
 import studio.gooofy.arclight.ui.ServersScreen
+import studio.gooofy.arclight.ui.SettingsLink
+import studio.gooofy.arclight.ui.SettingsScreen
 import studio.gooofy.arclight.ui.SubtitleSettingsScreen
 import studio.gooofy.arclight.ui.TraktScreen
+import studio.gooofy.arclight.ui.WhatsNewScreen
 import studio.gooofy.arclight.ui.components.DenBackground
-import studio.gooofy.arclight.ui.components.LocalReducesMotion
+import studio.gooofy.arclight.ui.components.GlitchArrival
+import studio.gooofy.arclight.ui.components.LocalBlursBackdrops
 import studio.gooofy.arclight.ui.components.LocalIsInSettingsPane
+import studio.gooofy.arclight.ui.components.LocalReducesMotion
 import studio.gooofy.arclight.ui.components.LocalShowsBackButton
 import studio.gooofy.arclight.ui.components.LocalTabReselects
+import studio.gooofy.arclight.ui.components.LocalTitleZoom
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
-import studio.gooofy.arclight.ui.components.LocalBlursBackdrops
 import studio.gooofy.arclight.ui.components.ProvideWindowLayout
+import studio.gooofy.arclight.ui.components.TabletInset
+import studio.gooofy.arclight.ui.components.TitleZoom
 import studio.gooofy.arclight.ui.components.WindowLayout
 import studio.gooofy.arclight.ui.components.WindowTier
-import studio.gooofy.arclight.ui.components.TabletInset
+import studio.gooofy.arclight.ui.components.WithoutGlitches
+import studio.gooofy.arclight.ui.theme.ArclightDarkTheme
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
-import studio.gooofy.arclight.ui.theme.ArclightDarkTheme
-import java.time.LocalTime
-import studio.gooofy.arclight.features.library.presentation.LibraryTabAction
-import studio.gooofy.arclight.features.library.presentation.LibraryTabViewModel
-import studio.gooofy.arclight.ui.components.GlitchArrival
-import studio.gooofy.arclight.ui.components.LocalTitleZoom
-import studio.gooofy.arclight.ui.components.TitleZoom
-import studio.gooofy.arclight.ui.components.WithoutGlitches
 
 @Serializable private data object HomeRoute
 @Serializable private data object LibraryRoute
@@ -156,6 +167,10 @@ import studio.gooofy.arclight.ui.components.WithoutGlitches
 @Serializable private data object SubtitleSettingsRoute
 @Serializable private data object TraktRoute
 @Serializable private data object AboutRoute
+@Serializable private data object WhatsNewRoute
+@Serializable private data object PlaybackTestRoute
+@Serializable private data object LicensesRoute
+@Serializable private data class LicenseRoute(val name: String)
 @Serializable private data class AddServerRoute(val isOnboarding: Boolean)
 @Serializable private data object PaywallRoute
 @Serializable private data object AccountRoute
@@ -408,21 +423,60 @@ private fun NavGraphBuilder.settingsPages(
     }
     screen<SubtitleSettingsRoute> { SubtitleSettingsScreen(koinViewModel(), onBack = { nav.popBackStack() }, layout.contentPadding()) }
     screen<TraktRoute> { TraktScreen(onBack = { nav.popBackStack() }, layout.contentPadding()) }
-    screen<AboutRoute> {
-        val context = LocalContext.current
-        var sendsCrashReports by remember { mutableStateOf(CrashReports.areOn(context)) }
-        AboutScreen(
-            version = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-            sendsCrashReports = sendsCrashReports,
-            onSendCrashReports = {
-                sendsCrashReports = it
-                CrashReports.turn(context, on = it)
-            },
+    screen<AboutRoute> { AboutDestination(nav, layout) }
+    screen<WhatsNewRoute> { WhatsNewScreen(onBack = { nav.popBackStack() }, layout.contentPadding()) }
+    screen<PlaybackTestRoute> {
+        val capabilities = rememberDeviceCapabilities()
+        PlaybackTestScreen(remember(capabilities) { playbackTest(capabilities) }, onBack = { nav.popBackStack() }, layout.contentPadding())
+    }
+    screen<LicensesRoute> {
+        LicensesScreen(
+            OpenSourceLibraries.on(AppPlatform.Android),
+            onOpen = { nav.navigate(LicenseRoute(it.name)) },
             onBack = { nav.popBackStack() },
             contentPadding = layout.contentPadding(),
         )
     }
+    screen<LicenseRoute> { entry ->
+        val library = OpenSourceLibraries.named(entry.toRoute<LicenseRoute>().name, AppPlatform.Android)
+        val assets = LocalContext.current.assets
+        val text = remember(library) { assets.open("${library.license.file}.txt").bufferedReader().use { it.readText() } }
+        LicenseScreen(library, text, onBack = { nav.popBackStack() }, layout.contentPadding())
+    }
 }
+
+@Composable
+private fun AboutDestination(navController: NavController, layout: ShellLayout) {
+    val context = LocalContext.current
+    val diagnostics: Diagnostics = koinInject()
+    val capabilities = rememberDeviceCapabilities()
+    var sendsCrashReports by remember { mutableStateOf(CrashReports.areOn(context)) }
+    AboutScreen(
+        version = deviceFacts.appVersion,
+        sendsCrashReports = sendsCrashReports,
+        onSendCrashReports = {
+            sendsCrashReports = it
+            CrashReports.turn(context, on = it)
+        },
+        onOpen = { navController.navigate(it.route) },
+        onCopyDiagnostics = { context.copyToClipboard(diagnostics.report(deviceFacts, capabilities)) },
+        onBack = { navController.popBackStack() },
+        contentPadding = layout.contentPadding(),
+    )
+}
+
+private val AboutLink.route: Any
+    get() = when (this) {
+        AboutLink.WhatsNew -> WhatsNewRoute
+        AboutLink.PlaybackTest -> PlaybackTestRoute
+        AboutLink.Licenses -> LicensesRoute
+    }
+
+private val deviceFacts = DeviceFacts(
+    appVersion = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+    model = "${Build.MANUFACTURER} ${Build.MODEL}",
+    system = "Android ${Build.VERSION.RELEASE}",
+)
 
 @Composable
 private fun CastRequests(navController: NavController) {

@@ -16,6 +16,10 @@ enum Route: Hashable, Identifiable {
     case motionSettings
     case trakt
     case about
+    case whatsNew
+    case playbackTest
+    case licenses
+    case license(name: String)
     case homeLayout
     case addHomeRow
     case account

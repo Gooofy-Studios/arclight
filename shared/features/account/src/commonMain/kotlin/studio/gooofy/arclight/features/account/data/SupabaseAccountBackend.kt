@@ -71,6 +71,11 @@ class SupabaseAccountBackend(private val client: SupabaseClient) : AccountBacken
         runCatching { client.auth.signOut() }.onFailure { if (it is CancellationException) throw it }
     }
 
+    override suspend fun delete() = mapErrors {
+        client.functions(DELETE_ACCOUNT)
+        client.auth.clearSession()
+    }
+
     private suspend fun <T> mapErrors(block: suspend () -> T): T = try {
         block()
     } catch (e: CancellationException) {
@@ -87,5 +92,6 @@ class SupabaseAccountBackend(private val client: SupabaseClient) : AccountBacken
 
     private companion object {
         const val CREATE_ACCOUNT = "create-account"
+        const val DELETE_ACCOUNT = "delete-account"
     }
 }

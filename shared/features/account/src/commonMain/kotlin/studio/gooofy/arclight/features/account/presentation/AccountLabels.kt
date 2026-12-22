@@ -27,8 +27,19 @@ object AccountCopy {
     const val SIGN_OUT = "Sign out of this device"
     const val SIGN_OUT_CONFIRM = "Sign out"
     const val SIGN_OUT_NOTE = "Signing out keeps everything on this device. Make sure you've saved your number first."
+    const val DELETE = "Delete account"
+    const val DELETE_CONFIRM = "Delete"
+    const val DELETE_NOTE = "Your account number and everything synced with it are deleted for good. What's on this device stays."
+    private const val DELETE_PRO_NOTE = "Pro stays with the store account that bought it. Use Restore purchases to get it back."
+    private const val DELETE_SUBSCRIPTION_NOTE = "This doesn't cancel your subscription. It keeps renewing until you cancel it in the store."
 
     fun lossNote(storeName: String) = "we can't recover it for you. Your purchases stay with your $storeName account either way."
+
+    fun deleteMessage(isPro: Boolean, renews: Boolean) = listOfNotNull(
+        DELETE_NOTE,
+        DELETE_PRO_NOTE.takeIf { isPro },
+        DELETE_SUBSCRIPTION_NOTE.takeIf { renews },
+    ).joinToString("\n\n")
 }
 
 val SyncGroup.title: String
@@ -52,6 +63,7 @@ val AccountState.buttonLabel: String
         AccountActivity.Creating -> "Creating"
         AccountActivity.SigningIn -> "Signing in"
         AccountActivity.SigningOut -> "Signing out"
+        AccountActivity.Deleting -> "Deleting"
         null -> ""
     }
 

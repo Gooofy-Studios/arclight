@@ -17,6 +17,7 @@ import studio.gooofy.arclight.features.playback.domain.PlaybackReporter
 import studio.gooofy.arclight.features.playback.domain.PlaybackRepository
 import studio.gooofy.arclight.features.playback.domain.PlannerTrackChoices
 import studio.gooofy.arclight.features.playback.domain.SourceNames
+import studio.gooofy.arclight.features.playback.presentation.Diagnostics
 import studio.gooofy.arclight.features.playback.presentation.MediaInfoViewModel
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsViewModel
 import studio.gooofy.arclight.features.playback.presentation.PlayerViewModel
@@ -28,6 +29,7 @@ val playbackFeatureModule = module {
     single(named<DefaultPlaybackPreferences>()) { SyncedSettings(DefaultPlaybackPreferences.SYNCED_KEYS, isPerProfile = true) { get<DefaultPlaybackPreferences>().reload() } }
     singleOf(::PlannerTrackChoices) bind TrackChoiceProvider::class
     single { PlaybackReporter(get()) }
+    singleOf(::Diagnostics)
     viewModel { params ->
         PlayerViewModel(params.get(), params.get(), params.get(), params.get(), params.get(), get(), get(), get(), get(), get(), get(), get(), get())
     }
