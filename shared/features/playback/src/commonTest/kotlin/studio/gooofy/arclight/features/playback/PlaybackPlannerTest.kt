@@ -153,6 +153,58 @@ class PlaybackPlannerTest {
     }
 
     @Test
+    fun lowBitrateHevcKeepsItsResolutionWhenConverted() {
+        val plan = plan(video = tenBit("hevc", 1920, 1080), bitrate = 2_500_000, capabilities = eightBitOnly)
+
+        assertEquals(
+            listOf("1080p · 6 Mbps", "720p · 4 Mbps", "720p · 3 Mbps", "480p · 1.5 Mbps", "360p · 0.4 Mbps"),
+            plan.qualities.map { it.label },
+        )
+    }
+
+    @Test
+    fun lowBitrateAv1KeepsItsResolutionWhenConverted() {
+        assertEquals("1080p · 6 Mbps", convertedQuality(tenBit("av1", 1920, 1080), bitrate = 1_800_000))
+    }
+
+    @Test
+    fun widescreenVideoCountsAsItsFullFrameHeight() {
+        assertEquals("1080p · 6 Mbps", convertedQuality(tenBit("hevc", 1920, 800), bitrate = 2_500_000))
+        assertEquals("720p · 3 Mbps", convertedQuality(tenBit("hevc", 1280, 534), bitrate = 1_000_000))
+    }
+
+    @Test
+    fun efficientCodecsGetMoreBitrateWhenConverted() {
+        assertEquals("1080p · 12 Mbps", convertedQuality(tenBit("hevc", 1920, 1080), bitrate = 8_000_000))
+        assertEquals("1080p · 6 Mbps", convertedQuality(tenBit("h264", 1920, 1080), bitrate = 8_000_000))
+    }
+
+    @Test
+    fun uhdVideoIsConvertedToFullHd() {
+        assertEquals("1080p · 20 Mbps", convertedQuality(uhdTenBit, bitrate = 60_000_000))
+        assertEquals("1080p · 8 Mbps", convertedQuality(uhdTenBit, bitrate = 5_000_000))
+    }
+
+    @Test
+    fun hdVideoIsNeverConvertedAboveItsResolution() {
+        assertEquals("720p · 3 Mbps", convertedQuality(tenBit("hevc", 1280, 720), bitrate = 1_000_000))
+        assertEquals("720p · 4 Mbps", convertedQuality(tenBit("hevc", 1280, 720), bitrate = 10_000_000))
+    }
+
+    @Test
+    fun standardDefinitionVideoIsConvertedByItsBitrate() {
+        assertEquals("480p · 1.5 Mbps", convertedQuality(tenBit("hevc", 640, 480), bitrate = 800_000))
+        assertEquals("720p · 4 Mbps", convertedQuality(testStream(0, StreamType.Video, "mpeg2video", width = 720, height = 480), bitrate = 6_000_000))
+    }
+
+    @Test
+    fun lowBitrateFilesThatPlayDirectlyKeepTheDataSavingQualities() {
+        val plan = plan(video = tenBit("hevc", 1920, 1080), bitrate = 2_500_000)
+
+        assertEquals(listOf("Original", "480p · 1.5 Mbps", "360p · 0.4 Mbps"), plan.qualities.map { it.label })
+    }
+
+    @Test
     fun defaultAudioSkipsUnplayableDefaultTrack() {
         val version = testVersion(
             streams = listOf(
@@ -258,6 +310,16 @@ class PlaybackPlannerTest {
     private val eac3 = testStream(1, StreamType.Audio, "eac3")
 
     private val uhdTenBit = testStream(0, StreamType.Video, "hevc", width = 3840, height = 1606, bitDepth = 10)
+
+    private val eightBitOnly = VideoDecoderLimit(3840, 2160, decodesTenBit = false).let { limit ->
+        appleCapabilities.copy(videoLimits = mapOf("hevc" to limit, "h264" to limit))
+    }
+
+    private fun tenBit(codec: String, width: Int, height: Int) =
+        testStream(0, StreamType.Video, codec, width = width, height = height, bitDepth = 10)
+
+    private fun convertedQuality(video: MediaStream, bitrate: Long) =
+        plan(video = video, bitrate = bitrate, capabilities = eightBitOnly).qualities.first().label
 
     private fun limitedTo(limit: VideoDecoderLimit) = appleCapabilities.copy(videoLimits = mapOf("hevc" to limit))
 

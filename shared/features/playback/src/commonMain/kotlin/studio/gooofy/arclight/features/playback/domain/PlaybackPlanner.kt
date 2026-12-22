@@ -149,15 +149,32 @@ class PlaybackPlanner(private val sourceNames: SourceNames = SourceNames { null 
         }
     }
 
-    private fun qualities(version: MediaVersion, assessment: Assessment, capabilities: DeviceCapabilities): List<QualityOption> {
+    private fun qualities(version: MediaVersion, assessment: Assessment, capabilities: DeviceCapabilities): List<QualityOption> = when {
+        assessment.isDirectPlayable -> listOf(QualityOption.Original) + dataSavingQualities(version)
+        assessment.isRemuxable(version, capabilities) -> listOf(QualityOption.OriginalVideo) + dataSavingQualities(version)
+        else -> replacementQualities(version)
+    }
+
+    private fun dataSavingQualities(version: MediaVersion): List<QualityOption> {
         val sourceBitrate = version.bitrate ?: Long.MAX_VALUE
-        val converted = TRANSCODE_QUALITIES.filter { it.maxBitrate!! < sourceBitrate }.ifEmpty { listOf(TRANSCODE_QUALITIES.last()) }
-        return when {
-            assessment.isDirectPlayable -> listOf(QualityOption.Original) + converted
-            assessment.isRemuxable(version, capabilities) -> listOf(QualityOption.OriginalVideo) + converted
-            else -> converted
+        return TRANSCODE_QUALITIES.filter { it.maxBitrate!! < sourceBitrate }.ifEmpty { listOf(TRANSCODE_QUALITIES.last()) }
+    }
+
+    private fun replacementQualities(version: MediaVersion): List<QualityOption> {
+        val sourceHeight = version.video.frameHeight.coerceIn(MIN_REPLACEMENT_HEIGHT, MAX_REPLACEMENT_HEIGHT)
+        val lowestAtSourceHeight = TRANSCODE_QUALITIES.last { it.maxHeight!! >= sourceHeight }
+        val heightLimit = maxOf(lowestAtSourceHeight.maxHeight!!, HD_HEIGHT)
+        val bitrateLimit = version.h264Bitrate
+        return TRANSCODE_QUALITIES.filter {
+            it.maxHeight!! <= heightLimit && (it.maxBitrate!! < bitrateLimit || it.maxBitrate!! <= lowestAtSourceHeight.maxBitrate!!)
         }
     }
+
+    private val MediaStream?.frameHeight: Int
+        get() = listOfNotNull(this?.height, this?.width?.let { it * 9 / 16 }).maxOrNull() ?: MAX_REPLACEMENT_HEIGHT
+
+    private val MediaVersion.h264Bitrate: Long
+        get() = bitrate?.let { if (video?.codec in EFFICIENT_CODECS) it * H264_BITRATE_FACTOR else it } ?: Long.MAX_VALUE
 
     private fun audioTracks(version: MediaVersion, capabilities: DeviceCapabilities): List<AudioTrack> =
         version.audio.map { AudioTrack(it.index, it.label, isPlayable = it.codec in capabilities.audioCodecs) }
@@ -220,6 +237,11 @@ class PlaybackPlanner(private val sourceNames: SourceNames = SourceNames { null 
 
     private companion object {
         val HDR_BASE_LAYERS = setOf(1, 2, 4, 6)
+        val EFFICIENT_CODECS = setOf("hevc", "av1", "vp9")
+        const val H264_BITRATE_FACTOR = 2
+        const val MIN_REPLACEMENT_HEIGHT = 480
+        const val HD_HEIGHT = 720
+        const val MAX_REPLACEMENT_HEIGHT = 1080
         val TRANSCODE_QUALITIES = listOf(
             QualityOption("1080p · 20 Mbps", maxBitrate = 20_000_000, maxHeight = 1080),
             QualityOption("1080p · 12 Mbps", maxBitrate = 12_000_000, maxHeight = 1080),
