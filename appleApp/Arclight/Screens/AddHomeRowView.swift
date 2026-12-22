@@ -55,6 +55,7 @@ private struct RowChoices: View {
                 ProgressView().frame(maxWidth: .infinity)
             } else {
                 choices("From a library", state.libraries.map { ($0.name, AddHomeRowActionChooseLibrary(library: $0) as AddHomeRowAction) })
+                choices("From Trakt", state.lists.map { ($0.name, AddHomeRowActionAddList(list: $0) as AddHomeRowAction) })
                 choices("Collections", state.collections.map { ($0.headline, AddHomeRowActionAddFolder(item: $0) as AddHomeRowAction) })
                 choices("Playlists", state.playlists.map { ($0.headline, AddHomeRowActionAddFolder(item: $0) as AddHomeRowAction) })
             }

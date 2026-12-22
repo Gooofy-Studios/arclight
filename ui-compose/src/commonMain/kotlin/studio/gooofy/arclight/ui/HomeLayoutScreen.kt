@@ -130,7 +130,7 @@ private fun RowEditor(viewModel: HomeLayoutViewModel, onAddRow: () -> Unit) {
         color = ArclightTheme.colors.muted,
     )
     ListCard {
-        ListRow("Add a row", subtitle = "A genre, collection, playlist or filter", icon = ArclightIcons.Plus, onClick = onAddRow)
+        ListRow("Add a row", subtitle = "A genre, collection, playlist, filter or Trakt list", icon = ArclightIcons.Plus, onClick = onAddRow)
     }
     if (!state.isLoading) ReorderableRows(state.rows, state.posterOptions, viewModel::onAction)
 }

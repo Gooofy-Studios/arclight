@@ -20,6 +20,7 @@ import studio.gooofy.arclight.features.library.domain.HomeLayoutRepository
 import studio.gooofy.arclight.features.library.domain.HomeReadiness
 import studio.gooofy.arclight.features.library.domain.LibraryRepository
 import studio.gooofy.arclight.features.library.domain.LibrarySorts
+import studio.gooofy.arclight.features.library.domain.ListedTitles
 import studio.gooofy.arclight.features.library.domain.SearchHistory
 import studio.gooofy.arclight.features.library.presentation.AddHomeRowViewModel
 import studio.gooofy.arclight.features.library.presentation.BrowseViewModel
@@ -33,6 +34,7 @@ import studio.gooofy.arclight.features.library.presentation.LibraryTabViewModel
 import studio.gooofy.arclight.features.library.presentation.PersonViewModel
 import studio.gooofy.arclight.features.library.presentation.PlaylistViewModel
 import studio.gooofy.arclight.features.library.presentation.SearchViewModel
+import studio.gooofy.arclight.features.library.presentation.TitleListViewModel
 
 val libraryFeatureModule = module {
     singleOf(::DefaultLibraryRepository) bind LibraryRepository::class
@@ -41,6 +43,7 @@ val libraryFeatureModule = module {
     singleOf(::DefaultUnifiedLibraryRepository) bind UnifiedLibraryRepository::class
     single(named<DefaultUnifiedLibraryRepository>()) { SyncedSettings(DefaultUnifiedLibraryRepository.SYNCED_KEYS, isPerProfile = true) { get<DefaultUnifiedLibraryRepository>().reload() } }
     singleOf(::UnifiedTitles)
+    singleOf(::ListedTitles)
     singleOf(::HomeReadiness)
     singleOf(::UnifiedCopyFinder) bind TitleCopyFinder::class
     viewModelOf(::UnifiedLibraryViewModel)
@@ -57,5 +60,6 @@ val libraryFeatureModule = module {
     viewModel { params -> DetailViewModel(params.get(), params.get(), params.get(), get(), get(), get()) }
     viewModel { params -> PlaylistViewModel(params.get(), params.get(), get()) }
     viewModel { params -> CollectionViewModel(params.get(), params.get(), get()) }
+    viewModel { params -> TitleListViewModel(params.get(), get(), get(), get()) }
     viewModel { params -> PersonViewModel(params.get(), params.get(), get()) }
 }

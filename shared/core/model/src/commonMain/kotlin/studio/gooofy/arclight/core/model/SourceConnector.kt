@@ -1,5 +1,7 @@
 package studio.gooofy.arclight.core.model
 
+import kotlin.time.Instant
+
 interface SourceConnector {
     val kind: SourceKind
 
@@ -34,7 +36,7 @@ interface SourceConnector {
     suspend fun subtitles(session: SourceSession, endpoint: StreamEndpoint): String
     suspend fun trickplayImages(session: SourceSession, item: MediaItem, version: MediaVersion): ByteArray
     suspend fun reportPlayback(session: SourceSession, report: PlaybackReport)
-    suspend fun setPlayed(session: SourceSession, id: ItemId, played: Boolean)
+    suspend fun setPlayed(session: SourceSession, id: ItemId, played: Boolean, playedAt: Instant? = null)
     suspend fun setFavorite(session: SourceSession, id: ItemId, favorite: Boolean)
     suspend fun addToCollection(session: SourceSession, collectionId: ItemId, id: ItemId)
     suspend fun createCollection(session: SourceSession, name: String, id: ItemId?)

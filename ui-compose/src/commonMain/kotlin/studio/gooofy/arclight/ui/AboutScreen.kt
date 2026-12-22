@@ -6,12 +6,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import studio.gooofy.arclight.features.settings.presentation.AboutCopy
 import studio.gooofy.arclight.features.settings.presentation.ArclightLinks
-import studio.gooofy.arclight.features.settings.presentation.SettingsCopy
-import studio.gooofy.arclight.features.settings.presentation.TraktCopy
 import studio.gooofy.arclight.ui.components.ListDivider
 import studio.gooofy.arclight.ui.components.ListRow
 import studio.gooofy.arclight.ui.components.SettingsGroup
@@ -74,18 +71,4 @@ fun AboutScreen(
             ListRow(AboutCopy.LICENSES, onClick = { onOpen(AboutLink.Licenses) })
         }
     }
-}
-
-@Composable
-fun TraktScreen(onBack: () -> Unit, contentPadding: PaddingValues) {
-    SettingsPage(TraktCopy.TITLE, onBack, contentPadding) {
-        SettingsGroup(footer = TraktCopy.SUMMARY) {
-            SoonRow(TraktCopy.TITLE, icon = ArclightIcons.Trakt)
-        }
-    }
-}
-
-@Composable
-private fun SoonRow(title: String, subtitle: String? = null, icon: ImageVector? = null) {
-    ListRow(title, subtitle = subtitle, icon = icon, value = SettingsCopy.COMING_SOON, showsChevron = false)
 }

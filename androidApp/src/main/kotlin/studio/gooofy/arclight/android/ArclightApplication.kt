@@ -6,6 +6,7 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 import studio.gooofy.arclight.features.account.data.AccountServer
 import studio.gooofy.arclight.features.account.domain.SyncEngine
+import studio.gooofy.arclight.features.trakt.domain.TraktEngine
 import studio.gooofy.arclight.umbrella.arclightAndroidModules
 
 class ArclightApplication : Application() {
@@ -13,7 +14,7 @@ class ArclightApplication : Application() {
         super.onCreate()
         CrashReports.start(this)
         Cast.getSingletonInstance(this).initialize()
-        startKoin {
+        val koin = startKoin {
             androidContext(this@ArclightApplication)
             modules(
                 arclightAndroidModules(
@@ -22,8 +23,11 @@ class ArclightApplication : Application() {
                     BuildConfig.DEBUG,
                     RevenueCatBilling.make(this@ArclightApplication, BuildConfig.REVENUECAT_KEY),
                     AccountServer.of(BuildConfig.SUPABASE_PROJECT, BuildConfig.SUPABASE_KEY),
+                    BuildConfig.TRAKT_CLIENT_ID,
                 ),
             )
-        }.koin.get<SyncEngine>().start()
+        }.koin
+        koin.get<SyncEngine>().start()
+        koin.get<TraktEngine>().start()
     }
 }

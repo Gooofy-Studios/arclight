@@ -110,15 +110,7 @@ struct BrowseContent: View {
         if isEpisodeList {
             EpisodeRow(item: item)
         } else {
-            PosterCard(
-                title: item.title,
-                isCollection: item.isCollection,
-                imageUrl: item.posterUrl,
-                collageUrls: item.collageUrls,
-                subtitle: item.year.map { "\($0)" },
-                badge: showsMediaBadges ? item.qualityBadge : nil,
-                isWatched: item.userData.played
-            )
+            ItemPosterCard(item: item, showsMediaBadges: showsMediaBadges)
         }
     }
 
@@ -131,6 +123,23 @@ struct BrowseContent: View {
 
     private func send(_ action: BrowseAction) {
         store.viewModel.onAction(action: action)
+    }
+}
+
+struct ItemPosterCard: View {
+    let item: MediaItem
+    let showsMediaBadges: Bool
+
+    var body: some View {
+        PosterCard(
+            title: item.title,
+            isCollection: item.isCollection,
+            imageUrl: item.posterUrl,
+            collageUrls: item.collageUrls,
+            subtitle: item.year.map { "\($0)" },
+            badge: showsMediaBadges ? item.qualityBadge : nil,
+            isWatched: item.userData.played
+        )
     }
 }
 

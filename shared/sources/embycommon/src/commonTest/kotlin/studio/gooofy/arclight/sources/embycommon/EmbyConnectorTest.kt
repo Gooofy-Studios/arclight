@@ -35,6 +35,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 class EmbyConnectorTest {
     private val requests = mutableListOf<HttpRequestData>()
@@ -55,6 +56,24 @@ class EmbyConnectorTest {
         assertEquals("PG", latest.parameters["MaxOfficialRating"])
         assertEquals("/Users/user/Items/Resume", adult.encodedPath)
         assertNull(adult.parameters["MaxOfficialRating"])
+    }
+
+    @Test
+    fun itemsAskForTheLastPlayedDate() = runTest {
+        connector().items(session, ItemQuery(parentId = ItemId("movies")))
+
+        assertTrue("UserDataLastPlayedDate" in requests.first().url.parameters["Fields"]!!.split(","))
+    }
+
+    @Test
+    fun markingAsWatchedCanKeepAnEarlierDate() = runTest {
+        connector().setPlayed(session, ItemId("film"), played = true, Instant.parse("2025-06-07T08:09:10.500Z"))
+        connector().setPlayed(session, ItemId("film"), played = true)
+
+        val (dated, undated) = requests.map { it.url }
+        assertEquals("/Users/user/PlayedItems/film", dated.encodedPath)
+        assertEquals("20250607080910", dated.parameters["DatePlayed"])
+        assertNull(undated.parameters["DatePlayed"])
     }
 
     @Test
@@ -192,6 +211,7 @@ class EmbyConnectorTest {
         request.url.encodedPath.endsWith("Playlists/list/Items") -> json(
             """{"Items":[{"Id":"e4","Type":"Episode","IndexNumber":4},{"Id":"avengers","Type":"Movie"}],"TotalRecordCount":2}""",
         )
+        "/PlayedItems/" in request.url.encodedPath -> json("{}")
         request.url.encodedPath.endsWith("/Views") -> json(
             """{"Items":[{"Id":"movies","CollectionType":"movies","Name":"Movies"},{"Id":"lists","CollectionType":"playlists","Name":"Playlists"}],"TotalRecordCount":2}""",
         )

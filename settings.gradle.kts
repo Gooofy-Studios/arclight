@@ -34,6 +34,7 @@ include(
     ":shared:features:account",
     ":shared:features:profiles",
     ":shared:features:cast",
+    ":shared:features:trakt",
     ":shared:umbrella",
     ":ui-compose",
     ":androidApp",

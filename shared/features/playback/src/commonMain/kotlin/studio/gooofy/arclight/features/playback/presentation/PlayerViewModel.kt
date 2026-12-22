@@ -29,6 +29,7 @@ import studio.gooofy.arclight.core.model.allCopies
 import studio.gooofy.arclight.core.model.withCopies
 import studio.gooofy.arclight.core.player.DeviceCapabilities
 import studio.gooofy.arclight.core.player.TitleCopyFinder
+import studio.gooofy.arclight.core.player.WatchHistory
 import studio.gooofy.arclight.core.player.PlaybackPlan
 import studio.gooofy.arclight.core.player.PlaybackStart
 import studio.gooofy.arclight.core.player.PlaybackStream
@@ -157,6 +158,7 @@ class PlayerViewModel(
     private val casting: DeviceCasting = DeviceCasting.None,
     private val remote: CastRemote = CastRemote.None,
     private val copyFinder: TitleCopyFinder = TitleCopyFinder.None,
+    private val history: WatchHistory = WatchHistory.None,
 ) : ViewModel() {
     private val _state = MutableStateFlow<PlayerState>(PlayerState.Preparing)
     private val _commands = MutableSharedFlow<PlayerCommand>(extraBufferCapacity = COMMAND_BUFFER)
@@ -419,6 +421,7 @@ class PlayerViewModel(
         if (!savesHistory || isMarkedWatched || !preferences.watchedThreshold.value.isReached(item, positionSeconds)) return
         isMarkedWatched = true
         reporter.markPlayed(sourceId, itemId, copies)
+        history.finished(item)
     }
 
     private fun selectQuality(quality: QualityOption) {

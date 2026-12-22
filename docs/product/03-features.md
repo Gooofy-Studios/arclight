@@ -109,7 +109,7 @@ See [accounts, sync & billing](../architecture/04-accounts-sync-billing.md).
 | Synced settings                    | P1 | Audio / subtitle preferences, subtitle style, home layout                                                                                             | Consistent experience                                                             |
 | Watch state for serverless sources | P1 | Resume points and played state for SMB/WebDAV items, synced through Supabase                                                                          | No server to hold it                                                              |
 | Pro purchase                       | P1 | App Store or Google Play in the apps, Paddle web checkout for desktop, web and link-out where allowed. One RevenueCat entitlement                     | One purchase, every screen                                                        |
-| Trakt                              | P1 | Scrobble and sync watch history                                                                                                                       | Popular with enthusiasts                                                          |
+| Trakt                              | P1 | Two-way watch history, plus the watchlist and personal lists as Home rows                                                                             | Popular with enthusiasts                                                          |
 
 ## 6. Platform integration
 

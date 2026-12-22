@@ -99,6 +99,7 @@ import studio.gooofy.arclight.features.settings.presentation.OpenSourceLibraries
 import studio.gooofy.arclight.ui.AboutLink
 import studio.gooofy.arclight.ui.AboutScreen
 import studio.gooofy.arclight.ui.AccountScreen
+import studio.gooofy.arclight.features.trakt.presentation.TraktViewModel
 import studio.gooofy.arclight.ui.AddHomeRowScreen
 import studio.gooofy.arclight.ui.AddServerScreen
 import studio.gooofy.arclight.ui.AppearanceScreen
@@ -108,6 +109,7 @@ import studio.gooofy.arclight.ui.CollectionScreen
 import studio.gooofy.arclight.ui.DetailScreen
 import studio.gooofy.arclight.ui.EditProfileScreen
 import studio.gooofy.arclight.ui.FavoritesScreen
+import studio.gooofy.arclight.ui.TitleListScreen
 import studio.gooofy.arclight.ui.HomeLayoutScreen
 import studio.gooofy.arclight.ui.HomeScreen
 import studio.gooofy.arclight.ui.ItemMenuHost
@@ -131,7 +133,6 @@ import studio.gooofy.arclight.ui.ServersScreen
 import studio.gooofy.arclight.ui.SettingsLink
 import studio.gooofy.arclight.ui.SettingsScreen
 import studio.gooofy.arclight.ui.SubtitleSettingsScreen
-import studio.gooofy.arclight.ui.TraktScreen
 import studio.gooofy.arclight.ui.WhatsNewScreen
 import studio.gooofy.arclight.ui.components.DenBackground
 import studio.gooofy.arclight.ui.components.GlitchArrival
@@ -213,6 +214,7 @@ private data class BrowseRoute(
 @Serializable private data class CollectionRoute(val sourceId: String, val itemId: String)
 @Serializable private data class PersonRoute(val sourceId: String, val personId: String)
 @Serializable private data class TrailerRoute(val videoId: String)
+@Serializable private data class TitleListRoute(val listId: String, val title: String)
 @Serializable private data object FavoritesRoute
 @Serializable private data class PlaylistRoute(val sourceId: String, val itemId: String, val title: String)
 @Serializable private data class MediaInfoRoute(val sourceId: String, val itemId: String, val versionId: String?)
@@ -340,6 +342,7 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                             screen<CollectionRoute> { entry -> TitleScreen(entry) { CollectionDestination(entry.toRoute(), navController, appearance, layout) } }
                             screen<PersonRoute> { entry -> WithoutGlitches { PersonDestination(entry.toRoute(), navController, appearance, layout) } }
                             screen<TrailerRoute> { entry -> TrailerScreen(entry.toRoute<TrailerRoute>().videoId, onClose = { navController.popBackStack() }) }
+                            screen<TitleListRoute> { entry -> TitleListDestination(entry.toRoute(), navController, appearance, layout) }
                             screen<FavoritesRoute> { FavoritesDestination(navController, appearance, layout) }
                             screen<MediaInfoRoute> { entry -> MediaInfoDestination(entry.toRoute(), navController, layout) }
                             screen<PlayerRoute> { entry ->
@@ -422,7 +425,10 @@ private fun NavGraphBuilder.settingsPages(
         )
     }
     screen<SubtitleSettingsRoute> { SubtitleSettingsScreen(koinViewModel(), onBack = { nav.popBackStack() }, layout.contentPadding()) }
-    screen<TraktRoute> { TraktScreen(onBack = { nav.popBackStack() }, layout.contentPadding()) }
+    screen<TraktRoute> {
+        val proState by pro.state.collectAsStateWithLifecycle()
+        TraktDestination(proState.isPro, onOpenPaywall = { shell.navigate(PaywallRoute) }, onBack = { nav.popBackStack() }, layout.contentPadding())
+    }
     screen<AboutRoute> { AboutDestination(nav, layout) }
     screen<WhatsNewRoute> { WhatsNewScreen(onBack = { nav.popBackStack() }, layout.contentPadding()) }
     screen<PlaybackTestRoute> {
@@ -576,6 +582,19 @@ private fun FavoritesDestination(navController: NavController, appearance: Appea
 }
 
 @Composable
+private fun TitleListDestination(route: TitleListRoute, navController: NavController, appearance: AppearanceViewModel, layout: ShellLayout) {
+    val settings by appearance.state.collectAsStateWithLifecycle()
+    TitleListScreen(
+        koinViewModel(key = route.listId) { parametersOf(route.listId) },
+        title = route.title,
+        showsMediaBadges = settings.showsMediaBadges,
+        onOpenItem = { navController.open(it) },
+        onBack = { navController.popBackStack() },
+        contentPadding = layout.contentPadding(),
+    )
+}
+
+@Composable
 private fun ProfileNavigation(profiles: ProfilesViewModel, navController: NavController) {
     val state by profiles.state.collectAsStateWithLifecycle()
     val activeId = state.active?.id
@@ -687,11 +706,14 @@ private fun SettingsMenu(
     val homeState by home.state.collectAsStateWithLifecycle()
     val accountViewModel: AccountViewModel = koinViewModel()
     val account by accountViewModel.state.collectAsStateWithLifecycle()
+    val traktViewModel: TraktViewModel = koinViewModel()
+    val trakt by traktViewModel.state.collectAsStateWithLifecycle()
     SettingsScreen(
         serverCount = homeState.servers.size,
         themeName = settings.theme.name,
         pro = proState,
         account = account,
+        trakt = trakt,
         profile = profilesState.active,
         profileCount = profilesState.tiles.size,
         onOpen = { link -> onOpen(link, link.route(proState.isPro)) },
@@ -909,6 +931,7 @@ private fun NavController.open(item: MediaItem) {
 private fun NavController.seeAll(seeAll: HomeSeeAll) {
     when (seeAll) {
         is HomeSeeAll.Browse -> navigate(BrowseRoute(seeAll.target, seeAll.title))
+        is HomeSeeAll.Listed -> navigate(TitleListRoute(seeAll.row.listId, seeAll.row.name))
         is HomeSeeAll.Folder -> with(seeAll.row) {
             navigate(if (isPlaylist) PlaylistRoute(sourceId, itemId, name) else CollectionRoute(sourceId, itemId))
         }

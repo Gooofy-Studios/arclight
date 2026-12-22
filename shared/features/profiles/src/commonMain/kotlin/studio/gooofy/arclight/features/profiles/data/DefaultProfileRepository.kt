@@ -10,6 +10,7 @@ import studio.gooofy.arclight.core.model.SourceSession
 import studio.gooofy.arclight.core.storage.ActiveProfile
 import studio.gooofy.arclight.core.storage.ProfileStore
 import studio.gooofy.arclight.core.storage.SessionStore
+import studio.gooofy.arclight.core.storage.SyncedSecrets
 import studio.gooofy.arclight.features.profiles.domain.LinkableServer
 import studio.gooofy.arclight.features.profiles.domain.PinHasher
 import studio.gooofy.arclight.features.profiles.domain.ProfileRepository
@@ -20,6 +21,7 @@ internal class DefaultProfileRepository(
     private val sessions: SessionStore,
     private val active: ActiveProfile,
     private val connectors: SourceConnectors,
+    private val secrets: SyncedSecrets,
     private val hasher: PinHasher,
 ) : ProfileRepository {
     override val profiles: StateFlow<List<Profile>> = store.profiles
@@ -63,6 +65,7 @@ internal class DefaultProfileRepository(
 
     override fun delete(id: String) {
         sessions.allSessions.filter { it.profileId == id }.forEach(sessions::remove)
+        secrets.removeProfile(id)
         store.remove(id)
         active.refresh()
     }

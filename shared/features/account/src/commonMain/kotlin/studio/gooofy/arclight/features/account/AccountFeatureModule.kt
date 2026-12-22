@@ -1,12 +1,15 @@
 package studio.gooofy.arclight.features.account
 
 import org.koin.core.module.dsl.viewModelOf
+import org.koin.dsl.bind
 import org.koin.dsl.module
+import studio.gooofy.arclight.core.storage.AccountSync
 import studio.gooofy.arclight.core.storage.SyncedPreferenceStore
 import studio.gooofy.arclight.features.account.data.AccountServer
 import studio.gooofy.arclight.features.account.data.DefaultAccountRepository
 import studio.gooofy.arclight.features.account.data.DefaultSyncEngine
 import studio.gooofy.arclight.features.account.data.ProfilesSyncCollection
+import studio.gooofy.arclight.features.account.data.SecretsSyncCollection
 import studio.gooofy.arclight.features.account.data.SettingsSyncCollection
 import studio.gooofy.arclight.features.account.data.SodiumAccountCrypto
 import studio.gooofy.arclight.features.account.data.SourcesSyncCollection
@@ -36,11 +39,12 @@ fun accountFeatureModule(server: AccountServer?) = module {
                 ProfilesSyncCollection(get(), get()),
                 SettingsSyncCollection(preferences, get()) { getAll() },
                 SourcesSyncCollection(get(), get(), get()),
+                SecretsSyncCollection(get()),
             ),
             choices = get(),
             edits = preferences.edits,
             store = preferences,
         )
-    }
+    } bind AccountSync::class
     viewModelOf(::AccountViewModel)
 }

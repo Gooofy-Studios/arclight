@@ -190,6 +190,8 @@ struct RootView: View {
             PlaylistView(sourceId: sourceId, itemId: itemId, title: title)
         case .collection(let sourceId, let itemId):
             CollectionView(sourceId: sourceId, itemId: itemId, showsMediaBadges: appearance.state.showsMediaBadges)
+        case .titleList(let listId, let title):
+            TitleListView(listId: listId, title: title, showsMediaBadges: appearance.state.showsMediaBadges)
         case .person(let sourceId, let personId):
             PersonView(sourceId: sourceId, personId: personId, showsMediaBadges: appearance.state.showsMediaBadges)
         case .favorites:
@@ -205,7 +207,7 @@ struct RootView: View {
         case .subtitleSettings:
             SubtitleSettingsView()
         case .trakt:
-            TraktView()
+            TraktView(pro: pro)
         case .about:
             AboutView()
         case .whatsNew:

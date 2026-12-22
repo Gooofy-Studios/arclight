@@ -7,6 +7,13 @@ data class ReleaseChange(val title: String, val detail: String)
 object ReleaseNotes {
     val releases = listOf(
         Release(
+            "0.9.3",
+            listOf(
+                ReleaseChange("Trakt", "Connect Trakt in Settings to keep your watch history the same in both places. Part of Arclight Pro."),
+                ReleaseChange("Trakt lists on Home", "Add your watchlist or any of your lists as a row, showing the titles on your servers."),
+            ),
+        ),
+        Release(
             "0.9.2",
             listOf(
                 ReleaseChange("Switching server users", "Fixed a crash after switching users. Library, Home and Search now update right away."),

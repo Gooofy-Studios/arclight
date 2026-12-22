@@ -15,6 +15,7 @@ revenuecat = "11.10.0"
 sentry = "8.69.1"
 supabase = "4.0.0-alpha-1"
 libsodium = "0.9.6"
+browser = "1.9.0"
 activityCompose = "1.13.0"
 navigationCompose = "2.10.2"
 coil = "3.6.3"
@@ -56,6 +57,7 @@ media3-exoplayer-hls = { module = "androidx.media3:media3-exoplayer-hls", versio
 media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
 media3-cast = { module = "androidx.media3:media3-cast", version.ref = "media3" }
 mediarouter = { module = "androidx.mediarouter:mediarouter", version.ref = "mediarouter" }
+browser = { module = "androidx.browser:browser", version.ref = "browser" }
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
 navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigationCompose" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }

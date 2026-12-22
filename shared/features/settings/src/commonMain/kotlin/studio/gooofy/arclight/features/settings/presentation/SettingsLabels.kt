@@ -1,14 +1,5 @@
 package studio.gooofy.arclight.features.settings.presentation
 
-object SettingsCopy {
-    const val COMING_SOON = "Coming soon"
-}
-
-object TraktCopy {
-    const val TITLE = "Trakt"
-    const val SUMMARY = "Connecting Trakt to keep your watch history and lists in step is coming in a later update."
-}
-
 object AboutCopy {
     const val TITLE = "About and help"
     const val VERSION = "Version"

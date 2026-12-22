@@ -37,7 +37,7 @@ class ProfilesTest {
         connector.publicUsers[home.baseUrl] = listOf(ServerUser("u1", "ahmed", hasPassword = true), ServerUser("u2", "kids", hasPassword = false))
         connector.passwords["ahmed"] = "secret"
     }
-    private val repository = DefaultProfileRepository(sources.profiles, sources.sessionStore, sources.activeProfile, sources.connectors) { id, pin -> "$id:$pin" }
+    private val repository = DefaultProfileRepository(sources.profiles, sources.sessionStore, sources.activeProfile, sources.connectors, sources.secrets) { id, pin -> "$id:$pin" }
     private val pro = TestPro(true)
 
     @Test

@@ -24,6 +24,8 @@ import studio.gooofy.arclight.core.model.SourceKind
 import studio.gooofy.arclight.core.model.SourceSession
 import studio.gooofy.arclight.core.model.StreamEndpoint
 import studio.gooofy.arclight.core.model.TranscodeRequest
+import studio.gooofy.arclight.core.model.WatchState
+import kotlin.time.Instant
 
 class FakeSourceConnector : SourceConnector {
     override val kind = SourceKind.Emby
@@ -75,6 +77,7 @@ class FakeSourceConnector : SourceConnector {
     val stoppedTranscodes = mutableListOf<String>()
     val reports = mutableListOf<Pair<SourceId, PlaybackReport>>()
     val playedChanges = mutableListOf<Pair<ItemId, Boolean>>()
+    val playedDates = mutableMapOf<ItemId, Instant?>()
     val favoriteChanges = mutableListOf<Pair<ItemId, Boolean>>()
     val collectionAdds = mutableListOf<Pair<ItemId, ItemId>>()
     val createdCollections = mutableListOf<Pair<String, ItemId?>>()
@@ -103,7 +106,11 @@ class FakeSourceConnector : SourceConnector {
 
     override suspend fun items(session: SourceSession, query: ItemQuery) = answer(session) {
         itemQueries += query
-        val items = query.parentId?.let(childrenByParent::get) ?: children
+        val items = when {
+            query.ids.isNotEmpty() -> query.ids.mapNotNull { listedTitle(session.sourceId, it) }
+            query.parentId == null && query.filters.watchState == WatchState.Watched -> watched(session.sourceId, query.itemTypes)
+            else -> query.parentId?.let(childrenByParent::get) ?: children
+        }
         ItemPage(items.drop(query.startIndex).take(query.limit), items.size)
     }
 
@@ -124,6 +131,11 @@ class FakeSourceConnector : SourceConnector {
     override suspend fun personItems(session: SourceSession, id: ItemId) = answer(session) { personItems[id].orEmpty() }
 
     override suspend fun item(session: SourceSession, id: ItemId) = answer(session) { items[id] ?: listedItem(id) ?: item }
+
+    private fun watched(sourceId: SourceId, types: Set<MediaItemType>): List<MediaItem> =
+        (titles[sourceId].orEmpty() + seriesEpisodes.values.flatten()).filter { it.sourceId == sourceId && it.type in types && it.userData.played }
+
+    private fun listedTitle(sourceId: SourceId, id: ItemId): MediaItem? = titles[sourceId]?.firstOrNull { it.id == id }
 
     private fun listedItem(id: ItemId): MediaItem? = (catalog.values.flatten() + seriesEpisodes.values.flatten()).firstOrNull { it.id == id }
 
@@ -208,8 +220,9 @@ class FakeSourceConnector : SourceConnector {
         return localProbes[baseUrl]
     }
 
-    override suspend fun setPlayed(session: SourceSession, id: ItemId, played: Boolean) = answer(session) {
+    override suspend fun setPlayed(session: SourceSession, id: ItemId, played: Boolean, playedAt: Instant?) = answer(session) {
         playedChanges += id to played
+        playedDates[id] = playedAt
         Unit
     }
 

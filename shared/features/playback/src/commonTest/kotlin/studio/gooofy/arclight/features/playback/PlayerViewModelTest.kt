@@ -40,6 +40,8 @@ import studio.gooofy.arclight.features.playback.domain.SyncTarget
 import studio.gooofy.arclight.features.playback.presentation.PlayerAction
 import studio.gooofy.arclight.features.playback.presentation.PlayerState
 import studio.gooofy.arclight.features.playback.presentation.PlayerViewModel
+import studio.gooofy.arclight.core.model.MediaItem
+import studio.gooofy.arclight.core.player.WatchHistory
 import kotlin.test.Test
 import studio.gooofy.arclight.core.model.LocalSubnet
 import kotlin.test.assertEquals
@@ -55,11 +57,12 @@ internal fun TestScope.playerViewModel(
     isOnMobileData: Boolean = false,
     casting: DeviceCasting = DeviceCasting.None,
     remote: CastRemote = CastRemote.None,
+    history: WatchHistory = WatchHistory.None,
 ): PlayerViewModel {
     val repository = DefaultPlaybackRepository(sources.access, sources.serverNetwork)
     val reporter = PlaybackReporter(repository, backgroundScope)
     val sourceId = sources.sessionStore.sessions.value.first().sourceId
-    return PlayerViewModel(sourceId, ItemId("item"), start, appleCapabilities, isOnMobileData, repository, PlaybackPlanner(), reporter, preferences, ProAccess.Unlocked, casting, remote)
+    return PlayerViewModel(sourceId, ItemId("item"), start, appleCapabilities, isOnMobileData, repository, PlaybackPlanner(), reporter, preferences, ProAccess.Unlocked, casting, remote, history = history)
         .also { testScheduler.advanceUntilIdle() }
 }
 
@@ -299,6 +302,24 @@ class PlayerViewModelTest {
         testScheduler.runCurrent()
 
         assertEquals(listOf(ItemId("item") to true), sources.connector.playedChanges)
+    }
+
+    @Test
+    fun aFinishedTitleReachesTheWatchHistoryOnce() = runViewModelTest {
+        sources.connector.item = sources.connector.item.copy(runtimeSeconds = 100.0)
+        val finished = mutableListOf<ItemId>()
+        val history = object : WatchHistory by WatchHistory.None {
+            override fun finished(item: MediaItem) {
+                finished += item.id
+            }
+        }
+        val viewModel = playerViewModel(sources, preferences, history = history)
+
+        viewModel.onAction(PlayerAction.Progressed(95.0, isPlaying = true))
+        viewModel.onAction(PlayerAction.Progressed(96.0, isPlaying = true))
+        viewModel.clear()
+
+        assertEquals(listOf(ItemId("item")), finished)
     }
 
     @Test

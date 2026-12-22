@@ -76,7 +76,7 @@ class DefaultSyncEngine(
         scope.launch { sync() }
     }
 
-    suspend fun sync() {
+    override suspend fun sync() {
         val account = active ?: return
         val backend = backend ?: return
         val vaultKey = accounts.vaultKey() ?: return

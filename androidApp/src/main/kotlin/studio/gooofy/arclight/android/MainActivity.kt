@@ -1,5 +1,6 @@
 package studio.gooofy.arclight.android
 
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Color
@@ -17,6 +18,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.android.ext.android.get
 import org.koin.compose.viewmodel.koinViewModel
 import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
+import studio.gooofy.arclight.features.trakt.domain.TraktSignIn
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 import studio.gooofy.arclight.umbrella.AppResume
 
@@ -24,6 +26,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         lockPhonesToPortrait()
+        if (savedInstanceState == null) finishTraktSignIn(intent)
         enableEdgeToEdge()
         setContent {
             val appearance: AppearanceViewModel = koinViewModel()
@@ -37,6 +40,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        finishTraktSignIn(intent)
+    }
+
+    private fun finishTraktSignIn(intent: Intent) {
+        if (intent.action == Intent.ACTION_VIEW) intent.dataString?.let { get<TraktSignIn>().finish(it) }
     }
 
     private fun lockPhonesToPortrait() {

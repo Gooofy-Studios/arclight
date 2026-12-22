@@ -51,6 +51,7 @@ import studio.gooofy.arclight.core.model.WatchState
 import studio.gooofy.arclight.core.model.SoundFeature
 import studio.gooofy.arclight.core.network.createLocalProbeClient
 import studio.gooofy.arclight.core.network.safeCall
+import kotlin.time.Instant
 
 abstract class EmbyCompatibleConnector(
     private val http: HttpClient,
@@ -106,11 +107,12 @@ abstract class EmbyCompatibleConnector(
             parameter("ParentId", query.parentId?.value)
             parameter("StartIndex", query.startIndex)
             parameter("Limit", query.limit)
-            parameter("Fields", "Overview,ProductionYear,UserData,PremiereDate,SortName,DateCreated,ProviderIds")
+            parameter("Fields", "Overview,ProductionYear,UserData,UserDataLastPlayedDate,PremiereDate,SortName,DateCreated,ProviderIds")
             if (query.itemTypes.isNotEmpty()) {
                 parameter("Recursive", true)
                 parameter("IncludeItemTypes", query.itemTypes.embyTypes)
             }
+            if (query.ids.isNotEmpty()) parameter("Ids", query.ids.joinToString(",") { it.value })
             query.sort?.let { sort(it) } ?: parameter("SortBy", "ParentIndexNumber,IndexNumber,SortName")
             filters(query.filters)
         }
@@ -367,8 +369,10 @@ abstract class EmbyCompatibleConnector(
         }
     }
 
-    override suspend fun setPlayed(session: SourceSession, id: ItemId, played: Boolean) {
-        toggle(session, "Users/${session.userId}/PlayedItems/${id.value}", played)
+    override suspend fun setPlayed(session: SourceSession, id: ItemId, played: Boolean, playedAt: Instant?) {
+        toggle(session, "Users/${session.userId}/PlayedItems/${id.value}", played) {
+            if (played) parameter("DatePlayed", playedAt?.embyTimestamp)
+        }
     }
 
     override suspend fun setFavorite(session: SourceSession, id: ItemId, favorite: Boolean) {
@@ -394,11 +398,14 @@ abstract class EmbyCompatibleConnector(
         }
     }
 
-    private suspend fun toggle(session: SourceSession, path: String, isOn: Boolean) {
+    private suspend fun toggle(session: SourceSession, path: String, isOn: Boolean, configure: HttpRequestBuilder.() -> Unit = {}) {
         safeCall {
             val url = "${session.baseUrl}/$path"
-            val authorize: HttpRequestBuilder.() -> Unit = { authorize(session.deviceId, session.accessToken) }
-            if (isOn) http.post(url, authorize) else http.delete(url, authorize)
+            val request: HttpRequestBuilder.() -> Unit = {
+                authorize(session.deviceId, session.accessToken)
+                configure()
+            }
+            if (isOn) http.post(url, request) else http.delete(url, request)
         }
     }
 
@@ -523,6 +530,10 @@ private val VideoRange.embyVideoType: String
         VideoRange.HDR10Plus -> "Hdr10Plus"
         VideoRange.HDR10 -> "Hdr10"
     }
+
+private val Instant.embyTimestamp: String get() = toString().filter(Char::isDigit).take(TIMESTAMP_DIGITS)
+
+private const val TIMESTAMP_DIGITS = 14
 
 private val WatchState.embyFilter: String
     get() = when (this) {

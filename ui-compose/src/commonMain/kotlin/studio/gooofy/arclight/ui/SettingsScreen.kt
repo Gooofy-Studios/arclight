@@ -29,7 +29,9 @@ import studio.gooofy.arclight.features.pro.presentation.ProState
 import studio.gooofy.arclight.features.pro.presentation.summary
 import studio.gooofy.arclight.features.settings.presentation.AboutCopy
 import studio.gooofy.arclight.features.settings.presentation.ServersCopy
-import studio.gooofy.arclight.features.settings.presentation.TraktCopy
+import studio.gooofy.arclight.features.trakt.presentation.TraktCopy
+import studio.gooofy.arclight.features.trakt.presentation.TraktState
+import studio.gooofy.arclight.features.trakt.presentation.settingsValue
 import studio.gooofy.arclight.ui.components.LargeTitle
 import studio.gooofy.arclight.ui.components.ListCard
 import studio.gooofy.arclight.ui.components.ListDivider
@@ -52,6 +54,7 @@ fun SettingsScreen(
     themeName: String,
     pro: ProState,
     account: AccountState,
+    trakt: TraktState,
     profile: ProfileTile?,
     profileCount: Int,
     onOpen: (SettingsLink) -> Unit,
@@ -91,7 +94,7 @@ fun SettingsScreen(
                     isSelected = selected == SettingsLink.Account,
                 )
                 ListDivider()
-                ListRow(TraktCopy.TITLE, icon = ArclightIcons.Trakt, onClick = { onOpen(SettingsLink.Trakt) }, isSelected = selected == SettingsLink.Trakt)
+                ListRow(TraktCopy.TITLE, icon = ArclightIcons.Trakt, value = trakt.settingsValue, onClick = { onOpen(SettingsLink.Trakt) }, isSelected = selected == SettingsLink.Trakt)
                 ListDivider()
                 ListRow(AboutCopy.TITLE, icon = ArclightIcons.Info, onClick = { onOpen(SettingsLink.About) }, isSelected = selected == SettingsLink.About)
             }

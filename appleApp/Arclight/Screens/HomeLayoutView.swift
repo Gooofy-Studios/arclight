@@ -68,7 +68,7 @@ private struct HomeLayoutList: View {
             .padding(.horizontal, Space.xl - Space.l)
         ListCard {
             NavigationLink(value: Route.addHomeRow) {
-                ListRow("Add a row", icon: .plus, subtitle: "A genre, collection, playlist or filter")
+                ListRow("Add a row", icon: .plus, subtitle: "A genre, collection, playlist, filter or Trakt list")
             }
             .buttonStyle(.plain)
         }

@@ -57,4 +57,5 @@ object IdleSyncEngine : SyncEngine {
     override val progress: StateFlow<SyncProgress?> = MutableStateFlow(null)
     override fun start() = Unit
     override fun resume() = Unit
+    override suspend fun sync() = Unit
 }

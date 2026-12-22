@@ -151,6 +151,7 @@ data class ItemQuery(
     val itemTypes: Set<MediaItemType> = emptySet(),
     val sort: ItemSort? = null,
     val filters: ItemFilters = ItemFilters(),
+    val ids: List<ItemId> = emptyList(),
 )
 
 data class ItemPage(

@@ -10,6 +10,7 @@ import studio.gooofy.arclight.core.storage.ProfileStore
 import studio.gooofy.arclight.core.storage.ServerNetwork
 import studio.gooofy.arclight.core.storage.SessionStore
 import studio.gooofy.arclight.core.storage.SourceAccess
+import studio.gooofy.arclight.core.storage.SyncedSecrets
 
 class TestSources(vararg sessions: SourceSession) {
     val connector = FakeSourceConnector()
@@ -17,6 +18,7 @@ class TestSources(vararg sessions: SourceSession) {
     val profiles = ProfileStore(InMemoryPreferenceStore())
     val sessionStore = SessionStore(secureStore, profiles).apply { sessions.forEach(::save) }
     val activeProfile = ActiveProfile(profiles, sessionStore) { emptyList() }
+    val secrets = SyncedSecrets(secureStore)
     val connectors = SourceConnectors(listOf(connector))
     val resolver = ConnectionResolver(connectors, sessionStore)
     val access = SourceAccess(connectors, resolver)

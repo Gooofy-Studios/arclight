@@ -75,27 +75,3 @@ private struct LinkRow: View {
         .buttonStyle(.plain)
     }
 }
-
-struct TraktView: View {
-    var body: some View {
-        SettingsPage(title: TraktCopy.shared.TITLE) {
-            SettingsGroup(footer: TraktCopy.shared.SUMMARY) {
-                SoonRow(title: TraktCopy.shared.TITLE, icon: .trakt)
-            }
-        }
-    }
-}
-
-private struct SoonRow: View {
-    let title: String
-    var subtitle: String?
-    var icon: ArclightIcon?
-
-    var body: some View {
-        ListRow(title: title, subtitle: subtitle, value: SettingsCopy.shared.COMING_SOON, showsChevron: false) {
-            if let icon { IconTile(icon: icon) }
-        } trailing: {
-            EmptyView()
-        }
-    }
-}

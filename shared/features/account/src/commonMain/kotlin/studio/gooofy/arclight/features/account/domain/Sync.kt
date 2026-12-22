@@ -1,8 +1,9 @@
 package studio.gooofy.arclight.features.account.domain
 
 import kotlinx.coroutines.flow.StateFlow
+import studio.gooofy.arclight.core.storage.AccountSync
 
-interface SyncEngine {
+interface SyncEngine : AccountSync {
     val progress: StateFlow<SyncProgress?>
     fun start()
     fun resume()

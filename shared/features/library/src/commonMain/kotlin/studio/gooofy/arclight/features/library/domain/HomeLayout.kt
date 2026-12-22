@@ -25,7 +25,11 @@ sealed interface HomeRow {
     @SerialName("folder")
     data class Folder(val sourceId: String, val itemId: String, val name: String, val isPlaylist: Boolean) : HomeRow
 
-    val isCustom: Boolean get() = this is Filtered || this is Folder
+    @Serializable
+    @SerialName("title_list")
+    data class Listed(val listId: String, val name: String) : HomeRow
+
+    val isCustom: Boolean get() = this is Filtered || this is Folder || this is Listed
 }
 
 @Serializable

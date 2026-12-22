@@ -55,6 +55,7 @@ private fun RowChoices(state: AddHomeRowState, onAction: (AddHomeRowAction) -> U
     LargeTitle("Add a row")
     if (state.isLoading) return
     Choices("From a library", state.libraries.map { it.name to AddHomeRowAction.ChooseLibrary(it) }, onAction)
+    Choices("From Trakt", state.lists.map { it.name to AddHomeRowAction.AddList(it) }, onAction)
     Choices("Collections", state.collections.map { it.headline to AddHomeRowAction.AddFolder(it) }, onAction)
     Choices("Playlists", state.playlists.map { it.headline to AddHomeRowAction.AddFolder(it) }, onAction)
 }

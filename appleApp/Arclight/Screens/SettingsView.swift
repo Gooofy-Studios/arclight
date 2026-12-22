@@ -9,7 +9,9 @@ struct SettingsView: View {
     var body: some View {
         WithViewModel(make: { ViewModelStore(ArclightShared.shared.homeViewModel(), state: \.state) }) { home in
             WithViewModel(make: { ViewModelStore(ArclightShared.shared.accountViewModel(), state: \.state) }) { account in
-                SettingsList(serverCount: home.state.servers.count, account: account.state, appearance: appearance, pro: pro, profiles: profiles)
+                WithViewModel(make: { ViewModelStore(ArclightShared.shared.traktViewModel(), state: \.state) }) { trakt in
+                    SettingsList(serverCount: home.state.servers.count, account: account.state, trakt: trakt.state, appearance: appearance, pro: pro, profiles: profiles)
+                }
             }
         }
         .denScreen(showsAmbient: true)
@@ -19,6 +21,7 @@ struct SettingsView: View {
 private struct SettingsList: View {
     let serverCount: Int
     let account: AccountState
+    let trakt: TraktState
     let appearance: AppearanceStore
     let pro: ProStore
     let profiles: ProfilesStore
@@ -47,7 +50,7 @@ private struct SettingsList: View {
                     ListDivider()
                     NavigationRow(route: .account, title: AccountCopy.shared.TITLE, icon: .key, value: account.isAvailable ? account.settingsValue : nil)
                     ListDivider()
-                    NavigationRow(route: .trakt, title: TraktCopy.shared.TITLE, icon: .trakt)
+                    NavigationRow(route: .trakt, title: TraktCopy.shared.TITLE, icon: .trakt, value: trakt.settingsValue)
                     ListDivider()
                     NavigationRow(route: .about, title: AboutCopy.shared.TITLE, icon: .info)
                 }

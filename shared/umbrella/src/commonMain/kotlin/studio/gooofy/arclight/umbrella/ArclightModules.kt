@@ -5,23 +5,24 @@ import org.koin.dsl.bind
 import org.koin.dsl.module
 import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.model.ServerDiscovery
-import studio.gooofy.arclight.core.network.currentLocalSubnet
-import studio.gooofy.arclight.core.storage.ServerNetwork
 import studio.gooofy.arclight.core.model.SourceConnectors
 import studio.gooofy.arclight.core.network.createHttpClient
+import studio.gooofy.arclight.core.network.currentLocalSubnet
 import studio.gooofy.arclight.core.storage.ActiveProfile
 import studio.gooofy.arclight.core.storage.ConnectionResolver
 import studio.gooofy.arclight.core.storage.PreferenceStore
 import studio.gooofy.arclight.core.storage.ProfileStore
 import studio.gooofy.arclight.core.storage.SecureStore
+import studio.gooofy.arclight.core.storage.ServerNetwork
 import studio.gooofy.arclight.core.storage.SessionStore
 import studio.gooofy.arclight.core.storage.SourceAccess
 import studio.gooofy.arclight.core.storage.SyncedPreferenceStore
+import studio.gooofy.arclight.core.storage.SyncedSecrets
 import studio.gooofy.arclight.core.storage.SyncedSettings
 import studio.gooofy.arclight.features.account.accountFeatureModule
+import studio.gooofy.arclight.features.account.data.AccountServer
 import studio.gooofy.arclight.features.cast.castFeatureModule
 import studio.gooofy.arclight.features.cast.domain.NearbyNetwork
-import studio.gooofy.arclight.features.account.data.AccountServer
 import studio.gooofy.arclight.features.library.libraryFeatureModule
 import studio.gooofy.arclight.features.playback.playbackFeatureModule
 import studio.gooofy.arclight.features.pro.domain.StoreBilling
@@ -29,6 +30,7 @@ import studio.gooofy.arclight.features.pro.proFeatureModule
 import studio.gooofy.arclight.features.profiles.profilesFeatureModule
 import studio.gooofy.arclight.features.settings.settingsFeatureModule
 import studio.gooofy.arclight.features.sources.sourcesFeatureModule
+import studio.gooofy.arclight.features.trakt.traktFeatureModule
 import studio.gooofy.arclight.sources.emby.EmbyConnector
 import studio.gooofy.arclight.sources.emby.EmbyDiscovery
 
@@ -39,6 +41,7 @@ fun arclightModules(
     billing: StoreBilling?,
     accountServer: AccountServer?,
     nearbyNetwork: () -> NearbyNetwork,
+    traktClientId: String,
 ): List<Module> = listOf(
     coreModule(client, secureStore, preferenceStore),
     proFeatureModule(billing),
@@ -49,6 +52,7 @@ fun arclightModules(
     settingsFeatureModule,
     profilesFeatureModule,
     castFeatureModule(nearbyNetwork),
+    traktFeatureModule(traktClientId),
 )
 
 private fun coreModule(client: ClientInfo, secureStore: () -> SecureStore, preferenceStore: () -> PreferenceStore) = module {
@@ -66,11 +70,12 @@ private fun coreModule(client: ClientInfo, secureStore: () -> SecureStore, prefe
     single { secureStore() }
     single { createHttpClient() }
     single { SessionStore(get(), get(), get<SyncedPreferenceStore>().edits) }
+    single { SyncedSecrets(get(), get<SyncedPreferenceStore>().edits) }
     single { ActiveProfile(get(), get()) { getAll() } }
     single { SourceConnectors(listOf(EmbyConnector(get(), get()))) }
     single<ServerDiscovery> { EmbyDiscovery() }
     single { ConnectionResolver(get(), get()) }
     single { SourceAccess(get(), get()) }
     single { ServerNetwork(get(), ::currentLocalSubnet, rawPreferences) }
-    single { AppResume(get(), get(), get()) }
+    single { AppResume(get(), get(), get(), get()) }
 }

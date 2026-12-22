@@ -5,6 +5,9 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import studio.gooofy.arclight.features.library.domain.HomeLayoutRepository
@@ -12,6 +15,8 @@ import studio.gooofy.arclight.features.library.domain.HomeLibraries
 import studio.gooofy.arclight.features.library.domain.HomeRow
 import studio.gooofy.arclight.features.library.domain.HomeRowSetting
 import studio.gooofy.arclight.features.library.domain.LibraryRepository
+import studio.gooofy.arclight.features.library.domain.ListMatch
+import studio.gooofy.arclight.features.library.domain.ListedTitles
 import studio.gooofy.arclight.features.library.domain.RowPoster
 
 data class HomeLayoutRow(
@@ -47,8 +52,10 @@ sealed interface HomeLayoutAction {
 class HomeLayoutViewModel(
     private val repository: LibraryRepository,
     private val layout: HomeLayoutRepository,
+    private val listed: ListedTitles? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(HomeLayoutState())
+    private val matches = mutableMapOf<String, ListMatch>()
     private var libraries = HomeLibraries(emptyList(), emptyList())
 
     val state: StateFlow<HomeLayoutState> = _state.asStateFlow()
@@ -58,6 +65,7 @@ class HomeLayoutViewModel(
             libraries = HomeLibraries.load(repository)
             layout.saved.collect { publish() }
         }
+        viewModelScope.launch { layout.saved.map(::listIds).distinctUntilChanged().collectLatest(::countListedTitles) }
     }
 
     fun onAction(action: HomeLayoutAction) {
@@ -72,6 +80,15 @@ class HomeLayoutViewModel(
         publish()
     }
 
+    private fun listIds(rows: List<HomeRowSetting>?): List<String> = rows.orEmpty().mapNotNull { (it.row as? HomeRow.Listed)?.listId }.sorted()
+
+    private suspend fun countListedTitles(listIds: List<String>) {
+        listIds.forEach { listId ->
+            listed?.match(listId)?.let { matches[listId] = it }
+            if (!_state.value.isLoading) publish()
+        }
+    }
+
     private fun publish() {
         _state.update { it.copy(rows = libraries.rows(layout).map(::layoutRow), isLoading = false) }
     }
@@ -79,7 +96,7 @@ class HomeLayoutViewModel(
     private fun layoutRow(setting: HomeRowSetting) = HomeLayoutRow(
         id = setting.row.toString(),
         title = setting.row.title,
-        subtitle = setting.row.subtitle(libraries::serverNames),
+        subtitle = (setting.row as? HomeRow.Listed)?.let { matches[it.listId]?.label } ?: setting.row.subtitle(libraries::serverNames),
         shown = setting.shown,
         isRemovable = setting.row.isCustom,
         poster = setting.poster,

@@ -53,6 +53,10 @@ internal class DefaultLibraryRepository(
     override suspend fun genres(sourceId: SourceId, parentId: ItemId, itemTypes: Set<MediaItemType>) =
         sources.withSource(sourceId) { genres(it, parentId, itemTypes) }
 
+    override suspend fun itemsWithIds(sourceId: SourceId, ids: List<ItemId>) = sources.withSource(sourceId) { session ->
+        ids.chunked(PAGE_SIZE).flatMap { items(session, ItemQuery(parentId = null, limit = PAGE_SIZE, ids = it)).items }
+    }
+
     override suspend fun item(sourceId: SourceId, itemId: ItemId) =
         sources.withSource(sourceId) { item(it, itemId) }
 

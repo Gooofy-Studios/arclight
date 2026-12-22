@@ -19,6 +19,8 @@ import studio.gooofy.arclight.core.model.ItemSort
 import studio.gooofy.arclight.core.model.LibraryType
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
+import studio.gooofy.arclight.core.player.TitleList
+import studio.gooofy.arclight.core.player.TitleLists
 import studio.gooofy.arclight.features.library.domain.BrowseSource
 import studio.gooofy.arclight.features.library.domain.BrowseTarget
 import studio.gooofy.arclight.features.library.domain.HomeLayoutRepository
@@ -37,6 +39,7 @@ data class AddHomeRowState(
     val libraries: List<LibraryGroup> = emptyList(),
     val collections: List<MediaItem> = emptyList(),
     val playlists: List<MediaItem> = emptyList(),
+    val lists: List<TitleList> = emptyList(),
     val draft: FilteredRowDraft? = null,
     val isLoading: Boolean = true,
 )
@@ -47,6 +50,7 @@ sealed interface AddHomeRowAction {
     data class ToggleFilter(val kind: FilterGroupKind, val index: Int) : AddHomeRowAction
     data object AddFiltered : AddHomeRowAction
     data class AddFolder(val item: MediaItem) : AddHomeRowAction
+    data class AddList(val list: TitleList) : AddHomeRowAction
 }
 
 sealed interface AddHomeRowEffect {
@@ -56,6 +60,7 @@ sealed interface AddHomeRowEffect {
 class AddHomeRowViewModel(
     private val repository: LibraryRepository,
     private val layout: HomeLayoutRepository,
+    private val lists: TitleLists = TitleLists.None,
 ) : ViewModel() {
     private val _state = MutableStateFlow(AddHomeRowState())
     private val _effects = Channel<AddHomeRowEffect>(Channel.BUFFERED)
@@ -67,6 +72,7 @@ class AddHomeRowViewModel(
 
     init {
         viewModelScope.launch { load() }
+        viewModelScope.launch { loadLists() }
     }
 
     fun onAction(action: AddHomeRowAction) {
@@ -79,6 +85,7 @@ class AddHomeRowViewModel(
             }
             AddHomeRowAction.AddFiltered -> _state.value.draft?.takeIf { it.canAdd }?.let { add(HomeRow.Filtered(it.library.name, it.filters)) }
             is AddHomeRowAction.AddFolder -> add(action.item.folderRow)
+            is AddHomeRowAction.AddList -> add(HomeRow.Listed(action.list.id, action.list.name))
         }
     }
 
@@ -99,6 +106,15 @@ class AddHomeRowViewModel(
                 isLoading = false,
             )
         }
+    }
+
+    private suspend fun loadLists() {
+        val lists = try {
+            lists.lists()
+        } catch (_: AppException) {
+            emptyList()
+        }
+        _state.update { it.copy(lists = lists) }
     }
 
     private suspend fun folders(source: BrowseSource, types: Set<MediaItemType>): List<MediaItem> = try {

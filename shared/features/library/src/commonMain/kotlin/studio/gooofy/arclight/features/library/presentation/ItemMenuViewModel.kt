@@ -14,6 +14,7 @@ import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.features.library.domain.HiddenItem
 import studio.gooofy.arclight.core.player.TitleCopyFinder
+import studio.gooofy.arclight.core.player.WatchHistory
 import studio.gooofy.arclight.features.library.domain.HomeLayoutRepository
 import studio.gooofy.arclight.features.library.domain.HomeRow
 import studio.gooofy.arclight.features.library.domain.LibraryRepository
@@ -80,6 +81,7 @@ class ItemMenuViewModel(
     private val repository: LibraryRepository,
     private val layout: HomeLayoutRepository,
     private val copies: TitleCopyFinder,
+    private val history: WatchHistory = WatchHistory.None,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ItemMenuState())
     private var undo: (suspend () -> Unit)? = null
@@ -151,10 +153,12 @@ class ItemMenuViewModel(
             apply = {
                 items.forEach { repository.setPlayed(it.sourceId, it.id, played) }
                 otherCopies += items.flatMap { copies.copiesOf(it) }
+                history.marked(items, played)
                 otherCopies.changeEach { repository.setPlayed(it.sourceId, it.id, played) }
             },
             revert = {
                 items.forEach { repository.setPlayed(it.sourceId, it.id, !played) }
+                history.marked(items, !played)
                 otherCopies.changeEach { repository.setPlayed(it.sourceId, it.id, !played) }
             },
         )

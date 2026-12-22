@@ -23,7 +23,7 @@ private object NoNearbyNetwork : NearbyNetwork {
 
 class ArclightModulesTest {
     private val koin = koinApplication {
-        modules(arclightModules(ClientInfo("Arclight", "1", "Test", "en"), ::InMemorySecureStore, ::InMemoryPreferenceStore, null, null, { NoNearbyNetwork }))
+        modules(arclightModules(ClientInfo("Arclight", "1", "Test", "en"), ::InMemorySecureStore, ::InMemoryPreferenceStore, null, null, { NoNearbyNetwork }, ""))
     }.koin
 
     @Test

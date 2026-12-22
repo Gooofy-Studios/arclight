@@ -1,10 +1,8 @@
 package studio.gooofy.arclight.umbrella
 
-import org.koin.core.Koin
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.native.Platform
-import studio.gooofy.arclight.features.library.presentation.UnifiedLibraryViewModel
-import studio.gooofy.arclight.features.playback.domain.PlaybackPreferences
+import org.koin.core.Koin
 import org.koin.core.context.startKoin
 import org.koin.core.parameter.parametersOf
 import platform.Foundation.NSLocale
@@ -26,8 +24,8 @@ import studio.gooofy.arclight.features.cast.data.CastReceiverHost
 import studio.gooofy.arclight.features.cast.data.IosNearbyNetwork
 import studio.gooofy.arclight.features.cast.presentation.CastDevicesViewModel
 import studio.gooofy.arclight.features.cast.presentation.CastSignInViewModel
-import studio.gooofy.arclight.features.library.domain.HomeReadiness
 import studio.gooofy.arclight.features.library.domain.BrowseTarget
+import studio.gooofy.arclight.features.library.domain.HomeReadiness
 import studio.gooofy.arclight.features.library.presentation.AddHomeRowViewModel
 import studio.gooofy.arclight.features.library.presentation.BrowseViewModel
 import studio.gooofy.arclight.features.library.presentation.CollectionViewModel
@@ -40,6 +38,9 @@ import studio.gooofy.arclight.features.library.presentation.LibraryTabViewModel
 import studio.gooofy.arclight.features.library.presentation.PersonViewModel
 import studio.gooofy.arclight.features.library.presentation.PlaylistViewModel
 import studio.gooofy.arclight.features.library.presentation.SearchViewModel
+import studio.gooofy.arclight.features.library.presentation.TitleListViewModel
+import studio.gooofy.arclight.features.library.presentation.UnifiedLibraryViewModel
+import studio.gooofy.arclight.features.playback.domain.PlaybackPreferences
 import studio.gooofy.arclight.features.playback.presentation.Diagnostics
 import studio.gooofy.arclight.features.playback.presentation.MediaInfoViewModel
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsViewModel
@@ -55,15 +56,18 @@ import studio.gooofy.arclight.features.settings.domain.CrashReportConsent
 import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
 import studio.gooofy.arclight.features.sources.presentation.AddServerViewModel
 import studio.gooofy.arclight.features.sources.presentation.ServerSettingsViewModel
+import studio.gooofy.arclight.features.trakt.domain.TraktEngine
+import studio.gooofy.arclight.features.trakt.presentation.TraktViewModel
 
 @OptIn(ExperimentalNativeApi::class)
 object ArclightShared {
     private lateinit var koin: Koin
 
-    fun start(appVersion: String, billing: StoreBilling?, accountServer: AccountServer?) {
+    fun start(appVersion: String, billing: StoreBilling?, accountServer: AccountServer?, traktClientId: String) {
         val client = ClientInfo("Arclight", appVersion, UIDevice.currentDevice.name, NSLocale.currentLocale.languageCode, Platform.isDebugBinary)
-        koin = startKoin { modules(arclightModules(client, ::KeychainSecureStore, ::UserDefaultsStore, billing, accountServer, ::IosNearbyNetwork)) }.koin
+        koin = startKoin { modules(arclightModules(client, ::KeychainSecureStore, ::UserDefaultsStore, billing, accountServer, ::IosNearbyNetwork, traktClientId)) }.koin
         koin.get<SyncEngine>().start()
+        koin.get<TraktEngine>().start()
     }
 
     fun crashReportConsent() = CrashReportConsent(UserDefaultsStore())
@@ -112,6 +116,8 @@ object ArclightShared {
 
     fun accountViewModel(): AccountViewModel = koin.get()
 
+    fun traktViewModel(): TraktViewModel = koin.get()
+
     fun paywallViewModel(): PaywallViewModel = koin.get()
 
     fun playbackSettingsViewModel(): PlaybackSettingsViewModel = koin.get()
@@ -126,6 +132,8 @@ object ArclightShared {
 
     fun collectionViewModel(sourceId: String, itemId: String): CollectionViewModel =
         koin.get { parametersOf(SourceId(sourceId), ItemId(itemId)) }
+
+    fun titleListViewModel(listId: String): TitleListViewModel = koin.get { parametersOf(listId) }
 
     fun personViewModel(sourceId: String, personId: String): PersonViewModel =
         koin.get { parametersOf(SourceId(sourceId), ItemId(personId)) }

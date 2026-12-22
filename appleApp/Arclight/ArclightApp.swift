@@ -15,7 +15,8 @@ struct ArclightApp: App {
             accountServer: AccountServer.companion.of(
                 project: Bundle.main.object(forInfoDictionaryKey: "SupabaseProject") as? String ?? "",
                 key: Bundle.main.object(forInfoDictionaryKey: "SupabaseKey") as? String ?? ""
-            )
+            ),
+            traktClientId: Bundle.main.object(forInfoDictionaryKey: "TraktClientID") as? String ?? ""
         )
     }
 

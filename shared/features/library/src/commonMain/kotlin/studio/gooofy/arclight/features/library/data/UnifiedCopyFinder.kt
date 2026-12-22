@@ -7,11 +7,11 @@ import studio.gooofy.arclight.core.common.AppException
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.SourceId
+import studio.gooofy.arclight.core.model.matchedProviderIds
 import studio.gooofy.arclight.core.player.TitleCopyFinder
 import studio.gooofy.arclight.features.library.domain.LibraryRepository
 import studio.gooofy.arclight.features.library.domain.UnifiedLibraryRepository
 import studio.gooofy.arclight.features.library.domain.UnifiedTitles
-import studio.gooofy.arclight.features.library.domain.matchedProviderIds
 
 class UnifiedCopyFinder(
     private val repository: LibraryRepository,

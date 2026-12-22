@@ -99,6 +99,7 @@ arclight/
 │   │   ├── sources            Add / edit source flows
 │   │   ├── account            Auth, device link, sync
 │   │   ├── billing            RevenueCat, paywall
+│   │   ├── trakt              Watch history sync and list rows
 │   │   ├── profiles
 │   │   └── settings
 │   └── umbrella               DI graph; exports the single Shared.xcframework to Xcode

@@ -9,6 +9,8 @@ import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.allCopies
+import studio.gooofy.arclight.core.model.showKeys
+import studio.gooofy.arclight.core.model.titleKeys
 
 class UnifiedTitles(
     private val repository: LibraryRepository,

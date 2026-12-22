@@ -233,7 +233,7 @@ private fun NewCollectionSheet(onDismiss: () -> Unit, onCreate: (String) -> Unit
 
 private val TabletPosterMinWidth = 150.dp
 
-private fun gridColumns(window: WindowLayout, items: List<MediaItem>, isEpisodeList: Boolean): GridCells = when {
+internal fun gridColumns(window: WindowLayout, items: List<MediaItem>, isEpisodeList: Boolean): GridCells = when {
     isEpisodeList -> GridCells.Adaptive(EpisodeMinWidth)
     items.isCollectionList() -> GridCells.Adaptive(if (window.isTablet) TabletCollectionMinWidth else CollectionMinWidth)
     window.isTablet -> GridCells.Fixed(window.fitColumns(TabletPosterMinWidth, TabletGridSpacing))
@@ -243,7 +243,7 @@ private fun gridColumns(window: WindowLayout, items: List<MediaItem>, isEpisodeL
 private fun List<MediaItem>.isCollectionList() = isNotEmpty() && all { it.isCollection }
 
 @Composable
-private fun BrowseCell(item: MediaItem, isEpisodeList: Boolean, showsMediaBadges: Boolean, onClick: () -> Unit) {
+internal fun BrowseCell(item: MediaItem, isEpisodeList: Boolean, showsMediaBadges: Boolean, onClick: () -> Unit) {
     if (isEpisodeList) {
         EpisodeRow(item, onClick = onClick)
     } else {

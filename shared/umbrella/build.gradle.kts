@@ -15,6 +15,7 @@ val exported = listOf(
     ":shared:features:account",
     ":shared:features:profiles",
     ":shared:features:cast",
+    ":shared:features:trakt",
 )
 
 kotlin {

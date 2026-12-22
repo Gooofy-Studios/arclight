@@ -13,6 +13,7 @@ kotlin {
         api(project(":shared:features:pro"))
         api(project(":shared:features:account"))
         api(project(":shared:features:profiles"))
+        api(project(":shared:features:trakt"))
         implementation(compose.runtime)
         implementation(compose.foundation)
         implementation(compose.components.resources)

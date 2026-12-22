@@ -20,11 +20,13 @@ android {
             service("REVENUECAT_KEY", "REVENUECAT_TEST_KEY")
             service("SUPABASE_PROJECT", "SUPABASE_DEV_PROJECT")
             service("SUPABASE_KEY", "SUPABASE_DEV_KEY")
+            service("TRAKT_CLIENT_ID", "TRAKT_DEV_CLIENT_ID")
         }
         getByName("release") {
             service("REVENUECAT_KEY", "REVENUECAT_GOOGLE_KEY")
             service("SUPABASE_PROJECT", "SUPABASE_PROD_PROJECT")
             service("SUPABASE_KEY", "SUPABASE_PROD_KEY")
+            service("TRAKT_CLIENT_ID", "TRAKT_PROD_CLIENT_ID")
         }
     }
 }
@@ -33,6 +35,7 @@ dependencies {
     implementation(project(":shared:umbrella"))
     implementation(project(":ui-compose"))
     implementation(libs.activity.compose)
+    implementation(libs.browser)
     implementation(libs.navigation.compose)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.koin.android)

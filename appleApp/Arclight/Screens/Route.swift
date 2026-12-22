@@ -5,6 +5,7 @@ enum Route: Hashable, Identifiable {
     case detail(sourceId: String, itemId: String)
     case playlist(sourceId: String, itemId: String, title: String)
     case collection(sourceId: String, itemId: String)
+    case titleList(listId: String, title: String)
     case person(sourceId: String, personId: String)
     case favorites
     case player(sourceId: String, itemId: String, start: PlaybackStart)
@@ -44,6 +45,7 @@ enum Route: Hashable, Identifiable {
     init(seeAll: HomeSeeAll) {
         switch onEnum(of: seeAll) {
         case .browse(let browse): self = .browse(target: browse.target, title: browse.title)
+        case .listed(let listed): self = .titleList(listId: listed.row.listId, title: listed.row.name)
         case .folder(let folder):
             let row = folder.row
             self = row.isPlaylist ? .playlist(sourceId: row.sourceId, itemId: row.itemId, title: row.name) : .collection(sourceId: row.sourceId, itemId: row.itemId)

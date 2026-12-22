@@ -14,8 +14,10 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.AppException
 import studio.gooofy.arclight.core.common.ProAccess
@@ -27,6 +29,8 @@ import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.SortField
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceSession
+import studio.gooofy.arclight.core.player.TitleLists
+import studio.gooofy.arclight.core.player.WatchHistory
 import studio.gooofy.arclight.features.library.domain.BrowseTarget
 import studio.gooofy.arclight.features.library.domain.HiddenItem
 import studio.gooofy.arclight.features.library.domain.HomeLayout
@@ -36,6 +40,7 @@ import studio.gooofy.arclight.features.library.domain.HomeRow
 import studio.gooofy.arclight.features.library.domain.HomeRowSetting
 import studio.gooofy.arclight.features.library.domain.LibraryGroup
 import studio.gooofy.arclight.features.library.domain.LibraryRepository
+import studio.gooofy.arclight.features.library.domain.ListedTitles
 import studio.gooofy.arclight.features.library.domain.UnifiedLibraryRepository
 import studio.gooofy.arclight.features.library.domain.UnifiedTitles
 import studio.gooofy.arclight.features.library.domain.isLandscape
@@ -73,6 +78,7 @@ sealed interface HomeSection {
 sealed interface HomeSeeAll {
     data class Browse(val target: BrowseTarget, val title: String) : HomeSeeAll
     data class Folder(val row: HomeRow.Folder) : HomeSeeAll
+    data class Listed(val row: HomeRow.Listed) : HomeSeeAll
 }
 
 data class HomeState(
@@ -113,6 +119,9 @@ class HomeViewModel(
     private val titles: UnifiedTitles,
     private val unified: UnifiedLibraryRepository,
     private val readiness: HomeReadiness = HomeReadiness(),
+    private val lists: TitleLists = TitleLists.None,
+    private val listed: ListedTitles = ListedTitles(repository, lists, titles),
+    private val history: WatchHistory = WatchHistory.None,
 ) : ViewModel() {
     private val _state = MutableStateFlow(HomeState())
     private var input = HomeInput(emptyList(), null, mergesTitles = true, server = null)
@@ -134,7 +143,7 @@ class HomeViewModel(
             }
         }
         viewModelScope.launch { layout.hidden.collect { publish(loaded) } }
-        viewModelScope.launch { repository.changes.collectLatest { load(input) } }
+        viewModelScope.launch { merge(repository.changes.map {}, lists.changes, history.imports).collectLatest { load(input) } }
     }
 
     fun onAction(action: HomeAction) {
@@ -230,6 +239,7 @@ class HomeViewModel(
         is HomeRow.RecentlyAdded -> content.library(row.library)?.let { section(setting, recentlyAdded(it), it.seeAll(row.title)) }
         is HomeRow.Filtered -> content.library(row.library)?.let { section(setting, filtered(it, row), it.seeAll(row.title, row.filters)) }
         is HomeRow.Folder -> if (content.hasSource(row.sourceId)) section(setting, folderItems(row), HomeSeeAll.Folder(row)) else null
+        is HomeRow.Listed -> section(setting, listedItems(row, content.sources), HomeSeeAll.Listed(row))
         else -> null
     }
 
@@ -250,6 +260,10 @@ class HomeViewModel(
         val itemId = ItemId(row.itemId)
         val items = if (row.isPlaylist) repository.playlistItems(sourceId, itemId) else repository.items(sourceId, itemId, 0, sort = RELEASE_ORDER).items
         items.take(ROW_SIZE)
+    }
+
+    private suspend fun listedItems(row: HomeRow.Listed, sources: List<SourceId>): List<MediaItem> = rowOrEmpty {
+        withTimeoutOrNull(LIST_TIMEOUT) { listed.items(row.listId, sources, ROW_SIZE) }.orEmpty()
     }
 
     private suspend fun newest(library: LibraryGroup, load: suspend (Library) -> List<MediaItem>): List<MediaItem> = coroutineScope {
@@ -298,6 +312,7 @@ class HomeViewModel(
         private val sessions: List<SourceSession>,
         private val continueWatching: List<MediaItem>,
     ) {
+        val sources: List<SourceId> get() = sessions.map { it.sourceId }
         val libraries = LibraryGroup.group(servers.flatMap { it.section.libraries })
 
         fun fixedSection(row: HomeRow): HomeSection? = when (row) {
@@ -321,6 +336,7 @@ class HomeViewModel(
         val BACK_ON_AIR_SHOWN = 3.seconds
         val SETTING_SETTLE = 400.milliseconds
         val RETRY_SHOWN_AT_LEAST = 1.seconds
+        val LIST_TIMEOUT = 8.seconds
         const val CONTINUE_WATCHING_SIZE = 50
         const val ROW_SIZE = 20
         const val PICKS_SIZE = 12

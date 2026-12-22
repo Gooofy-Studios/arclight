@@ -8,6 +8,8 @@
 	<string>$(SUPABASE_PROJECT)</string>
 	<key>SupabaseKey</key>
 	<string>$(SUPABASE_KEY)</string>
+	<key>TraktClientID</key>
+	<string>$(TRAKT_CLIENT_ID)</string>
 	<key>SentryDSN</key>
 	<string>$(SENTRY_APPLE_DSN)</string>
 	<key>NSLocalNetworkUsageDescription</key>
