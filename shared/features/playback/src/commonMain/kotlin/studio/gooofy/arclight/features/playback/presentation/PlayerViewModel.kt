@@ -69,6 +69,7 @@ sealed interface PlayerState {
         val plan: PlaybackPlan,
         val stream: PlaybackStream,
         val subtitles: SubtitleState = SubtitleState(),
+        val lastSubtitleStreamIndex: Int? = null,
         val prompt: PlayerPrompt? = null,
         val trickplay: Trickplay? = null,
         val subtitleStyle: SubtitleStyle = SubtitleStyle(),
@@ -93,6 +94,17 @@ sealed interface PlayerState {
 
         val allowsSubtitles: Boolean get() = castingTo == null || device != null
 
+        val subtitleToggle: SubtitleToggle?
+            get() {
+                if (!allowsSubtitles) return null
+                val track = plan.subtitleTrack(lastSubtitleStreamIndex) ?: plan.subtitleTracks.firstOrNull()
+                return when {
+                    track == null -> SubtitleToggle(null, "No subtitles")
+                    subtitles.streamIndex != null -> SubtitleToggle(null, "Subtitles off")
+                    else -> SubtitleToggle(track.streamIndex, "Subtitles: ${track.label}")
+                }
+            }
+
         val imageSubtitleStreamIndex: Int?
             get() = subtitles.streamIndex.takeIf { !stream.isTranscoded && plan.subtitleTrack(it)?.isImage == true }
 
@@ -114,6 +126,8 @@ sealed interface DeviceControl {
     data class Seek(val seconds: Double) : DeviceControl
 }
 
+data class SubtitleToggle(val streamIndex: Int?, val label: String)
+
 data class SubtitleState(val streamIndex: Int? = null, val cues: List<SubtitleCue> = emptyList()) {
     fun cuesAt(seconds: Double): List<SubtitleCue> = cues.filter { seconds >= it.startSeconds && seconds < it.endSeconds }
 
@@ -129,6 +143,7 @@ sealed interface PlayerAction {
     data object Skip : PlayerAction
     data object PlayNext : PlayerAction
     data object DismissUpNext : PlayerAction
+    data object AcceptPrompt : PlayerAction
     data object Interacted : PlayerAction
     data object PlayPreviousItem : PlayerAction
     data object PlayNextItem : PlayerAction
@@ -202,6 +217,7 @@ class PlayerViewModel(
             PlayerAction.Skip -> prompts.skip()
             PlayerAction.PlayNext -> prompts.playNow()
             PlayerAction.DismissUpNext -> prompts.dismissUpNext()
+            PlayerAction.AcceptPrompt -> prompts.accept()
             PlayerAction.Interacted -> prompts.interacted()
             PlayerAction.PlayPreviousItem -> (_state.value as? PlayerState.Ready)?.previousItem?.let(::playItem)
             PlayerAction.PlayNextItem -> (_state.value as? PlayerState.Ready)?.nextItem?.let(::playItem)
@@ -769,7 +785,11 @@ class PlayerViewModel(
     }
 
     private fun updateSubtitles(subtitles: SubtitleState) {
-        _state.update { (it as? PlayerState.Ready)?.copy(subtitles = subtitles) ?: it }
+        _state.update { state ->
+            (state as? PlayerState.Ready)?.let {
+                it.copy(subtitles = subtitles, lastSubtitleStreamIndex = subtitles.streamIndex ?: it.lastSubtitleStreamIndex)
+            } ?: state
+        }
     }
 
     private fun report(report: PlaybackReport) {

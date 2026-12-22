@@ -68,8 +68,10 @@ fun ArclightSheet(
             shape = RoundedCornerShape(topStart = ArclightRadius.xl, topEnd = ArclightRadius.xl),
             containerColor = colors.bgRaised,
             dragHandle = { WarmingDragHandle() },
-            content = content,
-        )
+        ) {
+            OnEscape(onDismiss)
+            content()
+        }
     }
 }
 

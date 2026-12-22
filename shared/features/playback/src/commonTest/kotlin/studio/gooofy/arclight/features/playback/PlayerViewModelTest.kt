@@ -348,6 +348,19 @@ class PlayerViewModelTest {
     }
 
     @Test
+    fun theSubtitleToggleBringsBackTheLastTrack() = runViewModelTest {
+        val viewModel = playerViewModel()
+        viewModel.ready()
+        viewModel.onAction(PlayerAction.SelectSubtitle(4))
+        assertEquals(null, viewModel.ready().subtitleToggle?.streamIndex)
+        assertEquals("Subtitles off", viewModel.ready().subtitleToggle?.label)
+
+        viewModel.onAction(PlayerAction.SelectSubtitle(null))
+
+        assertEquals(4, viewModel.ready().subtitleToggle?.streamIndex)
+    }
+
+    @Test
     fun shiftsSubtitlesByTheSyncOffset() = runViewModelTest {
         val viewModel = playerViewModel()
         testScheduler.runCurrent()

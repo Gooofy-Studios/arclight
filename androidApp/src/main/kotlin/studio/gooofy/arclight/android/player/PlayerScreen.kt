@@ -72,6 +72,9 @@ import studio.gooofy.arclight.core.player.PlaybackStart
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSpeed
 import studio.gooofy.arclight.features.playback.presentation.PlayerAction
 import studio.gooofy.arclight.features.playback.presentation.PlayerCommand
+import studio.gooofy.arclight.features.playback.presentation.PlayerKeys
+import studio.gooofy.arclight.features.playback.presentation.PlayerPrompt
+import studio.gooofy.arclight.features.playback.presentation.PlayerShortcut
 import studio.gooofy.arclight.features.playback.presentation.PlayerState
 import studio.gooofy.arclight.features.playback.presentation.PlayerViewModel
 import studio.gooofy.arclight.features.playback.presentation.SwipeSeek
@@ -215,6 +218,68 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
         interactions++
     }
 
+    fun skipToward(side: ScreenSide) {
+        val seconds = ready.controls.skipSeconds
+        skip(if (side == ScreenSide.Leading) -seconds.toDouble() else seconds.toDouble())
+        val previous = (feedback as? PlayerFeedback.Seek)?.takeIf { it.side == side }?.seconds ?: 0
+        showFeedback(PlayerFeedback.Seek(side, previous + seconds))
+    }
+
+    fun changeVolume(change: (SystemLevels) -> Float) {
+        if (isCasting || levels == null) return
+        showFeedback(PlayerFeedback.Level(ScreenSide.Volume, change(levels), levels.limit(ScreenSide.Volume)))
+    }
+
+    fun changeSpeed(isFaster: Boolean) {
+        val speed = PlaybackSpeed.stepped(view.speed, isFaster)
+        view.onSpeed(speed)
+        showFeedback(PlayerFeedback.Fit(PlaybackSpeed.shortLabel(speed)))
+    }
+
+    fun toggleSubtitles() {
+        val toggle = ready.subtitleToggle ?: return
+        onAction(PlayerAction.SelectSubtitle(toggle.streamIndex))
+        showFeedback(PlayerFeedback.Fit(toggle.label))
+    }
+
+    fun playOrPause() {
+        if (ready.prompt is PlayerPrompt.StillWatching) return onAction(PlayerAction.PlayNext)
+        engine.togglePlayback()
+        showsControls = true
+    }
+
+    fun jump(fraction: Double) {
+        engine.seek(engine.duration * fraction)
+        showsControls = true
+    }
+
+    fun goBack() {
+        when {
+            panel != null -> panel = null
+            showsChapters -> showsChapters = false
+            else -> close()
+        }
+    }
+
+    OnPlayerShortcut { shortcut ->
+        if (isLocked || ready.castInvitation != null || ready.accountChoice != null) return@OnPlayerShortcut
+        when (shortcut) {
+            PlayerShortcut.PlayPause -> playOrPause()
+            is PlayerShortcut.Skip -> skipToward(if (shortcut.isForward) ScreenSide.Trailing else ScreenSide.Leading)
+            is PlayerShortcut.Volume -> changeVolume { it.step(ScreenSide.Volume, (if (shortcut.isUp) PlayerKeys.VOLUME_STEP else -PlayerKeys.VOLUME_STEP).toFloat()) }
+            PlayerShortcut.Mute -> changeVolume(SystemLevels::toggleMute)
+            PlayerShortcut.Subtitles -> toggleSubtitles()
+            PlayerShortcut.AcceptPrompt -> onAction(PlayerAction.AcceptPrompt)
+            is PlayerShortcut.Speed -> changeSpeed(shortcut.isFaster)
+            PlayerShortcut.CycleFit -> if (!isCasting) setFit(view.fit.next)
+            PlayerShortcut.NextItem -> onAction(PlayerAction.PlayNextItem)
+            PlayerShortcut.PreviousItem -> onAction(PlayerAction.PlayPreviousItem)
+            is PlayerShortcut.Jump -> jump(shortcut.fraction)
+            PlayerShortcut.Back -> goBack()
+        }
+        interactions++
+    }
+
     LaunchedEffect(interactions) {
         controlsAlpha.snapTo(1f)
         if (interactions > 0) onAction(PlayerAction.Interacted)
@@ -283,12 +348,7 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
             }
             interactions++
         },
-        onDoubleTap = { side ->
-            val seconds = ready.controls.skipSeconds
-            skip(if (side == ScreenSide.Leading) -seconds.toDouble() else seconds.toDouble())
-            val previous = (feedback as? PlayerFeedback.Seek)?.takeIf { it.side == side }?.seconds ?: 0
-            showFeedback(PlayerFeedback.Seek(side, previous + seconds))
-        },
+        onDoubleTap = ::skipToward,
         onHold = { isHolding ->
             ready.controls.holdSpeed.rate?.let { rate ->
                 engine.setSpeed(if (isHolding) rate else view.speed)

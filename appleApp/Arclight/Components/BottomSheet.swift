@@ -32,13 +32,18 @@ private struct BottomSheetPresenter<Item: Equatable, Sheet: View>: ViewModifier 
 
     func body(content: Content) -> some View {
         content
-            .fullScreenCover(isPresented: $isCovering, onDismiss: didDismiss) {
+            .fullScreenCover(isPresented: $isCovering, onDismiss: closed) {
                 BottomSheetContainer(item: $shown, isRaised: $isRaised, anchor: anchor, onDismiss: onDismiss, content: sheet)
                     .presentationBackground(.clear)
             }
             .onChange(of: item, initial: true) { _, item in
                 if let item { present(item) } else { lower() }
             }
+    }
+
+    private func closed() {
+        if item != nil { onDismiss() }
+        didDismiss?()
     }
 
     private func present(_ item: Item) {

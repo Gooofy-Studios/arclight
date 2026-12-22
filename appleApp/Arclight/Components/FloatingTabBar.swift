@@ -52,6 +52,7 @@ struct FloatingTabBar<Value: Hashable>: View {
                 }
             }
             .contentShape(Capsule())
+            .pointerHighlight()
         }
         .buttonStyle(.plain)
         .accessibilityLabel(tab.label)

@@ -26,6 +26,7 @@ struct RoundPlayerButton: View {
                 .frame(width: diameter, height: diameter)
                 .background(isActive ? AnyShapeStyle(theme.colors.accent) : AnyShapeStyle(.white.opacity(0.14)), in: Circle())
                 .background(.ultraThinMaterial.opacity(isActive ? 0 : 0.6), in: Circle())
+                .pointerHighlight(Circle())
                 .padding(extraTouch)
                 .contentShape(.rect)
         }
@@ -48,6 +49,7 @@ struct BarPlayerButton: View {
             IconImage(icon, size: size)
                 .foregroundStyle(isActive ? theme.colors.accent : .white)
                 .frame(width: max(PlayerButtonSize.bar, size + 16), height: max(PlayerButtonSize.bar, size + 16))
+                .pointerHighlight(Circle())
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -67,6 +69,7 @@ struct SpeedButton: View {
                 .monospacedDigit()
                 .foregroundStyle(speed == PlaybackSpeed.shared.NORMAL ? .white : theme.colors.accent)
                 .frame(minWidth: PlayerButtonSize.bar, minHeight: PlayerButtonSize.bar)
+                .pointerHighlight()
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)

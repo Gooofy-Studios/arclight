@@ -99,6 +99,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
             if !isCasting { engine.pause() }
         }
+        .onPlayerShortcut(perform: perform)
         .onAppear(perform: startSystemPlayback)
         .onDisappear(perform: stopPlayback)
     }
@@ -195,17 +196,68 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     private var gestureHandlers: PlayerGestureHandlers {
         PlayerGestureHandlers(
             onTap: tapped,
-            onDoubleTap: { side in
-                let seconds = Double(context.controls.skipSeconds)
-                skip(side == .leading ? -seconds : seconds)
-                showFeedback(.seek(side: side, seconds: accumulatedSkip(side, seconds)))
-            },
+            onDoubleTap: skip(toward:),
             onHold: held,
             onSwipe: swiped,
             onPinch: { setFit(viewState.fit.pinched(zoomsIn: $0)) },
             onZoom: zoom(by:),
             onZoomEnd: { viewState.zoom = viewState.zoom.settled() }
         )
+    }
+
+    private func perform(_ shortcut: PlayerShortcut) {
+        guard !isLocked, context.castInvitation == nil, context.accountChoice == nil else { return }
+        switch onEnum(of: shortcut) {
+        case .playPause: playOrPause()
+        case .skip(let skip): self.skip(toward: skip.isForward ? .trailing : .leading)
+        case .volume(let volume): changeVolume { $0.step(.volume, by: volume.isUp ? PlayerKeys.shared.VOLUME_STEP : -PlayerKeys.shared.VOLUME_STEP) }
+        case .mute: changeVolume { $0.toggleMute() }
+        case .subtitles: toggleSubtitles()
+        case .acceptPrompt: context.actions.acceptPrompt()
+        case .speed(let speed): changeSpeed(isFaster: speed.isFaster)
+        case .cycleFit: if !isCasting { setFit(viewState.fit.next) }
+        case .nextItem: context.actions.playFollowing()
+        case .previousItem: context.actions.playPrevious()
+        case .jump(let jump): self.jump(to: jump.fraction)
+        case .back: goBack()
+        }
+        lastInteraction = .now
+    }
+
+    private func playOrPause() {
+        if context.prompt is PlayerPromptStillWatching { return context.actions.playNext() }
+        engine.togglePlayback()
+        showsControls = true
+    }
+
+    private func jump(to fraction: Double) {
+        engine.seek(to: engine.duration * fraction)
+        showsControls = true
+    }
+
+    private func changeVolume(_ change: (SystemLevels) -> Double) {
+        if !isCasting { showLevel(.volume, change(viewState.levels)) }
+    }
+
+    private func changeSpeed(isFaster: Bool) {
+        viewState.speed = PlaybackSpeed.shared.stepped(speed: viewState.speed, isFaster: isFaster)
+        showFeedback(.fit(label: PlaybackSpeed.shared.shortLabel(speed: viewState.speed)))
+    }
+
+    private func toggleSubtitles() {
+        guard let toggle = context.subtitleToggle else { return }
+        context.actions.selectSubtitle(toggle.streamIndex?.intValue)
+        showFeedback(.fit(label: toggle.label))
+    }
+
+    private func goBack() {
+        if panel != nil {
+            openPanel(nil)
+        } else if showsChapters {
+            showsChapters = false
+        } else {
+            close()
+        }
     }
 
     private func captionInset(_ proxy: GeometryProxy) -> CGFloat {
@@ -287,6 +339,12 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     private func accumulatedSkip(_ side: ScreenSide, _ seconds: Double) -> Double {
         guard case .seek(let previousSide, let previous) = feedback, previousSide == side else { return seconds }
         return previous + seconds
+    }
+
+    private func skip(toward side: ScreenSide) {
+        let seconds = Double(context.controls.skipSeconds)
+        skip(side == .leading ? -seconds : seconds)
+        showFeedback(.seek(side: side, seconds: accumulatedSkip(side, seconds)))
     }
 
     private func skip(_ seconds: Double) {

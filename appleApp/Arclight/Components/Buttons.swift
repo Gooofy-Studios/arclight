@@ -18,6 +18,7 @@ struct ArclightButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: isCompact ? Self.compactHeight : Control.button)
             .padding(.horizontal, isCompact ? Space.s : Space.xl)
             .background(container, in: Capsule())
+            .pointerHighlight()
             .pressGlitch(configuration.isPressed && kind == .primary)
             .shadow(color: kind == .primary ? theme.colors.shadow : .clear, radius: 12, y: 8)
             .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.45)
@@ -56,6 +57,7 @@ struct CircleButton: View {
                 .frame(width: size, height: size)
                 .background(container ?? theme.colors.glass, in: Circle())
                 .overlay(Circle().stroke(theme.colors.line))
+                .pointerHighlight(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)

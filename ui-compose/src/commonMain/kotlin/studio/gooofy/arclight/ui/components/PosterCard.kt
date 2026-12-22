@@ -8,6 +8,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -156,10 +157,11 @@ fun rememberPressAnchor(): PressAnchor = remember { PressAnchor() }
 @Composable
 fun Modifier.pressable(anchor: PressAnchor, onClick: () -> Unit, onLongClick: ((PressAnchor) -> Unit)?): Modifier {
     val isPressed by anchor.interactions.collectIsPressedAsState()
+    val isHovered by anchor.interactions.collectIsHoveredAsState()
     val titleZoom = LocalTitleZoom.current
     val isSinking = isPressed && onLongClick != null
     val scale by animateFloatAsState(
-        if (isSinking) PRESS_SCALE else 1f,
+        if (isSinking) PRESS_SCALE else if (isHovered) HOVER_SCALE else 1f,
         if (isSinking) tween(PRESS_MILLIS, easing = LinearOutSlowInEasing) else spring(stiffness = Spring.StiffnessMedium),
     )
     return graphicsLayer {
@@ -183,6 +185,7 @@ private fun Modifier.pressAnchor(anchor: PressAnchor, look: ArtworkLook): Modifi
 }
 
 private const val PRESS_SCALE = 0.94f
+private const val HOVER_SCALE = 1.03f
 private const val PRESS_MILLIS = 400
 
 @Composable

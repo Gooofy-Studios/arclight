@@ -17,6 +17,7 @@ import kotlin.math.roundToInt
 private const val HAPTIC_STEP = 0.1f
 private const val FULL_VOLUME = 1f
 private const val BOOSTED_VOLUME = 2f
+private const val UNMUTED_VOLUME = 0.5f
 private const val MAX_SYSTEM_BRIGHTNESS = 255f
 
 @Composable
@@ -34,6 +35,7 @@ class SystemLevels(private val activity: Activity) {
     private var allowsBoost = false
     private var onBoost: (Float) -> Unit = {}
     private var boost = FULL_VOLUME
+    private var mutedVolume = UNMUTED_VOLUME
 
     fun begin(side: ScreenSide): Float {
         startValue = value(side)
@@ -48,6 +50,18 @@ class SystemLevels(private val activity: Activity) {
         set(side, level)
         haptics.play(level, isAtEdge = level <= 0f || level >= FULL_VOLUME)
         return level
+    }
+
+    fun step(side: ScreenSide, delta: Float): Float {
+        begin(side)
+        return adjust(side, delta)
+    }
+
+    fun toggleMute(): Float {
+        val current = begin(ScreenSide.Volume)
+        if (current <= 0f) return setLevel(ScreenSide.Volume, mutedVolume)
+        mutedVolume = current
+        return setLevel(ScreenSide.Volume, 0f)
     }
 
     fun limit(side: ScreenSide): Float = if (allowsBoost && !side.adjustsBrightness) BOOSTED_VOLUME else FULL_VOLUME

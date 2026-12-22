@@ -6,6 +6,7 @@ struct PlayerContext {
     let plan: PlaybackPlan
     let stream: PlaybackStream
     let subtitles: SubtitleState
+    let subtitleToggle: SubtitleToggle?
     let subtitleStyle: SubtitleStyle
     let sync: SyncOffsets
     let imageSubtitleStreamIndex: Int?
@@ -49,6 +50,7 @@ struct PlayerActions {
     let skip: () -> Void
     let playNext: () -> Void
     let dismissUpNext: () -> Void
+    let acceptPrompt: () -> Void
     let interacted: () -> Void
     let adjustSync: (SyncTarget, Int) -> Void
     let resetSync: (SyncTarget) -> Void
@@ -75,6 +77,7 @@ extension PlayerActions {
             skip: { viewModel.onAction(action: PlayerActionSkip.shared) },
             playNext: { viewModel.onAction(action: PlayerActionPlayNext.shared) },
             dismissUpNext: { viewModel.onAction(action: PlayerActionDismissUpNext.shared) },
+            acceptPrompt: { viewModel.onAction(action: PlayerActionAcceptPrompt.shared) },
             interacted: { viewModel.onAction(action: PlayerActionInteracted.shared) },
             adjustSync: { viewModel.onAction(action: PlayerActionAdjustSync(target: $0, steps: Int32($1))) },
             resetSync: { viewModel.onAction(action: PlayerActionResetSync(target: $0)) },

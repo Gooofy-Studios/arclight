@@ -61,6 +61,7 @@ struct ListRow<Leading: View, Trailing: View>: View {
         .padding(.vertical, 14)
         .background(isSelected ? theme.colors.accent : .clear)
         .contentShape(.rect)
+        .pointerHighlight(Rectangle(), isEnabled: showsChevron)
     }
 }
 

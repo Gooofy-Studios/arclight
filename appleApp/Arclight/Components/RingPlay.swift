@@ -92,6 +92,7 @@ struct PillPlayButton: View {
             .padding(stroke / 2)
             .frame(width: width, height: height)
             .contentShape(Capsule())
+            .pointerHighlight()
         }
         .buttonStyle(.plain)
         .accessibilityLabel(mark == .play ? "Play" : "Pause")
@@ -121,6 +122,7 @@ struct GoldPlayLabel: View {
         .padding(Self.edgeGap)
         .overlay { progressEdge(lit: min(progress, 1)) }
         .contentShape(Capsule())
+        .pointerHighlight()
     }
 
     private func progressEdge(lit: Double) -> some View {

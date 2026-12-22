@@ -36,11 +36,13 @@ struct PlayerView: View {
             AwayFromServerDialog(
                 onPlay: { store.viewModel.onAction(action: PlayerActionPlayAwayFromServer(remindsAgain: $0)) }
             )
+            .closesOnEscape()
         case .ready(let ready):
             StreamRouter(context: PlayerContext(
                 plan: ready.plan,
                 stream: ready.stream,
                 subtitles: ready.subtitles,
+                subtitleToggle: ready.subtitleToggle,
                 subtitleStyle: ready.subtitleStyle,
                 sync: ready.sync,
                 imageSubtitleStreamIndex: ready.imageSubtitleStreamIndex?.intValue,
@@ -78,6 +80,21 @@ private struct PlayerPlaceholder<Content: View>: View {
             .overlay(alignment: .topLeading) {
                 CircleButton(icon: .x, label: "Close", action: { closePlayer() }).padding(Space.l)
             }
+            .closesOnEscape()
+    }
+}
+
+private struct ClosesOnEscape: ViewModifier {
+    @Environment(\.closePlayer) private var closePlayer
+
+    func body(content: Content) -> some View {
+        content.onPlayerShortcut { if $0 is PlayerShortcutBack { closePlayer() } }
+    }
+}
+
+private extension View {
+    func closesOnEscape() -> some View {
+        modifier(ClosesOnEscape())
     }
 }
 

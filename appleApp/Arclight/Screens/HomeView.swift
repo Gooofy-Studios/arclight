@@ -31,6 +31,7 @@ private struct HomeContent: View {
     @State private var tint = HomeTint()
     @Environment(\.theme) private var theme
     @Environment(\.navigate) private var navigate
+    @Environment(\.homeRefreshes) private var homeRefreshes
 
     private static var pageSpace: String { "homePage" }
 
@@ -92,6 +93,7 @@ private struct HomeContent: View {
             hasAppeared = true
             if !state.hasServers { onNeedsServer() }
         }
+        .onChange(of: homeRefreshes) { refresh() }
         .onChange(of: state.hasServers) { _, hasServers in if !hasServers { onNeedsServer() } }
     }
 

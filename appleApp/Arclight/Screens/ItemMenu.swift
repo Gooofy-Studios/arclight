@@ -60,6 +60,7 @@ struct ItemButton<Label: View>: View {
     @State private var frame = CGRect.zero
     @State private var artwork: MenuArtwork?
     @State private var isPressing = false
+    @State private var isHovered = false
     @Environment(\.navigate) private var navigate
     @Environment(\.showItemMenu) private var showItemMenu
     @Environment(\.presentedItemMenuID) private var presentedID
@@ -76,8 +77,10 @@ struct ItemButton<Label: View>: View {
             }
             .onPreferenceChange(LabelFrameKey.self) { frame = $0 }
             .titleZoomSource(route)
-            .scaleEffect(isPressing ? PressFeel.scale : 1)
+            .scaleEffect(isPressing ? PressFeel.scale : isHovered ? PressFeel.hoverScale : 1)
+            .animation(.easeOut(duration: 0.15), value: isHovered)
             .contentShape(.rect)
+            .onHover { isHovered = $0 }
             .onTapGesture { navigate(route) }
             .onLongPressGesture(minimumDuration: PressFeel.duration, perform: showMenu) { pressing in
                 withAnimation(pressing ? .easeOut(duration: PressFeel.duration) : .spring(duration: 0.3)) { isPressing = pressing }
@@ -103,6 +106,7 @@ private enum LiftedArtwork {
 
 private enum PressFeel {
     static let scale: CGFloat = 0.94
+    static let hoverScale: CGFloat = 1.03
     static let duration: Double = 0.4
 }
 
@@ -196,6 +200,7 @@ private struct ItemMenuHost: ViewModifier {
                         onDismiss: dismiss
                     )
                     .allowsHitTesting(isLifted)
+                    .background { Button("Close", action: dismiss).keyboardShortcut(.escape, modifiers: []).hidden() }
                 }
             }
             .sensoryFeedback(.impact, trigger: presented?.menu.item.listId) { _, new in new != nil }

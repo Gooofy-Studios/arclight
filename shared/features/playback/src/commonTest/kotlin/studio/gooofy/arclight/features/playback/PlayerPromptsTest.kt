@@ -62,6 +62,20 @@ class PlayerPromptsTest {
     }
 
     @Test
+    fun acceptingAPromptSkipsTheIntroAndDoesNothingOtherwise() = runViewModelTest {
+        sources.connector.item = episode("item")
+        val viewModel = playerViewModel()
+        val commands = recordCommands(viewModel)
+
+        viewModel.onAction(PlayerAction.AcceptPrompt)
+        viewModel.onAction(PlayerAction.Progressed(65.0, isPlaying = true))
+        viewModel.onAction(PlayerAction.AcceptPrompt)
+        testScheduler.runCurrent()
+
+        assertEquals(listOf(PlayerCommand.Seek(90.0)), commands)
+    }
+
+    @Test
     fun skipsTheIntroAutomaticallyOnce() = runViewModelTest {
         preferences.setIntroSkip(SkipMode.Auto)
         sources.connector.item = episode("item")

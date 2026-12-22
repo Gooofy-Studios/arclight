@@ -23,6 +23,10 @@ enum class ScreenSide {
     Trailing;
 
     val adjustsBrightness: Boolean get() = this == Trailing
+
+    companion object {
+        val Volume = Leading
+    }
 }
 
 class PlayerGestureHandlers(

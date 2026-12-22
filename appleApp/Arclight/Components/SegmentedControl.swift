@@ -45,6 +45,7 @@ struct SegmentedControl<Value: Hashable>: View {
                     Color.clear.preference(key: OptionFramesKey.self, value: [index: proxy.frame(in: .named(Self.space))])
                 })
                 .contentShape(Capsule())
+                .pointerHighlight()
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])

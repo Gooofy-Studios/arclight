@@ -28,6 +28,8 @@ struct RootView: View {
     @State private var player: Route?
     @State private var addServer: AddServerSheet?
     @State private var showsPaywall = false
+    @State private var homeRefreshes = 0
+    @State private var searchRequests = 0
     @Namespace private var titleZoom
     @Environment(\.windowLayout) private var layout
 
@@ -76,13 +78,16 @@ struct RootView: View {
         .glitchArrival(on: profiles.state.active?.id)
         .overlay(alignment: .bottom) {
             if showsTabBar {
-                FloatingTabBar(tabs: tabs, selection: $tab, showsAllLabels: isWide) { tabReselects[tab, default: 0] += 1 }.padding(.bottom, Space.xs)
+                FloatingTabBar(tabs: tabs, selection: $tab, showsAllLabels: isWide) { reselect() }.padding(.bottom, Space.xs)
             }
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
+        .background { AppShortcutKeys(isAvailable: isAvailable, onShortcut: perform) }
         .itemMenuHost(itemMenu, bottomInset: showsTabBar ? tabBarClearance : Space.l)
         .environment(\.navigate, NavigateAction { append($0) })
         .environment(\.titleZoom, zoomNamespace)
+        .environment(\.homeRefreshes, homeRefreshes)
+        .environment(\.searchRequests, searchRequests)
         .environment(\.blursBackdrops, appearance.state.blursBackdrops)
         .overlay { CastSignInOverlay() }
         .sheet(item: $addServer) { sheet in
@@ -115,6 +120,53 @@ struct RootView: View {
 
     private var zoomNamespace: Namespace.ID? {
         appearance.state.zoomsIntoTitles ? titleZoom : nil
+    }
+
+    private var isCovered: Bool {
+        player != nil || addServer != nil || showsPaywall || profiles.state.showsPicker
+    }
+
+    private func isAvailable(_ shortcut: AppShortcut) -> Bool {
+        guard !isCovered else { return false }
+        return switch shortcut {
+        case .back: !currentPath.wrappedValue.isEmpty
+        case .refresh: tab == .home && homePath.isEmpty
+        case .settings: !profiles.state.isKid
+        default: true
+        }
+    }
+
+    private func perform(_ shortcut: AppShortcut) {
+        if let sheet = PresentedSheet.current {
+            if shortcut == .back { sheet.close() }
+            return
+        }
+        switch shortcut {
+        case .home: open(.home)
+        case .library: open(.library)
+        case .search: open(.search)
+        case .settings: open(.settings)
+        case .find:
+            open(.search)
+            searchRequests += 1
+        case .back: currentPath.wrappedValue.removeLast()
+        case .refresh: homeRefreshes += 1
+        }
+    }
+
+    private func open(_ target: AppTab) {
+        if tab != target {
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            withAnimation(.snappy) { tab = target }
+        } else if currentPath.wrappedValue.isEmpty {
+            reselect()
+        } else {
+            currentPath.wrappedValue = []
+        }
+    }
+
+    private func reselect() {
+        tabReselects[tab, default: 0] += 1
     }
 
     private func openProfiles() {

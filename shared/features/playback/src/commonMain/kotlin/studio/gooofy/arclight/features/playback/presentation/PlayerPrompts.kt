@@ -60,6 +60,14 @@ internal class PlayerPrompts(
         }
     }
 
+    fun accept() {
+        when (prompt) {
+            is PlayerPrompt.Skip -> skip()
+            is PlayerPrompt.UpNext, is PlayerPrompt.StillWatching -> playNow()
+            null -> Unit
+        }
+    }
+
     fun skip() {
         val skip = prompt as? PlayerPrompt.Skip ?: return
         command(PlayerCommand.Seek(skip.targetSeconds))

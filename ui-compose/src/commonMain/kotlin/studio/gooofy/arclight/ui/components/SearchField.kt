@@ -49,7 +49,7 @@ fun SearchField(
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().takesSearchFocus(),
         singleLine = true,
         textStyle = ArclightTheme.typography.body.copy(color = colors.text),
         cursorBrush = SolidColor(colors.accentBright),

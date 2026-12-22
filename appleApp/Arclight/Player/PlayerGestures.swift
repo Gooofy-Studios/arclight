@@ -6,6 +6,8 @@ import UIKit
 enum ScreenSide {
     case leading, trailing
 
+    static let volume = leading
+
     var adjustsBrightness: Bool { self == .trailing }
 }
 
@@ -195,11 +197,15 @@ final class SystemLevels {
 
     private static var fullVolume: Double { 1 }
     private static var boostedVolume: Double { 2 }
+    private static var unmutedVolume: Double { 0.5 }
+    private static var systemVolumeDelay: TimeInterval { 1 }
 
     private let volumeView = MPVolumeView(frame: CGRect(x: -100, y: -100, width: 1, height: 1))
     private let haptics = SteppedHaptics(step: hapticStep)
     private var startValue = 0.0
     private var originalBrightness: CGFloat?
+    private var mutedVolume: Double?
+    private var recentVolume: (level: Double, setAt: Date)?
     private var allowsBoost = false
     private var onBoost: (Double) -> Void = { _ in }
     private(set) var boost = fullVolume
@@ -227,6 +233,20 @@ final class SystemLevels {
         return level
     }
 
+    func step(_ side: ScreenSide, by delta: Double) -> Double {
+        _ = begin(side)
+        return adjust(side, by: delta)
+    }
+
+    func toggleMute() -> Double {
+        let current = begin(.volume)
+        if current > 0 {
+            mutedVolume = current
+            return setLevel(.volume, to: 0)
+        }
+        return setLevel(.volume, to: mutedVolume ?? Self.unmutedVolume)
+    }
+
     func limit(_ side: ScreenSide) -> Double {
         allowsBoost && !side.adjustsBrightness ? Self.boostedVolume : Self.fullVolume
     }
@@ -247,6 +267,7 @@ final class SystemLevels {
     }
 
     private var volume: Double {
+        if let recentVolume, Date.now.timeIntervalSince(recentVolume.setAt) < Self.systemVolumeDelay { return recentVolume.level }
         let system = Double(AVAudioSession.sharedInstance().outputVolume)
         if system < Self.fullVolume { setBoost(Self.fullVolume) }
         return system < Self.fullVolume ? system : boost
@@ -265,6 +286,7 @@ final class SystemLevels {
         } else {
             volumeSlider?.value = Float(min(level, Self.fullVolume))
             setBoost(max(level, Self.fullVolume))
+            recentVolume = (level, .now)
         }
     }
 

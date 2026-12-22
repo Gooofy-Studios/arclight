@@ -49,6 +49,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import java.time.LocalTime
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -94,6 +95,7 @@ import studio.gooofy.arclight.features.profiles.presentation.ProfilesAction
 import studio.gooofy.arclight.features.profiles.presentation.ProfilesEffect
 import studio.gooofy.arclight.features.profiles.presentation.ProfilesViewModel
 import studio.gooofy.arclight.features.settings.presentation.AppPlatform
+import studio.gooofy.arclight.features.settings.presentation.AppShortcut
 import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
 import studio.gooofy.arclight.features.settings.presentation.OpenSourceLibraries
 import studio.gooofy.arclight.ui.AboutLink
@@ -139,11 +141,13 @@ import studio.gooofy.arclight.ui.components.GlitchArrival
 import studio.gooofy.arclight.ui.components.LocalBlursBackdrops
 import studio.gooofy.arclight.ui.components.LocalIsInSettingsPane
 import studio.gooofy.arclight.ui.components.LocalReducesMotion
+import studio.gooofy.arclight.ui.components.LocalSearchFocus
 import studio.gooofy.arclight.ui.components.LocalShowsBackButton
 import studio.gooofy.arclight.ui.components.LocalTabReselects
 import studio.gooofy.arclight.ui.components.LocalTitleZoom
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.ProvideWindowLayout
+import studio.gooofy.arclight.ui.components.SearchFocus
 import studio.gooofy.arclight.ui.components.TabletInset
 import studio.gooofy.arclight.ui.components.TitleZoom
 import studio.gooofy.arclight.ui.components.WindowLayout
@@ -276,8 +280,44 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
     val shellTransitions = remember { NavTransitions(titleZoom, { it.opensTitle() }) { isTabSwitch() || involvesPlayer() } }
     SideEffect { titleZoom.isEnabled = appearanceSettings.zoomsIntoTitles }
     val tabReselects = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
+    val homeRefreshes = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
+    val searchFocus = remember { SearchFocus() }
+    var lastTab by rememberSaveable { mutableStateOf(ShellTab.Home) }
+    SideEffect { currentTab?.let { lastTab = it } }
+
+    fun openTab(tab: ShellTab) {
+        when (tab) {
+            currentTab -> tabReselects.tryEmit(Unit)
+            lastTab -> navController.popBackStack(tab.route, inclusive = false)
+            else -> navController.selectTab(tab)
+        }
+    }
+
+    AppShortcuts(
+        isAvailable = { shortcut ->
+            when (shortcut) {
+                AppShortcut.Refresh -> currentTab == ShellTab.Home
+                AppShortcut.Settings -> !profilesState.isKid && entry?.destination?.coversApp() == false
+                else -> entry?.destination?.coversApp() == false
+            }
+        },
+        onShortcut = { shortcut ->
+            when (shortcut) {
+                AppShortcut.Home -> openTab(ShellTab.Home)
+                AppShortcut.Library -> openTab(ShellTab.Library)
+                AppShortcut.Search -> openTab(ShellTab.Search)
+                AppShortcut.Settings -> openTab(ShellTab.Settings)
+                AppShortcut.Find -> {
+                    if (currentTab != ShellTab.Search) openTab(ShellTab.Search)
+                    searchFocus.request()
+                }
+                AppShortcut.Refresh -> homeRefreshes.tryEmit(Unit)
+                AppShortcut.Back -> Unit
+            }
+        },
+    )
     ProvideWindowLayout {
-        CompositionLocalProvider(LocalTabReselects provides tabReselects, LocalBlursBackdrops provides appearanceSettings.blursBackdrops, LocalReducesMotion provides rememberReducesMotion(), LocalTitleZoom provides titleZoom) {
+        CompositionLocalProvider(LocalTabReselects provides tabReselects, LocalSearchFocus provides searchFocus, LocalBlursBackdrops provides appearanceSettings.blursBackdrops, LocalReducesMotion provides rememberReducesMotion(), LocalTitleZoom provides titleZoom) {
             val layout = ShellLayout(isWide = LocalWindowLayout.current.isTablet, hasTabBar = currentTab != null)
             DenBackground {
                 ItemMenuHost(
@@ -295,7 +335,7 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                             popEnterTransition = shellTransitions.popEnter,
                             popExitTransition = shellTransitions.popExit,
                         ) {
-                            mainScreen<HomeRoute> { HomeDestination(navController, appearance, pro, profiles, layout) }
+                            mainScreen<HomeRoute> { HomeDestination(navController, appearance, pro, profiles, layout, homeRefreshes) }
                             mainScreen<LibraryRoute> { LibraryDestination(navController, appearance, layout) }
                             mainScreen<SearchRoute> {
                                 WithoutGlitches {
@@ -517,8 +557,9 @@ data class ShellLayout(val isWide: Boolean, val hasTabBar: Boolean, val isPane: 
 }
 
 @Composable
-private fun HomeDestination(navController: NavController, appearance: AppearanceViewModel, pro: ProViewModel, profiles: ProfilesViewModel, layout: ShellLayout) {
+private fun HomeDestination(navController: NavController, appearance: AppearanceViewModel, pro: ProViewModel, profiles: ProfilesViewModel, layout: ShellLayout, refreshes: Flow<Unit>) {
     val viewModel: HomeViewModel = koinViewModel()
+    LaunchedEffect(refreshes) { refreshes.collect { viewModel.onAction(HomeAction.Refresh) } }
     val proState by pro.state.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val settings by appearance.state.collectAsStateWithLifecycle()
@@ -906,14 +947,19 @@ private fun NavDestination.tab(): ShellTab? = when {
     else -> null
 }
 
-private fun NavController.selectTab(tab: ShellTab) {
-    val route: Any = when (tab) {
+private fun NavDestination.coversApp(): Boolean =
+    hasRoute<PlayerRoute>() || hasRoute<TrailerRoute>() || hasRoute<ProfilePickerRoute>() || hasRoute<PinRoute>() || hasRoute<AddServerRoute>() || hasRoute<PaywallRoute>()
+
+private val ShellTab.route: Any
+    get() = when (this) {
         ShellTab.Home -> HomeRoute
         ShellTab.Library -> LibraryRoute
         ShellTab.Search -> SearchRoute
         ShellTab.Settings -> SettingsRoute
     }
-    navigate(route) {
+
+private fun NavController.selectTab(tab: ShellTab) {
+    navigate(tab.route) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
         restoreState = true

@@ -6,6 +6,7 @@ struct SearchField: View {
     let onSubmit: () -> Void
     let onCancel: () -> Void
     @FocusState private var isFocused: Bool
+    @Environment(\.searchRequests) private var searchRequests
     @Environment(\.theme) private var theme
 
     var body: some View {
@@ -35,6 +36,7 @@ struct SearchField: View {
         .background(theme.colors.surface, in: Capsule())
         .overlay(Capsule().stroke(theme.colors.accentBright.opacity(0.27)))
         .shadow(color: theme.colors.accent.opacity(0.13), radius: 18)
+        .onChange(of: searchRequests) { isFocused = true }
     }
 }
 
@@ -79,5 +81,6 @@ struct FilterChipLabel: View {
         .padding(.vertical, 10)
         .background(isSelected ? theme.colors.accent : theme.colors.surface, in: Capsule())
         .overlay(Capsule().stroke(isSelected ? theme.colors.accent : theme.colors.line))
+        .pointerHighlight()
     }
 }
