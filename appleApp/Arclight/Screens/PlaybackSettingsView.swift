@@ -8,6 +8,9 @@ struct PlaybackSettingsView: View {
                 SettingsGroup(header: "Language") {
                     NavigationRow(route: .audioLanguage, title: "Audio", value: store.state.label)
                 }
+                SettingsGroup {
+                    NavigationRow(route: .playerSettings, title: "Video player", subtitle: "Standby, buttons and gestures")
+                }
                 if DeviceCapabilities.current.convertsProfileSeven {
                     SettingsGroup(header: "Picture") {
                         PrefersHdr10Row()

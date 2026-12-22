@@ -104,32 +104,6 @@ struct SyncControl: Equatable {
     }
 }
 
-extension PlayerControlSettings {
-    func with(
-        showsEpisodeButtons: Bool? = nil,
-        showsSkipButtons: Bool? = nil,
-        skipSeconds: Int32? = nil,
-        doubleTapSkips: Bool? = nil,
-        swipeAdjusts: Bool? = nil,
-        swipeSeeks: Bool? = nil,
-        holdSpeed: HoldSpeed? = nil,
-        showsDownloadSpeed: Bool? = nil,
-        boostsVolume: Bool? = nil
-    ) -> PlayerControlSettings {
-        doCopy(
-            showsEpisodeButtons: showsEpisodeButtons ?? self.showsEpisodeButtons,
-            showsSkipButtons: showsSkipButtons ?? self.showsSkipButtons,
-            skipSeconds: skipSeconds ?? self.skipSeconds,
-            doubleTapSkips: doubleTapSkips ?? self.doubleTapSkips,
-            swipeAdjusts: swipeAdjusts ?? self.swipeAdjusts,
-            swipeSeeks: swipeSeeks ?? self.swipeSeeks,
-            holdSpeed: holdSpeed ?? self.holdSpeed,
-            showsDownloadSpeed: showsDownloadSpeed ?? self.showsDownloadSpeed,
-            boostsVolume: boostsVolume ?? self.boostsVolume
-        )
-    }
-}
-
 @MainActor
 final class PlayerViewState: ObservableObject {
     @Published var speed = PlaybackSpeed.shared.NORMAL

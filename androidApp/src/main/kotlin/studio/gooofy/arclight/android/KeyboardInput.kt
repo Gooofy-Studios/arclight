@@ -9,9 +9,13 @@ import androidx.compose.runtime.staticCompositionLocalOf
 
 class KeyboardInput {
     private val handlers = mutableListOf<(KeyEvent) -> Boolean>()
+    private val handledKeys = mutableSetOf<Int>()
 
-    fun dispatch(event: KeyEvent): Boolean =
-        event.action == KeyEvent.ACTION_DOWN && handlers.asReversed().any { it(event) }
+    fun dispatch(event: KeyEvent): Boolean = when (event.action) {
+        KeyEvent.ACTION_DOWN -> handlers.asReversed().any { it(event) }.also { if (it) handledKeys += event.keyCode }
+        KeyEvent.ACTION_UP -> handledKeys.remove(event.keyCode)
+        else -> false
+    }
 
     fun add(handler: (KeyEvent) -> Boolean) {
         handlers += handler

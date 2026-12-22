@@ -57,6 +57,11 @@ class SystemLevels(private val activity: Activity) {
         return adjust(side, delta)
     }
 
+    fun stepSystemVolume(isUp: Boolean): Float {
+        audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, if (isUp) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, 0)
+        return volume()
+    }
+
     fun toggleMute(): Float {
         val current = begin(ScreenSide.Volume)
         if (current <= 0f) return setLevel(ScreenSide.Volume, mutedVolume)

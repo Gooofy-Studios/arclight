@@ -125,48 +125,27 @@ private struct PlayerSettingsPanel: View {
 
     var body: some View {
         PlayerPanel(title: "Settings", isSheet: isSheet, onClose: { onOpen(nil) }) {
-            PanelSectionHeader(title: "Playback")
-            if context.plan.qualities.count > 1 {
-                PanelNavigationRow(title: "Quality", value: context.stream.quality.label) { onOpen(.quality) }
+            ForEach(PlayerControlSection.allCases, id: \.self) { section in
+                PanelSectionHeader(title: section.title)
+                if section == .playback { videoRows }
+                PlayerControlRows(controls: context.controls, section: section, canBoostVolume: canBoostVolume, onUpdate: context.actions.updateControls) { row in
+                    switch row {
+                    case .toggle(let title, let subtitle, let isOn): PanelToggleRow(title: title, isOn: isOn, subtitle: subtitle)
+                    case .choice(let title, let options, let selection): PanelChoiceRow(title: title, options: options, selection: selection)
+                    }
+                }
             }
-            if context.plan.versions.count > 1 {
-                PanelNavigationRow(title: "Version", value: context.plan.selectedVersion.label) { onOpen(.version) }
-            }
-            PanelNavigationRow(title: "Playback info", value: context.stream.isTranscoded ? "Converted" : "Direct play") { onOpen(.info) }
-            PanelToggleRow(
-                title: "Volume boost",
-                isOn: binding(\.boostsVolume) { $0.with(boostsVolume: $1) },
-                subtitle: canBoostVolume ? "Swipe up past 100% for up to 200%" : "Not available with Converted playback"
-            )
-            PanelSectionHeader(title: "Buttons")
-            PanelToggleRow(title: "Previous and next", isOn: binding(\.showsEpisodeButtons) { $0.with(showsEpisodeButtons: $1) })
-            PanelToggleRow(title: "Skip buttons", isOn: binding(\.showsSkipButtons) { $0.with(showsSkipButtons: $1) })
-            PanelChoiceRow(
-                title: "Skip length",
-                options: PlayerControlSettings.companion.SKIP_OPTIONS.map { (value: $0.int32Value, label: "\($0)s") },
-                selection: binding(\.skipSeconds) { $0.with(skipSeconds: $1) }
-            )
-            PanelToggleRow(title: "Download speed", isOn: binding(\.showsDownloadSpeed) { $0.with(showsDownloadSpeed: $1) })
-            PanelSectionHeader(title: "Gestures")
-            PanelToggleRow(title: "Double tap to skip", isOn: binding(\.doubleTapSkips) { $0.with(doubleTapSkips: $1) })
-            PanelToggleRow(title: "Swipe for volume and brightness", isOn: binding(\.swipeAdjusts) { $0.with(swipeAdjusts: $1) })
-            PanelToggleRow(title: "Swipe sideways to seek", isOn: binding(\.swipeSeeks) { $0.with(swipeSeeks: $1) })
-            PanelChoiceRow(
-                title: "Hold to speed up",
-                options: HoldSpeed.allCases.map { (value: $0, label: $0.label) },
-                selection: binding(\.holdSpeed) { $0.with(holdSpeed: $1) }
-            )
         }
     }
 
-    private func binding<Value>(
-        _ keyPath: KeyPath<PlayerControlSettings, Value>,
-        update: @escaping (PlayerControlSettings, Value) -> PlayerControlSettings
-    ) -> Binding<Value> {
-        Binding(
-            get: { context.controls[keyPath: keyPath] },
-            set: { context.actions.updateControls(update(context.controls, $0)) }
-        )
+    @ViewBuilder private var videoRows: some View {
+        if context.plan.qualities.count > 1 {
+            PanelNavigationRow(title: "Quality", value: context.stream.quality.label) { onOpen(.quality) }
+        }
+        if context.plan.versions.count > 1 {
+            PanelNavigationRow(title: "Version", value: context.plan.selectedVersion.label) { onOpen(.version) }
+        }
+        PanelNavigationRow(title: "Playback info", value: context.stream.isTranscoded ? "Converted" : "Direct play") { onOpen(.info) }
     }
 }
 

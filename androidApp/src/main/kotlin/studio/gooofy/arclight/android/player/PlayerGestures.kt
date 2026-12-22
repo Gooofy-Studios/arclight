@@ -12,7 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
-import studio.gooofy.arclight.features.playback.presentation.SwipeSeek
+import studio.gooofy.arclight.features.playback.domain.PlayerControlSettings
+import studio.gooofy.arclight.features.playback.presentation.SwipeZone
 import studio.gooofy.arclight.features.playback.presentation.VideoZoom
 import kotlin.math.abs
 
@@ -44,20 +45,14 @@ class PlayerGestureHandlers(
     val onZoomEnd: () -> Unit,
 )
 
-data class PlayerGestureOptions(
-    val isLocked: Boolean,
-    val doubleTapSkips: Boolean,
-    val holdSpeeds: Boolean,
-    val swipeAdjusts: Boolean,
-    val swipeSeeks: Boolean,
-)
+data class PlayerGestureOptions(val isLocked: Boolean, val controls: PlayerControlSettings)
 
 @Composable
 fun Modifier.playerGestures(options: PlayerGestureOptions, handlers: PlayerGestureHandlers): Modifier {
     val current by rememberUpdatedState(handlers)
     return this
         .pointerInput(options) { detectTaps(options) { current } }
-        .then(if ((options.swipeAdjusts || options.swipeSeeks) && !options.isLocked) Modifier.pointerInput(options) { detectDrags(options) { current } } else Modifier)
+        .then(if (options.isLocked) Modifier else Modifier.pointerInput(options) { detectDrags(options.controls) { current } })
         .then(if (options.isLocked) Modifier else Modifier.pointerInput(Unit) { detectPinch { current } })
 }
 
@@ -66,8 +61,8 @@ private suspend fun PointerInputScope.detectTaps(options: PlayerGestureOptions, 
     var isHolding = false
     detectTapGestures(
         onTap = { handlers().onTap() },
-        onDoubleTap = if (active && options.doubleTapSkips) { offset -> handlers().onDoubleTap(side(offset)) } else null,
-        onLongPress = if (active && options.holdSpeeds) { offset ->
+        onDoubleTap = if (active && options.controls.doubleTapSkips) { offset -> handlers().onDoubleTap(side(offset)) } else null,
+        onLongPress = if (active && options.controls.holdSpeed.rate != null) { offset ->
             if (side(offset) == ScreenSide.Trailing) {
                 isHolding = true
                 handlers().onHold(true)
@@ -83,52 +78,54 @@ private suspend fun PointerInputScope.detectTaps(options: PlayerGestureOptions, 
     )
 }
 
-private enum class DragAxis { Vertical, Horizontal, Ignored }
-
-private suspend fun PointerInputScope.detectDrags(options: PlayerGestureOptions, handlers: () -> PlayerGestureHandlers) {
-    var axis: DragAxis? = null
-    var side = ScreenSide.Trailing
+private suspend fun PointerInputScope.detectDrags(controls: PlayerControlSettings, handlers: () -> PlayerGestureHandlers) {
+    var start = Offset.Zero
     var travelled = Offset.Zero
+    var hasDirection = false
+    var zone: SwipeZone? = null
     fun end() {
-        when (axis) {
-            DragAxis.Vertical -> handlers().onSwipeEnd()
-            DragAxis.Horizontal -> handlers().onScrubEnd()
-            else -> Unit
-        }
-        axis = null
+        zone?.let { endDrag(it, handlers()) }
+        zone = null
     }
     detectDragGestures(
         onDragStart = { offset ->
-            side = side(offset)
+            start = offset
             travelled = Offset.Zero
-            axis = null
+            hasDirection = false
+            zone = null
         },
         onDragEnd = ::end,
         onDragCancel = ::end,
         onDrag = { change, amount ->
-            val current = axis ?: dragAxis(amount, options).also { axis = it; beginDrag(it, side, handlers()) }
-            if (current == DragAxis.Ignored) return@detectDragGestures
+            if (!hasDirection) {
+                hasDirection = true
+                zone = SwipeZone.of(start.x / size.width.toDouble(), amount.x.toDouble(), amount.y.toDouble(), controls)
+                zone?.let { beginDrag(it, handlers()) }
+            }
+            val current = zone ?: return@detectDragGestures
             change.consume()
             travelled += amount
-            when (current) {
-                DragAxis.Vertical -> handlers().onSwipe(side, -travelled.y / (size.height * SWIPE_TRAVEL))
-                DragAxis.Horizontal -> handlers().onScrub(travelled.x / size.width)
-                DragAxis.Ignored -> Unit
-            }
+            moveDrag(current, travelled, handlers())
         },
     )
 }
 
-private fun dragAxis(amount: Offset, options: PlayerGestureOptions): DragAxis = when {
-    SwipeSeek.isSideways(amount.x.toDouble(), amount.y.toDouble()) -> if (options.swipeSeeks) DragAxis.Horizontal else DragAxis.Ignored
-    else -> if (options.swipeAdjusts) DragAxis.Vertical else DragAxis.Ignored
+private fun beginDrag(zone: SwipeZone, handlers: PlayerGestureHandlers) = when (zone) {
+    SwipeZone.Seek -> handlers.onScrubStart()
+    else -> handlers.onSwipeStart(zone.side)
 }
 
-private fun beginDrag(axis: DragAxis, side: ScreenSide, handlers: PlayerGestureHandlers) = when (axis) {
-    DragAxis.Vertical -> handlers.onSwipeStart(side)
-    DragAxis.Horizontal -> handlers.onScrubStart()
-    DragAxis.Ignored -> Unit
+private fun PointerInputScope.moveDrag(zone: SwipeZone, travelled: Offset, handlers: PlayerGestureHandlers) = when (zone) {
+    SwipeZone.Seek -> handlers.onScrub(travelled.x / size.width)
+    else -> handlers.onSwipe(zone.side, -travelled.y / (size.height * SWIPE_TRAVEL))
 }
+
+private fun endDrag(zone: SwipeZone, handlers: PlayerGestureHandlers) = when (zone) {
+    SwipeZone.Seek -> handlers.onScrubEnd()
+    else -> handlers.onSwipeEnd()
+}
+
+private val SwipeZone.side: ScreenSide get() = if (this == SwipeZone.Volume) ScreenSide.Volume else ScreenSide.Trailing
 
 private suspend fun PointerInputScope.detectPinch(handlers: () -> PlayerGestureHandlers) {
     awaitEachGesture {

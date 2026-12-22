@@ -3,12 +3,17 @@ import ArclightPlayer
 import Shared
 import SwiftUI
 
+extension EnvironmentValues {
+    @Entry var hidesImageSubtitles = false
+}
+
 struct ImageSubtitleOverlay: View {
     private static var refreshInterval: TimeInterval { 0.1 }
 
     @ObservedObject var engine: DirectPlaybackEngine
     let sync: SyncOffsets
     let position: SubtitlePosition
+    @Environment(\.hidesImageSubtitles) private var isHidden
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: Self.refreshInterval)) { _ in
@@ -18,6 +23,7 @@ struct ImageSubtitleOverlay: View {
                 draw(subtitle, in: &context, size: size)
             }
         }
+        .opacity(isHidden ? 0 : 1)
         .allowsHitTesting(false)
     }
 

@@ -69,6 +69,7 @@ import org.koin.core.parameter.parametersOf
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.player.PlaybackStart
+import studio.gooofy.arclight.features.playback.domain.PlayerControlSettings
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSpeed
 import studio.gooofy.arclight.features.playback.presentation.PlayerAction
 import studio.gooofy.arclight.features.playback.presentation.PlayerCommand
@@ -96,7 +97,7 @@ import studio.gooofy.arclight.ui.components.TvScreen
 
 private val CONTROLS_TIMEOUT = 5.seconds
 private val FEEDBACK_TIMEOUT = 800.milliseconds
-private val PAUSE_SCREEN_DELAY = 20.seconds
+private val PAUSE_SCREEN_DELAY = PlayerControlSettings.PAUSE_SCREEN_SECONDS.seconds
 private const val PAUSE_SCREEN_FADE_MILLIS = 600
 private const val CONTROLS_FADE_MILLIS = 300
 private const val SEEK_HAPTIC_SECONDS = 10f
@@ -280,6 +281,10 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
         interactions++
     }
 
+    OnVolumeKey(isEnabled = !isCasting && levels != null) { isUp ->
+        levels?.let { showFeedback(PlayerFeedback.Volume(it.stepSystemVolume(isUp))) }
+    }
+
     LaunchedEffect(interactions) {
         controlsAlpha.snapTo(1f)
         if (interactions > 0) onAction(PlayerAction.Interacted)
@@ -289,9 +294,9 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
         showsControls = false
         controlsAlpha.snapTo(1f)
     }
-    LaunchedEffect(engine.isPlaying, engine.isLoading, panel, isLocked, isCasting, interactions) {
+    LaunchedEffect(engine.isPlaying, engine.isLoading, panel, isLocked, isCasting, interactions, ready.controls.showsPauseScreen) {
         showsPauseScreen = false
-        if (engine.isPlaying || engine.isLoading || !hasPlayed || panel != null || isLocked || isCasting) return@LaunchedEffect
+        if (!ready.controls.showsPauseScreen || engine.isPlaying || engine.isLoading || !hasPlayed || panel != null || isLocked || isCasting) return@LaunchedEffect
         delay(PAUSE_SCREEN_DELAY)
         showsControls = false
         showsPauseScreen = true
@@ -409,10 +414,7 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
 
     val gestureOptions = PlayerGestureOptions(
         isLocked = isLocked || panel != null || isInPictureInPicture || isCasting,
-        doubleTapSkips = ready.controls.doubleTapSkips,
-        holdSpeeds = ready.controls.holdSpeed.rate != null,
-        swipeAdjusts = ready.controls.swipeAdjusts,
-        swipeSeeks = ready.controls.swipeSeeks,
+        controls = ready.controls,
     )
 
     BoxWithConstraints(Modifier.fillMaxSize().playerGestures(gestureOptions, gestures)) {
@@ -420,7 +422,7 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
         val castingLabel = ready.castingLabel
         Box(Modifier.fillMaxSize().zoomed(view.zoom), contentAlignment = Alignment.Center) {
             ContentFrame(engine.player, contentScale = view.fit.contentScale)
-            if (castingLabel == null) ImageSubtitleOverlay(engine, ready.subtitleStyle.position)
+            if (castingLabel == null && !showsPauseScreen) ImageSubtitleOverlay(engine, ready.subtitleStyle.position)
         }
         if (castingLabel != null) {
             CastingBackdrop(ready.plan.item)
@@ -452,7 +454,7 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
             feedback?.takeUnless { isInPictureInPicture }?.let { value ->
                 PlayerFeedbackView(value) { side, level -> levels?.let { showFeedback(PlayerFeedback.Level(side, it.setLevel(side, level), it.limit(side))) } }
             }
-            SubtitleOverlay(
+            if (!showsPauseScreen) SubtitleOverlay(
                 ready = ready,
                 engine = engine,
                 screen = DpSize(maxWidth, maxHeight),

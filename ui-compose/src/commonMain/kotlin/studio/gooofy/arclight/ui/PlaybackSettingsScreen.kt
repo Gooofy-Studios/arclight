@@ -30,6 +30,7 @@ fun PlaybackSettingsScreen(
     convertsProfileSeven: Boolean,
     onBack: () -> Unit,
     onOpenAudioLanguage: () -> Unit,
+    onOpenPlayerSettings: () -> Unit,
     onOpenPaywall: () -> Unit,
     contentPadding: PaddingValues,
 ) {
@@ -48,6 +49,9 @@ fun PlaybackSettingsScreen(
     SettingsPage("Playback", onBack, contentPadding) {
         SettingsGroup(header = "Language") {
             ListRow("Audio", value = audioLanguage.label, onClick = onOpenAudioLanguage)
+        }
+        SettingsGroup {
+            ListRow("Video player", subtitle = "Standby, buttons and gestures", onClick = onOpenPlayerSettings)
         }
         if (convertsProfileSeven) {
             SettingsGroup(header = "Picture") {

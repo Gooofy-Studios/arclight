@@ -23,13 +23,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import studio.gooofy.arclight.features.playback.domain.HoldSpeed
 import studio.gooofy.arclight.features.playback.domain.PlayerControlSettings
 import studio.gooofy.arclight.features.playback.domain.SyncTarget
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSpeed
 import studio.gooofy.arclight.features.playback.presentation.PlayerAction
+import studio.gooofy.arclight.features.playback.presentation.PlayerControlRow
+import studio.gooofy.arclight.features.playback.presentation.PlayerControlSection
 import studio.gooofy.arclight.features.playback.presentation.PlayerState
 import studio.gooofy.arclight.features.playback.presentation.playbackExplanation
+import studio.gooofy.arclight.features.playback.presentation.rows
 import studio.gooofy.arclight.features.playback.presentation.summary
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
@@ -152,35 +154,32 @@ private fun VersionPanel(ready: PlayerState.Ready, isSheet: Boolean, onAction: (
 
 @Composable
 private fun SettingsPanel(ready: PlayerState.Ready, isSheet: Boolean, onAction: (PlayerAction) -> Unit, onOpen: (PlayerPanelKind?) -> Unit) {
-    val controls = ready.controls
-    val update = { changed: PlayerControlSettings -> onAction(PlayerAction.UpdateControls(changed)) }
     PlayerPanel("Settings", isSheet, onClose = { onOpen(null) }) {
-        PanelSectionHeader("Playback")
-        if (ready.plan.qualities.size > 1) {
-            PanelNavigationRow("Quality", ready.stream.quality.label) { onOpen(PlayerPanelKind.Quality) }
-        }
-        if (ready.plan.versions.size > 1) {
-            PanelNavigationRow("Version", ready.plan.selectedVersion.label) { onOpen(PlayerPanelKind.Version) }
-        }
-        PanelNavigationRow("Playback info", ready.streamKindLabel) { onOpen(PlayerPanelKind.Info) }
-        PanelToggleRow("Volume boost", controls.boostsVolume, subtitle = "Swipe up past 100% for up to 200%") {
-            update(controls.copy(boostsVolume = it))
-        }
-        PanelSectionHeader("Buttons")
-        PanelToggleRow("Previous and next", controls.showsEpisodeButtons) { update(controls.copy(showsEpisodeButtons = it)) }
-        PanelToggleRow("Skip buttons", controls.showsSkipButtons) { update(controls.copy(showsSkipButtons = it)) }
-        PanelChoiceRow("Skip length", PlayerControlSettings.SKIP_OPTIONS.map { it to "${it}s" }, controls.skipSeconds) {
-            update(controls.copy(skipSeconds = it))
-        }
-        PanelToggleRow("Download speed", controls.showsDownloadSpeed) { update(controls.copy(showsDownloadSpeed = it)) }
-        PanelSectionHeader("Gestures")
-        PanelToggleRow("Double tap to skip", controls.doubleTapSkips) { update(controls.copy(doubleTapSkips = it)) }
-        PanelToggleRow("Swipe for volume and brightness", controls.swipeAdjusts) { update(controls.copy(swipeAdjusts = it)) }
-        PanelToggleRow("Swipe sideways to seek", controls.swipeSeeks) { update(controls.copy(swipeSeeks = it)) }
-        PanelChoiceRow("Hold to speed up", HoldSpeed.entries.map { it to it.label }, controls.holdSpeed) {
-            update(controls.copy(holdSpeed = it))
+        PlayerControlSection.entries.forEach { section ->
+            PanelSectionHeader(section.title)
+            if (section == PlayerControlSection.Playback) VideoRows(ready, onOpen)
+            ready.controls.rows(section, canBoostVolume = true).forEach { row ->
+                PanelControlSettingRow(row) { onAction(PlayerAction.UpdateControls(it)) }
+            }
         }
     }
+}
+
+@Composable
+private fun VideoRows(ready: PlayerState.Ready, onOpen: (PlayerPanelKind?) -> Unit) {
+    if (ready.plan.qualities.size > 1) {
+        PanelNavigationRow("Quality", ready.stream.quality.label) { onOpen(PlayerPanelKind.Quality) }
+    }
+    if (ready.plan.versions.size > 1) {
+        PanelNavigationRow("Version", ready.plan.selectedVersion.label) { onOpen(PlayerPanelKind.Version) }
+    }
+    PanelNavigationRow("Playback info", ready.streamKindLabel) { onOpen(PlayerPanelKind.Info) }
+}
+
+@Composable
+private fun PanelControlSettingRow(row: PlayerControlRow, onUpdate: (PlayerControlSettings) -> Unit) = when (row) {
+    is PlayerControlRow.Toggle -> PanelToggleRow(row.title, row.isOn, row.subtitle) { onUpdate(row.toggled) }
+    is PlayerControlRow.Choice -> PanelChoiceRow(row.title, row.options.map { it to it.label }, row.selected) { onUpdate(it.chosen) }
 }
 
 @Composable

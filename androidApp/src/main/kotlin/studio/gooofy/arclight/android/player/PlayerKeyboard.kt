@@ -15,6 +15,22 @@ fun OnPlayerShortcut(onShortcut: (PlayerShortcut) -> Unit) {
     }
 }
 
+@Composable
+fun OnVolumeKey(isEnabled: Boolean, onStep: (isUp: Boolean) -> Unit) {
+    OnKeyDown { event ->
+        val isUp = event.isVolumeUp ?: return@OnKeyDown false
+        if (isEnabled) onStep(isUp)
+        isEnabled
+    }
+}
+
+private val KeyEvent.isVolumeUp: Boolean?
+    get() = when (keyCode) {
+        KeyEvent.KEYCODE_VOLUME_UP -> true
+        KeyEvent.KEYCODE_VOLUME_DOWN -> false
+        else -> null
+    }
+
 private val KeyEvent.playerKey: String?
     get() = when {
         isCtrlPressed || isAltPressed || isMetaPressed -> null

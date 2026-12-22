@@ -282,6 +282,8 @@ struct RootView: View {
             AccountView(pro: pro)
         case .audioLanguage:
             AudioLanguageView()
+        case .playerSettings:
+            PlayerSettingsView()
         case .profile(let route):
             ProfileRouteView(route: route, profiles: profiles, navigator: ProfileNavigator(path: $settingsPath) { .profile($0) })
         }

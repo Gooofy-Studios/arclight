@@ -4,6 +4,7 @@ import SwiftUI
 enum PlayerFeedback: Equatable {
     case seek(side: ScreenSide, seconds: Double)
     case level(side: ScreenSide, value: Double, limit: Double)
+    case volume(Double)
     case fit(label: String)
     case scrub(target: Double, delta: Double)
     case fast(label: String)
@@ -33,6 +34,8 @@ struct PlayerFeedbackView: View {
             LevelFeedback(side: side, value: value, limit: limit) { onSetLevel(side, $0) }
                 .frame(maxWidth: .infinity, alignment: side == .leading ? .leading : .trailing)
                 .padding(.horizontal, Self.edgeInset)
+        case .volume(let value):
+            FeedbackPill(text: percentLabel(value), icon: .audio).frame(maxHeight: .infinity, alignment: .top).padding(.top, Space.l).allowsHitTesting(false)
         case .fit(let label):
             FeedbackPill(text: label).frame(maxHeight: .infinity, alignment: .top).padding(.top, Space.l).allowsHitTesting(false)
         case .scrub(let target, let delta):
@@ -44,6 +47,10 @@ struct PlayerFeedbackView: View {
             FeedbackPill(text: label, icon: .play).frame(maxHeight: .infinity, alignment: .top).padding(.top, Space.l).allowsHitTesting(false)
         }
     }
+}
+
+private func percentLabel(_ value: Double) -> String {
+    "\(Int((value * 100).rounded()))%"
 }
 
 private struct SeekFeedback: View {
@@ -84,7 +91,7 @@ private struct LevelFeedback: View {
             }
             .contentShape(.rect)
             .gesture(DragGesture(minimumDistance: 0).onChanged { onSetLevel((1 - $0.location.y / bandsHeight) * limit) })
-            Text("\(Int((value * 100).rounded()))%").textStyle(.caption).monospacedDigit().foregroundStyle(.white)
+            Text(percentLabel(value)).textStyle(.caption).monospacedDigit().foregroundStyle(.white)
         }
         .accessibilityElement()
         .accessibilityLabel(side.adjustsBrightness ? "Brightness" : "Volume")

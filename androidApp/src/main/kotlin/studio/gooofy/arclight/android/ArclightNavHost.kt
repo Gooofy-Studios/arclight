@@ -125,6 +125,7 @@ import studio.gooofy.arclight.ui.PaywallScreen
 import studio.gooofy.arclight.ui.PersonScreen
 import studio.gooofy.arclight.ui.PinScreen
 import studio.gooofy.arclight.ui.PlaybackSettingsScreen
+import studio.gooofy.arclight.ui.PlayerSettingsScreen
 import studio.gooofy.arclight.ui.PlaybackTestScreen
 import studio.gooofy.arclight.ui.PlaylistScreen
 import studio.gooofy.arclight.ui.ProfilePickerScreen
@@ -166,6 +167,7 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 @Serializable private data object HomeLayoutRoute
 @Serializable private data object AddHomeRowRoute
 @Serializable private data object AudioLanguageRoute
+@Serializable private data object PlayerSettingsRoute
 @Serializable private data object ServersRoute
 @Serializable private data class ServerRoute(val sourceId: String)
 @Serializable private data object PlaybackSettingsRoute
@@ -456,12 +458,14 @@ private fun NavGraphBuilder.settingsPages(
     screen<ServerRoute> { entry ->
         ServerScreen(koinViewModel(), koinViewModel { parametersOf(entry.toRoute<ServerRoute>().sourceId) }, onBack = { nav.popBackStack() }, layout.contentPadding())
     }
+    screen<PlayerSettingsRoute> { PlayerSettingsScreen(koinViewModel(), onBack = { nav.popBackStack() }, layout.contentPadding()) }
     screen<PlaybackSettingsRoute> {
         PlaybackSettingsScreen(
             koinViewModel(),
             convertsProfileSeven = rememberDeviceCapabilities().convertsProfileSeven,
             onBack = { nav.popBackStack() },
             onOpenAudioLanguage = { nav.navigate(AudioLanguageRoute) },
+            onOpenPlayerSettings = { nav.navigate(PlayerSettingsRoute) },
             onOpenPaywall = { shell.navigate(PaywallRoute) },
             contentPadding = layout.contentPadding(),
         )

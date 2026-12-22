@@ -10,7 +10,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     private static var pictureInPictureStartGrace: Duration { .milliseconds(500) }
     private static var audioOffsetSettle: Duration { .milliseconds(400) }
     private static var panelAnimation: Animation { .snappy(duration: 0.3) }
-    private static var pauseScreenDelay: Duration { .seconds(20) }
+    private static var pauseScreenDelay: Duration { .seconds(Int(PlayerControlSettings.companion.PAUSE_SCREEN_SECONDS)) }
     private static var controlsFade: Double { 0.3 }
 
     @ObservedObject var engine: Engine
@@ -38,6 +38,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
             let isPortrait = proxy.size.height > proxy.size.width
             ZStack {
                 video()
+                    .environment(\.hidesImageSubtitles, showsPauseScreen)
                     .scaleEffect(viewState.zoom.scale)
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
@@ -78,6 +79,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         .task(id: pauseWatch) { await showPauseScreenWhenIdle() }
         .onChange(of: engine.isLoading) { if !engine.isLoading { hasPlayed = true } }
         .task { await followCommands() }
+        .task { await showHardwareVolume() }
         .onChange(of: lastInteraction) { context.actions.interacted() }
         .onChange(of: engine.currentTime) { old, new in
             reportProgress()
@@ -135,14 +137,16 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         if let feedback {
             PlayerFeedbackView(feedback: feedback, onSetLevel: setLevel)
         }
-        SubtitleOverlay(
-            subtitles: context.subtitles,
-            style: context.subtitleStyle,
-            sync: context.sync,
-            engine: engine,
-            bottomInset: captionInset,
-            showsSample: panel == .subtitleStyle
-        )
+        if !showsPauseScreen {
+            SubtitleOverlay(
+                subtitles: context.subtitles,
+                style: context.subtitleStyle,
+                sync: context.sync,
+                engine: engine,
+                bottomInset: captionInset,
+                showsSample: panel == .subtitleStyle
+            )
+        }
     }
 
     @ViewBuilder private func panelLayer(isSheet: Bool) -> some View {
@@ -186,10 +190,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     private var gestureOptions: PlayerGestureOptions {
         PlayerGestureOptions(
             isLocked: isLocked || panel != nil,
-            doubleTapSkips: context.controls.doubleTapSkips,
-            holdSpeeds: context.controls.holdSpeed.rate != nil,
-            swipeAdjusts: context.controls.swipeAdjusts,
-            swipeSeeks: context.controls.swipeSeeks
+            controls: context.controls
         )
     }
 
@@ -288,10 +289,11 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         feedback = isHolding ? .fast(label: PlaybackSpeed.shared.shortLabel(speed: rate)) : nil
     }
 
-    private func swiped(_ axis: SwipeAxis, _ phase: SwipePhase) {
-        switch axis {
-        case .vertical(let side): adjustLevel(side, phase)
-        case .horizontal: swipeSeek(phase)
+    private func swiped(_ zone: SwipeZone, _ phase: SwipePhase) {
+        switch zone {
+        case .volume: adjustLevel(.volume, phase)
+        case .seek: swipeSeek(phase)
+        case .brightness: adjustLevel(.trailing, phase)
         }
     }
 
@@ -315,6 +317,12 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
 
     private func showLevel(_ side: ScreenSide, _ value: Double) {
         showFeedback(.level(side: side, value: value, limit: viewState.levels.limit(side)))
+    }
+
+    private func showHardwareVolume() async {
+        for await _ in viewState.levels.hardwareVolumes() where !viewState.levels.isChangingVolume {
+            showFeedback(.volume(viewState.levels.volume))
+        }
     }
 
     private func swipeSeek(_ phase: SwipePhase) {
@@ -450,12 +458,12 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     }
 
     private var pauseWatch: PauseWatch {
-        PauseWatch(isPlaying: engine.isPlaying, isLoading: engine.isLoading, isBusy: panel != nil || isLocked || isCasting, lastInteraction: lastInteraction)
+        PauseWatch(isEnabled: context.controls.showsPauseScreen, isPlaying: engine.isPlaying, isLoading: engine.isLoading, isBusy: panel != nil || isLocked || isCasting, lastInteraction: lastInteraction)
     }
 
     private func showPauseScreenWhenIdle() async {
         showsPauseScreen = false
-        guard !engine.isPlaying, !engine.isLoading, hasPlayed, panel == nil, !isLocked, !isCasting else { return }
+        guard context.controls.showsPauseScreen, !engine.isPlaying, !engine.isLoading, hasPlayed, panel == nil, !isLocked, !isCasting else { return }
         try? await Task.sleep(for: Self.pauseScreenDelay)
         guard !Task.isCancelled else { return }
         showsControls = false
@@ -505,6 +513,7 @@ private struct UnlockButton: View {
 }
 
 private struct PauseWatch: Hashable {
+    let isEnabled: Bool
     let isPlaying: Bool
     let isLoading: Bool
     let isBusy: Bool

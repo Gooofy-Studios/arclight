@@ -47,6 +47,7 @@ sealed interface PlayerFeedback {
 
     data class Seek(val side: ScreenSide, val seconds: Int) : PlayerFeedback
     data class Level(val side: ScreenSide, val value: Float, val limit: Float) : PlayerFeedback
+    data class Volume(val value: Float) : PlayerFeedback
     data class Fit(val label: String) : PlayerFeedback
     data class Scrub(val start: Double, val target: Double) : PlayerFeedback {
         override val isTransient: Boolean get() = false
@@ -64,6 +65,7 @@ fun PlayerFeedbackView(feedback: PlayerFeedback, onSetLevel: (ScreenSide, Float)
             is PlayerFeedback.Level -> LevelFeedback(feedback, Modifier.align(feedback.side.alignment).padding(horizontal = FeedbackEdgeInset)) {
                 onSetLevel(feedback.side, it)
             }
+            is PlayerFeedback.Volume -> FeedbackPill(percentLabel(feedback.value), ArclightIcons.Audio, Modifier.align(Alignment.TopCenter).padding(top = ArclightSpace.l))
             is PlayerFeedback.Fit -> FeedbackPill(feedback.label, null, Modifier.align(Alignment.TopCenter).padding(top = ArclightSpace.l))
             is PlayerFeedback.Scrub -> FeedbackPill(
                 playbackTimestamp(feedback.target),
@@ -101,9 +103,11 @@ private fun LevelFeedback(feedback: PlayerFeedback.Level, modifier: Modifier, on
                 .size(BandWidth, BandHeight * BAND_COUNT + BandGap * (BAND_COUNT - 1))
                 .pointerInput(feedback.limit) { detectLevelTouches { onSetLevel(it * feedback.limit) } },
         )
-        Text("${(feedback.value * 100).roundToInt()}%", style = ArclightTheme.typography.caption.copy(fontFeatureSettings = "tnum"), color = Color.White)
+        Text(percentLabel(feedback.value), style = ArclightTheme.typography.caption.copy(fontFeatureSettings = "tnum"), color = Color.White)
     }
 }
+
+private fun percentLabel(value: Float) = "${(value * 100).roundToInt()}%"
 
 @Composable
 private fun LevelBands(lit: Float, boosted: Float, modifier: Modifier) {

@@ -10,9 +10,11 @@ data class PlayerControlSettings(
     val holdSpeed: HoldSpeed = HoldSpeed.Twice,
     val showsDownloadSpeed: Boolean = true,
     val boostsVolume: Boolean = false,
+    val showsPauseScreen: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_SKIP_SECONDS = 10
+        const val PAUSE_SCREEN_SECONDS = 30
         val SKIP_OPTIONS = listOf(5, DEFAULT_SKIP_SECONDS, 15, 30)
     }
 }

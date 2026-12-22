@@ -25,6 +25,7 @@ enum Route: Hashable, Identifiable {
     case addHomeRow
     case account
     case audioLanguage
+    case playerSettings
     case profile(ProfileRoute)
 
     var id: Self { self }

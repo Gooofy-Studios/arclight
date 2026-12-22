@@ -1,3 +1,4 @@
+import AVFoundation
 import MediaPlayer
 import Shared
 import SwiftUI
@@ -15,14 +16,10 @@ struct PlayerGestureHandlers {
     var onTap: () -> Void
     var onDoubleTap: (ScreenSide) -> Void
     var onHold: (Bool) -> Void
-    var onSwipe: (SwipeAxis, SwipePhase) -> Void
+    var onSwipe: (SwipeZone, SwipePhase) -> Void
     var onPinch: (Bool) -> Void
     var onZoom: (Double) -> Void
     var onZoomEnd: () -> Void
-}
-
-enum SwipeAxis: Equatable {
-    case vertical(ScreenSide), horizontal
 }
 
 enum SwipePhase {
@@ -30,11 +27,8 @@ enum SwipePhase {
 }
 
 struct PlayerGestureOptions: Equatable {
-    var isLocked = false
-    var doubleTapSkips = true
-    var holdSpeeds = true
-    var swipeAdjusts = true
-    var swipeSeeks = true
+    let isLocked: Bool
+    let controls: PlayerControlSettings
 }
 
 struct PlayerGestureSurface: View {
@@ -47,7 +41,7 @@ struct PlayerGestureSurface: View {
                 .contentShape(.rect)
                 .gesture(
                     SpatialTapGesture(count: 2).onEnded { handlers.onDoubleTap($0.location.x < proxy.size.width / 2 ? .leading : .trailing) },
-                    including: options.isLocked || !options.doubleTapSkips ? .subviews : .all
+                    including: options.isLocked || !options.controls.doubleTapSkips ? .subviews : .all
                 )
                 .onTapGesture(perform: handlers.onTap)
         }
@@ -59,7 +53,7 @@ private struct PlayerGestureLayer: UIViewRepresentable {
     let handlers: PlayerGestureHandlers
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(handlers: handlers)
+        Coordinator(options: options, handlers: handlers)
     }
 
     func makeUIView(context: Context) -> UIView {
@@ -80,17 +74,18 @@ private struct PlayerGestureLayer: UIViewRepresentable {
         private static var swipeTravel: CGFloat { 0.35 }
 
         var handlers: PlayerGestureHandlers
-        var options = PlayerGestureOptions() {
+        var options: PlayerGestureOptions {
             didSet { applyOptions() }
         }
         private let hold = UILongPressGestureRecognizer()
         private let pan = UIPanGestureRecognizer()
         private let pinch = UIPinchGestureRecognizer()
-        private var swipeAxis = SwipeAxis.horizontal
+        private var swipeZone: SwipeZone?
         private var pinchStart = Date.distantPast
         private var isZooming = false
 
-        init(handlers: PlayerGestureHandlers) {
+        init(options: PlayerGestureOptions, handlers: PlayerGestureHandlers) {
+            self.options = options
             self.handlers = handlers
         }
 
@@ -108,15 +103,16 @@ private struct PlayerGestureLayer: UIViewRepresentable {
         }
 
         private func applyOptions() {
-            hold.isEnabled = !options.isLocked && options.holdSpeeds
-            pan.isEnabled = !options.isLocked && (options.swipeAdjusts || options.swipeSeeks)
+            hold.isEnabled = !options.isLocked && options.controls.holdSpeed.rate != nil
+            pan.isEnabled = !options.isLocked
             pinch.isEnabled = !options.isLocked
         }
 
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard let view = recognizer.view else { return true }
             if recognizer === pan {
-                return isSideways(pan, in: view) ? options.swipeSeeks : options.swipeAdjusts
+                swipeZone = zone(of: pan, in: view)
+                return swipeZone != nil
             }
             if recognizer === hold {
                 return side(of: recognizer, in: view) == .trailing
@@ -133,15 +129,14 @@ private struct PlayerGestureLayer: UIViewRepresentable {
         }
 
         @objc private func panned(_ recognizer: UIPanGestureRecognizer) {
-            guard let view = recognizer.view else { return }
+            guard let view = recognizer.view, let swipeZone else { return }
             switch recognizer.state {
             case .began:
-                swipeAxis = axis(of: recognizer, in: view)
-                handlers.onSwipe(swipeAxis, .began)
+                handlers.onSwipe(swipeZone, .began)
             case .changed:
-                handlers.onSwipe(swipeAxis, .changed(travel(of: recognizer, in: view)))
+                handlers.onSwipe(swipeZone, .changed(travel(of: recognizer, along: swipeZone, in: view)))
             default:
-                handlers.onSwipe(swipeAxis, .ended)
+                handlers.onSwipe(swipeZone, .ended)
             }
         }
 
@@ -167,21 +162,18 @@ private struct PlayerGestureLayer: UIViewRepresentable {
             recognizer.scale = 1
         }
 
-        private func axis(of recognizer: UIPanGestureRecognizer, in view: UIView) -> SwipeAxis {
-            isSideways(recognizer, in: view) ? .horizontal : .vertical(side(of: recognizer, in: view))
-        }
-
-        private func isSideways(_ recognizer: UIPanGestureRecognizer, in view: UIView) -> Bool {
+        private func zone(of recognizer: UIPanGestureRecognizer, in view: UIView) -> SwipeZone? {
             let translation = recognizer.translation(in: view)
             let movement = translation == .zero ? recognizer.velocity(in: view) : translation
-            return SwipeSeek.shared.isSideways(dx: movement.x, dy: movement.y)
+            let start = recognizer.location(in: view).x - translation.x
+            return SwipeZone.companion.of(startFraction: start / view.bounds.width, dx: movement.x, dy: movement.y, controls: options.controls)
         }
 
-        private func travel(of recognizer: UIPanGestureRecognizer, in view: UIView) -> Double {
+        private func travel(of recognizer: UIPanGestureRecognizer, along zone: SwipeZone, in view: UIView) -> Double {
             let translation = recognizer.translation(in: view)
-            switch swipeAxis {
-            case .vertical: return -translation.y / (view.bounds.height * Self.swipeTravel)
-            case .horizontal: return translation.x / view.bounds.width
+            switch zone {
+            case .seek: return translation.x / view.bounds.width
+            case .volume, .brightness: return -translation.y / (view.bounds.height * Self.swipeTravel)
             }
         }
 
@@ -262,15 +254,31 @@ final class SystemLevels {
         screen.brightness = originalBrightness
     }
 
+    func hardwareVolumes() -> AsyncStream<Double> {
+        AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+            let observation = AVAudioSession.sharedInstance().observe(\.outputVolume, options: .new) { _, change in
+                if let volume = change.newValue { continuation.yield(Double(volume)) }
+            }
+            continuation.onTermination = { _ in observation.invalidate() }
+        }
+    }
+
+    var isChangingVolume: Bool { currentRecentVolume != nil }
+
     private func value(_ side: ScreenSide) -> Double {
         side.adjustsBrightness ? Double(screen?.brightness ?? 0.5) : volume
     }
 
-    private var volume: Double {
-        if let recentVolume, Date.now.timeIntervalSince(recentVolume.setAt) < Self.systemVolumeDelay { return recentVolume.level }
+    var volume: Double {
+        if let currentRecentVolume { return currentRecentVolume }
         let system = Double(AVAudioSession.sharedInstance().outputVolume)
         if system < Self.fullVolume { setBoost(Self.fullVolume) }
         return system < Self.fullVolume ? system : boost
+    }
+
+    private var currentRecentVolume: Double? {
+        guard let recentVolume, Date.now.timeIntervalSince(recentVolume.setAt) < Self.systemVolumeDelay else { return nil }
+        return recentVolume.level
     }
 
     private func setBoost(_ gain: Double) {

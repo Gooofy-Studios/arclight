@@ -12,6 +12,9 @@ import studio.gooofy.arclight.features.playback.domain.SkipMode
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsAction
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsEffect
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsViewModel
+import studio.gooofy.arclight.features.playback.presentation.PlayerControlRow
+import studio.gooofy.arclight.features.playback.presentation.PlayerControlSection
+import studio.gooofy.arclight.features.playback.presentation.rows
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -56,6 +59,18 @@ class PlaybackSettingsViewModelTest {
         settings.onAction(PlaybackSettingsAction.SetDownloadsWholeVideo(false))
 
         assertEquals(false, preferences.downloadsWholeVideo.value)
+    }
+
+    @Test
+    fun playerControlsChangedInSettingsAreSaved() = runViewModelTest {
+        val settings = PlaybackSettingsViewModel(preferences, ProAccess.Locked)
+        val standby = settings.controls.value.rows(PlayerControlSection.Playback, canBoostVolume = true)
+            .filterIsInstance<PlayerControlRow.Toggle>().single { it.title == "Standby screen" }
+        assertEquals(true, standby.isOn)
+
+        settings.onAction(PlaybackSettingsAction.UpdateControls(standby.toggled))
+
+        assertEquals(false, DefaultPlaybackPreferences(store, client).controls.value.showsPauseScreen)
     }
 
     @Test
