@@ -5,28 +5,28 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.AppException
 import studio.gooofy.arclight.core.common.ProAccess
-import studio.gooofy.arclight.core.model.ItemId
-import studio.gooofy.arclight.core.model.ItemFilters
-import studio.gooofy.arclight.core.model.ItemSort
 import studio.gooofy.arclight.core.model.Library
 import studio.gooofy.arclight.core.model.MediaItem
-import studio.gooofy.arclight.core.model.SortField
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceKind
 import studio.gooofy.arclight.core.model.SourceSession
@@ -39,14 +39,12 @@ import studio.gooofy.arclight.features.library.domain.HomeLayoutRepository
 import studio.gooofy.arclight.features.library.domain.HomeReadiness
 import studio.gooofy.arclight.features.library.domain.HomeRow
 import studio.gooofy.arclight.features.library.domain.HomeRowSetting
-import studio.gooofy.arclight.features.library.domain.LibraryGroup
 import studio.gooofy.arclight.features.library.domain.LibraryRepository
 import studio.gooofy.arclight.features.library.domain.ListedTitles
 import studio.gooofy.arclight.features.library.domain.UnifiedLibraryRepository
 import studio.gooofy.arclight.features.library.domain.UnifiedTitles
 import studio.gooofy.arclight.features.library.domain.isLandscape
 import studio.gooofy.arclight.features.library.domain.withoutHidden
-import studio.gooofy.arclight.features.library.domain.itemId
 import studio.gooofy.arclight.features.library.domain.playTarget
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -57,6 +55,7 @@ data class ServerSection(
     val kind: SourceKind,
     val libraries: List<Library> = emptyList(),
     val error: AppError? = null,
+    val isConnecting: Boolean = false,
 )
 
 sealed interface HomeSection {
@@ -125,9 +124,11 @@ class HomeViewModel(
     private val listed: ListedTitles = ListedTitles(repository, lists, titles),
     private val history: WatchHistory = WatchHistory.None,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(HomeState())
+    private val _state = MutableStateFlow(HomeState(servers = repository.sessions.value.map(::connecting)))
     private var input = HomeInput(emptyList(), null, mergesTitles = true, server = null)
     private var loaded: List<HomeSection> = emptyList()
+    private val homes = mutableMapOf<SourceId, ServerHome>()
+    private var loadJob: Job? = null
     private var picksSources: List<SourceId>? = null
     private var picksJob: Job? = null
 
@@ -141,49 +142,71 @@ class HomeViewModel(
             }.collectLatest {
                 if (input.sessions.isNotEmpty() && it.mergesTitles != input.mergesTitles) delay(SETTING_SETTLE)
                 input = it
-                load(it)
+                reload()
             }
         }
         viewModelScope.launch { layout.hidden.collect { publish(loaded) } }
-        viewModelScope.launch { merge(repository.changes.map {}, lists.changes, history.imports).collectLatest { load(input) } }
+        viewModelScope.launch { merge(repository.changes.map {}, lists.changes, history.imports).collect { reload() } }
     }
 
     fun onAction(action: HomeAction) {
         when (action) {
-            HomeAction.Refresh -> viewModelScope.launch { load(input) }
+            HomeAction.Refresh -> reload()
             HomeAction.Retry -> retry()
             is HomeAction.RemoveServer -> repository.removeServer(action.sourceId)
             is HomeAction.ChooseServer -> layout.chooseServer(action.sourceId)
         }
     }
 
-    private suspend fun load(input: HomeInput) {
-        _state.update {
-            it.copy(
+    private fun reload() {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch { load(input) }
+    }
+
+    private suspend fun awaitLoad() {
+        while (loadJob?.isActive == true) loadJob?.join()
+    }
+
+    private suspend fun load(input: HomeInput) = coroutineScope {
+        _state.update { state ->
+            state.copy(
+                servers = input.sessions.map { session -> state.servers.firstOrNull { it.sourceId == session.sourceId }?.copy(name = session.name) ?: connecting(session) },
                 isLoading = true,
                 hasServers = input.sessions.isNotEmpty(),
                 serverMenu = HomeServerMenu.of(input.sessions, input.chosenServer),
             )
         }
-        val shown = input.shownSessions
         dropMissingServers(input.sessions)
-        pickOnce(shown)
-        val servers = coroutineScope { input.sessions.map { async { serverHome(it, isShown = it in shown) } }.awaitAll() }
-        val shownServers = servers.filter { it.isShown }
-        val content = HomeContent(shownServers, shown, continueWatching(shownServers))
-        val rows = HomeLayout.rows(input.saved, content.libraries).filter(HomeRowSetting::shown)
-        val wasUnreachable = _state.value.unreachableNotice != null
-        _state.update { it.copy(servers = servers.map(ServerHome::section)) }
-        if (wasUnreachable && _state.value.unreachableNotice == null) announceBackOnAir()
-        publish(rows.mapNotNull { setting -> content.fixedSection(setting.row) ?: loaded.firstOrNull { it.row == setting.row } })
-        val sections = coroutineScope { rows.map { async { content.fixedSection(it.row) ?: itemsSection(it, content) } }.awaitAll() }
-        publish(sections.filterNotNull())
+        pickOnce(input.shownSessions)
+        val rows = HomeRowLoader(this, repository, titles, listed)
+        answers(input).onEach(::showServer).collectLatest { showRows(input, rows) }
         _state.update { it.copy(isLoading = false) }
         readiness.markReady()
     }
 
+    private fun answers(input: HomeInput): Flow<ServerHome> = channelFlow {
+        input.sessions.forEach { session -> launch { send(serverHome(session, isShown = session in input.shownSessions)) } }
+    }
+
+    private fun showServer(home: ServerHome) {
+        val wasUnreachable = _state.value.unreachableNotice != null
+        homes[home.section.sourceId] = home
+        _state.update { state -> state.copy(servers = state.servers.map { if (it.sourceId == home.section.sourceId) home.section else it }) }
+        if (wasUnreachable && _state.value.unreachableNotice == null) announceBackOnAir()
+    }
+
+    private suspend fun showRows(input: HomeInput, rows: HomeRowLoader) {
+        val servers = input.shownSessions.mapNotNull { homes[it.sourceId] }
+        val content = HomeContent(servers.map { it.section }, continueWatching(servers))
+        val settings = HomeLayout.rows(input.saved, content.libraries).filter(HomeRowSetting::shown)
+        publish(settings.mapNotNull { setting -> content.fixedSection(setting.row) ?: loaded.firstOrNull { it.row == setting.row } })
+        publish(rows.sections(settings, content))
+        if (_state.value.sections.isNotEmpty()) readiness.markReady()
+    }
+
     private fun dropMissingServers(sessions: List<SourceSession>) {
         val sources = sessions.map { it.sourceId }.toSet()
+        homes.keys.retainAll(sources)
         publish(loaded.map { section -> section.withItems(section.items.filter { it.sourceId in sources }) })
         _state.update { state -> state.copy(picks = state.picks.filter { it.item.sourceId in sources }) }
     }
@@ -194,7 +217,8 @@ class HomeViewModel(
         viewModelScope.launch {
             coroutineScope {
                 launch { delay(RETRY_SHOWN_AT_LEAST) }
-                load(input)
+                reload()
+                awaitLoad()
             }
             _state.update { it.copy(isRetrying = false) }
         }
@@ -216,9 +240,16 @@ class HomeViewModel(
         picksJob = viewModelScope.launch { loadPicks(sources) }
     }
 
-    private suspend fun loadPicks(sources: List<SourceId>) {
-        val candidates = coroutineScope { sources.map { async { rowOrEmpty { repository.unwatchedPicks(it, PICKS_SIZE) } } }.awaitAll() }
-        val items = titles.merge(candidates.flatten().shuffled()).take(PICKS_SIZE)
+    private suspend fun loadPicks(sources: List<SourceId>) = coroutineScope {
+        val candidates = sources.map { async { itemsOrEmpty { repository.unwatchedPicks(it, PICKS_SIZE) } } }
+        withTimeoutOrNull(PICKS_WAIT) { candidates.awaitAll() }
+        val (answered, late) = candidates.partition { it.isCompleted }
+        showPicks(answered.awaitAll().flatten())
+        late.forEach { launch { it.await().let { items -> if (_state.value.picks.isEmpty()) showPicks(items) } } }
+    }
+
+    private suspend fun showPicks(candidates: List<MediaItem>) {
+        val items = titles.merge(candidates.shuffled()).take(PICKS_SIZE)
         _state.update { it.copy(picks = items.map { item -> HomePick(item, item.takeIf { it.isPlayable }) }) }
         val picks = coroutineScope { items.map { async { HomePick(it, playTargetOrNull(it)) } }.awaitAll() }
         _state.update { it.copy(picks = picks) }
@@ -237,41 +268,6 @@ class HomeViewModel(
         _state.update { it.copy(sections = visible.filter { it.items.isNotEmpty() }) }
     }
 
-    private suspend fun itemsSection(setting: HomeRowSetting, content: HomeContent): HomeSection? = when (val row = setting.row) {
-        is HomeRow.RecentlyAdded -> content.library(row.library)?.let { section(setting, recentlyAdded(it), it.seeAll(row.title)) }
-        is HomeRow.Filtered -> content.library(row.library)?.let { section(setting, filtered(it, row), it.seeAll(row.title, row.filters)) }
-        is HomeRow.Folder -> if (content.hasSource(row.sourceId)) section(setting, folderItems(row), HomeSeeAll.Folder(row)) else null
-        is HomeRow.Listed -> section(setting, listedItems(row, content.sources), HomeSeeAll.Listed(row))
-        else -> null
-    }
-
-    private fun section(setting: HomeRowSetting, items: List<MediaItem>, seeAll: HomeSeeAll): HomeSection? =
-        items.takeIf { it.isNotEmpty() }?.let { HomeSection.Items(setting.row, it, seeAll, setting.poster.isLandscape(it)) }
-
-    private fun LibraryGroup.seeAll(title: String, filters: ItemFilters = ItemFilters()) =
-        HomeSeeAll.Browse(browseTarget.copy(defaultSort = NEWEST, filters = filters), title)
-
-    private suspend fun recentlyAdded(library: LibraryGroup): List<MediaItem> =
-        newest(library) { rowOrEmpty { repository.recentlyAdded(it.sourceId, it.itemId) } }
-
-    private suspend fun filtered(library: LibraryGroup, row: HomeRow.Filtered): List<MediaItem> =
-        newest(library) { rowOrEmpty { repository.items(it.sourceId, it.itemId, 0, library.browseTarget.itemTypes, NEWEST, row.filters).items } }
-
-    private suspend fun folderItems(row: HomeRow.Folder): List<MediaItem> = rowOrEmpty {
-        val sourceId = SourceId(row.sourceId)
-        val itemId = ItemId(row.itemId)
-        val items = if (row.isPlaylist) repository.playlistItems(sourceId, itemId) else repository.items(sourceId, itemId, 0, sort = RELEASE_ORDER).items
-        items.take(ROW_SIZE)
-    }
-
-    private suspend fun listedItems(row: HomeRow.Listed, sources: List<SourceId>): List<MediaItem> = rowOrEmpty {
-        withTimeoutOrNull(LIST_TIMEOUT) { listed.items(row.listId, sources, ROW_SIZE) }.orEmpty()
-    }
-
-    private suspend fun newest(library: LibraryGroup, load: suspend (Library) -> List<MediaItem>): List<MediaItem> = coroutineScope {
-        titles.merge(library.libraries.map { async { load(it) } }.awaitAll().flatten().sortedByDescending { it.addedAt }).take(ROW_SIZE)
-    }
-
     private suspend fun continueWatching(servers: List<ServerHome>): List<MediaItem> {
         val resume = servers.flatMap { it.continueWatching }.sortedByDescending { it.userData.lastPlayedAt }
         val all = (resume + servers.flatMap { it.nextUp }).distinctBy { it.sourceId to it.id }
@@ -279,12 +275,17 @@ class HomeViewModel(
     }
 
     private suspend fun serverHome(session: SourceSession, isShown: Boolean): ServerHome =
-        if (isShown) shownServerHome(session) else ServerHome(section(session), emptyList(), emptyList(), isShown = false)
+        if (isShown) shownServerHome(session) else ServerHome(section(session))
 
     private suspend fun shownServerHome(session: SourceSession): ServerHome = coroutineScope {
-        val continueWatching = async { rowOrEmpty { repository.continueWatching(session.sourceId) } }
-        val nextUp = async { rowOrEmpty { repository.nextUp(session.sourceId, ROW_SIZE) } }
-        ServerHome(section(session), continueWatching.await(), nextUp.await(), isShown = true)
+        val section = async { section(session) }
+        val continueWatching = async { itemsOrEmpty { repository.continueWatching(session.sourceId) } }
+        val nextUp = async { itemsOrEmpty { repository.nextUp(session.sourceId, ROW_SIZE) } }
+        if (section.await().error == AppError.Unreachable) {
+            coroutineContext.cancelChildren()
+            return@coroutineScope ServerHome(section.await())
+        }
+        ServerHome(section.await(), continueWatching.await(), nextUp.await())
     }
 
     private suspend fun section(session: SourceSession): ServerSection = try {
@@ -293,11 +294,7 @@ class HomeViewModel(
         ServerSection(session.sourceId, session.name, session.kind, error = e.error)
     }
 
-    private inline fun rowOrEmpty(load: () -> List<MediaItem>): List<MediaItem> = try {
-        load()
-    } catch (_: AppException) {
-        emptyList()
-    }
+    private fun connecting(session: SourceSession) = ServerSection(session.sourceId, session.name, session.kind, isConnecting = true)
 
     private data class HomeInput(
         val sessions: List<SourceSession>,
@@ -309,44 +306,21 @@ class HomeViewModel(
         val shownSessions: List<SourceSession> get() = chosenServer?.let { id -> sessions.filter { it.sourceId.value == id } } ?: sessions
     }
 
-    private class HomeContent(
-        servers: List<ServerHome>,
-        private val sessions: List<SourceSession>,
-        private val continueWatching: List<MediaItem>,
-    ) {
-        val sources: List<SourceId> get() = sessions.map { it.sourceId }
-        val libraries = LibraryGroup.group(servers.flatMap { it.section.libraries })
-
-        fun fixedSection(row: HomeRow): HomeSection? = when (row) {
-            HomeRow.ContinueWatching -> HomeSection.ContinueWatching(continueWatching)
-            else -> null
-        }
-
-        fun library(name: String): LibraryGroup? = libraries.firstOrNull { it.name.equals(name, ignoreCase = true) }
-
-        fun hasSource(sourceId: String): Boolean = sessions.any { it.sourceId.value == sourceId }
-    }
-
     private data class ServerHome(
         val section: ServerSection,
-        val continueWatching: List<MediaItem>,
-        val nextUp: List<MediaItem>,
-        val isShown: Boolean,
+        val continueWatching: List<MediaItem> = emptyList(),
+        val nextUp: List<MediaItem> = emptyList(),
     )
 
     private companion object {
         val BACK_ON_AIR_SHOWN = 3.seconds
         val SETTING_SETTLE = 400.milliseconds
         val RETRY_SHOWN_AT_LEAST = 1.seconds
-        val LIST_TIMEOUT = 8.seconds
+        val PICKS_WAIT = 1500.milliseconds
         const val CONTINUE_WATCHING_SIZE = 50
-        const val ROW_SIZE = 20
         const val PICKS_SIZE = 12
-        val NEWEST = ItemSort(SortField.DateAdded)
-        val RELEASE_ORDER = ItemSort(SortField.ReleaseDate, descending = false)
     }
 }
-
 
 private fun HomeSection.without(hidden: Set<HiddenItem>): HomeSection = withItems(items.withoutHidden(row, hidden))
 

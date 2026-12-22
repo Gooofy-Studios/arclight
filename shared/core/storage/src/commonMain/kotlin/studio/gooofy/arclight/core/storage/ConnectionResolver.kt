@@ -3,6 +3,8 @@ package studio.gooofy.arclight.core.storage
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.concurrent.Volatile
@@ -19,24 +21,36 @@ class ConnectionResolver(
     private val sessionStore: SessionStore,
 ) {
     private val mutex = Mutex()
-    @Volatile
-    private var checked = emptySet<SourceId>()
+    private val lookups = mutableMapOf<SourceId, Lookup>()
+    private val checked = MutableStateFlow(emptySet<SourceId>())
 
-    suspend fun connected(id: SourceId): SourceSession = mutex.withLock {
+    suspend fun connected(id: SourceId): SourceSession = lookupOf(id).mutex.withLock {
         val session = sessionStore.session(id)
-        if (id in checked) return session
-        checked = checked + id
+        if (id in checked.value) return session
+        checked.update { it + id }
         resolve(session)
     }
 
-    suspend fun reconnect(id: SourceId): SourceSession? = mutex.withLock {
-        val session = sessionStore.session(id)
-        checked = checked + id
-        resolve(session).takeIf { it.baseUrl != session.baseUrl }
+    suspend fun reconnect(failed: SourceSession): SourceSession? {
+        val lookup = lookupOf(failed.sourceId)
+        val finishedBefore = lookup.finished
+        return lookup.mutex.withLock {
+            val session = sessionStore.session(failed.sourceId)
+            val isAnswered = lookup.finished != finishedBefore || session.baseUrl != failed.baseUrl
+            val current = if (isAnswered) session else lookUpAgain(session, lookup)
+            current.takeIf { it.baseUrl != failed.baseUrl }
+        }
     }
 
     fun recheck() {
-        checked = emptySet()
+        checked.value = emptySet()
+    }
+
+    private suspend fun lookupOf(id: SourceId): Lookup = mutex.withLock { lookups.getOrPut(id, ::Lookup) }
+
+    private suspend fun lookUpAgain(session: SourceSession, lookup: Lookup): SourceSession {
+        checked.update { it + session.sourceId }
+        return resolve(session).also { lookup.finished++ }
     }
 
     private suspend fun resolve(session: SourceSession): SourceSession {
@@ -69,13 +83,20 @@ class ConnectionResolver(
     private suspend fun probe(session: SourceSession, address: String): ServerProbe? =
         connectors[session.kind].probe(address)?.takeIf { session.serverId == null || it.serverId == session.serverId }
 
-    private fun remember(session: SourceSession, address: String, probe: ServerProbe): SourceSession {
+    private suspend fun remember(session: SourceSession, address: String, probe: ServerProbe): SourceSession = mutex.withLock {
         val updated = session.copy(
             baseUrl = address,
             serverId = probe.serverId,
             addresses = (listOf(address) + session.addresses + probe.addresses).distinct().filterNot(::isRelayAddress),
         )
         if (updated != session) sessionStore.saveSynced(updated)
-        return updated
+        updated
+    }
+
+    private class Lookup {
+        val mutex = Mutex()
+
+        @Volatile
+        var finished = 0
     }
 }

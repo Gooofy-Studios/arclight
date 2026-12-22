@@ -61,7 +61,7 @@ private struct ServerRow: View {
             ListRow(title: server.name, subtitle: server.summary, showsChevron: true) {
                 ServerLogo(kind: server.kind)
             } trailing: {
-                StatusDot(isHealthy: server.error == nil)
+                if !server.isConnecting { StatusDot(isHealthy: server.error == nil) }
             }
         }
         .buttonStyle(.plain)
@@ -108,7 +108,7 @@ private struct ServerSettings: View {
             SettingsGroup(header: ServersCopy.shared.ADDRESSES, footer: ServersCopy.shared.ADDRESSES_NOTE) {
                 ForEach(state.addresses, id: \.url) { address in
                     ListRow(title: address.isHome ? ServersCopy.shared.AT_HOME : ServersCopy.shared.AWAY, subtitle: address.url, showsChevron: false, leading: { EmptyView() }, trailing: {
-                        if address.isCurrent { StatusDot(isHealthy: server.error == nil) }
+                        if address.isCurrent, !server.isConnecting { StatusDot(isHealthy: server.error == nil) }
                     })
                     ListDivider()
                 }
@@ -208,6 +208,7 @@ private struct AddressStepSheet: View {
 private extension ServerSection {
     var summary: String {
         if let error { return error.userMessage }
+        if isConnecting { return ServersCopy.shared.connecting(kind: kind) }
         return ServersCopy.shared.summary(kind: kind, libraryCount: Int32(libraries.count))
     }
 }

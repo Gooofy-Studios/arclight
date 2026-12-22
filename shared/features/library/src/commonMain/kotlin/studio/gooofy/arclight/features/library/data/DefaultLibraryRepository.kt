@@ -14,6 +14,7 @@ import studio.gooofy.arclight.core.model.ItemSort
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.SourceId
+import studio.gooofy.arclight.core.player.LibraryChanges
 import studio.gooofy.arclight.core.storage.SessionStore
 import studio.gooofy.arclight.core.storage.SourceAccess
 import studio.gooofy.arclight.features.library.domain.LibraryRepository
@@ -21,14 +22,14 @@ import studio.gooofy.arclight.features.library.domain.LibraryRepository
 internal class DefaultLibraryRepository(
     private val sources: SourceAccess,
     private val sessionStore: SessionStore,
+    private val libraryChanges: LibraryChanges = LibraryChanges(),
 ) : LibraryRepository {
-    private val _changes = MutableSharedFlow<ItemId>(extraBufferCapacity = CHANGES_BUFFER)
-    private val _reconnected = MutableSharedFlow<SourceId>(extraBufferCapacity = CHANGES_BUFFER)
+    private val _reconnected = MutableSharedFlow<SourceId>(extraBufferCapacity = RECONNECTED_BUFFER)
     private val unreachable = MutableStateFlow(emptySet<SourceId>())
     private val titleIndex = mutableMapOf<SourceId, List<MediaItem>>()
 
     override val sessions = sessionStore.sessions
-    override val changes: SharedFlow<ItemId> = _changes.asSharedFlow()
+    override val changes: SharedFlow<ItemId> = libraryChanges.items
     override val reconnected: SharedFlow<SourceId> = _reconnected.asSharedFlow()
 
     override suspend fun libraries(sourceId: SourceId) = try {
@@ -104,7 +105,7 @@ internal class DefaultLibraryRepository(
 
     override suspend fun createCollection(sourceId: SourceId, name: String, itemId: ItemId?) {
         sources.withSource(sourceId) { createCollection(it, name, itemId) }
-        itemId?.let { _changes.emit(it) }
+        itemId?.let { libraryChanges.changed(it) }
     }
 
     override suspend fun continueWatching(sourceId: SourceId) =
@@ -134,7 +135,7 @@ internal class DefaultLibraryRepository(
 
     private suspend fun changing(itemId: ItemId, change: suspend () -> Unit) {
         change()
-        _changes.emit(itemId)
+        libraryChanges.changed(itemId)
     }
 
     private fun noteReached(sourceId: SourceId) {
@@ -148,7 +149,7 @@ internal class DefaultLibraryRepository(
         const val CONTINUE_WATCHING_SIZE = 50
         const val SEARCH_SIZE = 60
         const val PEOPLE_SIZE = 12
-        const val CHANGES_BUFFER = 16
+        const val RECONNECTED_BUFFER = 16
         val FAVORITE_TYPES = setOf(MediaItemType.Movie, MediaItemType.Series, MediaItemType.Episode, MediaItemType.Collection)
     }
 }

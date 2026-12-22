@@ -3,6 +3,7 @@ package studio.gooofy.arclight.features.library.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,16 +47,20 @@ class PersonViewModel(
     private fun load() {
         viewModelScope.launch {
             _state.value = try {
-                val person = async { repository.person(sourceId, personId) }
-                val items = repository.personItems(sourceId, personId)
-                PersonState.Ready(
-                    person = person.await(),
-                    movies = items.filter { it.type == MediaItemType.Movie },
-                    shows = items.filter { it.type == MediaItemType.Series },
-                )
+                fetch()
             } catch (e: AppException) {
                 (_state.value as? PersonState.Ready) ?: PersonState.Failed(e.error)
             }
         }
+    }
+
+    private suspend fun fetch() = coroutineScope {
+        val person = async { repository.person(sourceId, personId) }
+        val items = repository.personItems(sourceId, personId)
+        PersonState.Ready(
+            person = person.await(),
+            movies = items.filter { it.type == MediaItemType.Movie },
+            shows = items.filter { it.type == MediaItemType.Series },
+        )
     }
 }

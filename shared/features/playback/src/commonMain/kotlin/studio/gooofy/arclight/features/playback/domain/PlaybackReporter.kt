@@ -12,28 +12,44 @@ import studio.gooofy.arclight.core.model.PlaybackEvent
 import studio.gooofy.arclight.core.model.VersionId
 import studio.gooofy.arclight.core.model.PlaybackReport
 import studio.gooofy.arclight.core.model.SourceId
+import studio.gooofy.arclight.core.player.LibraryChanges
 
 class PlaybackReporter(
     private val repository: PlaybackRepository,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    private val libraryChanges: LibraryChanges = LibraryChanges(),
 ) {
     private val pending = Channel<suspend () -> Unit>(Channel.UNLIMITED)
 
     init {
         scope.launch {
-            for (call in pending) send(call)
+            for (call in pending) run(call)
         }
     }
 
     fun report(sourceId: SourceId, report: PlaybackReport, copies: List<MediaItem> = emptyList()) {
-        pending.trySend { repository.reportPlayback(sourceId, report) }
+        send(sourceId, report)
         if (report.event != PlaybackEvent.Stopped) return
-        copies.forEach { copy -> pending.trySend { repository.reportPlayback(copy.sourceId, report.forCopy(copy)) } }
+        copies.forEach { copy -> send(copy.sourceId, report.forCopy(copy)) }
     }
 
     fun markPlayed(sourceId: SourceId, itemId: ItemId, copies: List<MediaItem> = emptyList()) {
-        pending.trySend { repository.setPlayed(sourceId, itemId, played = true) }
-        copies.forEach { copy -> pending.trySend { repository.setPlayed(copy.sourceId, copy.id, played = true) } }
+        sendPlayed(sourceId, itemId)
+        copies.forEach { copy -> sendPlayed(copy.sourceId, copy.id) }
+    }
+
+    private fun send(sourceId: SourceId, report: PlaybackReport) {
+        pending.trySend {
+            repository.reportPlayback(sourceId, report)
+            if (report.event == PlaybackEvent.Stopped) libraryChanges.changed(report.itemId)
+        }
+    }
+
+    private fun sendPlayed(sourceId: SourceId, itemId: ItemId) {
+        pending.trySend {
+            repository.setPlayed(sourceId, itemId, played = true)
+            libraryChanges.changed(itemId)
+        }
     }
 
     private fun PlaybackReport.forCopy(copy: MediaItem) = copy(
@@ -42,7 +58,7 @@ class PlaybackReporter(
         isTranscoded = false,
     )
 
-    private suspend fun send(call: suspend () -> Unit) {
+    private suspend fun run(call: suspend () -> Unit) {
         try {
             call()
         } catch (_: AppException) {

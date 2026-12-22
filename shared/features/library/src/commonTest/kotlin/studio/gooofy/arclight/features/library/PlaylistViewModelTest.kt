@@ -1,9 +1,12 @@
 package studio.gooofy.arclight.features.library
 
 import kotlinx.coroutines.test.TestScope
+import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.MediaItemType
+import studio.gooofy.arclight.core.player.LibraryChanges
 import studio.gooofy.arclight.core.testing.TestSources
+import studio.gooofy.arclight.core.testing.clear
 import studio.gooofy.arclight.core.testing.runViewModelTest
 import studio.gooofy.arclight.core.testing.testItem
 import studio.gooofy.arclight.core.testing.testSession
@@ -61,6 +64,27 @@ class PlaylistViewModelTest {
     }
 
     @Test
+    fun playingAnItemMovesThePlaylistOn() = runViewModelTest {
+        sources.connector.playlists[playlistId] = listOf(testItem("first"), testItem("second"))
+        val changes = LibraryChanges()
+        val viewModel = playlist(changes)
+
+        sources.connector.playlists[playlistId] = listOf(testItem("first", played = true), testItem("second"))
+        changes.changed(ItemId("first"))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(ItemId("second"), (viewModel.state.value as PlaylistState.Ready).startItem?.id)
+        viewModel.clear()
+    }
+
+    @Test
+    fun anUnreachableServerShowsItsError() = runViewModelTest {
+        sources.connector.failingSources[session.sourceId] = AppError.Unreachable
+
+        assertEquals(PlaylistState.Failed(AppError.Unreachable), playlist().state.value)
+    }
+
+    @Test
     fun episodesShowTheirShowAndNumber() {
         val episode = testItem(type = MediaItemType.Episode, runtimeSeconds = 2580.0)
             .copy(seriesName = "Agents of S.H.I.E.L.D.", seasonNumber = 1, episodeNumber = 4)
@@ -68,10 +92,11 @@ class PlaylistViewModelTest {
         assertEquals("Agents of S.H.I.E.L.D., S1 E4, 43 min", episode.playlistDetail)
     }
 
-    private fun TestScope.ready(): PlaylistState.Ready {
+    private fun TestScope.ready() = playlist().state.value as PlaylistState.Ready
+
+    private fun TestScope.playlist(changes: LibraryChanges = LibraryChanges()): PlaylistViewModel {
         sources.connector.items[playlistId] = testItem(playlistId.value, type = MediaItemType.Playlist, versions = emptyList())
-        val viewModel = PlaylistViewModel(session.sourceId, playlistId, DefaultLibraryRepository(sources.access, sources.sessionStore))
-        testScheduler.advanceUntilIdle()
-        return viewModel.state.value as PlaylistState.Ready
+        return PlaylistViewModel(session.sourceId, playlistId, DefaultLibraryRepository(sources.access, sources.sessionStore, changes))
+            .also { testScheduler.advanceUntilIdle() }
     }
 }

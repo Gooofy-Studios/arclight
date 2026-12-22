@@ -1,5 +1,6 @@
 package studio.gooofy.arclight.core.testing
 
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.AppException
@@ -32,6 +33,8 @@ class FakeSourceConnector(override val kind: SourceKind = SourceKind.Emby) : Sou
 
     var failure: AppError? = null
     val failingSources = mutableMapOf<SourceId, AppError>()
+    val answersAfter = mutableMapOf<SourceId, Job>()
+    val probesAfter = mutableMapOf<String, Job>()
 
     val libraries = mutableMapOf<SourceId, List<Library>>()
     var children: List<MediaItem> = emptyList()
@@ -64,6 +67,7 @@ class FakeSourceConnector(override val kind: SourceKind = SourceKind.Emby) : Sou
     val playlists = mutableMapOf<ItemId, List<MediaItem>>()
 
     val probes = mutableMapOf<String, ServerProbe>()
+    var probeCount = 0
     val localProbes = mutableMapOf<String, ServerProbe>()
     var localProbesHang = false
     var localProbeMisses = 0
@@ -101,7 +105,11 @@ class FakeSourceConnector(override val kind: SourceKind = SourceKind.Emby) : Sou
 
     override suspend fun currentAddresses(session: SourceSession): List<String> = currentAddresses
 
-    override suspend fun probe(baseUrl: String): ServerProbe? = probes[baseUrl]
+    override suspend fun probe(baseUrl: String): ServerProbe? {
+        probeCount++
+        probesAfter[baseUrl]?.join()
+        return probes[baseUrl]
+    }
 
     override suspend fun libraries(session: SourceSession) = answer(session) {
         libraries[session.sourceId].orEmpty()
@@ -244,7 +252,8 @@ class FakeSourceConnector(override val kind: SourceKind = SourceKind.Emby) : Sou
         Unit
     }
 
-    private fun <T> answer(session: SourceSession, result: () -> T): T {
+    private suspend fun <T> answer(session: SourceSession, result: () -> T): T {
+        answersAfter[session.sourceId]?.join()
         (failingSources[session.sourceId] ?: failure)?.let { throw AppException(it) }
         ratingsSeen += session.maxRating
         return result()

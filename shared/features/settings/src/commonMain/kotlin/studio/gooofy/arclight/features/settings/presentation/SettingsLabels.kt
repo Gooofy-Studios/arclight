@@ -49,6 +49,8 @@ object ServersCopy {
 
     fun removeTitle(name: String) = "Remove $name?"
 
+    fun connecting(kind: SourceKind) = "${kind.label}, connecting"
+
     fun summary(kind: SourceKind, libraryCount: Int) = "${kind.label}, " + if (libraryCount == 1) "1 library" else "$libraryCount libraries"
 
     const val REMOVE_MESSAGE = "Its movies and shows disappear from Arclight on all your devices. Nothing is deleted from the server, and your watch history stays there."

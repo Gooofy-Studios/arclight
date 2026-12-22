@@ -1,6 +1,7 @@
 package studio.gooofy.arclight.features.library
 
 import kotlinx.coroutines.test.TestScope
+import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.ItemSort
 import studio.gooofy.arclight.core.model.MediaItemType
@@ -47,6 +48,16 @@ class CollectionViewModelTest {
 
         assertEquals("Play Arrival", state.playLabel)
         assertEquals(listOf("2 movies"), state.facts)
+    }
+
+    @Test
+    fun anUnreachableServerShowsItsError() = runViewModelTest {
+        sources.connector.failingSources[session.sourceId] = AppError.Unreachable
+
+        val viewModel = collection()
+
+        assertEquals(CollectionState.Failed(AppError.Unreachable), viewModel.state.value)
+        viewModel.clear()
     }
 
     private fun TestScope.collection() =

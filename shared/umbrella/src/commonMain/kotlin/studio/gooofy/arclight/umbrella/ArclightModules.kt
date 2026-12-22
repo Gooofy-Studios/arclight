@@ -11,6 +11,7 @@ import studio.gooofy.arclight.core.model.ServerDiscovery
 import studio.gooofy.arclight.core.model.SourceConnectors
 import studio.gooofy.arclight.core.network.createHttpClient
 import studio.gooofy.arclight.core.network.currentLocalSubnet
+import studio.gooofy.arclight.core.player.LibraryChanges
 import studio.gooofy.arclight.core.storage.ActiveProfile
 import studio.gooofy.arclight.core.storage.ConnectionResolver
 import studio.gooofy.arclight.core.storage.PreferenceStore
@@ -84,6 +85,7 @@ private fun coreModule(client: ClientInfo, secureStore: () -> SecureStore, prefe
     single { SourceConnectors(listOf(EmbyConnector(get(), get()), JellyfinConnector(get(), get()), PlexConnector(get(), get(), get()))) }
     single<ServerDiscovery> { CombinedDiscovery(listOf(embyDiscovery(), jellyfinDiscovery())) }
     single { ConnectionResolver(get(), get()) }
+    single { LibraryChanges() }
     single { SourceAccess(get(), get()) }
     single { ServerNetwork(get(), ::currentLocalSubnet, rawPreferences) }
     single { AppResume(get(), get(), get(), get()) }

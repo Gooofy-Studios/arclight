@@ -3,6 +3,7 @@ package studio.gooofy.arclight.features.library.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -65,13 +66,17 @@ class CollectionViewModel(
     private fun load() {
         viewModelScope.launch {
             _state.value = try {
-                val collection = async { repository.item(sourceId, collectionId) }
-                val items = repository.items(sourceId, collectionId, 0, sort = RELEASE_ORDER).items
-                CollectionState.Ready(collection.await(), items)
+                fetch()
             } catch (e: AppException) {
                 (_state.value as? CollectionState.Ready) ?: CollectionState.Failed(e.error)
             }
         }
+    }
+
+    private suspend fun fetch() = coroutineScope {
+        val collection = async { repository.item(sourceId, collectionId) }
+        val items = repository.items(sourceId, collectionId, 0, sort = RELEASE_ORDER).items
+        CollectionState.Ready(collection.await(), items)
     }
 
     private companion object {

@@ -1,6 +1,7 @@
 package studio.gooofy.arclight.features.library
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -9,6 +10,7 @@ import studio.gooofy.arclight.core.common.ProAccess
 import studio.gooofy.arclight.core.model.ItemFilters
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.VideoRange
+import studio.gooofy.arclight.core.player.LibraryChanges
 import studio.gooofy.arclight.core.testing.InMemoryPreferenceStore
 import studio.gooofy.arclight.features.library.data.DefaultHomeLayoutRepository
 import studio.gooofy.arclight.features.library.domain.HomeReadiness
@@ -72,6 +74,60 @@ class HomeViewModelTest {
         val (livingSection, officeSection) = viewModel.state.value.servers
         assertEquals(1, livingSection.libraries.size)
         assertEquals(AppError.Unreachable, officeSection.error)
+        viewModel.clear()
+    }
+
+    @Test
+    fun rowsOfAnsweringServersDoNotWaitForTheOthers() = runViewModelTest {
+        val officeAnswer = Job()
+        sources.connector.answersAfter[office.sourceId] = officeAnswer
+        sources.connector.failingSources[office.sourceId] = AppError.Unreachable
+        sources.connector.continueWatching[living.sourceId] = listOf(testItem("resume", sourceId = living.sourceId))
+        sources.connector.libraryRecentlyAdded[ItemId("Movies")] = listOf(testItem("film", sourceId = living.sourceId))
+        sources.connector.unwatchedPicks[living.sourceId] = listOf(testItem("pick", sourceId = living.sourceId))
+
+        val viewModel = homeViewModel()
+
+        val waiting = viewModel.state.value
+        assertEquals(listOf("resume"), waiting.continueWatching.map { it.id.value })
+        assertEquals(listOf("Recently added in Movies"), waiting.itemRows.map { it.title })
+        assertEquals(listOf("pick"), waiting.picks.map { it.item.id.value })
+        assertEquals(listOf(false, true), waiting.servers.map { it.isConnecting })
+        assertEquals(null, waiting.unreachableNotice)
+        assertTrue(waiting.isLoading)
+
+        officeAnswer.complete()
+        testScheduler.advanceUntilIdle()
+
+        val finished = viewModel.state.value
+        assertEquals("Can't reach Office", finished.unreachableNotice)
+        assertEquals(waiting.sections, finished.sections)
+        assertFalse(finished.isLoading)
+        viewModel.clear()
+    }
+
+    @Test
+    fun aSlowServerKeepsItsRowsDuringARefresh() = runViewModelTest {
+        sources.connector.continueWatching[living.sourceId] = listOf(testItem("living", sourceId = living.sourceId))
+        sources.connector.continueWatching[office.sourceId] = listOf(testItem("office", sourceId = office.sourceId))
+        val viewModel = homeViewModel()
+        sources.connector.answersAfter[office.sourceId] = Job()
+        sources.connector.continueWatching[living.sourceId] = emptyList()
+
+        viewModel.onAction(HomeAction.Refresh)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("office"), viewModel.state.value.continueWatching.map { it.id.value })
+        viewModel.clear()
+    }
+
+    @Test
+    fun everyServerIsListedBeforeItAnswers() = runViewModelTest {
+        val repository = DefaultLibraryRepository(sources.access, sources.sessionStore)
+
+        val viewModel = Unified(repository).run { HomeViewModel(repository, layout, pro, titles, settings) }
+
+        assertEquals(listOf("Living room" to true, "Office" to true), viewModel.state.value.servers.map { it.name to it.isConnecting })
         viewModel.clear()
     }
 
@@ -234,6 +290,20 @@ class HomeViewModelTest {
         testScheduler.advanceUntilIdle()
 
         assertEquals(listOf("resume"), viewModel.state.value.continueWatching.map { it.id.value })
+        viewModel.clear()
+    }
+
+    @Test
+    fun playingATitleReloadsTheHome() = runViewModelTest {
+        val changes = LibraryChanges()
+        val repository = DefaultLibraryRepository(sources.access, sources.sessionStore, changes)
+        val viewModel = Unified(repository).run { HomeViewModel(repository, layout, pro, titles, settings) }.also { testScheduler.advanceUntilIdle() }
+        sources.connector.continueWatching[living.sourceId] = listOf(testItem("played", positionSeconds = 30.0))
+
+        changes.changed(ItemId("played"))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("played"), viewModel.state.value.continueWatching.map { it.id.value })
         viewModel.clear()
     }
 

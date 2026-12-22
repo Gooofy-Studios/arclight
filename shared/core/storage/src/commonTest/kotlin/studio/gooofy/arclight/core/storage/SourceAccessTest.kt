@@ -1,7 +1,11 @@
 package studio.gooofy.arclight.core.storage
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.AppException
@@ -11,6 +15,7 @@ import studio.gooofy.arclight.core.testing.testSession
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class SourceAccessTest {
     private val home = "http://192.168.1.10:8096"
@@ -102,6 +107,42 @@ class SourceAccessTest {
 
         assertEquals(listOf(listOf(server.sourceId.value), listOf("other-user")), shown)
         watching.cancel()
+    }
+
+    @Test
+    fun aServerBeingLookedUpDoesNotHoldUpTheOthers() = runTest {
+        val other = testSession(id = "other").copy(baseUrl = "http://192.168.1.20:8096")
+        sources.sessionStore.save(other)
+        sources.connector.probesAfter[home] = Job()
+        val waiting = launch { usedAddress() }
+        runCurrent()
+
+        assertEquals(other.baseUrl, sources.access.withSource(other.sourceId) { it.baseUrl })
+        assertTrue(waiting.isActive)
+        waiting.cancel()
+    }
+
+    @Test
+    fun requestsThatFailTogetherShareOneLookup() = runTest {
+        usedAddress()
+        val failure = Job()
+        val probesBefore = sources.connector.probeCount
+        val requests = List(4) {
+            async {
+                assertFailsWith<AppException> {
+                    sources.access.withSource(server.sourceId) {
+                        failure.join()
+                        throw AppException(AppError.Unreachable)
+                    }
+                }
+            }
+        }
+        runCurrent()
+
+        failure.complete()
+        requests.awaitAll()
+
+        assertEquals(server.addresses.size, sources.connector.probeCount - probesBefore)
     }
 
     @Test

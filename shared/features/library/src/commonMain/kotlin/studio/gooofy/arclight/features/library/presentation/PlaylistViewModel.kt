@@ -3,6 +3,7 @@ package studio.gooofy.arclight.features.library.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,6 +40,7 @@ class PlaylistViewModel(
 
     init {
         load()
+        viewModelScope.launch { repository.changes.collect { load() } }
     }
 
     fun onAction(action: PlaylistAction) {
@@ -50,12 +52,16 @@ class PlaylistViewModel(
     private fun load() {
         viewModelScope.launch {
             _state.value = try {
-                val playlist = async { repository.item(sourceId, playlistId) }
-                val items = repository.playlistItems(sourceId, playlistId).filter { it.isPlayable }
-                PlaylistState.Ready(playlist.await(), items)
+                fetch()
             } catch (e: AppException) {
                 (_state.value as? PlaylistState.Ready) ?: PlaylistState.Failed(e.error)
             }
         }
+    }
+
+    private suspend fun fetch() = coroutineScope {
+        val playlist = async { repository.item(sourceId, playlistId) }
+        val items = repository.playlistItems(sourceId, playlistId).filter { it.isPlayable }
+        PlaylistState.Ready(playlist.await(), items)
     }
 }

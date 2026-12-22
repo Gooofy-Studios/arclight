@@ -2,14 +2,19 @@ package studio.gooofy.arclight.features.library.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import studio.gooofy.arclight.core.model.Library
 import studio.gooofy.arclight.core.model.MediaItemType
+import studio.gooofy.arclight.core.model.SourceId
+import studio.gooofy.arclight.core.model.SourceSession
 import studio.gooofy.arclight.features.library.domain.HomeLibraries
+import studio.gooofy.arclight.features.library.domain.LibraryGroup
 import studio.gooofy.arclight.features.library.domain.LibraryRepository
 import studio.gooofy.arclight.features.library.domain.LibrarySegment
 import studio.gooofy.arclight.features.library.domain.LibrarySegments
@@ -57,35 +62,61 @@ sealed interface LibraryTabAction {
 
 class LibraryTabViewModel(private val repository: LibraryRepository) : ViewModel() {
     private val _state = MutableStateFlow(LibraryTabState())
+    private val libraries = mutableMapOf<SourceId, List<Library>>()
+    private var chosenTitle: String? = null
+    private var loadJob: Job? = null
 
     val state: StateFlow<LibraryTabState> = _state.asStateFlow()
 
     init {
         viewModelScope.launch {
-            repository.sessions.collectLatest { sessions ->
+            repository.sessions.collect { sessions ->
                 _state.update { it.copy(hasFavorites = sessions.any { session -> session.kind.hasFavorites }) }
-                load()
+                reload()
             }
         }
         viewModelScope.launch {
-            repository.reconnected.collectLatest { load() }
+            repository.reconnected.collect { reload() }
         }
     }
 
     fun onAction(action: LibraryTabAction) {
         when (action) {
-            is LibraryTabAction.Select -> _state.update { it.copy(selected = action.index.coerceIn(0, (it.segments.size - 1).coerceAtLeast(0))) }
+            is LibraryTabAction.Select -> select(action.index)
             is LibraryTabAction.ChangeWidth -> _state.update { it.copy(isWide = action.isWide) }
-            LibraryTabAction.Refresh -> viewModelScope.launch { load() }
+            LibraryTabAction.Refresh -> reload()
         }
     }
 
-    private suspend fun load() {
-        val segments = LibrarySegments.from(HomeLibraries.load(repository).libraries)
-        _state.update { state ->
-            val selected = segments.indexOfFirst { it.title == state.segment?.title }.coerceAtLeast(0)
-            state.copy(segments = segments, selected = selected, isLoading = false)
+    private fun select(index: Int) {
+        _state.update { it.copy(selected = index.coerceIn(0, (it.segments.size - 1).coerceAtLeast(0))) }
+        chosenTitle = _state.value.segment?.title
+    }
+
+    private fun reload() {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch { load(repository.sessions.value) }
+    }
+
+    private suspend fun load(sessions: List<SourceSession>) {
+        _state.update { it.copy(isLoading = true) }
+        libraries.keys.retainAll(sessions.map { it.sourceId }.toSet())
+        showSegments(sessions)
+        coroutineScope {
+            sessions.forEach { session ->
+                launch {
+                    libraries[session.sourceId] = HomeLibraries.librariesOrEmpty(repository, session)
+                    showSegments(sessions)
+                }
+            }
         }
+        _state.update { it.copy(isLoading = false) }
+    }
+
+    private fun showSegments(sessions: List<SourceSession>) {
+        val segments = LibrarySegments.from(LibraryGroup.group(sessions.flatMap { libraries[it.sourceId].orEmpty() }))
+        val selected = segments.indexOfFirst { it.title == chosenTitle }.coerceAtLeast(0)
+        _state.update { it.copy(segments = segments, selected = selected) }
     }
 }
 

@@ -29,7 +29,7 @@ class HomeLibraries(val sessions: List<SourceSession>, val libraries: List<Libra
             HomeLibraries(sessions, LibraryGroup.group(libraries))
         }
 
-        private suspend fun librariesOrEmpty(repository: LibraryRepository, session: SourceSession): List<Library> = try {
+        suspend fun librariesOrEmpty(repository: LibraryRepository, session: SourceSession): List<Library> = try {
             repository.libraries(session.sourceId)
         } catch (_: AppException) {
             emptyList()

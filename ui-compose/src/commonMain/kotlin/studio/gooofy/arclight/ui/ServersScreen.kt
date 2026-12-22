@@ -65,7 +65,7 @@ fun ServersScreen(
                         server.name,
                         subtitle = server.summary,
                         leading = { ServerLogo(server.kind) },
-                        trailing = { StatusDot(isHealthy = server.error == null) },
+                        trailing = { if (!server.isConnecting) StatusDot(isHealthy = server.error == null) },
                         onClick = { onOpenServer(server.sourceId.value) },
                     )
                 }
@@ -139,7 +139,7 @@ private fun ServerSettings(
                     if (address.isHome) ServersCopy.AT_HOME else ServersCopy.AWAY,
                     subtitle = address.url,
                     showsChevron = false,
-                    trailing = { if (address.isCurrent) StatusDot(isHealthy = server.error == null) },
+                    trailing = { if (address.isCurrent && !server.isConnecting) StatusDot(isHealthy = server.error == null) },
                 )
                 ListDivider()
             }
@@ -206,4 +206,4 @@ private fun AddressStepContent(step: AddressStep, onAction: (ServerSettingsActio
 }
 
 private val ServerSection.summary: String
-    get() = error?.userMessage ?: ServersCopy.summary(kind, libraries.size)
+    get() = error?.userMessage ?: if (isConnecting) ServersCopy.connecting(kind) else ServersCopy.summary(kind, libraries.size)

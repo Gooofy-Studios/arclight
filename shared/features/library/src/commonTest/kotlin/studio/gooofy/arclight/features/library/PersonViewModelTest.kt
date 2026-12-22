@@ -1,6 +1,7 @@
 package studio.gooofy.arclight.features.library
 
 import kotlinx.coroutines.test.TestScope
+import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.model.CalendarDate
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.MediaItemType
@@ -46,6 +47,16 @@ class PersonViewModelTest {
         assertEquals(listOf("accountant", "argo"), ready.movies.map { it.id.value })
         assertEquals(listOf("project-greenlight"), ready.shows.map { it.id.value })
         assertEquals(listOf("Born 15 Aug 1972 in Berkeley, California, USA"), ready.facts)
+        viewModel.clear()
+    }
+
+    @Test
+    fun anUnreachableServerShowsItsError() = runViewModelTest {
+        sources.connector.failingSources[session.sourceId] = AppError.Unreachable
+
+        val viewModel = personViewModel().also { testScheduler.advanceUntilIdle() }
+
+        assertEquals(PersonState.Failed(AppError.Unreachable), viewModel.state.value)
         viewModel.clear()
     }
 

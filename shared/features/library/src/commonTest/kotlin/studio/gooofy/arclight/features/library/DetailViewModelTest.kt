@@ -12,6 +12,7 @@ import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.UserData
 import studio.gooofy.arclight.core.model.VersionId
 import studio.gooofy.arclight.core.player.DeviceCapabilities
+import studio.gooofy.arclight.core.player.LibraryChanges
 import studio.gooofy.arclight.core.player.OnlineRatings
 import studio.gooofy.arclight.core.player.TitleRatings
 import studio.gooofy.arclight.core.player.TrackChoiceProvider
@@ -53,6 +54,19 @@ class DetailViewModelTest {
         assertEquals(PlayLabel("Resume", "50 min left"), state.playLabel)
         assertEquals(TrackSelection(VersionId("version"), 1, null), state.start().selection)
         assertTrue(state.canRestart)
+    }
+
+    @Test
+    fun playingATitleTurnsPlayIntoResume() = runViewModelTest {
+        val changes = LibraryChanges()
+        val viewModel = detailViewModel(changes = changes)
+        assertEquals("Play", viewModel.state.value.playLabel?.title)
+
+        sources.connector.item = testItem(positionSeconds = 600.0, runtimeSeconds = 3600.0)
+        changes.changed(ItemId("item"))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(PlayLabel("Resume", "50 min left"), viewModel.state.value.playLabel)
     }
 
     @Test
@@ -219,8 +233,8 @@ class DetailViewModelTest {
         override fun ratings(item: MediaItem, series: MediaItem?): Flow<TitleRatings> = ratings
     }
 
-    private fun TestScope.detailViewModel(id: String = "item", ratings: OnlineRatings = OnlineRatings.None): DetailViewModel =
-        DefaultLibraryRepository(sources.access, sources.sessionStore).let { DetailViewModel(session.sourceId, ItemId(id), appleCapabilities, it, FirstVersionChoices, Unified(it).finder, ratings) }
+    private fun TestScope.detailViewModel(id: String = "item", ratings: OnlineRatings = OnlineRatings.None, changes: LibraryChanges = LibraryChanges()): DetailViewModel =
+        DefaultLibraryRepository(sources.access, sources.sessionStore, changes).let { DetailViewModel(session.sourceId, ItemId(id), appleCapabilities, it, FirstVersionChoices, Unified(it).finder, ratings) }
             .also { testScheduler.advanceUntilIdle() }
 
     private fun season(id: String) = testItem(id, type = MediaItemType.Season, versions = emptyList())

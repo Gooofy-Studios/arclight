@@ -1,5 +1,6 @@
 package studio.gooofy.arclight.features.library
 
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.test.TestScope
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.model.LibraryType
@@ -92,6 +93,38 @@ class LibraryTabViewModelTest {
         testScheduler.advanceUntilIdle()
 
         assertEquals("Kids", viewModel.state.value.segment?.title)
+        viewModel.clear()
+    }
+
+    @Test
+    fun segmentsOfAnsweringServersDoNotWaitForTheOthers() = runViewModelTest {
+        val livingAnswer = Job()
+        sources.connector.answersAfter[living.sourceId] = livingAnswer
+        val viewModel = libraryTab()
+        assertEquals(listOf("Movies", "Shows", "Collections"), viewModel.state.value.segments.map { it.title })
+        assertEquals(listOf(office.sourceId), viewModel.state.value.segments.first().target.sources.map { it.sourceId })
+        viewModel.onAction(LibraryTabAction.Select(2))
+
+        livingAnswer.complete()
+        testScheduler.advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertEquals(listOf(living.sourceId, office.sourceId), state.segments.first().target.sources.map { it.sourceId })
+        assertEquals("Collections", state.segment?.title)
+        assertFalse(state.isLoading)
+        viewModel.clear()
+    }
+
+    @Test
+    fun aSlowServerKeepsItsSegmentsDuringARefresh() = runViewModelTest {
+        val viewModel = libraryTab()
+        val before = viewModel.state.value.segments
+        sources.connector.answersAfter[living.sourceId] = Job()
+
+        viewModel.onAction(LibraryTabAction.Refresh)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(before, viewModel.state.value.segments)
         viewModel.clear()
     }
 

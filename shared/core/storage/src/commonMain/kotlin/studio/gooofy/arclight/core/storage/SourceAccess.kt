@@ -18,7 +18,7 @@ class SourceAccess(
             connector.block(session)
         } catch (e: AppException) {
             if (e.error != AppError.Unreachable) throw e
-            val moved = resolver.reconnect(sourceId) ?: throw e
+            val moved = resolver.reconnect(session) ?: throw e
             connector.block(moved)
         }
     }
