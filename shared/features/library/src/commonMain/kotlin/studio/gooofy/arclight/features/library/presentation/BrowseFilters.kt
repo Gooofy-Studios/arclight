@@ -45,7 +45,14 @@ internal fun ItemSort.next(field: SortField): ItemSort = if (field == this.field
 
 internal enum class MediaFilters { None, Resolution, All }
 
-internal class FilterChoices(private val genres: List<String>, private val mediaFilters: MediaFilters) {
+internal class FilterChoices(
+    private val genres: List<String>,
+    private val mediaFilters: MediaFilters,
+    private val hasFavorites: Boolean = true,
+) {
+    constructor(genres: List<String>, target: BrowseTarget, sessions: List<SourceSession>) :
+        this(genres, target.mediaFilters(sessions), target.hasFavorites(sessions))
+
     fun groups(filters: ItemFilters): List<FilterGroup> = kinds.map { kind ->
         FilterGroup(kind, kind.title, values(kind).map { FilterOption(filterLabel(it), filters.has(it)) })
     }
@@ -68,7 +75,7 @@ internal class FilterChoices(private val genres: List<String>, private val media
     private fun values(kind: FilterGroupKind): List<Any> = when (kind) {
         FilterGroupKind.Picture -> Resolution.entries.takeIf { mediaFilters != MediaFilters.None }.orEmpty() + VideoRange.entries.takeIf { mediaFilters == MediaFilters.All }.orEmpty()
         FilterGroupKind.Sound -> SoundFeature.entries.takeIf { mediaFilters == MediaFilters.All }.orEmpty()
-        FilterGroupKind.Activity -> WatchState.entries + Favorites
+        FilterGroupKind.Activity -> WatchState.entries + listOfNotNull(Favorites.takeIf { hasFavorites })
         FilterGroupKind.Genre -> genres
     }
 
@@ -113,6 +120,11 @@ internal fun BrowseTarget.mediaFilters(sessions: List<SourceSession>): MediaFilt
         sessions.any { it.sourceId in sourceIds && !it.kind.filtersByFormat } -> MediaFilters.Resolution
         else -> MediaFilters.All
     }
+}
+
+private fun BrowseTarget.hasFavorites(sessions: List<SourceSession>): Boolean {
+    val sourceIds = sources.map { it.sourceId }
+    return sessions.none { it.sourceId in sourceIds } || sessions.any { it.sourceId in sourceIds && it.kind.hasFavorites }
 }
 
 private val FilterGroupKind.title: String

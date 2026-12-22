@@ -13,6 +13,7 @@ class ProgressTracker(
     private val itemId: ItemId,
     private val versionId: VersionId,
     sessionId: String,
+    private val durationSeconds: Double? = null,
     private val interval: Duration = 10.seconds,
     private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
@@ -43,6 +44,6 @@ class ProgressTracker(
 
     private fun report(event: PlaybackEvent): PlaybackReport {
         lastReport = timeSource.markNow()
-        return PlaybackReport(event, sessionId, itemId, versionId, positionSeconds, isPaused = !isPlaying, isTranscoded)
+        return PlaybackReport(event, sessionId, itemId, versionId, positionSeconds, isPaused = !isPlaying, isTranscoded, durationSeconds)
     }
 }

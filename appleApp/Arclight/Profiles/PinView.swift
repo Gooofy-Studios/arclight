@@ -31,8 +31,8 @@ private struct PinContent: View {
             CircleButton(icon: .back, label: "Back", action: state.isResetting ? { send(PinActionCancelReset.shared) } : onClose)
                 .frame(maxWidth: .infinity, alignment: .leading)
             ProfileFace(initial: state.profile.initial, avatar: state.profile.avatar)
-            if state.isResetting {
-                passwordReset
+            if state.isResetting, let user = state.resetUser {
+                passwordReset(user)
             } else {
                 pinEntry
             }
@@ -55,15 +55,16 @@ private struct PinContent: View {
         }
     }
 
-    private var passwordReset: some View {
+    private func passwordReset(_ user: ServerUser) -> some View {
         VStack(alignment: .leading, spacing: Space.l) {
             Text("Forgot PIN").textStyle(.title).frame(maxWidth: .infinity)
-            Text("Enter the password \(state.profile.name) uses to sign in to the server. The PIN is then turned off.")
+            Text(PinResetCopy.shared.message(profileName: state.profile.name, user: user))
                 .textStyle(.body)
                 .foregroundStyle(theme.colors.muted)
-            ArclightTextField(label: "Server password", text: password, isSecret: true)
+            ArclightTextField(label: PinResetCopy.shared.label(user: user), text: password, isSecret: true)
+                .keyboardType(user.usesPin ? .numberPad : .default)
             if state.isPasswordWrong {
-                Text("That password didn't work.").textStyle(.secondary).foregroundStyle(theme.colors.accent)
+                Text(PinResetCopy.shared.wrong(user: user)).textStyle(.secondary).foregroundStyle(theme.colors.accent)
             }
             Button("Turn off PIN") { send(PinActionSubmitPassword.shared) }
                 .buttonStyle(ArclightButtonStyle())

@@ -34,6 +34,7 @@ kotlin {
         implementation(project(":shared:core:storage"))
         implementation(project(":shared:sources:emby"))
         implementation(project(":shared:sources:jellyfin"))
+        implementation(project(":shared:sources:plex"))
         api(libs.koin.core)
     }
 

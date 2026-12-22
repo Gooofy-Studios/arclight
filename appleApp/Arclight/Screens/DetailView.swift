@@ -95,7 +95,7 @@ private struct DetailContent: View {
         } buttons: {
             CircleButton(icon: .back, label: "Back") { dismiss() }
             Spacer()
-            if let item = state.item { FavoriteButton(item: item) }
+            if let item = state.item, item.canBeFavorite { FavoriteButton(item: item) }
         }
     }
 
@@ -304,7 +304,7 @@ struct PlayActions: View {
                     Button { sheet = .mediaInfo } label: { ActionLabel(icon: .info, title: "Media info") }
                         .buttonStyle(.plain)
                 }
-                if isInline, let item = state.item {
+                if isInline, let item = state.item, item.canBeFavorite {
                     FavoriteButton(item: item, size: inlineActionSize)
                 }
                 if !state.moreEntries.isEmpty {

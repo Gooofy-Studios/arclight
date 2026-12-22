@@ -62,7 +62,7 @@ internal val FormMaxWidth = 520.dp
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun AddServerScreen(viewModel: AddServerViewModel, onServerAdded: () -> Unit, onBack: (() -> Unit)?, contentPadding: PaddingValues) {
+fun AddServerScreen(viewModel: AddServerViewModel, onServerAdded: () -> Unit, onBack: (() -> Unit)?, onCopy: (String) -> Unit, contentPadding: PaddingValues) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { if (it == AddServerEffect.ServerAdded) onServerAdded() }
@@ -72,12 +72,13 @@ fun AddServerScreen(viewModel: AddServerViewModel, onServerAdded: () -> Unit, on
         SourcePicker(state, viewModel::onAction, onBack, contentPadding)
     } else {
         BackHandler { viewModel.onAction(AddServerAction.BackToSources) }
-        ConnectForm(state, kind, viewModel::onAction, contentPadding)
+        val link = state.link
+        if (link == null) ConnectForm(state, kind, viewModel::onAction, contentPadding) else LinkAccountScreen(link, kind, viewModel::onAction, onCopy, contentPadding)
     }
 }
 
 @Composable
-private fun FormColumn(contentPadding: PaddingValues, spacing: Dp, content: @Composable ColumnScope.() -> Unit) {
+internal fun FormColumn(contentPadding: PaddingValues, spacing: Dp, content: @Composable ColumnScope.() -> Unit) {
     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier.widthIn(max = FormMaxWidth).fillMaxWidth().padding(horizontal = ArclightSpace.xl + 2.dp, vertical = ArclightSpace.xl),

@@ -125,10 +125,10 @@ class AddHomeRowViewModel(
 
     private fun chooseLibrary(library: LibraryGroup) {
         val target = library.browseTarget
-        choices = FilterChoices(emptyList(), target.mediaFilters(repository.sessions.value))
+        choices = FilterChoices(emptyList(), target, repository.sessions.value)
         _state.update { it.copy(draft = FilteredRowDraft(library, ItemFilters(), choices.groups(ItemFilters()))) }
         viewModelScope.launch {
-            choices = FilterChoices(genres(target), target.mediaFilters(repository.sessions.value))
+            choices = FilterChoices(genres(target), target, repository.sessions.value)
             _state.update { state ->
                 state.copy(draft = state.draft?.takeIf { it.library == library }?.let { it.copy(groups = choices.groups(it.filters)) } ?: state.draft)
             }

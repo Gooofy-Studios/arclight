@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import studio.gooofy.arclight.core.model.ServerUser
 import studio.gooofy.arclight.features.profiles.domain.ProfileRepository
 
 const val PIN_LENGTH = 4
@@ -18,12 +19,14 @@ data class PinState(
     val profile: ProfileTile,
     val digits: Int = 0,
     val isWrong: Boolean = false,
-    val canReset: Boolean = false,
+    val resetUser: ServerUser? = null,
     val isResetting: Boolean = false,
     val password: String = "",
     val isChecking: Boolean = false,
     val isPasswordWrong: Boolean = false,
-)
+) {
+    val canReset: Boolean get() = resetUser != null
+}
 
 sealed interface PinAction {
     data class Digit(val digit: Int) : PinAction
@@ -49,8 +52,8 @@ class PinViewModel(private val profileId: String, private val repository: Profil
 
     init {
         viewModelScope.launch {
-            val canReset = repository.canResetPin(profileId)
-            _state.update { it.copy(canReset = canReset) }
+            val user = repository.pinResetUser(profileId)
+            _state.update { it.copy(resetUser = user) }
         }
     }
 

@@ -89,4 +89,14 @@ class SubtitleParserTest {
             Dialogue: 0,0:00:05.00,0:00:06.00,*Default,,0,0,0,,{\an8\i0}Up top
         """.trimIndent()
     }
+
+    @Test
+    fun webVttPiecesAreReadWhateverTheirFormatSays() {
+        val pieces = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nOne\n\nWEBVTT\n\nWEBVTT\n\n00:10:03.000 --> 00:10:04.000\nTwo\n"
+
+        assertEquals(
+            listOf(SubtitleCue(1.0, 2.0, listOf(SubtitleSpan("One"))), SubtitleCue(603.0, 604.0, listOf(SubtitleSpan("Two")))),
+            SubtitleParser.parse(pieces, SubtitleFormat.Srt),
+        )
+    }
 }

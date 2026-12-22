@@ -6,9 +6,10 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
-enum class SourceKind(val label: String, val filtersByFormat: Boolean) {
+enum class SourceKind(val label: String, val filtersByFormat: Boolean, val linksAccount: Boolean = false, val hasFavorites: Boolean = true) {
     Emby("Emby", filtersByFormat = true),
     Jellyfin("Jellyfin", filtersByFormat = false),
+    Plex("Plex", filtersByFormat = true, linksAccount = true, hasFavorites = false),
 }
 
 @Serializable
@@ -25,6 +26,7 @@ data class SourceSession(
     val serverId: String? = null,
     val addresses: List<String> = emptyList(),
     val profileId: String = MAIN_PROFILE_ID,
+    val accountToken: String? = null,
     @Transient val maxRating: ContentRating? = null,
 )
 
@@ -37,6 +39,8 @@ data class AuthRequest(
     val username: String,
     val password: String,
     val deviceId: String,
+    val accountToken: String? = null,
+    val serverId: String? = null,
 )
 
 data class DiscoveredServer(val kind: SourceKind, val serverId: String, val name: String, val address: String)

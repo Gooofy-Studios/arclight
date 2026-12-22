@@ -32,7 +32,7 @@ import kotlin.coroutines.CoroutineContext
 
 data class CastRequest(val sourceId: String, val itemId: String, val start: PlaybackStart)
 
-data class CastSignIn(val id: Long, val senderName: String, val userName: String, val serverName: String, val needsPassword: Boolean)
+data class CastSignIn(val id: Long, val senderName: String, val userName: String, val serverName: String, val needsPassword: Boolean, val usesPin: Boolean = false)
 
 class CastReceiverHost internal constructor(
     private val transport: CastTransport,
@@ -167,7 +167,7 @@ class CastReceiverHost internal constructor(
         }
         signingIn = cast
         val user = accounts.user(server, cast.play.userId)
-        _signIn.value = CastSignIn(cast.id, cast.play.senderName, user?.name ?: cast.play.userName, server.name, user?.hasPassword ?: true)
+        _signIn.value = CastSignIn(cast.id, cast.play.senderName, user?.name ?: cast.play.userName, server.name, user?.hasPassword ?: true, user?.usesPin ?: false)
     }
 
     private fun clearInvitation() {

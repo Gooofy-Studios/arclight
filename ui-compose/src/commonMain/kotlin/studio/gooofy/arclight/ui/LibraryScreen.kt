@@ -74,7 +74,7 @@ fun LibraryScreen(
             ) {
                 LargeTitle("Library", Modifier.weight(1f), inset = window.titleInset)
                 if (segmentsInHeader && showsSegments) Segments(state, pagerPosition.takeUnless { state.isMoreSelected }, select, fillsWidth = false)
-                CircleButton(ArclightIcons.Heart, "Favorites", onOpenFavorites)
+                if (state.hasFavorites) CircleButton(ArclightIcons.Heart, "Favorites", onOpenFavorites)
             }
             if (!segmentsInHeader && showsSegments) Segments(state, pagerPosition.takeUnless { state.isMoreSelected }, select)
         }

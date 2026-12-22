@@ -2,7 +2,6 @@ package studio.gooofy.arclight.features.profiles.data
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
-import studio.gooofy.arclight.core.model.AuthRequest
 import studio.gooofy.arclight.core.model.Profile
 import studio.gooofy.arclight.core.model.ServerUser
 import studio.gooofy.arclight.core.model.SourceConnectors
@@ -40,12 +39,11 @@ internal class DefaultProfileRepository(
         sessions.allSessions.filter { it.profileId == profileId }.associateBy { it.serverKey }
 
     override suspend fun users(server: LinkableServer): List<ServerUser> =
-        connectors[sample(server).kind].publicUsers(server.baseUrl)
+        sample(server).let { connectors[it.kind].users(it) }
 
     override suspend fun signIn(server: LinkableServer, profileId: String, username: String, password: String): SourceSession {
         val sample = sample(server)
-        val request = AuthRequest(sample.baseUrl, username, password, sessions.deviceId(profileId))
-        return connectors[sample.kind].authenticate(request)
+        return connectors[sample.kind].signIn(sample, username, password, sessions.deviceId(profileId))
             .copy(username = username, password = password, profileId = profileId, addresses = sample.addresses)
     }
 
@@ -74,14 +72,13 @@ internal class DefaultProfileRepository(
 
     override suspend fun pinHash(profileId: String, pin: String): String = hasher.hash(profileId, pin)
 
-    override suspend fun canResetPin(profileId: String): Boolean = passwordProtectedSession(profileId) != null
+    override suspend fun pinResetUser(profileId: String): ServerUser? = protectedLink(profileId)?.user
 
     override suspend fun passwordMatches(profileId: String, password: String): Boolean {
-        val session = passwordProtectedSession(profileId) ?: return false
-        val request = AuthRequest(session.baseUrl, session.username.orEmpty(), password, sessions.deviceId(profileId))
+        val session = protectedLink(profileId)?.session ?: return false
         return try {
-            val renewed = connectors[session.kind].authenticate(request)
-            sessions.save(session.copy(accessToken = renewed.accessToken))
+            val renewed = connectors[session.kind].signIn(session, session.username.orEmpty(), password, sessions.deviceId(profileId))
+            sessions.save(session.copy(accessToken = renewed.accessToken, accountToken = renewed.accountToken))
             true
         } catch (e: CancellationException) {
             throw e
@@ -94,16 +91,18 @@ internal class DefaultProfileRepository(
         store.profile(profileId)?.let { store.save(it.copy(pinHash = null)) }
     }
 
-    private suspend fun passwordProtectedSession(profileId: String): SourceSession? =
-        sessions.allSessions.filter { it.profileId == profileId && it.username != null }.firstOrNull { session ->
+    private suspend fun protectedLink(profileId: String): ProtectedLink? =
+        sessions.allSessions.filter { it.profileId == profileId && it.username != null }.firstNotNullOfOrNull { session ->
             try {
-                connectors[session.kind].publicUsers(session.baseUrl).any { it.id == session.userId && it.hasPassword }
+                connectors[session.kind].users(session).firstOrNull { it.id == session.userId && it.hasPassword }?.let { ProtectedLink(session, it) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                false
+                null
             }
         }
 
     private fun sample(server: LinkableServer): SourceSession = sessions.allSessions.first { it.serverKey == server.key }
 }
+
+private class ProtectedLink(val session: SourceSession, val user: ServerUser)

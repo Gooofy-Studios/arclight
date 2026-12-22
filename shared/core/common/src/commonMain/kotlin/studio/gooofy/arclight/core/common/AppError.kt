@@ -7,6 +7,9 @@ sealed interface AppError {
     data object UsernameRequired : AppError
     data object AlreadyAdded : AppError
     data object SignedOut : AppError
+    data object WrongPin : AppError
+    data object NoServerAccess : AppError
+    data object NoServers : AppError
     data class Server(val status: Int) : AppError
     data class Unexpected(val message: String?) : AppError
 
@@ -18,6 +21,9 @@ sealed interface AppError {
             UsernameRequired -> "This server doesn't list its users. Enter your username."
             AlreadyAdded -> "This server is already added. To change its address or user, open it in Servers."
             SignedOut -> "You're no longer signed in to this server. Go back and open the title again."
+            WrongPin -> "That PIN isn't right."
+            NoServerAccess -> "This Plex user can't open this server. Share it with them in Plex first."
+            NoServers -> "This Plex account has no servers yet. Set one up in Plex, then try again."
             is Server -> "The server returned an error ($status)."
             is Unexpected -> message ?: "Something went wrong."
         }

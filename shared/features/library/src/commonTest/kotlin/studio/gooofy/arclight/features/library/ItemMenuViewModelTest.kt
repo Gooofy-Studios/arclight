@@ -190,4 +190,9 @@ class ItemMenuViewModelTest {
     }
 
     private fun TestScope.itemMenu() = DefaultLibraryRepository(sources.access, sources.sessionStore).let { ItemMenuViewModel(it, layout, Unified(it).finder) }
+
+    @Test
+    fun titlesThatCantBeFavoritesDontOfferIt() {
+        assertEquals(emptyList(), ItemMenu(movie.copy(canBeFavorite = false)).entries.filter { it == ItemMenuEntry.AddToFavorites || it == ItemMenuEntry.RemoveFromFavorites })
+    }
 }

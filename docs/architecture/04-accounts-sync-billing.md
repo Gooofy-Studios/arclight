@@ -181,6 +181,7 @@ Profiles are Pro. Without Pro the app uses the main profile and keeps the others
   kid profiles read those rows from `/Items` instead.
 - A PIN is stored as a hash. Forgot PIN asks for the password of the profile's server user and
   turns the PIN off when it works. It isn't offered when that server user has no password.
+  For Plex it asks for the Plex Home PIN.
 
 In the stores, sessions carry a profile ID and only the active profile's are shown. Per-profile
 settings are stored under `profile.<id>.<key>` (the main profile keeps the plain key), and synced

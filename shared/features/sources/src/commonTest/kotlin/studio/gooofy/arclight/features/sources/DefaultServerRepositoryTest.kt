@@ -16,7 +16,7 @@ import kotlin.test.assertTrue
 class DefaultServerRepositoryTest {
     private val server = LocatedServer(SourceKind.Emby, "http://emby.local:8096")
     private val sources = TestSources()
-    private val repository = DefaultServerRepository(sources.connectors, sources.sessionStore) { emptyList() }
+    private val repository = DefaultServerRepository(sources.connectors, sources.sessionStore, discovery = { emptyList() }, linking = sources.linking)
 
     @Test
     fun signsInWithThisDevicesId() = runTest {

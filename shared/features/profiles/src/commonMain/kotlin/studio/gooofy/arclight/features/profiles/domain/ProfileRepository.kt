@@ -22,7 +22,7 @@ interface ProfileRepository {
     fun delete(id: String)
     suspend fun pinMatches(profile: Profile, pin: String): Boolean
     suspend fun pinHash(profileId: String, pin: String): String
-    suspend fun canResetPin(profileId: String): Boolean
+    suspend fun pinResetUser(profileId: String): ServerUser?
     suspend fun passwordMatches(profileId: String, password: String): Boolean
     fun removePin(profileId: String)
 }

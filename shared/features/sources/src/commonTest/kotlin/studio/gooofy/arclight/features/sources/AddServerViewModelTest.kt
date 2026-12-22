@@ -27,7 +27,7 @@ class AddServerViewModelTest {
     private val added = DiscoveredServer(SourceKind.Emby, "added-id", "Added", "http://192.168.1.11:8096")
     private val sources = TestSources(testSession(id = "added").copy(serverId = "added-id"))
     private val viewModel by lazy {
-        AddServerViewModel(DefaultServerRepository(sources.connectors, sources.sessionStore) { listOf(home, added) })
+        AddServerViewModel(DefaultServerRepository(sources.connectors, sources.sessionStore, discovery = { listOf(home, added) }, linking = sources.linking))
     }
 
     @Test

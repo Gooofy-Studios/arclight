@@ -3,10 +3,12 @@ package studio.gooofy.arclight.features.playback.domain.subtitles
 import studio.gooofy.arclight.core.model.SubtitleCue
 import studio.gooofy.arclight.core.model.SubtitleFormat
 
+private const val WEBVTT_HEADER = "WEBVTT"
+
 object SubtitleParser {
     fun parse(text: String, format: SubtitleFormat): List<SubtitleCue> {
         val normalized = text.removePrefix("﻿").replace("\r\n", "\n").replace('\r', '\n')
-        return when (format) {
+        return when (if (normalized.startsWith(WEBVTT_HEADER)) SubtitleFormat.WebVtt else format) {
             SubtitleFormat.Srt -> SrtParser.parse(normalized)
             SubtitleFormat.WebVtt -> VttParser.parse(normalized)
             SubtitleFormat.Ass -> AssParser.parse(normalized)

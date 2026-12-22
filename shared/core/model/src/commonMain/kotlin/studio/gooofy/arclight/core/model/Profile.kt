@@ -30,4 +30,6 @@ enum class ContentRating(val label: String) {
     R("R"),
 }
 
-data class ServerUser(val id: String, val name: String, val hasPassword: Boolean)
+data class ServerUser(val id: String, val name: String, val hasPassword: Boolean, val usesPin: Boolean = false) {
+    val secretName: String get() = if (usesPin) "PIN" else "password"
+}

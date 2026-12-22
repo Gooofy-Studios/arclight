@@ -175,7 +175,7 @@ private fun PhoneDetail(
         showsWholeImage = state.item?.type == MediaItemType.Episode,
         buttons = {
             CircleButton(ArclightIcons.ArrowBack, "Back", onBack)
-            state.item?.let { FavoriteButton(it) }
+            state.item?.takeIf { it.canBeFavorite }?.let { FavoriteButton(it) }
         },
     ) {
         state.item?.let { item ->
@@ -390,7 +390,7 @@ private fun RowScope.ActionButtons(
         }
     }
     if (item?.isPlayable == true) ActionButton(ArclightIcons.Info, "Media info", showsTitles, onClick = onOpenMediaInfo)
-    if (!showsTitles) item?.let { FavoriteButton(it, size = InlineActionSize) }
+    if (!showsTitles) item?.takeIf { it.canBeFavorite }?.let { FavoriteButton(it, size = InlineActionSize) }
     if (state.moreEntries.isNotEmpty()) ActionButton(ArclightIcons.More, "More", showsTitles, onClick = onOpenMore)
 }
 

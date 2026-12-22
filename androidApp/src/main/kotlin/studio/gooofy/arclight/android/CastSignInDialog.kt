@@ -68,13 +68,13 @@ private fun CastSignInDialog(request: CastSignIn, state: CastSignInState, onActi
                 ArclightTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = CastSignInCopy.PASSWORD,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    label = CastSignInCopy.secretLabel(request),
+                    keyboardOptions = KeyboardOptions(keyboardType = if (request.usesPin) KeyboardType.NumberPassword else KeyboardType.Password),
                     isSecret = true,
                 )
             }
             if (state.failed) {
-                Text(CastSignInCopy.FAILED, style = ArclightTheme.typography.secondary, color = colors.danger, textAlign = TextAlign.Center)
+                Text(CastSignInCopy.failed(request), style = ArclightTheme.typography.secondary, color = colors.danger, textAlign = TextAlign.Center)
             }
             Row(Modifier.fillMaxWidth().padding(top = ArclightSpace.xs), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ArclightButton(CastSignInCopy.CANCEL, { onAction(CastSignInAction.Cancel) }, Modifier.weight(1f), style = ButtonStyle.Secondary)

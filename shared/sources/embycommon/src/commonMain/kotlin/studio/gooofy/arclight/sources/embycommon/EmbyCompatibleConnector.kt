@@ -17,13 +17,9 @@ import io.ktor.http.ContentType
 import io.ktor.http.URLBuilder
 import io.ktor.http.contentType
 import io.ktor.utils.io.readRemaining
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.readByteArray
 import studio.gooofy.arclight.core.model.AuthRequest
 import studio.gooofy.arclight.core.model.ClientInfo
@@ -55,7 +51,8 @@ import studio.gooofy.arclight.core.model.TrickplayImages
 import studio.gooofy.arclight.core.model.VideoRange
 import studio.gooofy.arclight.core.model.WatchState
 import studio.gooofy.arclight.core.model.SoundFeature
-import studio.gooofy.arclight.core.network.createLocalProbeClient
+import studio.gooofy.arclight.core.network.LocalProbes
+import studio.gooofy.arclight.core.network.probeWithin
 import studio.gooofy.arclight.core.network.safeCall
 import kotlin.time.Instant
 
@@ -66,8 +63,7 @@ abstract class EmbyCompatibleConnector(
     protected abstract val authorizationHeader: String
     protected abstract val tokenParameter: String
     protected abstract val routes: ServerRoutes
-    private val localClients = mutableMapOf<String, HttpClient>()
-    private val localClientsLock = Mutex()
+    private val localProbes = LocalProbes()
 
     protected abstract fun recognizes(productName: String?): Boolean
     protected abstract fun streamHeaders(session: SourceSession): Map<String, String>
@@ -94,16 +90,10 @@ abstract class EmbyCompatibleConnector(
         )
     }
 
-    override suspend fun probe(baseUrl: String): ServerProbe? = try {
-        withTimeoutOrNull(PROBE_TIMEOUT) {
-            val info = http.get("${normalizeBaseUrl(baseUrl)}/System/Info/Public").body<SystemInfoDto>()
-            info.toProbe()
-        }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        null
-    }
+    override suspend fun probe(baseUrl: String): ServerProbe? = probeWithin { http.identify(baseUrl) }
+
+    private suspend fun HttpClient.identify(baseUrl: String): ServerProbe? =
+        get("${normalizeBaseUrl(baseUrl)}/System/Info/Public").body<SystemInfoDto>().toProbe()
 
     private fun SystemInfoDto.toProbe(): ServerProbe? = id?.takeIf { recognizes(productName) }?.let { ServerProbe(it, addresses) }
 
@@ -363,17 +353,8 @@ abstract class EmbyCompatibleConnector(
     private suspend fun HttpResponse.bodyUpTo(maxBytes: Long): ByteArray? =
         bodyAsChannel().readRemaining(maxBytes + 1).use { body -> if (body.request(maxBytes + 1)) null else body.readByteArray() }
 
-    override suspend fun probeOnLocalNetwork(baseUrl: String, certificateHost: String): ServerProbe? = try {
-        withTimeoutOrNull(LOCAL_PROBE_TIMEOUT) {
-            val client = localClientsLock.withLock { localClients.getOrPut(certificateHost) { createLocalProbeClient(certificateHost, LOCAL_PROBE_TIMEOUT) } }
-            val info = client.get("${normalizeBaseUrl(baseUrl)}/System/Info/Public").body<SystemInfoDto>()
-            info.toProbe()
-        }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        null
-    }
+    override suspend fun probeOnLocalNetwork(baseUrl: String, certificateHost: String): ServerProbe? =
+        localProbes.probe(certificateHost) { it.identify(baseUrl) }
 
     override suspend fun reportPlayback(session: SourceSession, report: PlaybackReport) {
         safeCall {
@@ -502,8 +483,6 @@ private const val TRANSCODE_AUDIO_BITRATE_PER_CHANNEL = 96_000L
 private const val BURN_IN_SEGMENT_SECONDS = 10
 private const val TRICKPLAY_WIDTH = 320
 private const val TRICKPLAY_MAX_BYTES = 32L shl 20
-private const val PROBE_TIMEOUT = 2_000L
-private const val LOCAL_PROBE_TIMEOUT = 700L
 private const val COLLECTIONS_LIMIT = 10
 private const val PROVIDER_MATCH_LIMIT = 5
 private const val PERSON_ITEMS_LIMIT = 300

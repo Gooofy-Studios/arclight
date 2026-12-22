@@ -78,8 +78,8 @@ fun PasswordSignIn(user: ServerUser, password: String, isSigningIn: Boolean, onP
     ArclightTextField(
         password,
         onPasswordChange,
-        label = "${user.name}'s password",
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        label = "${user.name}'s ${user.secretName}",
+        keyboardOptions = KeyboardOptions(keyboardType = if (user.usesPin) KeyboardType.NumberPassword else KeyboardType.Password),
         isSecret = true,
     )
     ArclightButton("Sign in", onSignIn, Modifier.fillMaxWidth(), enabled = password.isNotEmpty(), isLoading = isSigningIn)

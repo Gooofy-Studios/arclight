@@ -15,6 +15,7 @@ class HomeAddressTest {
             "http://nas.local:8096",
             "http://localhost:8096",
             "http://[fd12:3456::1]:8096",
+            "https://192-168-1-5.abc123.plex.direct:32400",
         ).forEach { assertTrue(isHomeAddress(it), it) }
     }
 
@@ -25,6 +26,7 @@ class HomeAddressTest {
             "http://86.12.4.9:8096",
             "http://100.64.0.5:8096",
             "http://172.32.0.1",
+            "https://81-2-3-4.abc123.plex.direct:32400",
             "https://user@media.example.com:443/emby",
         ).forEach { assertFalse(isHomeAddress(it), it) }
     }

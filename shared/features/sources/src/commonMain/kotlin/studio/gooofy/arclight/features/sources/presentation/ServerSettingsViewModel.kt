@@ -13,7 +13,6 @@ import studio.gooofy.arclight.core.model.ServerUser
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceSession
 import studio.gooofy.arclight.core.model.isHomeAddress
-import studio.gooofy.arclight.features.sources.domain.LocatedServer
 import studio.gooofy.arclight.features.sources.domain.ServerRepository
 
 data class ServerAddress(val url: String, val isHome: Boolean, val isCurrent: Boolean)
@@ -91,7 +90,7 @@ class ServerSettingsViewModel(sourceId: String, private val repository: ServerRe
         val current = session ?: return
         viewModelScope.launch {
             val name = try {
-                repository.publicUsers(LocatedServer(current.kind, current.baseUrl)).firstOrNull { it.id == current.userId }?.name
+                repository.users(current.sourceId).firstOrNull { it.id == current.userId }?.name
             } catch (e: AppException) {
                 null
             }
@@ -104,7 +103,7 @@ class ServerSettingsViewModel(sourceId: String, private val repository: ServerRe
         _state.update { it.copy(userStep = UserStep()) }
         viewModelScope.launch {
             val step = try {
-                val users = repository.publicUsers(LocatedServer(current.kind, current.baseUrl))
+                val users = repository.users(current.sourceId)
                 UserStep(users, isLoading = false, signedIn = users.firstOrNull { it.id == current.userId })
             } catch (e: AppException) {
                 UserStep(isLoading = false, error = e.error)

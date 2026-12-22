@@ -21,7 +21,7 @@ class ServerSettingsViewModelTest {
     private val server = testSession(id = "$baseUrl:1", baseUrl = baseUrl).copy(userId = "1", username = "Ahmed", serverId = "server-id")
     private val sources = TestSources(server)
     private val viewModel by lazy {
-        ServerSettingsViewModel(server.sourceId.value, DefaultServerRepository(sources.connectors, sources.sessionStore) { emptyList() })
+        ServerSettingsViewModel(server.sourceId.value, DefaultServerRepository(sources.connectors, sources.sessionStore, discovery = { emptyList() }, linking = sources.linking))
     }
 
     @Test
@@ -34,7 +34,7 @@ class ServerSettingsViewModelTest {
     fun anOlderSignInWithoutAUsernameLooksItUp() = runViewModelTest {
         val older = TestSources(server.copy(username = null))
         older.connector.publicUsers[baseUrl] = listOf(ahmed, other)
-        val viewModel = ServerSettingsViewModel(server.sourceId.value, DefaultServerRepository(older.connectors, older.sessionStore) { emptyList() })
+        val viewModel = ServerSettingsViewModel(server.sourceId.value, DefaultServerRepository(older.connectors, older.sessionStore, discovery = { emptyList() }, linking = older.linking))
 
         testScheduler.advanceUntilIdle()
 

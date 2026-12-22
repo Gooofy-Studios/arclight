@@ -267,7 +267,7 @@ class PlayerViewModel(
     private val activeCapabilities: DeviceCapabilities get() = receiver?.type?.capabilities ?: capabilities
 
     private suspend fun ready(item: MediaItem, version: MediaVersion, selection: TrackSelection? = null): PlayerState.Ready {
-        tracker = ProgressTracker(item.id, version.id, playSessionId)
+        tracker = ProgressTracker(item.id, version.id, playSessionId, item.runtimeSeconds)
         val subtitleEndpoints = repository.subtitleEndpoints(sourceId, item, version)
         val planned = planner.plan(
             item,

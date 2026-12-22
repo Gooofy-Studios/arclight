@@ -224,6 +224,7 @@ struct ServerLogo: View {
         switch kind {
         case .emby: "EmbyLogo"
         case .jellyfin: "JellyfinLogo"
+        case .plex: "PlexLogo"
         }
     }
 }

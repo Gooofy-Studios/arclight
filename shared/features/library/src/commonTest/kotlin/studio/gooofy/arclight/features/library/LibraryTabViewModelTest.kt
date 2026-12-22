@@ -4,6 +4,7 @@ import kotlinx.coroutines.test.TestScope
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.model.LibraryType
 import studio.gooofy.arclight.core.model.MediaItemType
+import studio.gooofy.arclight.core.model.SourceKind
 import studio.gooofy.arclight.core.testing.TestSources
 import studio.gooofy.arclight.core.testing.clear
 import studio.gooofy.arclight.core.testing.runViewModelTest
@@ -14,6 +15,7 @@ import studio.gooofy.arclight.features.library.presentation.LibraryTabAction
 import studio.gooofy.arclight.features.library.presentation.LibraryTabViewModel
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class LibraryTabViewModelTest {
@@ -70,6 +72,18 @@ class LibraryTabViewModelTest {
     }
 
     @Test
+    fun favoritesNeedAServerThatKeepsThem() = runViewModelTest {
+        val plex = testSession("plex", "Plex").copy(kind = SourceKind.Plex)
+        val plexOnly = libraryTab(TestSources(plex))
+        val both = libraryTab(TestSources(plex, office))
+
+        assertFalse(plexOnly.state.value.hasFavorites)
+        assertTrue(both.state.value.hasFavorites)
+        plexOnly.clear()
+        both.clear()
+    }
+
+    @Test
     fun selectionSurvivesAServerChange() = runViewModelTest {
         val viewModel = libraryTab()
         viewModel.onAction(LibraryTabAction.Select(4))
@@ -112,6 +126,6 @@ class LibraryTabViewModelTest {
         viewModel.clear()
     }
 
-    private fun TestScope.libraryTab() =
+    private fun TestScope.libraryTab(sources: TestSources = this@LibraryTabViewModelTest.sources) =
         LibraryTabViewModel(DefaultLibraryRepository(sources.access, sources.sessionStore)).also { testScheduler.advanceUntilIdle() }
 }

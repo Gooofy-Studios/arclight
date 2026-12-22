@@ -2,6 +2,7 @@ package studio.gooofy.arclight.features.account
 
 import kotlinx.coroutines.test.runTest
 import studio.gooofy.arclight.core.common.AppError
+import studio.gooofy.arclight.core.model.SourceKind
 import studio.gooofy.arclight.core.testing.TestSources
 import studio.gooofy.arclight.core.testing.testSession
 import studio.gooofy.arclight.features.account.data.SourcesSyncCollection
@@ -78,5 +79,17 @@ class SourcesSyncCollectionTest {
         collection.apply(key, null)
 
         assertTrue(thisDevice.sessionStore.sessions.value.isEmpty())
+    }
+
+    @Test
+    fun aLinkedServerSharesItsAccountInsteadOfAPassword() = runTest {
+        val linked = testSession(id = "plex").copy(kind = SourceKind.Plex, username = "ahmed", accountToken = "account", serverId = "den-id")
+        val other = TestSources(linked)
+        val exported = SourcesSyncCollection(other.sessionStore, other.connectors, other.secureStore).export("plex")
+
+        collection.apply("plex", assertIs<Exported.Present>(exported).value)
+
+        val request = thisDevice.plex.authRequests.single()
+        assertEquals("account" to "den-id", request.accountToken to request.serverId)
     }
 }

@@ -2,8 +2,11 @@ package studio.gooofy.arclight.features.sources.data
 
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.AppException
+import studio.gooofy.arclight.core.model.AccountLinking
 import studio.gooofy.arclight.core.model.AuthRequest
 import studio.gooofy.arclight.core.model.DiscoveredServer
+import studio.gooofy.arclight.core.model.LinkCode
+import studio.gooofy.arclight.core.model.LinkedServer
 import studio.gooofy.arclight.core.model.ServerDiscovery
 import studio.gooofy.arclight.core.model.ServerUser
 import studio.gooofy.arclight.core.model.SourceConnectors
@@ -11,6 +14,7 @@ import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceKind
 import studio.gooofy.arclight.core.model.SourceSession
 import studio.gooofy.arclight.core.storage.SessionStore
+import studio.gooofy.arclight.features.sources.domain.LinkedAccount
 import studio.gooofy.arclight.features.sources.domain.LocatedServer
 import studio.gooofy.arclight.features.sources.domain.ServerRepository
 
@@ -19,7 +23,10 @@ internal class DefaultServerRepository(
     private val sessionStore: SessionStore,
     private val allowsOtherUsersOfAddedServers: Boolean = false,
     private val discovery: ServerDiscovery,
+    private val linking: AccountLinking,
 ) : ServerRepository {
+    override val linkUrl: String get() = linking.linkUrl
+
     override suspend fun addServer(server: LocatedServer, username: String, password: String): SourceSession {
         val profileId = sessionStore.activeProfileId
         val request = AuthRequest(server.baseUrl, username, password, sessionStore.deviceId(profileId))
@@ -53,12 +60,30 @@ internal class DefaultServerRepository(
 
     override suspend fun publicUsers(server: LocatedServer): List<ServerUser> = connectors[server.kind].publicUsers(server.baseUrl)
 
+    override suspend fun users(id: SourceId): List<ServerUser> = sessionStore.session(id).let { connectors[it.kind].users(it) }
+
+    override suspend fun requestLinkCode(): LinkCode = linking.requestCode(sessionStore.deviceId(sessionStore.activeProfileId))
+
+    override suspend fun linkedAccount(code: LinkCode): LinkedAccount? {
+        val deviceId = sessionStore.deviceId(sessionStore.activeProfileId)
+        val token = linking.token(code, deviceId) ?: return null
+        return LinkedAccount(token, linking.servers(token, deviceId))
+    }
+
+    override suspend fun addLinkedServer(account: LinkedAccount, server: LinkedServer): SourceSession {
+        val profileId = sessionStore.activeProfileId
+        val request = AuthRequest(baseUrl = "", username = "", password = "", sessionStore.deviceId(profileId), account.token, server.serverId)
+        checkNotAdded(LocatedServer(SourceKind.Plex, request.baseUrl, server.serverId))
+        val session = connectors[SourceKind.Plex].authenticate(request).copy(profileId = profileId)
+        refuseIfAdded(session.serverId, session.userId)
+        return session.also(sessionStore::save)
+    }
+
     override fun server(id: SourceId): SourceSession? = sessionStore.sessions.value.firstOrNull { it.sourceId == id }
 
     override suspend fun switchUser(id: SourceId, username: String, password: String): SourceSession {
         val current = sessionStore.session(id)
-        val request = AuthRequest(current.baseUrl, username, password, sessionStore.deviceId(current.profileId))
-        val switched = connectors[current.kind].authenticate(request).copy(
+        val switched = connectors[current.kind].signIn(current, username, password, sessionStore.deviceId(current.profileId)).copy(
             username = username,
             password = password,
             profileId = current.profileId,

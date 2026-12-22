@@ -51,6 +51,17 @@ The check runs once per server after launch, again on every resume, and again wh
 
 Discovery sends Emby's `who is EmbyServer?` broadcast to UDP port 7359 and lists the replies for 2.5 seconds on the Add server screen, leaving out servers already added. On iOS, local network access needs `NSLocalNetworkUsageDescription`, and broadcast on a real device also needs Apple's multicast networking entitlement.
 
+Plex servers come from the linked Plex account instead of a typed address. When none of the saved addresses answer, the app asks plex.tv for the server's current ones. Plex's relay is tried last and never saved, so the app leaves it as soon as a direct address works again.
+
+## Plex differences
+
+- Linking shows a four-letter code and checks every two seconds whether it was accepted at plex.tv/link. Codes last 15 minutes and are replaced on their own. The account token is stored next to the server token, and syncs encrypted.
+- Each profile can use its own Plex Home user, with that user's PIN if there is one.
+- Plex has no favorites, so the heart, the menu entry and the filter are hidden for Plex titles.
+- A conversion only starts after a `/decision` request with the same parameters. Subtitles inside the video file can't be downloaded directly, so the app asks for a conversion with WebVTT subtitles and joins the pieces.
+- Audio and subtitle choices for a conversion are saved on the server for that user.
+- Seek previews only show when the server has made its video preview thumbnails.
+
 ## File sources: building a library
 
 ![Share library scan](../diagrams/share-library-scan.svg)

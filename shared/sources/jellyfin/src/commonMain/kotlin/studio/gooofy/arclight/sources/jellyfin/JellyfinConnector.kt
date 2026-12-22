@@ -17,6 +17,7 @@ import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.MediaMarker
 import studio.gooofy.arclight.core.model.MediaVersion
+import studio.gooofy.arclight.core.model.RecentTitles
 import studio.gooofy.arclight.core.model.SourceKind
 import studio.gooofy.arclight.core.model.SourceSession
 import studio.gooofy.arclight.core.model.TrickplayImages

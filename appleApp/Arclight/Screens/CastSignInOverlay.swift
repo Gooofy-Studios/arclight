@@ -26,10 +26,11 @@ private struct CastSignInDialog: View {
             Text(CastSignInCopy.shared.title(request: request)).textStyle(.section)
             Text(CastSignInCopy.shared.detail(request: request)).textStyle(.secondary).foregroundStyle(theme.colors.muted)
             if request.needsPassword {
-                ArclightTextField(label: CastSignInCopy.shared.PASSWORD, text: $password, isSecret: true)
+                ArclightTextField(label: CastSignInCopy.shared.secretLabel(request: request), text: $password, isSecret: true)
+                    .keyboardType(request.usesPin ? .numberPad : .default)
             }
             if state.failed {
-                Text(CastSignInCopy.shared.FAILED).textStyle(.secondary).foregroundStyle(theme.colors.danger)
+                Text(CastSignInCopy.shared.failed(request: request)).textStyle(.secondary).foregroundStyle(theme.colors.danger)
             }
             HStack(spacing: 10) {
                 Button(CastSignInCopy.shared.CANCEL) { onAction(CastSignInActionCancel.shared) }

@@ -1,7 +1,6 @@
 package studio.gooofy.arclight.features.cast.data
 
 import studio.gooofy.arclight.core.common.AppException
-import studio.gooofy.arclight.core.model.AuthRequest
 import studio.gooofy.arclight.core.model.ServerUser
 import studio.gooofy.arclight.core.model.SourceConnectors
 import studio.gooofy.arclight.core.model.SourceId
@@ -34,14 +33,13 @@ internal class CastAccounts(private val sessions: SessionStore, private val conn
     }
 
     suspend fun user(server: SourceSession, userId: String): ServerUser? = try {
-        connectors[server.kind].publicUsers(server.baseUrl).firstOrNull { it.id == userId }
+        connectors[server.kind].users(server).firstOrNull { it.id == userId }
     } catch (_: AppException) {
         null
     }
 
     suspend fun signIn(server: SourceSession, userName: String, password: String): SourceId {
-        val request = AuthRequest(server.baseUrl, userName, password, "${sessions.deviceId}$GUEST_DEVICE_SUFFIX")
-        val session = connectors[server.kind].authenticate(request)
+        val session = connectors[server.kind].signIn(server, userName, password, "${sessions.deviceId}$GUEST_DEVICE_SUFFIX")
         return sessions.guest(session.copy(serverId = server.serverId, addresses = server.addresses, username = userName))
     }
 

@@ -27,6 +27,7 @@ include(
     ":shared:sources:embycommon",
     ":shared:sources:emby",
     ":shared:sources:jellyfin",
+    ":shared:sources:plex",
     ":shared:features:sources",
     ":shared:features:library",
     ":shared:features:playback",

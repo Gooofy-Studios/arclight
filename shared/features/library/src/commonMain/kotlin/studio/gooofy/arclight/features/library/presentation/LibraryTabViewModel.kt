@@ -20,6 +20,7 @@ data class LibraryTabState(
     val selected: Int = 0,
     val isLoading: Boolean = true,
     val isWide: Boolean = false,
+    val hasFavorites: Boolean = false,
 ) {
     val segment: LibrarySegment? get() = segments.getOrNull(selected)
     val pinned: List<SegmentOption> get() = options.filter { it.segment.isPinned }.ifEmpty { options.take(PINNED_FALLBACK) }
@@ -61,7 +62,10 @@ class LibraryTabViewModel(private val repository: LibraryRepository) : ViewModel
 
     init {
         viewModelScope.launch {
-            repository.sessions.collectLatest { load() }
+            repository.sessions.collectLatest { sessions ->
+                _state.update { it.copy(hasFavorites = sessions.any { session -> session.kind.hasFavorites }) }
+                load()
+            }
         }
         viewModelScope.launch {
             repository.reconnected.collectLatest { load() }

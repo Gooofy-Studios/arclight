@@ -5,8 +5,11 @@ import studio.gooofy.arclight.features.cast.data.CastSignIn
 object CastSignInCopy {
     const val SIGN_IN = "Sign in"
     const val CANCEL = "Cancel"
-    const val PASSWORD = "Password"
-    const val FAILED = "Couldn't sign in. Check the password and try again."
+
+    fun secretLabel(request: CastSignIn): String = if (request.usesPin) "PIN" else "Password"
+
+    fun failed(request: CastSignIn): String =
+        "Couldn't sign in. Check the ${if (request.usesPin) "PIN" else "password"} and try again."
 
     fun title(request: CastSignIn): String = "Sign in as ${request.userName}?"
 

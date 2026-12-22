@@ -23,7 +23,9 @@ private struct AddServerSteps: View {
 
     var body: some View {
         Group {
-            if let kind = store.state.kind {
+            if let kind = store.state.kind, let link = store.state.link {
+                LinkAccountView(link: link, kind: kind) { store.viewModel.onAction(action: $0) }
+            } else if let kind = store.state.kind {
                 ConnectForm(store: store, kind: kind)
             } else {
                 SourcePicker(store: store, onClose: isOnboarding ? nil : onFinished)

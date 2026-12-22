@@ -11,6 +11,10 @@ interface SourceConnector {
     suspend fun authenticate(request: AuthRequest): SourceSession
     suspend fun probe(baseUrl: String): ServerProbe?
     suspend fun publicUsers(baseUrl: String): List<ServerUser>
+    suspend fun users(session: SourceSession): List<ServerUser> = publicUsers(session.baseUrl)
+    suspend fun signIn(session: SourceSession, username: String, password: String, deviceId: String): SourceSession =
+        authenticate(AuthRequest(session.baseUrl, username, password, deviceId))
+    suspend fun currentAddresses(session: SourceSession): List<String> = emptyList()
     suspend fun libraries(session: SourceSession): List<Library>
     suspend fun items(session: SourceSession, query: ItemQuery): ItemPage
     suspend fun genres(session: SourceSession, parentId: ItemId, itemTypes: Set<MediaItemType>): List<String>

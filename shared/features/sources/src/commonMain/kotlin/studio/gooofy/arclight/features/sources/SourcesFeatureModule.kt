@@ -11,7 +11,7 @@ import studio.gooofy.arclight.features.sources.presentation.AddServerViewModel
 import studio.gooofy.arclight.features.sources.presentation.ServerSettingsViewModel
 
 val sourcesFeatureModule = module {
-    single<ServerRepository> { DefaultServerRepository(get(), get(), get<ClientInfo>().isDebugBuild, get()) }
+    single<ServerRepository> { DefaultServerRepository(get(), get(), get<ClientInfo>().isDebugBuild, get(), get()) }
     viewModelOf(::AddServerViewModel)
     viewModel { params -> ServerSettingsViewModel(params.get(), get()) }
 }

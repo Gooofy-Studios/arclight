@@ -23,7 +23,7 @@ object AccountCopy {
     const val SAVED = "I've saved it"
     const val SYNC_HEADER = "Sync"
     const val SYNCING = "Syncing"
-    const val SYNC_NOTE = "Server passwords are encrypted on this device with a key made from your account number. We can't read them."
+    const val SYNC_NOTE = "Server passwords and sign-ins are encrypted on this device with a key made from your account number. We can't read them."
     const val SIGN_OUT = "Sign out of this device"
     const val SIGN_OUT_CONFIRM = "Sign out"
     const val SIGN_OUT_NOTE = "Signing out keeps everything on this device. Make sure you've saved your number first."

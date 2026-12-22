@@ -1,16 +1,12 @@
-package studio.gooofy.arclight.sources.jellyfin
+package studio.gooofy.arclight.core.model
 
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import studio.gooofy.arclight.core.model.ContentRating
-import studio.gooofy.arclight.core.model.MediaItem
-import studio.gooofy.arclight.core.model.SourceId
-import studio.gooofy.arclight.core.model.SourceSession
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
-internal class RecentTitles(private val timeSource: TimeSource = TimeSource.Monotonic) {
+class RecentTitles(private val timeSource: TimeSource = TimeSource.Monotonic) {
     private val mutex = Mutex()
     private val loaded = mutableMapOf<Key, Loaded>()
 

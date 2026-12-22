@@ -1,9 +1,20 @@
 package studio.gooofy.arclight.core.model
 
 fun isHomeAddress(url: String): Boolean {
-    val host = hostOf(url).lowercase()
+    val host = hostOf(url).lowercase().let { plexDirectIpv4(it) ?: it }
     return host == "localhost" || host.endsWith(".local") || isPrivateIpv4(host) || isPrivateIpv6(host)
 }
+
+fun isRelayAddress(url: String): Boolean {
+    val host = hostOf(url).lowercase()
+    return host.endsWith(PLEX_DIRECT) && !isHomeAddress(url) && url.substringAfter("://").substringBefore('/').endsWith(":$PLEX_RELAY_PORT")
+}
+
+private fun plexDirectIpv4(host: String): String? =
+    host.takeIf { it.endsWith(PLEX_DIRECT) }?.substringBefore('.')?.replace('-', '.')
+
+private const val PLEX_DIRECT = ".plex.direct"
+private const val PLEX_RELAY_PORT = 8443
 
 private fun hostOf(url: String): String {
     val authority = url.substringAfter("://").substringBefore('/').substringAfterLast('@')

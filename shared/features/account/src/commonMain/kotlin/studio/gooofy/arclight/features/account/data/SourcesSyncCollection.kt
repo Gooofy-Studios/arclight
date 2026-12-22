@@ -25,7 +25,7 @@ class SourcesSyncCollection(
     override val name: String = SessionStore.COLLECTION
     override val group: SyncGroup = SyncGroup.Servers
 
-    override fun localKeys(): List<String> = sessions.allSessions.filter { it.password != null }.map(SessionStore::syncKey)
+    override fun localKeys(): List<String> = sessions.allSessions.filter { it.password != null || it.accountToken != null }.map(SessionStore::syncKey)
 
     override fun export(key: String): Exported {
         val session = find(key) ?: return Exported.Absent
@@ -52,7 +52,7 @@ class SourcesSyncCollection(
     }
 
     private suspend fun signIn(source: SyncedSource, address: String, profileId: String): SourceSession? = try {
-        connectors[source.kind].authenticate(AuthRequest(address, source.username, source.password, sessions.deviceId(profileId)))
+        connectors[source.kind].authenticate(AuthRequest(address, source.username, source.password, sessions.deviceId(profileId), source.accountToken, source.serverId))
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
@@ -63,8 +63,8 @@ class SourcesSyncCollection(
 
     private fun SourceSession.toSynced(): SyncedSource? {
         val username = username ?: return null
-        val password = password ?: return null
-        return SyncedSource(kind, baseUrl, username, password, addresses)
+        val password = password ?: "".takeIf { accountToken != null } ?: return null
+        return SyncedSource(kind, baseUrl, username, password, addresses, accountToken, serverId)
     }
 
     private fun unresolved(): Map<String, SyncedSource> =
@@ -82,6 +82,8 @@ class SourcesSyncCollection(
         val username: String,
         val password: String,
         val addresses: List<String> = emptyList(),
+        val accountToken: String? = null,
+        val serverId: String? = null,
     )
 
     private companion object {

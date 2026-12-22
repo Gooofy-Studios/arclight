@@ -1,13 +1,13 @@
 # Arclight
 
-A video player for your own media library, starting with Emby on iPhone, iPad and Android. The
+A video player for your own media library, for Emby, Jellyfin and Plex on iPhone, iPad and Android. The
 plan, the architecture and the decisions behind them are in [docs](docs/README.md).
 
 ## What's here
 
 | Path                      | What it is                                                                   |
 |---------------------------|------------------------------------------------------------------------------|
-| `shared/`                 | Kotlin Multiplatform core: models, Emby connector, view models, playback planner |
+| `shared/`                 | Kotlin Multiplatform core: models, connectors, view models, playback planner |
 | `ui-compose/`             | Compose screens used by the Android app                                      |
 | `androidApp/`             | Android app with the Media3 player                                           |
 | `appleApp/Arclight`       | SwiftUI app for iPhone and iPad                                              |
@@ -17,10 +17,10 @@ plan, the architecture and the decisions behind them are in [docs](docs/README.m
 
 ## What works so far
 
-Add an Emby server, browse its libraries and folders, and play a movie or episode. On iPhone and
+Add an Emby, Jellyfin or Plex server, browse its libraries and folders, and play a movie or episode. On iPhone and
 iPad, playback goes through our own player, so Dolby Vision (including converted P7) and Atmos
 work the way the [DV spike](spikes/dv-spike/README.md) proved. On Android, Media3 plays the file
-directly from Emby.
+directly from the server.
 
 Not done yet: resume and watch-state reporting, server-side transcoding, subtitles, search, the
 design, and a secure credential store on Android.

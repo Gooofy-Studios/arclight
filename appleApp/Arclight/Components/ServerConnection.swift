@@ -69,7 +69,8 @@ struct PasswordSignIn: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        ArclightTextField(label: "\(user.name)'s password", text: password, isSecret: true)
+        ArclightTextField(label: "\(user.name)'s \(user.secretName)", text: password, isSecret: true)
+            .keyboardType(user.usesPin ? .numberPad : .default)
         Button(action: onSignIn) {
             if isSigningIn { ProgressView().tint(theme.colors.onAccent) } else { Text("Sign in") }
         }

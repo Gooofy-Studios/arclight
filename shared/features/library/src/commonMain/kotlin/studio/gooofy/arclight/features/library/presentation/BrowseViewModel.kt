@@ -77,7 +77,7 @@ class BrowseViewModel(
     private val titles: UnifiedTitles,
 ) : ViewModel() {
     private val isFilterable: Boolean = target.itemTypes.isNotEmpty() && target.defaultSort == null
-    private var choices = FilterChoices(emptyList(), target.mediaFilters(repository.sessions.value))
+    private var choices = FilterChoices(emptyList(), target, repository.sessions.value)
     private val _state = MutableStateFlow(BrowseState(isFilterable = isFilterable, sort = if (isFilterable) sorts.sort(target) else ItemSort(), filters = target.filters))
     private var pager = pager()
     private var loaded: List<MediaItem> = emptyList()
@@ -210,7 +210,7 @@ class BrowseViewModel(
                 .flatten()
                 .distinctBy { it.lowercase() }
                 .sortedBy { it.lowercase() }
-            choices = FilterChoices(genres, target.mediaFilters(repository.sessions.value))
+            choices = FilterChoices(genres, target, repository.sessions.value)
             _state.update { state -> state.copy(sheet = state.sheet?.let { sheet(it.filters, it.matchCount) }) }
         }
     }

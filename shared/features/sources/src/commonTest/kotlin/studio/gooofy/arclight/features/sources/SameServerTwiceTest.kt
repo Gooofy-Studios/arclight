@@ -47,5 +47,5 @@ class SameServerTwiceTest {
     }
 
     private fun repository(allowsOtherUsers: Boolean) =
-        DefaultServerRepository(sources.connectors, sources.sessionStore, allowsOtherUsers) { emptyList() }
+        DefaultServerRepository(sources.connectors, sources.sessionStore, allowsOtherUsers, { emptyList() }, sources.linking)
 }

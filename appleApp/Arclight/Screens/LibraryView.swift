@@ -36,7 +36,9 @@ private struct LibraryContent: View {
                 if segmentsInHeader, state.segments.count > 1 {
                     segments.fixedSize()
                 }
-                CircleButton(icon: .heart, label: "Favorites") { navigate(.favorites) }
+                if state.hasFavorites {
+                    CircleButton(icon: .heart, label: "Favorites") { navigate(.favorites) }
+                }
             }
             .padding(.horizontal, layout.inset)
             if !segmentsInHeader, state.segments.count > 1 {

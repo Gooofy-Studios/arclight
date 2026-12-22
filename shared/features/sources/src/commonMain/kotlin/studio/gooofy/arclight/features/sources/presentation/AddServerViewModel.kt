@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.AppException
 import studio.gooofy.arclight.core.model.DiscoveredServer
+import studio.gooofy.arclight.core.model.LinkedServer
 import studio.gooofy.arclight.core.model.ServerUser
 import studio.gooofy.arclight.core.model.SourceKind
 import studio.gooofy.arclight.features.sources.domain.LocatedServer
@@ -29,6 +30,7 @@ data class AddServerState(
     val error: AppError? = null,
     val isSearching: Boolean = true,
     val discovered: List<DiscoveredServer> = emptyList(),
+    val link: LinkState? = null,
 ) {
     val canSubmit: Boolean get() = address.isComplete && !isSubmitting
 }
@@ -43,6 +45,8 @@ sealed interface AddServerAction {
     data class PasswordChanged(val value: String) : AddServerAction
     data class PickUser(val user: ServerUser) : AddServerAction
     data object Submit : AddServerAction
+    data class ChooseLinkedServer(val server: LinkedServer) : AddServerAction
+    data object RetryLink : AddServerAction
     data class ChooseDiscovered(val server: DiscoveredServer) : AddServerAction
 }
 
@@ -53,6 +57,7 @@ sealed interface AddServerEffect {
 class AddServerViewModel(private val repository: ServerRepository) : ViewModel() {
     private val _state = MutableStateFlow(AddServerState())
     private val _effects = Channel<AddServerEffect>(Channel.BUFFERED)
+    private val linkFlow = AccountLinkFlow(repository) { change -> _state.update { it.copy(link = change(it.link ?: LinkState(repository.linkUrl))) } }
     private var submission: Job? = null
 
     val state: StateFlow<AddServerState> = _state.asStateFlow()
@@ -67,7 +72,7 @@ class AddServerViewModel(private val repository: ServerRepository) : ViewModel()
 
     fun onAction(action: AddServerAction) {
         when (action) {
-            is AddServerAction.ChooseKind -> _state.update { it.copy(kind = action.kind) }
+            is AddServerAction.ChooseKind -> choose(action.kind)
             AddServerAction.BackToSources -> backToSources()
             is AddServerAction.SchemeChanged -> edit { copy(address = address.copy(scheme = action.scheme)) }
             is AddServerAction.HostChanged -> edit { copy(address = address.withHost(action.value)) }
@@ -76,8 +81,20 @@ class AddServerViewModel(private val repository: ServerRepository) : ViewModel()
             is AddServerAction.PasswordChanged -> _state.update { it.copy(password = action.value, error = null) }
             is AddServerAction.PickUser -> pick(action.user)
             AddServerAction.Submit -> submit()
+            is AddServerAction.ChooseLinkedServer -> link { add(action.server) }
+            AddServerAction.RetryLink -> link { link() }
             is AddServerAction.ChooseDiscovered -> edit { copy(kind = action.server.kind, address = address.withAddress(action.server.address)) }
         }
+    }
+
+    private fun choose(kind: SourceKind) {
+        _state.update { it.copy(kind = kind) }
+        if (kind.linksAccount) link { link() }
+    }
+
+    private fun link(step: suspend AccountLinkFlow.() -> Boolean) {
+        submission?.cancel()
+        submission = viewModelScope.launch { if (linkFlow.step()) _effects.send(AddServerEffect.ServerAdded) }
     }
 
     private fun backToSources() {

@@ -67,6 +67,7 @@ class FakeSourceConnector(override val kind: SourceKind = SourceKind.Emby) : Sou
     val localProbes = mutableMapOf<String, ServerProbe>()
     var localProbesHang = false
     var localProbeMisses = 0
+    var currentAddresses = emptyList<String>()
     val publicUsers = mutableMapOf<String, List<ServerUser>>()
     val passwords = mutableMapOf<String, String>()
     val ratingsSeen = mutableListOf<ContentRating?>()
@@ -97,6 +98,8 @@ class FakeSourceConnector(override val kind: SourceKind = SourceKind.Emby) : Sou
         failure?.let { throw AppException(it) }
         return publicUsers[baseUrl].orEmpty()
     }
+
+    override suspend fun currentAddresses(session: SourceSession): List<String> = currentAddresses
 
     override suspend fun probe(baseUrl: String): ServerProbe? = probes[baseUrl]
 

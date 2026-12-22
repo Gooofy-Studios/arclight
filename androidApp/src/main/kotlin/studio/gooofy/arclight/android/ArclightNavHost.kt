@@ -327,10 +327,12 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                             settingsPages(navController, navController, appearance, pro, profiles, layout)
                             screen<AddServerRoute> { entry ->
                                 val route = entry.toRoute<AddServerRoute>()
+                                val context = LocalContext.current
                                 AddServerScreen(
                                     koinViewModel(),
                                     onServerAdded = { navController.popBackStack() },
                                     onBack = if (route.isOnboarding) null else ({ navController.popBackStack() }),
+                                    onCopy = { context.copyToClipboard(it) },
                                     contentPadding = layout.contentPadding(),
                                 )
                             }

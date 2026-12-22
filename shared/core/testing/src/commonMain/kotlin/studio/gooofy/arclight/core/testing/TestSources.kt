@@ -16,12 +16,14 @@ import studio.gooofy.arclight.core.storage.SyncedSecrets
 class TestSources(vararg sessions: SourceSession) {
     val connector = FakeSourceConnector()
     val jellyfin = FakeSourceConnector(SourceKind.Jellyfin)
+    val plex = FakeSourceConnector(SourceKind.Plex)
+    val linking = FakeAccountLinking()
     val secureStore = InMemorySecureStore()
     val profiles = ProfileStore(InMemoryPreferenceStore())
     val sessionStore = SessionStore(secureStore, profiles).apply { sessions.forEach(::save) }
     val activeProfile = ActiveProfile(profiles, sessionStore) { emptyList() }
     val secrets = SyncedSecrets(secureStore)
-    val connectors = SourceConnectors(listOf(connector, jellyfin))
+    val connectors = SourceConnectors(listOf(connector, jellyfin, plex))
     val resolver = ConnectionResolver(connectors, sessionStore)
     val access = SourceAccess(connectors, resolver)
     var discovered = emptyList<DiscoveredServer>()

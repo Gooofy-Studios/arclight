@@ -22,7 +22,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import studio.gooofy.arclight.features.profiles.presentation.PinAction
+import studio.gooofy.arclight.features.profiles.presentation.PinResetCopy
 import studio.gooofy.arclight.features.profiles.presentation.PinState
+import studio.gooofy.arclight.core.model.ServerUser
 import studio.gooofy.arclight.features.profiles.presentation.PinViewModel
 import studio.gooofy.arclight.ui.components.ArclightButton
 import studio.gooofy.arclight.ui.components.ArclightTextField
@@ -49,7 +51,8 @@ fun PinScreen(viewModel: PinViewModel, onUnlocked: () -> Unit, onBack: () -> Uni
             Modifier.align(Alignment.Start),
         )
         ProfileFace(state.profile.initial, state.profile.avatar)
-        if (state.isResetting) PasswordReset(state, viewModel::onAction) else PinEntry(state, viewModel::onAction)
+        val resetUser = state.resetUser.takeIf { state.isResetting }
+        if (resetUser == null) PinEntry(state, viewModel::onAction) else PasswordReset(state, resetUser, viewModel::onAction)
     }
 }
 
@@ -70,24 +73,24 @@ private fun PinEntry(state: PinState, onAction: (PinAction) -> Unit) {
 }
 
 @Composable
-private fun PasswordReset(state: PinState, onAction: (PinAction) -> Unit) {
+private fun PasswordReset(state: PinState, user: ServerUser, onAction: (PinAction) -> Unit) {
     val colors = ArclightTheme.colors
     Column(Modifier.widthIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(ArclightSpace.l)) {
         Text("Forgot PIN", Modifier.fillMaxWidth(), style = ArclightTheme.typography.title, textAlign = TextAlign.Center)
         Text(
-            "Enter the password ${state.profile.name} uses to sign in to the server. The PIN is then turned off.",
+            PinResetCopy.message(state.profile.name, user),
             style = ArclightTheme.typography.body,
             color = colors.muted,
         )
         ArclightTextField(
             state.password,
             { onAction(PinAction.PasswordChanged(it)) },
-            label = "Server password",
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            label = PinResetCopy.label(user),
+            keyboardOptions = KeyboardOptions(keyboardType = if (user.usesPin) KeyboardType.NumberPassword else KeyboardType.Password),
             isSecret = true,
         )
         if (state.isPasswordWrong) {
-            Text("That password didn't work.", style = ArclightTheme.typography.secondary, color = colors.accent)
+            Text(PinResetCopy.wrong(user), style = ArclightTheme.typography.secondary, color = colors.accent)
         }
         ArclightButton(
             "Turn off PIN",

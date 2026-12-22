@@ -28,7 +28,7 @@ data class ItemMenu(val item: MediaItem, val row: HomeRow? = null) {
             ItemMenuEntry.Play.takeIf { item.isPlayable },
             (if (item.userData.played) ItemMenuEntry.MarkUnwatched else ItemMenuEntry.MarkWatched).takeIf { item.type in WATCHABLE },
             ItemMenuEntry.AddToCollection.takeIf { item.type == MediaItemType.Movie },
-            if (item.userData.isFavorite) ItemMenuEntry.RemoveFromFavorites else ItemMenuEntry.AddToFavorites,
+            (if (item.userData.isFavorite) ItemMenuEntry.RemoveFromFavorites else ItemMenuEntry.AddToFavorites).takeIf { item.canBeFavorite },
             ItemMenuEntry.ShowDetails.takeIf { item.type in WATCHABLE },
             ItemMenuEntry.RemoveFromRow.takeIf { row?.isCustom == true },
         )
