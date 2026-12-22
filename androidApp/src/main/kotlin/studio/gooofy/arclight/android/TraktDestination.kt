@@ -37,7 +37,7 @@ internal fun TraktDestination(isPro: Boolean, onOpenPaywall: () -> Unit, onBack:
         state,
         isPro,
         onConnect = { if (isPro) viewModel.onAction(TraktAction.Connect) else onOpenPaywall() },
-        onDisconnect = { viewModel.onAction(TraktAction.Disconnect) },
+        onAction = viewModel::onAction,
         onBack = onBack,
         contentPadding = contentPadding,
     )

@@ -15,7 +15,7 @@ struct TraktView: View {
                 } else {
                     DisconnectedTrakt(store: store, pro: pro)
                 }
-                TraktDetails()
+                TraktDetails(isConnected: store.state.isConnected)
             }
             .traktSignIn(store)
         }
@@ -55,6 +55,55 @@ private struct ConnectedTrakt: View {
             ListDivider()
             DisconnectRow(store: store)
         }
+        TraktSync(store: store, isPro: pro.state.isPro)
+    }
+}
+
+private struct TraktSync: View {
+    let store: TraktStore
+    let isPro: Bool
+
+    private var options: TraktOptions { store.state.options }
+
+    var body: some View {
+        SettingsGroup(header: TraktCopy.shared.SYNC_HEADER, footer: TraktCopy.shared.SYNC_NOTE) {
+            toggle(TraktCopy.shared.SENDS, TraktCopy.shared.SENDS_DETAIL, isOn: options.sendsPlays) { TraktActionSetSendsPlays(isOn: $0) }
+            ListDivider()
+            if options.sendsPlays {
+                toggle(TraktCopy.shared.SENDS_MARKED, TraktCopy.shared.SENDS_MARKED_DETAIL, isOn: options.sendsMarked) { TraktActionSetSendsMarked(isOn: $0) }
+                ListDivider()
+            }
+            toggle(TraktCopy.shared.RECEIVES, TraktCopy.shared.RECEIVES_DETAIL, isOn: options.receivesPlays) { TraktActionSetReceivesPlays(isOn: $0) }
+            ListDivider()
+            SyncNowRow(isEnabled: isPro && store.state.canSyncNow) { store.viewModel.onAction(action: TraktActionSyncNow.shared) }
+        }
+    }
+
+    private func toggle(_ title: String, _ subtitle: String, isOn: Bool, action: @escaping (Bool) -> TraktAction) -> some View {
+        ToggleRow(title: title, subtitle: subtitle, isOn: Binding(
+            get: { isOn },
+            set: { store.viewModel.onAction(action: action($0)) }
+        ))
+    }
+}
+
+private struct SyncNowRow: View {
+    let isEnabled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ListRow(
+                title: TraktCopy.shared.SYNC_NOW,
+                subtitle: TraktCopy.shared.SYNC_NOW_DETAIL,
+                showsChevron: false,
+                leading: { IconTile(icon: .sync) },
+                trailing: { EmptyView() }
+            )
+        }
+        .buttonStyle(.plain)
+        .disabled(!isEnabled)
+        .opacity(isEnabled ? 1 : 0.5)
     }
 }
 
@@ -104,12 +153,16 @@ private struct DisconnectRow: View {
 }
 
 private struct TraktDetails: View {
+    let isConnected: Bool
+
     var body: some View {
-        SettingsGroup(header: TraktCopy.shared.HISTORY_HEADER, footer: TraktCopy.shared.NOTES) {
-            detail(TraktCopy.shared.SENT, TraktCopy.shared.SENT_DETAIL, icon: .check)
-            ListDivider()
-            detail(TraktCopy.shared.RECEIVED, TraktCopy.shared.RECEIVED_DETAIL, icon: .trakt)
-            ListDivider()
+        SettingsGroup(header: TraktCopy.shared.HISTORY_HEADER, footer: isConnected ? TraktCopy.shared.PROFILE_NOTE : TraktCopy.shared.NOTES) {
+            if !isConnected {
+                detail(TraktCopy.shared.SENT, TraktCopy.shared.SENT_DETAIL, icon: .check)
+                ListDivider()
+                detail(TraktCopy.shared.RECEIVED, TraktCopy.shared.RECEIVED_DETAIL, icon: .trakt)
+                ListDivider()
+            }
             detail(TraktCopy.shared.UNWATCHED, TraktCopy.shared.UNWATCHED_DETAIL, icon: .x)
             ListDivider()
             detail(TraktCopy.shared.LISTS, TraktCopy.shared.LISTS_DETAIL, icon: .layout)

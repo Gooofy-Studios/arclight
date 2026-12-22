@@ -37,8 +37,9 @@ class TraktSync(
     private val sessions: SessionStore,
     private val accountSync: AccountSync,
 ) {
-    suspend fun run(profileId: String, connection: TraktConnection): SyncOutcome {
-        val pass = Pass(profileId, connection)
+    suspend fun run(profileId: String, connection: TraktConnection, comparesAll: Boolean = false): SyncOutcome {
+        val pass = Pass(profileId, connection, comparesAll)
+        pass.dropUnwantedChanges()
         val activities = client.call(profileId) { activities(it) }
         return if (pass.hasWork(activities)) pass.run(activities) else SyncOutcome(activities, imported = 0, isComplete = true)
     }
@@ -53,14 +54,19 @@ class TraktSync(
         }
     }
 
-    private inner class Pass(private val profileId: String, private val connection: TraktConnection) {
+    private inner class Pass(private val profileId: String, private val connection: TraktConnection, private val comparesAll: Boolean) {
+        private val options = accounts.options(profileId)
         private val sourceIds = sessions.sessions.value.map { it.sourceId }
         private var watched = emptyList<RemoteWatch>()
         private var watchedKeys = mutableSetOf<String>()
 
+        suspend fun dropUnwantedChanges() {
+            if (state().queue.any { !options.sends(it.change) }) update { state -> state.copy(queue = state.queue.filter { options.sends(it.change) }) }
+        }
+
         suspend fun hasWork(activities: TraktActivities): Boolean {
             val state = state()
-            return state.watchedActivity != activities.watched || state.queue.isNotEmpty() || sourceIds.any { it.value in state.pendingImports || it in unmerged }
+            return comparesAll || state.watchedActivity != activities.watched || state.queue.isNotEmpty() || sourceIds.any { it.value in state.pendingImports || it in unmerged }
         }
 
         suspend fun run(activities: TraktActivities): SyncOutcome {
@@ -68,8 +74,8 @@ class TraktSync(
             watchedKeys = watched.flatMapTo(mutableSetOf()) { it.keys }
             noteNewWatches(activities)
             if (unmerged.isNotEmpty()) accountSync.sync()
-            val updates = sourceIds.map { updateSource(it) }
             sendQueue()
+            val updates = sourceIds.map { updateSource(it) }
             return SyncOutcome(activities, updates.sumOf { it ?: 0 }, isComplete = updates.none { it == null } && state().queue.isEmpty())
         }
 
@@ -80,30 +86,34 @@ class TraktSync(
             val new = newWatches(watched, states.knownWatches(profileId, connection.id), connection.connectedAt)
                 .filterNot(sent::includes).mapTo(mutableSetOf()) { it.id }
             update { state ->
-                val pending = if (new.isEmpty()) state.pendingImports else state.pendingImports + sourceIds.associate { it.value to state.pendingImports[it.value].orEmpty() + new }
+                val pending = if (new.isEmpty() || !options.receivesPlays) state.pendingImports else state.pendingImports + sourceIds.associate { it.value to state.pendingImports[it.value].orEmpty() + new }
                 state.copy(watchedActivity = activities.watched, pendingImports = pending)
             }
             states.saveKnownWatches(profileId, connection.id, watched.associate { it.id to it.at.epochSeconds })
         }
 
         private suspend fun updateSource(sourceId: SourceId): Int? = try {
-            val isMerged = sourceId !in unmerged
+            val comparesAll = comparesAll || sourceId in unmerged
             val pending = state().pendingImports[sourceId.value].orEmpty()
-            if (isMerged && pending.isEmpty()) 0 else updateSource(sourceId, isMerged, pending)
+            if (!comparesAll && pending.isEmpty()) 0 else updateSource(sourceId, comparesAll, pending)
         } catch (_: AppException) {
             null
         }
 
-        private suspend fun updateSource(sourceId: SourceId, isMerged: Boolean, pending: Set<String>): Int {
+        private suspend fun updateSource(sourceId: SourceId, comparesAll: Boolean, pending: Set<String>): Int {
             val library = WatchedLibrary.load(sources, sourceId)
-            val unwatches = accounts.unwatches(profileId)
-            val imported = library.markWatched(watched.filter { (!isMerged || it.id in pending) && !unwatches.outdates(it) })
-            if (!isMerged) {
-                sendMissing(library.watches)
+            val imported = if (options.receivesPlays) library.markWatched(watches(comparesAll, pending)) else 0
+            if (comparesAll) {
+                if (options.sendsPlays) sendMissing(library.watches)
                 accounts.markMerged(profileId, sourceId.value)
             }
             update { it.copy(pendingImports = it.pendingImports - sourceId.value) }
             return imported
+        }
+
+        private fun watches(comparesAll: Boolean, pending: Set<String>): List<RemoteWatch> {
+            val unwatches = accounts.unwatches(profileId)
+            return watched.filter { (comparesAll || it.id in pending) && !unwatches.outdates(it) }
         }
 
         private suspend fun sendMissing(watches: List<LocalWatch>) = missing(watches).chunked(BATCH_SIZE).forEach { send(it) }

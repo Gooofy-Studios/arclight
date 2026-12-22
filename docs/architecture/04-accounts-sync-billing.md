@@ -82,7 +82,7 @@ as Pro is active.
 |--------------------------------|--------|-----------------------------------------------------------------------------------------|
 | Servers                        | ✅      | Address, username and password, for every profile. Each device signs in to the server as itself |
 | Settings                       | ✅      | Theme, media badges, home screen, audio language, mark as watched, skipping, next episode, subtitle style, HDR10. Light/dark mode stays per device |
-| Trakt sign-in                  | ✅      | One per profile, so a second device is connected too. Its queue of changes stays on the device |
+| Trakt sign-in and switches     | ✅      | One set per profile, so a second device is connected too. The queue of changes stays on the device |
 | Profiles                       | ✅      | Name, colour, kid rating limit and a hash of the PIN. Which profile is active stays per device |
 | Watch state for file sources   | Later  |                                                                                         |
 | Watch state for server sources | ❌      | Stays on the server                                                                     |
@@ -99,7 +99,7 @@ Everything lives in one table, `sync_items`:
 | Column       | What it holds                                                        |
 |--------------|----------------------------------------------------------------------|
 | `account_id` | The Supabase user. Row-level security: `account_id = auth.uid()`     |
-| `collection` | `sources`, `settings`, `profiles` or `secrets` (Trakt sign-ins)      |
+| `collection` | `sources`, `settings`, `profiles` or `secrets` (Trakt)               |
 | `item_key`   | Keyed hash (BLAKE2b with the vault key) of the server ID, setting name, profile ID or secret name |
 | `payload`    | The item, encrypted with the vault key (XSalsa20-Poly1305)           |
 | `deleted`    | Tombstone for removed items                                          |
@@ -150,8 +150,14 @@ watchlist and personal lists into Home rows. It's a Pro feature.
   play on Trakt changes nothing on the server.
 - Changes made offline wait in a queue on the device with their own time. Trakt allows one write a
   second, and when it asks the app to slow down, the app waits as long as it's told.
-- Changes made in other Emby apps after connecting aren't sent. A title added to a server later
-  isn't marked from old Trakt history.
+- Changes made in other Emby apps after connecting aren't sent, and a title added to a server later
+  isn't marked from old Trakt history. Sync now covers both: it repeats the full compare and fills
+  in what either side is missing. Titles watched on both sides are skipped.
+- Each profile has three switches, on by default and synced: Send to Trakt, Send titles you mark and
+  Get from Trakt. Turning off sending also drops changes still waiting in the queue. Plays missed
+  while Get from Trakt is off arrive with Sync now.
+- If the Emby server has its own Trakt plugin, a title watched in Arclight reaches Trakt twice.
+  Turning off the plugin or Send to Trakt fixes that.
 
 ## Profiles
 

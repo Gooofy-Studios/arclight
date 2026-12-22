@@ -15,6 +15,7 @@ import studio.gooofy.arclight.core.storage.ProfileStore
 import studio.gooofy.arclight.core.storage.SyncedSecrets
 import studio.gooofy.arclight.features.trakt.domain.LocalUnwatches
 import studio.gooofy.arclight.features.trakt.domain.TraktConnection
+import studio.gooofy.arclight.features.trakt.domain.TraktOptions
 import studio.gooofy.arclight.features.trakt.domain.TraktTokens
 import kotlin.time.Instant
 
@@ -24,6 +25,8 @@ class TraktAccounts(private val secrets: SyncedSecrets, private val profiles: Pr
     private val refusedTokens = MutableStateFlow(emptySet<String>())
 
     val active: Flow<ActiveConnection?> = combine(profiles.activeId, secrets.values, refusedTokens) { _, _, _ -> current }.distinctUntilChanged()
+
+    val activeOptions: Flow<TraktOptions> = combine(profiles.activeId, secrets.values) { _, _ -> options(activeProfileId) }.distinctUntilChanged()
 
     val activeProfileId: String get() = profiles.active.id
 
@@ -51,6 +54,10 @@ class TraktAccounts(private val secrets: SyncedSecrets, private val profiles: Pr
 
     fun disconnect(profileId: String) = listOf(CONNECTION, MERGED, UNWATCHED).forEach { secrets.remove(profileId, it) }
 
+    fun options(profileId: String): TraktOptions = read(profileId, OPTIONS, TraktOptions.serializer()) ?: TraktOptions()
+
+    fun setOptions(profileId: String, options: TraktOptions) = write(profileId, OPTIONS, TraktOptions.serializer(), options)
+
     fun mergedSources(profileId: String): Set<String> = read(profileId, MERGED, merged).orEmpty()
 
     fun markMerged(profileId: String, sourceId: String) = write(profileId, MERGED, merged, mergedSources(profileId) + sourceId)
@@ -76,6 +83,7 @@ class TraktAccounts(private val secrets: SyncedSecrets, private val profiles: Pr
         const val CONNECTION = "trakt"
         const val MERGED = "trakt_merged"
         const val UNWATCHED = "trakt_unwatched"
+        const val OPTIONS = "trakt_options"
         val json = Json { ignoreUnknownKeys = true }
         val merged = SetSerializer(String.serializer())
         val times = MapSerializer(String.serializer(), Long.serializer())

@@ -14,6 +14,7 @@ import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.features.trakt.data.DefaultTraktEngine
 import studio.gooofy.arclight.features.trakt.data.TraktStateStore
 import studio.gooofy.arclight.features.trakt.domain.TraktError
+import studio.gooofy.arclight.features.trakt.domain.TraktOptions
 import studio.gooofy.arclight.features.trakt.domain.TraktStatus
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -326,6 +327,121 @@ class TraktSyncTest {
         settle()
 
         assertEquals(emptyList(), trakt.api.sent)
+    }
+
+    @Test
+    fun turningOffSendingKeepsPlaysHereAndDropsWhatWaits() = runTest {
+        val film = trakt.movie("film")
+        titles(film)
+        trakt.connect()
+        trakt.accounts.markMerged("main", "server")
+        trakt.api.failure = TraktError.Offline
+        val engine = engine()
+        settle()
+        engine.finished(film)
+        settle()
+        assertEquals(1, engine.waiting.value)
+
+        trakt.accounts.setOptions("main", TraktOptions(sendsPlays = false))
+        trakt.api.failure = null
+        engine.resume()
+        settle()
+        engine.finished(film)
+        settle()
+
+        assertEquals(emptyList(), trakt.api.sent)
+        assertEquals(0, engine.waiting.value)
+    }
+
+    @Test
+    fun marksCanStayHereWhileFinishedTitlesAreSent() = runTest {
+        val marked = trakt.movie("marked")
+        val finished = trakt.movie("finished")
+        titles(marked, finished)
+        trakt.connect()
+        trakt.accounts.markMerged("main", "server")
+        trakt.accounts.setOptions("main", TraktOptions(sendsMarked = false))
+        val engine = engine()
+        settle()
+
+        engine.marked(listOf(marked), played = true)
+        engine.finished(finished)
+        settle()
+
+        assertEquals(listOf(finished.providerIds), trakt.api.sent.map { it.providerIds })
+    }
+
+    @Test
+    fun turningOffReceivingLeavesTheServersAlone() = runTest {
+        titles(trakt.movie("film"))
+        trakt.connect()
+        trakt.accounts.setOptions("main", TraktOptions(receivesPlays = false))
+        trakt.pass()
+
+        trakt.api.watch(MediaItemType.Movie, mapOf("imdb" to "tt-film"), "2026-12-05T20:00:00Z")
+        trakt.pass()
+        assertEquals(emptyList(), marked)
+
+        trakt.accounts.setOptions("main", TraktOptions())
+        trakt.sync.run("main", trakt.connection, comparesAll = true)
+        assertEquals(listOf("film"), marked)
+    }
+
+    @Test
+    fun syncingNowSendsWhatOtherAppsWatchedOnce() = runTest {
+        titles(trakt.movie("film"), trakt.movie("other"))
+        trakt.connect()
+        val engine = engine()
+        settle()
+        titles(trakt.movie("film", "2026-12-03T20:00:00Z"), trakt.movie("other"))
+        engine.resume()
+        settle()
+        assertEquals(emptyList(), trakt.api.sent)
+
+        repeat(2) {
+            engine.syncNow()
+            settle()
+        }
+
+        assertEquals(listOf(Instant.parse("2026-12-03T20:00:00Z")), trakt.api.sent.map { it.at })
+    }
+
+    @Test
+    fun syncingNowDoesNotRepeatAPlayThatWaits() = runTest {
+        titles(trakt.movie("film"))
+        trakt.connect()
+        val engine = engine()
+        settle()
+        trakt.api.failure = TraktError.Offline
+        titles(trakt.movie("film", "2026-12-01T09:00:00Z"))
+        engine.finished(trakt.movie("film"))
+        settle()
+
+        trakt.api.failure = null
+        engine.syncNow()
+        settle()
+
+        assertEquals(1, trakt.api.sent.size)
+    }
+
+    @Test
+    fun syncingNowKeepsTryingAServerThatCantBeReached() = runTest {
+        titles(trakt.movie("film"))
+        trakt.connect()
+        val engine = engine()
+        settle()
+        titles(trakt.movie("film", "2026-12-03T20:00:00Z"))
+        trakt.connector.failingSources[server] = AppError.Unreachable
+        engine.syncNow()
+        settle()
+        assertEquals(TraktStatus.ServersOffline, engine.status.value)
+
+        trakt.connector.failingSources.clear()
+        advanceTimeBy(2.minutes)
+        settle()
+
+        assertEquals(TraktStatus.Idle, engine.status.value)
+        assertEquals(1, trakt.api.sent.size)
     }
 
     @Test

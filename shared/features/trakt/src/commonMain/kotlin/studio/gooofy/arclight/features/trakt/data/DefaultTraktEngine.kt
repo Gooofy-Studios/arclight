@@ -50,6 +50,7 @@ class DefaultTraktEngine(
     private val _imports = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val wakes = Channel<Unit>(Channel.CONFLATED)
     private var active: ActiveConnection? = null
+    private var comparesAll = false
 
     override val status: StateFlow<TraktStatus> = _status.asStateFlow()
     override val waiting: StateFlow<Int> = states.waiting
@@ -71,6 +72,11 @@ class DefaultTraktEngine(
 
     override fun resume() = wake()
 
+    override fun syncNow() {
+        comparesAll = true
+        wake()
+    }
+
     override fun finished(item: MediaItem) = record(listOf(item), WatchChange.Finished)
 
     override fun marked(items: List<MediaItem>, played: Boolean) =
@@ -82,6 +88,7 @@ class DefaultTraktEngine(
 
     private suspend fun keepInStep(connected: ActiveConnection) {
         var failures = 0
+        comparesAll = false
         wake()
         wakes.receive()
         while (true) {
@@ -98,10 +105,11 @@ class DefaultTraktEngine(
     private suspend fun update(connected: ActiveConnection, failures: Int): Duration? {
         _status.value = TraktStatus.Syncing
         return try {
-            val outcome = sync.run(connected.profileId, connected.connection)
+            val outcome = sync.run(connected.profileId, connected.connection, comparesAll)
             lists.noteActivity(outcome.activities.lists)
             if (outcome.imported > 0) _imports.emit(Unit)
-            _status.value = TraktStatus.Idle
+            if (outcome.isComplete) comparesAll = false
+            _status.value = if (outcome.isComplete) TraktStatus.Idle else TraktStatus.ServersOffline
             backoff(failures).takeUnless { outcome.isComplete }
         } catch (e: CancellationException) {
             throw e
@@ -125,11 +133,13 @@ class DefaultTraktEngine(
 
     private fun record(items: List<MediaItem>, change: WatchChange) {
         val connected = active ?: return
+        val options = accounts.options(connected.profileId)
+        if (change != WatchChange.MarkedUnwatched && !options.sends(change)) return
         val known = sessions.sessions.value.mapTo(mutableSetOf()) { it.sourceId }
         val changes = items.filter { it.sourceId in known && it.type in WATCHED_TYPES }.map { it.toChange(change) }
         if (changes.isEmpty()) return
         scope.launch {
-            enqueue(connected, changes)
+            if (options.sends(change)) enqueue(connected, changes)
             val resolved = changes.map { sync.resolve(it) }
             if (change == WatchChange.MarkedUnwatched) accounts.noteUnwatched(connected.profileId, resolved.flatMapTo(mutableSetOf()) { it.keys }, now())
             replace(connected, changes.zip(resolved).toMap())

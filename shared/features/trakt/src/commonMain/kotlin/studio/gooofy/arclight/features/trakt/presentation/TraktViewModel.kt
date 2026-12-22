@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import studio.gooofy.arclight.features.trakt.data.TraktAccounts
 import studio.gooofy.arclight.features.trakt.domain.TraktEngine
 import studio.gooofy.arclight.features.trakt.domain.TraktError
+import studio.gooofy.arclight.features.trakt.domain.TraktOptions
 import studio.gooofy.arclight.features.trakt.domain.TraktSignIn
 import studio.gooofy.arclight.features.trakt.domain.TraktStatus
 
@@ -24,8 +25,10 @@ data class TraktState(
     val waiting: Int = 0,
     val isConnecting: Boolean = false,
     val error: TraktError? = null,
+    val options: TraktOptions = TraktOptions(),
 ) {
     val isConnected: Boolean get() = username != null
+    val canSyncNow: Boolean get() = isConnected && !needsReconnect && options.canCompare && status != TraktStatus.Syncing
 }
 
 sealed interface TraktAction {
@@ -34,6 +37,10 @@ sealed interface TraktAction {
     data object SignInCancelled : TraktAction
     data object SignInFailed : TraktAction
     data object Disconnect : TraktAction
+    data object SyncNow : TraktAction
+    data class SetSendsPlays(val isOn: Boolean) : TraktAction
+    data class SetSendsMarked(val isOn: Boolean) : TraktAction
+    data class SetReceivesPlays(val isOn: Boolean) : TraktAction
 }
 
 sealed interface TraktEffect {
@@ -41,17 +48,17 @@ sealed interface TraktEffect {
 }
 
 class TraktViewModel(
-    accounts: TraktAccounts,
+    private val accounts: TraktAccounts,
     private val signIn: TraktSignIn,
-    engine: TraktEngine,
+    private val engine: TraktEngine,
 ) : ViewModel() {
     private val _effects = Channel<TraktEffect>(Channel.BUFFERED)
 
     val effects: Flow<TraktEffect> = _effects.receiveAsFlow()
 
-    val state: StateFlow<TraktState> = combine(accounts.active, signIn.state, engine.status, engine.waiting) { active, signInState, status, waiting ->
-        TraktState(signIn.isAvailable, active?.connection?.username, active?.needsReconnect == true, status, waiting, signInState.isWorking, signInState.error)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, initialState(accounts))
+    val state: StateFlow<TraktState> = combine(accounts.active, signIn.state, engine.status, engine.waiting, accounts.activeOptions) { active, signInState, status, waiting, options ->
+        TraktState(signIn.isAvailable, active?.connection?.username, active?.needsReconnect == true, status, waiting, signInState.isWorking, signInState.error, options)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, initialState())
 
     fun onAction(action: TraktAction) {
         when (action) {
@@ -60,9 +67,23 @@ class TraktViewModel(
             TraktAction.SignInCancelled -> signIn.cancel()
             TraktAction.SignInFailed -> signIn.cancel(TraktError.Unknown)
             TraktAction.Disconnect -> viewModelScope.launch { signIn.disconnect() }
+            TraktAction.SyncNow -> engine.syncNow()
+            is TraktAction.SetSendsPlays -> change { it.copy(sendsPlays = action.isOn) }
+            is TraktAction.SetSendsMarked -> change { it.copy(sendsMarked = action.isOn) }
+            is TraktAction.SetReceivesPlays -> change { it.copy(receivesPlays = action.isOn) }
         }
     }
 
-    private fun initialState(accounts: TraktAccounts) =
-        TraktState(signIn.isAvailable, accounts.current?.connection?.username, accounts.current?.needsReconnect == true)
+    private fun change(edit: (TraktOptions) -> TraktOptions) {
+        val profileId = accounts.activeProfileId
+        accounts.setOptions(profileId, edit(accounts.options(profileId)))
+        engine.resume()
+    }
+
+    private fun initialState() = TraktState(
+        signIn.isAvailable,
+        accounts.current?.connection?.username,
+        accounts.current?.needsReconnect == true,
+        options = accounts.options(accounts.activeProfileId),
+    )
 }
