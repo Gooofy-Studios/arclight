@@ -32,6 +32,7 @@ import studio.gooofy.arclight.core.model.UserData
 import studio.gooofy.arclight.core.model.VersionId
 import studio.gooofy.arclight.core.network.networkJson
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -185,6 +186,19 @@ class EmbyConnectorTest {
         return Url(endpoint.url).parameters
     }
 
+    @Test
+    fun trickplayImagesComeWhole() = runTest {
+        assertContentEquals(ByteArray(300_000) { it.toByte() }, trickplay("small"))
+    }
+
+    @Test
+    fun oversizedTrickplayIsLeftOut() = runTest {
+        assertEquals(0, trickplay("oversized").size)
+    }
+
+    private suspend fun trickplay(id: String): ByteArray =
+        connector().trickplayImages(session, testEpisode(id, number = 1), MediaVersion(VersionId("v"), null, "mkv", null, null, emptyList()))
+
     private fun testEpisode(id: String, number: Int?) = MediaItem(
         id = ItemId(id),
         sourceId = session.sourceId,
@@ -208,6 +222,8 @@ class EmbyConnectorTest {
     )
 
     private fun MockRequestHandleScope.respondTo(request: HttpRequestData) = when {
+        request.url.encodedPath.endsWith("small/index.bif") -> respond(ByteArray(300_000) { it.toByte() })
+        request.url.encodedPath.endsWith("oversized/index.bif") -> respond(ByteArray(33 shl 20))
         request.url.encodedPath.endsWith("Playlists/list/Items") -> json(
             """{"Items":[{"Id":"e4","Type":"Episode","IndexNumber":4},{"Id":"avengers","Type":"Movie"}],"TotalRecordCount":2}""",
         )

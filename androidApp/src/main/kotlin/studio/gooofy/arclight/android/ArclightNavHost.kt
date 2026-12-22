@@ -271,8 +271,6 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
     val pro: ProViewModel = koinViewModel()
     val profiles: ProfilesViewModel = koinViewModel()
     val profilesState by profiles.state.collectAsStateWithLifecycle()
-    ProfileNavigation(profiles, navController)
-    CastRequests(navController)
     val appearanceSettings by appearance.state.collectAsStateWithLifecycle()
     val titleZoom = remember { TitleZoom() }
     val shellTransitions = remember { NavTransitions(titleZoom, { it.opensTitle() }) { isTabSwitch() || involvesPlayer() } }
@@ -352,6 +350,8 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                                 }
                             }
                         }
+                        ProfileNavigation(profiles, navController)
+                        CastRequests(navController)
                     }
                     currentTab?.let { tab ->
                         ShellTabBar(tab, layout.isWide, showsSettings = !profilesState.isKid) { if (it == tab) tabReselects.tryEmit(Unit) else navController.selectTab(it) }

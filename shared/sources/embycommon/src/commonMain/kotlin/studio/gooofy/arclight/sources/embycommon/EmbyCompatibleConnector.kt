@@ -8,11 +8,15 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
+import io.ktor.client.request.prepareGet
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.URLBuilder
 import io.ktor.http.contentType
+import io.ktor.utils.io.readRemaining
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -20,6 +24,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.io.readByteArray
 import studio.gooofy.arclight.core.model.AuthRequest
 import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.model.ItemFilters
@@ -341,11 +346,15 @@ abstract class EmbyCompatibleConnector(
     }
 
     override suspend fun trickplayImages(session: SourceSession, item: MediaItem, version: MediaVersion): ByteArray = safeCall {
-        get(session, "Videos/${item.id.value}/index.bif") {
+        http.prepareGet("${session.baseUrl}/Videos/${item.id.value}/index.bif") {
+            authorize(session.deviceId, session.accessToken)
             parameter("MediaSourceId", version.id.value)
             parameter("Width", TRICKPLAY_WIDTH)
-        }
+        }.execute { it.bodyUpTo(TRICKPLAY_MAX_BYTES) } ?: ByteArray(0)
     }
+
+    private suspend fun HttpResponse.bodyUpTo(maxBytes: Long): ByteArray? =
+        bodyAsChannel().readRemaining(maxBytes + 1).use { body -> if (body.request(maxBytes + 1)) null else body.readByteArray() }
 
     override suspend fun probeOnLocalNetwork(baseUrl: String, certificateHost: String): ServerProbe? = try {
         withTimeoutOrNull(LOCAL_PROBE_TIMEOUT) {
@@ -482,6 +491,7 @@ abstract class EmbyCompatibleConnector(
 private const val TRANSCODE_AUDIO_BITRATE_PER_CHANNEL = 96_000L
 private const val BURN_IN_SEGMENT_SECONDS = 10
 private const val TRICKPLAY_WIDTH = 320
+private const val TRICKPLAY_MAX_BYTES = 32L shl 20
 private const val PROBE_TIMEOUT = 2_000L
 private const val LOCAL_PROBE_TIMEOUT = 700L
 private const val COLLECTIONS_LIMIT = 10

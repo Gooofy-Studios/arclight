@@ -1,5 +1,6 @@
 package studio.gooofy.arclight.android.player
 
+import android.app.ActivityManager
 import android.content.Context
 import android.net.Uri
 import android.util.Rational
@@ -28,8 +29,10 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.TransferListener
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.LoadControl
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.BandwidthMeter
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
@@ -47,6 +50,8 @@ import studio.gooofy.arclight.features.playback.presentation.DevicePlayback
 import kotlin.time.Duration.Companion.milliseconds
 
 private val TIME_UPDATE_INTERVAL = 500.milliseconds
+private const val BUFFER_SHARE_OF_HEAP = 3
+private const val BYTES_PER_MEGABYTE = 1 shl 20
 
 enum class PlaybackOutput { Local, GoogleCast, Device }
 
@@ -258,9 +263,16 @@ private fun createExoPlayer(
     return ExoPlayer.Builder(context, renderers)
         .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource))
         .setBandwidthMeter(bandwidthMeter)
+        .setLoadControl(loadControl(context))
         .setAudioAttributes(movieAudioAttributes, true)
         .build()
         .apply { trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build() }
+}
+
+private fun loadControl(context: Context): LoadControl {
+    val heapBytes = context.getSystemService(ActivityManager::class.java).memoryClass * BYTES_PER_MEGABYTE
+    val bufferBytes = (heapBytes / BUFFER_SHARE_OF_HEAP).coerceAtMost(DefaultLoadControl.DEFAULT_MUXED_BUFFER_SIZE)
+    return DefaultLoadControl.Builder().setTargetBufferBytes(bufferBytes).build()
 }
 
 private fun createCastPlayer(context: Context, stream: PlaybackStream): Player =
