@@ -1,6 +1,7 @@
 package studio.gooofy.arclight.features.library
 
 import kotlinx.coroutines.test.TestScope
+import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.model.ExtraKind
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.MediaDetails
@@ -174,6 +175,13 @@ class DetailViewModelTest {
 
     private fun extra(id: String, kind: ExtraKind) =
         testItem(id, type = MediaItemType.Video).let { it.copy(details = it.details.copy(extraKind = kind)) }
+
+    @Test
+    fun aTitleFromASignedOutUserShowsAnError() = runViewModelTest {
+        sources.sessionStore.remove(session.sourceId)
+
+        assertEquals(AppError.SignedOut, detailViewModel().state.value.error)
+    }
 
     private fun TestScope.detailViewModel(id: String = "item"): DetailViewModel =
         DefaultLibraryRepository(sources.access, sources.sessionStore).let { DetailViewModel(session.sourceId, ItemId(id), appleCapabilities, it, FirstVersionChoices, Unified(it).finder) }

@@ -6,6 +6,7 @@ sealed interface AppError {
     data object Unauthorized : AppError
     data object UsernameRequired : AppError
     data object AlreadyAdded : AppError
+    data object SignedOut : AppError
     data class Server(val status: Int) : AppError
     data class Unexpected(val message: String?) : AppError
 
@@ -16,6 +17,7 @@ sealed interface AppError {
             Unauthorized -> "The server rejected the username or password."
             UsernameRequired -> "This server doesn't list its users. Enter your username."
             AlreadyAdded -> "This server is already added. To change its address or user, open it in Servers."
+            SignedOut -> "You're no longer signed in to this server. Go back and open the title again."
             is Server -> "The server returned an error ($status)."
             is Unexpected -> message ?: "Something went wrong."
         }

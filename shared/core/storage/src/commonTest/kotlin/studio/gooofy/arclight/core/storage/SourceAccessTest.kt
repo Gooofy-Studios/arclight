@@ -1,5 +1,7 @@
 package studio.gooofy.arclight.core.storage
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.AppException
@@ -80,6 +82,26 @@ class SourceAccessTest {
         assertFailsWith<AppException> {
             sources.access.withSource(server.sourceId) { throw AppException(AppError.Unreachable) }
         }
+    }
+
+    @Test
+    fun aMissingServerIsReportedAsSignedOut() = runTest {
+        sources.sessionStore.remove(server.sourceId)
+
+        val failure = assertFailsWith<AppException> { usedAddress() }
+
+        assertEquals(AppError.SignedOut, failure.error)
+    }
+
+    @Test
+    fun replacingALoginNeverLeavesTheProfileWithoutServers() = runTest {
+        val shown = mutableListOf<List<String>>()
+        val watching = launch(Dispatchers.Unconfined) { sources.sessionStore.sessions.collect { sessions -> shown += sessions.map { it.sourceId.value } } }
+
+        sources.sessionStore.replace(server, testSession(id = "other-user"))
+
+        assertEquals(listOf(listOf(server.sourceId.value), listOf("other-user")), shown)
+        watching.cancel()
     }
 
     @Test

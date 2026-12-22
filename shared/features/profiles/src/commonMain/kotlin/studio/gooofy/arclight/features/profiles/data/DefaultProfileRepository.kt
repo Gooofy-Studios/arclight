@@ -51,8 +51,12 @@ internal class DefaultProfileRepository(
         store.save(profile)
         val current = links(profile.id)
         links.forEach { (key, session) ->
-            current[key]?.takeIf { it.sourceId != session?.sourceId }?.let(sessions::remove)
-            session?.let(sessions::save)
+            val linked = current[key]
+            when {
+                session == null -> linked?.let(sessions::remove)
+                linked == null -> sessions.save(session)
+                else -> sessions.replace(linked, session)
+            }
         }
         active.refresh()
     }

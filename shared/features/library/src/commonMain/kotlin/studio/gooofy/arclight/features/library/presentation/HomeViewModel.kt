@@ -155,6 +155,7 @@ class HomeViewModel(
             )
         }
         val shown = input.shownSessions
+        dropMissingServers(input.sessions)
         pickOnce(shown)
         val servers = coroutineScope { input.sessions.map { async { serverHome(it, isShown = it in shown) } }.awaitAll() }
         val shownServers = servers.filter { it.isShown }
@@ -168,6 +169,12 @@ class HomeViewModel(
         publish(sections.filterNotNull())
         _state.update { it.copy(isLoading = false) }
         readiness.markReady()
+    }
+
+    private fun dropMissingServers(sessions: List<SourceSession>) {
+        val sources = sessions.map { it.sourceId }.toSet()
+        publish(loaded.map { section -> section.withItems(section.items.filter { it.sourceId in sources }) })
+        _state.update { state -> state.copy(picks = state.picks.filter { it.item.sourceId in sources }) }
     }
 
     private fun retry() {
@@ -323,10 +330,9 @@ class HomeViewModel(
 }
 
 
-private fun HomeSection.without(hidden: Set<HiddenItem>): HomeSection {
-    val visible = items.withoutHidden(row, hidden)
-    return when (this) {
-        is HomeSection.ContinueWatching -> copy(items = visible)
-        is HomeSection.Items -> copy(items = visible)
-    }
+private fun HomeSection.without(hidden: Set<HiddenItem>): HomeSection = withItems(items.withoutHidden(row, hidden))
+
+private fun HomeSection.withItems(items: List<MediaItem>): HomeSection = when (this) {
+    is HomeSection.ContinueWatching -> copy(items = items)
+    is HomeSection.Items -> copy(items = items)
 }

@@ -1,6 +1,9 @@
 package studio.gooofy.arclight.features.library
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.ProAccess
 import studio.gooofy.arclight.core.model.ItemFilters
@@ -36,6 +39,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
     private val living = testSession("living", "Living room")
     private val office = testSession("office", "Office")
@@ -391,6 +395,24 @@ class HomeViewModelTest {
         layout.save(listOf(HomeRowSetting(HomeRow.RecentlyAdded("Movies"))))
         testScheduler.advanceUntilIdle()
         assertEquals(false, viewModel.state.value.itemRows.first { it.title == "Recently added in Movies" }.isLandscape)
+        viewModel.clear()
+    }
+
+    @Test
+    fun removingAServerDropsItsTitlesBeforeReloading() = runViewModelTest {
+        sources.connector.continueWatching[living.sourceId] = listOf(testItem("living", sourceId = living.sourceId))
+        sources.connector.continueWatching[office.sourceId] = listOf(testItem("office", sourceId = office.sourceId))
+        sources.connector.unwatchedPicks[living.sourceId] = listOf(testItem("pick", sourceId = living.sourceId))
+        val viewModel = homeViewModel()
+        val shown = mutableListOf<HomeState>()
+        val watching = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect(shown::add) }
+
+        sources.sessionStore.remove(living.sourceId)
+        testScheduler.advanceUntilIdle()
+
+        val dropped = shown.first { it.continueWatching.map { item -> item.id.value } == listOf("office") && it.picks.isEmpty() }
+        assertTrue(dropped.isLoading)
+        watching.cancel()
         viewModel.clear()
     }
 

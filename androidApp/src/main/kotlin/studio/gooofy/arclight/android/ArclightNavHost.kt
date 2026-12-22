@@ -555,7 +555,7 @@ private fun LibraryDestination(navController: NavController, appearance: Appeara
     }
     LibraryScreen(
         viewModel,
-        browseViewModel = { segment -> koinViewModel(key = segment.title) { parametersOf(segment.target) } },
+        browseViewModel = { segment -> koinViewModel(key = segment.toString()) { parametersOf(segment.target) } },
         showsMediaBadges = settings.showsMediaBadges,
         onOpenItem = { navController.open(it) },
         contentPadding = layout.contentPadding(),

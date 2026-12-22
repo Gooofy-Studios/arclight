@@ -42,13 +42,22 @@ internal fun matchName(name: String, term: String): TextMatch? = matchTitle(name
 internal class SearchIndex {
     private val titles = mutableMapOf<SourceId, List<MediaItem>>()
     private val libraries = mutableMapOf<SourceId, List<Library>>()
+    private var sources = emptySet<SourceId>()
+
+    fun dropMissingServers(current: Set<SourceId>): Boolean {
+        val missing = sources - current
+        sources = current
+        titles -= missing
+        libraries -= missing
+        return missing.isNotEmpty()
+    }
 
     fun update(sourceId: SourceId, items: List<MediaItem>) {
-        if (items.isNotEmpty()) titles[sourceId] = items
+        if (sourceId in sources && items.isNotEmpty()) titles[sourceId] = items
     }
 
     fun updateLibraries(sourceId: SourceId, all: List<Library>) {
-        libraries[sourceId] = all.filter { it.type.holdsTitles }
+        if (sourceId in sources) libraries[sourceId] = all.filter { it.type.holdsTitles }
     }
 
     fun match(term: String, serverResults: List<MediaItem>): List<SearchHit> {

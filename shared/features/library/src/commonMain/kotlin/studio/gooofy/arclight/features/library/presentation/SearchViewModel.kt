@@ -92,6 +92,7 @@ class SearchViewModel(
         viewModelScope.launch {
             repository.sessions.collect { sessions ->
                 _state.update { it.copy(serverNames = sessions.map(SourceSession::name)) }
+                if (index.dropMissingServers(sessions.map { it.sourceId }.toSet())) restartSearch()
                 sessions.forEach { loadIndex(it.sourceId) }
             }
         }
@@ -110,6 +111,12 @@ class SearchViewModel(
             SearchAction.Submit, SearchAction.OpenResult -> history.add(_state.value.query)
             SearchAction.Cancel -> changeQuery("", delayMs = 0)
         }
+    }
+
+    private fun restartSearch() {
+        val query = _state.value.query
+        changeQuery("", delayMs = 0)
+        changeQuery(query, delayMs = 0)
     }
 
     private fun loadIndex(sourceId: SourceId) {

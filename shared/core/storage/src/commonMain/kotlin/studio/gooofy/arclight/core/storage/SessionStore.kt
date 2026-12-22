@@ -5,6 +5,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import studio.gooofy.arclight.core.common.AppError
+import studio.gooofy.arclight.core.common.AppException
 import studio.gooofy.arclight.core.model.MAIN_PROFILE_ID
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceSession
@@ -37,7 +39,7 @@ class SessionStore(
     fun deviceId(profileId: String): String = if (profileId == MAIN_PROFILE_ID) deviceId else "$deviceId-$profileId"
 
     fun session(id: SourceId): SourceSession =
-        _sessions.value.firstOrNull { it.sourceId == id } ?: guests.getValue(id)
+        _sessions.value.firstOrNull { it.sourceId == id } ?: guests[id] ?: throw AppException(AppError.SignedOut)
 
     fun guest(session: SourceSession): SourceId {
         val id = SourceId("$GUEST_PREFIX${session.serverId ?: session.sourceId.value}/${session.userId}")
@@ -50,6 +52,13 @@ class SessionStore(
 
     fun save(session: SourceSession) {
         saveSynced(session)
+        edits.edited(COLLECTION, syncKey(session))
+    }
+
+    fun replace(current: SourceSession, session: SourceSession) {
+        if (current.matches(session)) return save(session)
+        persist { sessions -> sessions.filterNot { it.matches(session) }.map { if (it.matches(current)) session else it } }
+        edits.edited(COLLECTION, syncKey(current))
         edits.edited(COLLECTION, syncKey(session))
     }
 

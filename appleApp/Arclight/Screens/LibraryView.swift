@@ -97,8 +97,9 @@ private struct LibraryContent: View {
     @ViewBuilder
     private func segmentPage(_ index: Int) -> some View {
         if state.segments.indices.contains(index) {
+            let segment = state.segments[index]
             ScrollToTopScrollView {
-                SegmentContent(segment: state.segments[index], showsMediaBadges: showsMediaBadges)
+                SegmentContent(segment: segment, showsMediaBadges: showsMediaBadges)
                     .padding(.top, segmentsFade)
                     .padding(.bottom, Space.xl)
             }
@@ -158,6 +159,7 @@ private struct SegmentContent: View {
             BrowseContent(store: store, showsMediaBadges: showsMediaBadges, emptyState: segment.emptyState)
                 .filterSheet(store)
         }
+        .id(segment.target)
     }
 }
 

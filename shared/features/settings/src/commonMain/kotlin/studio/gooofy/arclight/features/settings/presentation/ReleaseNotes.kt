@@ -7,6 +7,14 @@ data class ReleaseChange(val title: String, val detail: String)
 object ReleaseNotes {
     val releases = listOf(
         Release(
+            "0.9.1",
+            listOf(
+                ReleaseChange("Delete your account", "Remove your account number and everything synced with it from Account and sync."),
+                ReleaseChange("Playback test", "See which formats this device can play directly."),
+                ReleaseChange("Help and feedback", "Read the guides, send us a message or copy diagnostics for a bug report."),
+            ),
+        ),
+        Release(
             "0.9.0",
             listOf(
                 ReleaseChange("Plays the original file", "Dolby Vision, HDR10 and lossless sound play directly when your device supports them."),

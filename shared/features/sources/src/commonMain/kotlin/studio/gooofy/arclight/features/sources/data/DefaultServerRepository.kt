@@ -60,8 +60,7 @@ internal class DefaultServerRepository(
             profileId = current.profileId,
             addresses = (current.addresses + current.baseUrl).distinct(),
         )
-        if (switched.sourceId != current.sourceId) sessionStore.remove(current)
-        sessionStore.save(switched)
+        sessionStore.replace(current, switched)
         return switched
     }
 

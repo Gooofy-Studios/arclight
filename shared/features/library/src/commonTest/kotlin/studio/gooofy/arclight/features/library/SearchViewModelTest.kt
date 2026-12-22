@@ -204,6 +204,25 @@ class SearchViewModelTest {
         viewModel.clear()
     }
 
+    @Test
+    fun removingAServerDropsItsTitles() = runViewModelTest {
+        sources.connector.titles[living.sourceId] = listOf(batman, bear)
+        val viewModel = searchViewModel()
+        viewModel.onAction(SearchAction.ChangeQuery("the"))
+        testScheduler.advanceUntilIdle()
+
+        sources.sessionStore.remove(living.sourceId)
+        testScheduler.advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertEquals("the", state.query)
+        assertTrue(state.titles.isEmpty())
+        assertEquals(null, state.bestMatch)
+        assertTrue(state.genres.isEmpty())
+        assertEquals(listOf("episode"), state.episodeHits.map { it.item.id.value })
+        viewModel.clear()
+    }
+
     private fun TestScope.searchViewModel() =
         DefaultLibraryRepository(sources.access, sources.sessionStore).let { SearchViewModel(it, DefaultSearchHistory(preferences), Unified(it).titles) }
             .also { testScheduler.advanceUntilIdle() }
