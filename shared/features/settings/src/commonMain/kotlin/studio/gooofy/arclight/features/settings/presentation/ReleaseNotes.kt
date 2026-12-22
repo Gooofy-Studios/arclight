@@ -7,6 +7,12 @@ data class ReleaseChange(val title: String, val detail: String)
 object ReleaseNotes {
     val releases = listOf(
         Release(
+            "0.9.2",
+            listOf(
+                ReleaseChange("Switching server users", "Fixed a crash after switching users. Library, Home and Search now update right away."),
+            ),
+        ),
+        Release(
             "0.9.1",
             listOf(
                 ReleaseChange("Delete your account", "Remove your account number and everything synced with it from Account and sync."),
