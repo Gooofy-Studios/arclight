@@ -1,8 +1,5 @@
 package studio.gooofy.arclight.android.player
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,7 +57,7 @@ class PlayerControlActions(
     val openPanel: (PlayerPanelKind) -> Unit,
     val showChapters: (Boolean) -> Unit,
     val lock: () -> Unit,
-    val rotate: (() -> Unit)?,
+    val rotate: () -> Unit,
     val cycleFit: () -> Unit,
     val pictureInPicture: () -> Unit,
     val cast: () -> Unit,
@@ -142,9 +139,7 @@ private fun SideButtons(actions: PlayerControlActions, modifier: Modifier) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         RoundPlayerButton(ArclightIcons.Lock, "Lock controls", actions.lock)
         Spacer(Modifier.weight(1f))
-        AnimatedVisibility(actions.rotate != null, enter = fadeIn(), exit = fadeOut()) {
-            RoundPlayerButton(ArclightIcons.Rotate, "Rotate to match device", actions.rotate ?: {})
-        }
+        RoundPlayerButton(ArclightIcons.Rotate, "Rotate", actions.rotate)
     }
 }
 

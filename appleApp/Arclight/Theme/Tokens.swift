@@ -247,6 +247,7 @@ enum ArclightIcon: String, CaseIterable {
     case skipBack
     case sort
     case sparkle
+    case star
     case sun
     case sync
     case trakt

@@ -27,13 +27,10 @@ struct EpisodeRow: View {
                     Text(detail).textStyle(.secondary).foregroundStyle(theme.colors.muted)
                 }
                 if let score = item.communityRatingLabel {
-                    HStack(spacing: 6) {
-                        ImdbMark()
-                        Text(score).textStyle(.secondary).foregroundStyle(theme.colors.muted)
-                    }
-                    .padding(.top, 3)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel("IMDb \(score)")
+                    ServerRating(score: score)
+                        .textStyle(.secondary)
+                        .foregroundStyle(theme.colors.muted)
+                        .padding(.top, 3)
                 }
             }
             Spacer(minLength: 0)

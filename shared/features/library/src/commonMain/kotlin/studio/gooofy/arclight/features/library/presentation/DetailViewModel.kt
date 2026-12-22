@@ -3,6 +3,7 @@ package studio.gooofy.arclight.features.library.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -10,6 +11,9 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import studio.gooofy.arclight.core.common.AppError
@@ -20,10 +24,12 @@ import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.player.DeviceCapabilities
+import studio.gooofy.arclight.core.player.OnlineRatings
 import studio.gooofy.arclight.core.player.PlaybackStart
 import studio.gooofy.arclight.core.model.allCopies
 import studio.gooofy.arclight.core.model.withCopies
 import studio.gooofy.arclight.core.player.TitleCopyFinder
+import studio.gooofy.arclight.core.player.TitleRatings
 import studio.gooofy.arclight.core.player.TrackChoiceProvider
 import studio.gooofy.arclight.core.player.TrackChoices
 import studio.gooofy.arclight.core.player.TrackSelection
@@ -42,6 +48,7 @@ data class DetailState(
     val collections: List<MediaItem> = emptyList(),
     val similar: List<MediaItem> = emptyList(),
     val series: MediaItem? = null,
+    val ratings: TitleRatings = TitleRatings(),
 ) {
     val trailer: MediaItem? get() = extras.firstOrNull { it.details.extraKind == ExtraKind.Trailer }
     val extrasRow: List<MediaItem> get() = extras - setOfNotNull(trailer)
@@ -106,6 +113,7 @@ class DetailViewModel(
     private val repository: LibraryRepository,
     private val trackChoices: TrackChoiceProvider,
     private val copies: TitleCopyFinder,
+    private val onlineRatings: OnlineRatings,
 ) : ViewModel() {
     private val _state = MutableStateFlow(DetailState())
     private var load: Job? = null
@@ -118,6 +126,7 @@ class DetailViewModel(
     init {
         reload()
         viewModelScope.launch { repository.changes.collect { reload() } }
+        viewModelScope.launch { followRatings() }
     }
 
     fun onAction(action: DetailAction) {
@@ -130,6 +139,12 @@ class DetailViewModel(
             is DetailAction.SelectSubtitle -> updateSelection { it.copy(subtitleStreamIndex = action.streamIndex) }
         }
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private suspend fun followRatings() = state.filter { it.item != null }
+        .distinctUntilChangedBy { it.item?.providerIds to it.series?.providerIds }
+        .flatMapLatest { onlineRatings.ratings(it.item!!, it.series) }
+        .collect { ratings -> _state.update { it.copy(ratings = ratings) } }
 
     private fun reload() {
         load?.cancel()

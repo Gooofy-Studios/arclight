@@ -9,10 +9,6 @@ enum PlayerOrientation {
         UIDevice.current.userInterfaceIdiom == .pad ? .all : .portrait
     }
 
-    private static var followsDevice: UIInterfaceOrientationMask {
-        UIDevice.current.userInterfaceIdiom == .pad ? .all : .allButUpsideDown
-    }
-
     private(set) static var locksScene = false
     private static var relock: Task<Void, Never>?
 
@@ -58,17 +54,9 @@ enum PlayerOrientation {
         lock(appDefault)
     }
 
-    static var current: UIInterfaceOrientation {
-        currentScene?.effectiveGeometry.interfaceOrientation ?? .unknown
-    }
-
-    static func blocks(_ orientation: UIInterfaceOrientation) -> Bool {
-        orientation != current && (locksScene || !supported.contains(orientation.mask))
-    }
-
-    static var held: UIInterfaceOrientation? {
-        let held = UIDevice.current.orientation.interfaceOrientation
-        return followsDevice.contains(held.mask) && !held.mask.isEmpty ? held : nil
+    static var flipped: UIInterfaceOrientationMask {
+        guard currentScene?.effectiveGeometry.interfaceOrientation.isLandscape == true else { return .landscape }
+        return UIDevice.current.userInterfaceIdiom == .pad ? [.portrait, .portraitUpsideDown] : .portrait
     }
 
     private static func presentedChain(in scene: UIWindowScene) -> [UIViewController] {
@@ -86,19 +74,7 @@ private extension UIViewController {
     }
 }
 
-private extension UIDeviceOrientation {
-    var interfaceOrientation: UIInterfaceOrientation {
-        switch self {
-        case .portrait: .portrait
-        case .portraitUpsideDown: .portraitUpsideDown
-        case .landscapeLeft: .landscapeRight
-        case .landscapeRight: .landscapeLeft
-        default: .unknown
-        }
-    }
-}
-
-extension UIInterfaceOrientation {
+private extension UIInterfaceOrientation {
     var mask: UIInterfaceOrientationMask {
         switch self {
         case .portrait: .portrait

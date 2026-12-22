@@ -18,8 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import studio.gooofy.arclight.core.model.MediaItem
@@ -73,14 +71,7 @@ fun EpisodeRow(
             )
             detail?.let { Text(it, style = ArclightTheme.typography.secondary, color = colors.muted) }
             item.communityRatingLabel?.let { score ->
-                Row(
-                    Modifier.padding(top = 6.dp).semantics(mergeDescendants = true) { contentDescription = "IMDb $score" },
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ImdbMark()
-                    Text(score, style = ArclightTheme.typography.secondary, color = colors.muted)
-                }
+                ServerRating(score, Modifier.padding(top = 6.dp), ArclightTheme.typography.secondary)
             }
         }
     }

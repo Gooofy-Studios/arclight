@@ -109,7 +109,6 @@ fun PlayerScreen(sourceId: SourceId, itemId: ItemId, start: PlaybackStart, onBac
     LaunchedEffect(castReceiver) { viewModel.onAction(PlayerAction.CastTo(castReceiver)) }
     var chosenPortrait by rememberSaveable { mutableStateOf(false) }
     val isPortraitNow = LocalConfiguration.current.orientation == Configuration.ORIENTATION_PORTRAIT
-    val isTurnedAway = rememberDeviceTurnedAway()
     var speed by rememberSaveable { mutableDoubleStateOf(PlaybackSpeed.NORMAL) }
     var fit by rememberSaveable { mutableStateOf(VideoFit.Fit) }
     var zoom by remember { mutableStateOf(VideoZoom.None) }
@@ -140,7 +139,7 @@ fun PlayerScreen(sourceId: SourceId, itemId: ItemId, start: PlaybackStart, onBac
                             onFit = { fit = it },
                             zoom = zoom,
                             onZoom = { zoom = it },
-                            onRotate = if (isTurnedAway) ({ chosenPortrait = !isPortraitNow }) else null,
+                            onRotate = { chosenPortrait = !isPortraitNow },
                         ),
                     )
                 }
@@ -156,7 +155,7 @@ private class PlayerViewState(
     val onFit: (VideoFit) -> Unit,
     val zoom: VideoZoom,
     val onZoom: (VideoZoom) -> Unit,
-    val onRotate: (() -> Unit)?,
+    val onRotate: () -> Unit,
 )
 
 @Composable
@@ -335,11 +334,9 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
             interactions++
         },
         lock = { setLocked(true) },
-        rotate = view.onRotate?.let { rotate ->
-            {
-                rotate()
-                interactions++
-            }
+        rotate = {
+            view.onRotate()
+            interactions++
         },
         cycleFit = { setFit(view.fit.next) },
         pictureInPicture = { activity?.let { enterPictureInPicture(it, engine) } },

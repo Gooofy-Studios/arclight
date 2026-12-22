@@ -46,6 +46,12 @@ private struct HomeLayoutList: View {
                     subtitle: "4K and Dolby Vision on posters",
                     isOn: appearanceBinding(\.showsMediaBadges) { AppearanceActionShowMediaBadges(shows: $0) }
                 )
+                ListDivider()
+                ToggleRow(
+                    title: "Online ratings",
+                    subtitle: "IMDb and Rotten Tomatoes ratings on details pages, from Trakt",
+                    isOn: appearanceBinding(\.showsOnlineRatings) { AppearanceActionShowOnlineRatings(shows: $0) }
+                )
             }
             if pro.state.isPro {
                 rowEditor

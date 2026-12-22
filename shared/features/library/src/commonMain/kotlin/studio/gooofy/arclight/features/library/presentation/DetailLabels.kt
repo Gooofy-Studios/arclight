@@ -43,15 +43,27 @@ val MediaItem.detailFacts: List<String>
         return opening + listOfNotNull(details.officialRating)
     }
 
-val MediaItem.communityRatingLabel: String?
-    get() = details.communityRating?.let {
-        val tenths = (it * 10).roundToInt()
-        "${tenths / 10}.${tenths % 10}"
+val DetailState.imdbRatingLabel: String? get() = ratings.imdb?.tenthsLabel
+
+val DetailState.serverRatingLabel: String? get() = item?.communityRatingLabel.takeIf { ratings.imdb == null }
+
+val DetailState.criticScoreLabel: String? get() = criticScore?.let { "$it%" }
+
+val DetailState.isCriticFresh: Boolean get() = (criticScore ?: 0) >= FRESH_MIN_RATING
+
+val DetailState.audienceScoreLabel: String? get() = ratings.audience?.let { "$it%" }
+
+val DetailState.isAudienceFresh: Boolean get() = (ratings.audience ?: 0) >= FRESH_MIN_RATING
+
+private val DetailState.criticScore: Int? get() = ratings.critics ?: item?.details?.criticRating
+
+val MediaItem.communityRatingLabel: String? get() = details.communityRating?.tenthsLabel
+
+private val Double.tenthsLabel: String
+    get() {
+        val tenths = (this * 10).roundToInt()
+        return "${tenths / 10}.${tenths % 10}"
     }
-
-val MediaItem.criticRatingLabel: String? get() = details.criticRating?.let { "$it%" }
-
-val MediaItem.isCriticFresh: Boolean get() = (details.criticRating ?: 0) >= FRESH_MIN_RATING
 
 val MediaItem.episodeHeading: String?
     get() {

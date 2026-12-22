@@ -1,5 +1,6 @@
 package studio.gooofy.arclight.umbrella
 
+import kotlinx.coroutines.flow.map
 import org.koin.core.module.Module
 import org.koin.dsl.bind
 import org.koin.dsl.module
@@ -28,6 +29,7 @@ import studio.gooofy.arclight.features.playback.playbackFeatureModule
 import studio.gooofy.arclight.features.pro.domain.StoreBilling
 import studio.gooofy.arclight.features.pro.proFeatureModule
 import studio.gooofy.arclight.features.profiles.profilesFeatureModule
+import studio.gooofy.arclight.features.settings.domain.AppearanceRepository
 import studio.gooofy.arclight.features.settings.settingsFeatureModule
 import studio.gooofy.arclight.features.sources.sourcesFeatureModule
 import studio.gooofy.arclight.features.trakt.traktFeatureModule
@@ -52,7 +54,7 @@ fun arclightModules(
     settingsFeatureModule,
     profilesFeatureModule,
     castFeatureModule(nearbyNetwork),
-    traktFeatureModule(traktClientId),
+    traktFeatureModule(traktClientId) { get<AppearanceRepository>().settings.map { it.showsOnlineRatings } },
 )
 
 private fun coreModule(client: ClientInfo, secureStore: () -> SecureStore, preferenceStore: () -> PreferenceStore) = module {

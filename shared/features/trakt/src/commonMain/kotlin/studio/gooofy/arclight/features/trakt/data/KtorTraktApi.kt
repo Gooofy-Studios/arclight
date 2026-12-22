@@ -24,8 +24,10 @@ import kotlinx.io.IOException
 import studio.gooofy.arclight.core.player.ListedTitle
 import studio.gooofy.arclight.core.player.TitleList
 import studio.gooofy.arclight.core.model.MediaItemType
+import studio.gooofy.arclight.core.player.TitleRatings
 import studio.gooofy.arclight.features.trakt.domain.HistoryPlay
 import studio.gooofy.arclight.features.trakt.domain.LocalWatch
+import studio.gooofy.arclight.features.trakt.domain.RatedTitle
 import studio.gooofy.arclight.features.trakt.domain.RemoteWatch
 import studio.gooofy.arclight.features.trakt.domain.TraktActivities
 import studio.gooofy.arclight.features.trakt.domain.TraktApi
@@ -91,6 +93,16 @@ class KtorTraktApi(
         return pages<ListedDto>(accessToken, path).mapNotNull { it.toTitle() }
     }
 
+    override suspend fun ratings(title: RatedTitle): TitleRatings {
+        val path = when (title) {
+            is RatedTitle.Movie -> "movies/${title.imdbId}"
+            is RatedTitle.Show -> "shows/${title.imdbId}"
+            is RatedTitle.Episode -> "shows/${title.showImdbId}/seasons/${title.season}/episodes/${title.number}"
+        }
+        val response = get(accessToken = null, "$path/ratings") { parameter("extended", "all") }
+        return traktCall { response.body<RatingsDto>() }.toTitleRatings()
+    }
+
     private suspend fun tokens(request: TokenRequest): TraktTokens {
         val response = auth("token", request)
         val tokens = traktCall { response.body<TokenDto>() }
@@ -143,7 +155,7 @@ class KtorTraktApi(
         return traktCall { response.body<T>() }
     }
 
-    private suspend inline fun get(accessToken: String, path: String, crossinline configure: HttpRequestBuilder.() -> Unit = {}): HttpResponse =
+    private suspend inline fun get(accessToken: String?, path: String, crossinline configure: HttpRequestBuilder.() -> Unit = {}): HttpResponse =
         traktCall {
             http.get("$API_URL/$path") {
                 authorize(accessToken)
@@ -151,8 +163,8 @@ class KtorTraktApi(
             }
         }
 
-    private fun HttpRequestBuilder.authorize(accessToken: String) {
-        bearerAuth(accessToken)
+    private fun HttpRequestBuilder.authorize(accessToken: String?) {
+        accessToken?.let(::bearerAuth)
         header("trakt-api-version", "2")
         header("trakt-api-key", app.clientId)
         userAgent()

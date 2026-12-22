@@ -16,6 +16,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -47,7 +48,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -78,16 +78,19 @@ import studio.gooofy.arclight.features.library.presentation.DetailState
 import studio.gooofy.arclight.features.library.presentation.DetailViewModel
 import studio.gooofy.arclight.features.library.presentation.ItemMenuEntry
 import studio.gooofy.arclight.features.library.presentation.audioLabel
+import studio.gooofy.arclight.features.library.presentation.audienceScoreLabel
 import studio.gooofy.arclight.features.library.presentation.badges
-import studio.gooofy.arclight.features.library.presentation.communityRatingLabel
-import studio.gooofy.arclight.features.library.presentation.criticRatingLabel
+import studio.gooofy.arclight.features.library.presentation.criticScoreLabel
 import studio.gooofy.arclight.features.library.presentation.detailFacts
 import studio.gooofy.arclight.features.library.presentation.episodeHeading
 import studio.gooofy.arclight.features.library.presentation.extraLabel
+import studio.gooofy.arclight.features.library.presentation.imdbRatingLabel
+import studio.gooofy.arclight.features.library.presentation.isAudienceFresh
 import studio.gooofy.arclight.features.library.presentation.isCriticFresh
 import studio.gooofy.arclight.features.library.presentation.playLabel
 import studio.gooofy.arclight.features.library.presentation.resumeFraction
 import studio.gooofy.arclight.features.library.presentation.seasonExtrasTitle
+import studio.gooofy.arclight.features.library.presentation.serverRatingLabel
 import studio.gooofy.arclight.features.library.presentation.subtitleLabel
 import studio.gooofy.arclight.ui.components.Artwork
 import studio.gooofy.arclight.ui.components.CircleButton
@@ -106,11 +109,14 @@ import studio.gooofy.arclight.ui.components.PanelOptionRow
 import studio.gooofy.arclight.ui.components.PickerOption
 import studio.gooofy.arclight.ui.components.PickerSheet
 import studio.gooofy.arclight.ui.components.Pills
+import studio.gooofy.arclight.ui.components.Rating
 import studio.gooofy.arclight.ui.components.RingMark
 import studio.gooofy.arclight.ui.components.RingPlay
 import studio.gooofy.arclight.ui.components.SectionHeader
+import studio.gooofy.arclight.ui.components.ServerRating
 import studio.gooofy.arclight.ui.components.TabletInset
 import studio.gooofy.arclight.ui.components.ToggleRow
+import studio.gooofy.arclight.ui.components.PopcornMark
 import studio.gooofy.arclight.ui.components.TomatoMark
 import studio.gooofy.arclight.ui.components.WIDE_RATIO
 import studio.gooofy.arclight.ui.theme.ArclightControl
@@ -224,7 +230,7 @@ private fun DetailBody(
         Modifier.widthIn(max = DetailMaxWidth).fillMaxWidth().padding(horizontal = ArclightSpace.l).padding(bottom = ArclightSpace.xxl),
         verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl),
     ) {
-        DetailHeader(item, state.badges)
+        DetailHeader(item, state)
         PlayActions(state, onPlay, onOpenRemoteTrailer, onOpenMore = { sheet = DetailSheet.More }) { state.versionOwner?.let { onOpenMediaInfo(it, state.tracks?.selection?.versionId) } }
         item.overview?.takeIf { it.isNotBlank() }?.let { Overview(it) }
         state.tracks?.let { TrackRows(it, state) { kind -> sheet = kind } }
@@ -249,7 +255,7 @@ internal fun DetailSheetHost(kind: DetailSheet, state: DetailState, onAction: (D
 }
 
 @Composable
-private fun DetailHeader(item: MediaItem, badges: List<String>) {
+private fun DetailHeader(item: MediaItem, state: DetailState) {
     val isWide = item.type == MediaItemType.Series || item.type == MediaItemType.Episode
     val isLeading = item.type == MediaItemType.Episode
     val alignment = if (isLeading) Alignment.Start else Alignment.CenterHorizontally
@@ -261,8 +267,8 @@ private fun DetailHeader(item: MediaItem, badges: List<String>) {
         } else {
             Text(item.title, style = ArclightTheme.typography.largeTitle, textAlign = if (isLeading) TextAlign.Start else TextAlign.Center)
         }
-        Facts(item)
-        if (badges.isNotEmpty()) Pills(badges)
+        Facts(item, state, alignment)
+        if (state.badges.isNotEmpty()) Pills(state.badges)
     }
 }
 
@@ -301,21 +307,22 @@ internal fun Logo(
 }
 
 @Composable
-internal fun Facts(item: MediaItem) {
+internal fun Facts(item: MediaItem, state: DetailState, alignment: Alignment.Horizontal = Alignment.CenterHorizontally) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp, alignment), verticalArrangement = Arrangement.spacedBy(ArclightSpace.xs), itemVerticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            item.detailFacts.forEach { FactText(it) }
+        }
+        Ratings(state)
+    }
+}
+
+@Composable
+private fun Ratings(state: DetailState) {
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        item.detailFacts.forEach { FactText(it) }
-        item.communityRatingLabel?.let { score ->
-            Row(Modifier.semantics(mergeDescendants = true) { contentDescription = "IMDb $score" }, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                ImdbMark()
-                FactText(score)
-            }
-        }
-        item.criticRatingLabel?.let { score ->
-            Row(Modifier.semantics(mergeDescendants = true) { contentDescription = "Rotten Tomatoes $score" }, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                TomatoMark(item.isCriticFresh)
-                FactText(score)
-            }
-        }
+        state.imdbRatingLabel?.let { Rating("IMDb", it, spacing = 6.dp) { ImdbMark() } }
+        state.serverRatingLabel?.let { ServerRating(it) }
+        state.criticScoreLabel?.let { Rating("Rotten Tomatoes", it) { TomatoMark(state.isCriticFresh) } }
+        state.audienceScoreLabel?.let { Rating("Rotten Tomatoes audience", it) { PopcornMark(state.isAudienceFresh) } }
     }
 }
 

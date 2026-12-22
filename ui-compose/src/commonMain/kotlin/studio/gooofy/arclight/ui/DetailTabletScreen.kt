@@ -177,7 +177,7 @@ private fun TabletHeroInfo(
                 Text(item.title, style = ArclightTheme.typography.largeTitle)
             }
         }
-        Facts(item)
+        Facts(item, state, Alignment.Start)
         if (state.badges.isNotEmpty()) Pills(state.badges)
         item.overview?.takeIf { it.isNotBlank() }?.let { Box(Modifier.padding(top = ArclightSpace.xxs)) { Overview(it) } }
         PlayActions(

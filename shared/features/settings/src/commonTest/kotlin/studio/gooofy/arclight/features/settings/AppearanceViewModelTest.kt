@@ -30,6 +30,7 @@ class AppearanceViewModelTest {
         viewModel.onAction(AppearanceAction.SelectTheme(ThemeName.Storm))
         viewModel.onAction(AppearanceAction.SelectAppearance(Appearance.Light))
         viewModel.onAction(AppearanceAction.ShowMediaBadges(false))
+        viewModel.onAction(AppearanceAction.ShowOnlineRatings(false))
         viewModel.onAction(AppearanceAction.BlurBackdrops(false))
         viewModel.onAction(AppearanceAction.ShowCarousel(false))
         viewModel.onAction(AppearanceAction.TintHome(true))
@@ -40,6 +41,7 @@ class AppearanceViewModelTest {
             ThemeName.Storm,
             Appearance.Light,
             showsMediaBadges = false,
+            showsOnlineRatings = false,
             blursBackdrops = false,
             showsCarousel = false,
             tintsHome = true,

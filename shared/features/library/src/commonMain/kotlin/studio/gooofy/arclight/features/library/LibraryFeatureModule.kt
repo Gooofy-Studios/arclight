@@ -57,7 +57,7 @@ val libraryFeatureModule = module {
     viewModelOf(::LibraryTabViewModel)
     singleOf(::LibrarySorts)
     viewModel { params -> BrowseViewModel(params.get(), get(), get(), get()) }
-    viewModel { params -> DetailViewModel(params.get(), params.get(), params.get(), get(), get(), get()) }
+    viewModel { params -> DetailViewModel(params.get(), params.get(), params.get(), get(), get(), get(), get()) }
     viewModel { params -> PlaylistViewModel(params.get(), params.get(), get()) }
     viewModel { params -> CollectionViewModel(params.get(), params.get(), get()) }
     viewModel { params -> TitleListViewModel(params.get(), get(), get(), get()) }

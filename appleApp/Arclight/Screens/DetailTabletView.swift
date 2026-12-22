@@ -105,7 +105,7 @@ private struct TabletHeroInfo: View {
                 Text(heading).textStyle(.bodyStrong).foregroundStyle(theme.colors.accent)
             }
             title.onGeometryChange(for: Bool.self, of: { $0.frame(in: .global).maxY < barBottom }) { isTitleHidden = $0 }
-            Facts(item: item)
+            Facts(item: item, state: store.state, alignment: .leading)
             if !store.state.badges.isEmpty { Pills(labels: store.state.badges) }
             if let overview = item.overview, !overview.isEmpty {
                 Overview(text: overview).padding(.top, Space.xxs)

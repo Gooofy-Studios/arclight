@@ -134,20 +134,15 @@ final class PlayerViewState: ObservableObject {
     @Published var zoom = VideoZoom.companion.None
     let levels = SystemLevels()
     let seekHaptics = SteppedHaptics(step: 10)
-    @Published private(set) var suggestedOrientation: UIInterfaceOrientation?
-    private var chosenOrientation: UIInterfaceOrientationMask?
-    private var deviceTurns: NSObjectProtocol?
+    private var orientations: UIInterfaceOrientationMask = .landscape
 
     func enter() {
         PlayerOrientation.lock(orientations)
         UIApplication.shared.isIdleTimerDisabled = true
-        watchDeviceTurns()
     }
 
     func rotate() {
-        guard let target = suggestedOrientation else { return }
-        suggestedOrientation = nil
-        chosenOrientation = target.mask
+        orientations = PlayerOrientation.flipped
         PlayerOrientation.lock(orientations)
     }
 
@@ -155,29 +150,6 @@ final class PlayerViewState: ObservableObject {
         levels.restoreBrightness()
         PlayerOrientation.unlock()
         UIApplication.shared.isIdleTimerDisabled = false
-        stopWatchingDeviceTurns()
-    }
-
-    private func watchDeviceTurns() {
-        UIDevice.current.beginGeneratingDeviceOrientationNotifications()
-        deviceTurns = NotificationCenter.default.addObserver(forName: UIDevice.orientationDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.deviceTurned() }
-        }
-    }
-
-    private func stopWatchingDeviceTurns() {
-        deviceTurns.map(NotificationCenter.default.removeObserver)
-        deviceTurns = nil
-        UIDevice.current.endGeneratingDeviceOrientationNotifications()
-    }
-
-    private func deviceTurned() {
-        guard let held = PlayerOrientation.held else { return }
-        suggestedOrientation = PlayerOrientation.blocks(held) ? held : nil
-    }
-
-    private var orientations: UIInterfaceOrientationMask {
-        chosenOrientation ?? .landscape
     }
 }
 

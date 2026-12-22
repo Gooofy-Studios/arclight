@@ -11,6 +11,7 @@ sealed interface AppearanceAction {
     data class SelectTheme(val theme: ThemeName) : AppearanceAction
     data class SelectAppearance(val appearance: Appearance) : AppearanceAction
     data class ShowMediaBadges(val shows: Boolean) : AppearanceAction
+    data class ShowOnlineRatings(val shows: Boolean) : AppearanceAction
     data class BlurBackdrops(val blurs: Boolean) : AppearanceAction
     data class ShowSplash(val shows: Boolean) : AppearanceAction
     data class PlaySplashSound(val plays: Boolean) : AppearanceAction
@@ -27,6 +28,7 @@ class AppearanceViewModel(private val repository: AppearanceRepository) : ViewMo
             is AppearanceAction.SelectTheme -> repository.setTheme(action.theme)
             is AppearanceAction.SelectAppearance -> repository.setAppearance(action.appearance)
             is AppearanceAction.ShowMediaBadges -> repository.setShowsMediaBadges(action.shows)
+            is AppearanceAction.ShowOnlineRatings -> repository.setShowsOnlineRatings(action.shows)
             is AppearanceAction.BlurBackdrops -> repository.setBlursBackdrops(action.blurs)
             is AppearanceAction.ShowSplash -> repository.setShowsSplash(action.shows)
             is AppearanceAction.PlaySplashSound -> repository.setPlaysSplashSound(action.plays)

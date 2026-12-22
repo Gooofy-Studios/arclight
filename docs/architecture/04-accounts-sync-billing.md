@@ -158,6 +158,12 @@ watchlist and personal lists into Home rows. It's a Pro feature.
   while Get from Trakt is off arrive with Sync now.
 - If the Emby server has its own Trakt plugin, a title watched in Arclight reaches Trakt twice.
   Turning off the plugin or Send to Trakt fixes that.
+- IMDb and Rotten Tomatoes ratings on details pages also come from Trakt. They're free, need no
+  Trakt sign-in and use only the client ID and the title's IMDb ID (the show's, for an episode).
+  They're kept in memory until the app closes.
+- When Trakt has no rating or the Online ratings switch is off, the page shows Emby's own. Emby's
+  community rating can come from IMDb or TMDB and doesn't say which, so it gets a star instead of the
+  IMDb logo. Episode lists always use it, to avoid a request per row.
 
 ## Profiles
 

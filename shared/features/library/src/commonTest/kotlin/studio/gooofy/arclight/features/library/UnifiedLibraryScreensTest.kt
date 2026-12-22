@@ -1,5 +1,6 @@
 package studio.gooofy.arclight.features.library
 
+import studio.gooofy.arclight.core.player.OnlineRatings
 import studio.gooofy.arclight.core.common.ProAccess
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.MediaItemType
@@ -116,7 +117,7 @@ class UnifiedLibraryScreensTest {
         sources.connector.items[ItemId("a")] = movie("a", home.sourceId)
         sources.connector.catalog[office.sourceId] = listOf(movie("b", office.sourceId).copy(userData = testItem(played = true).userData))
 
-        val viewModel = DetailViewModel(home.sourceId, ItemId("a"), appleCapabilities, repository, FirstVersionChoices, unified.finder)
+        val viewModel = DetailViewModel(home.sourceId, ItemId("a"), appleCapabilities, repository, FirstVersionChoices, unified.finder, OnlineRatings.None)
         testScheduler.advanceUntilIdle()
 
         assertTrue(viewModel.state.value.item!!.userData.played)
@@ -137,7 +138,7 @@ class UnifiedLibraryScreensTest {
         sources.connector.seriesNextUp[ItemId("show-a")] = listOf(episode("a1", home.sourceId, "show-a", 1))
         sources.connector.seriesNextUp[ItemId("show-b")] = listOf(episode("b2", office.sourceId, "show-b", 2))
 
-        val viewModel = DetailViewModel(home.sourceId, ItemId("show-a"), appleCapabilities, repository, FirstVersionChoices, unified.finder)
+        val viewModel = DetailViewModel(home.sourceId, ItemId("show-a"), appleCapabilities, repository, FirstVersionChoices, unified.finder, OnlineRatings.None)
         testScheduler.advanceUntilIdle()
 
         val state = viewModel.state.value

@@ -10,6 +10,7 @@ data class AppearanceSettings(
     val theme: ThemeName = ThemeName.Charcoal,
     val appearance: Appearance = Appearance.System,
     val showsMediaBadges: Boolean = true,
+    val showsOnlineRatings: Boolean = true,
     val blursBackdrops: Boolean = true,
     val showsSplash: Boolean = true,
     val playsSplashSound: Boolean = true,
@@ -24,6 +25,7 @@ interface AppearanceRepository {
     fun setTheme(theme: ThemeName)
     fun setAppearance(appearance: Appearance)
     fun setShowsMediaBadges(shows: Boolean)
+    fun setShowsOnlineRatings(shows: Boolean)
     fun setBlursBackdrops(blurs: Boolean)
     fun setShowsSplash(shows: Boolean)
     fun setPlaysSplashSound(plays: Boolean)

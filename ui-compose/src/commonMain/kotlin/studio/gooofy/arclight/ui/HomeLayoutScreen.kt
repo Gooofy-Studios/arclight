@@ -117,6 +117,13 @@ private fun HomeToggles(appearance: AppearanceViewModel) {
             { appearance.onAction(AppearanceAction.ShowMediaBadges(it)) },
             subtitle = "4K and Dolby Vision on posters",
         )
+        ListDivider()
+        ToggleRow(
+            "Online ratings",
+            settings.showsOnlineRatings,
+            { appearance.onAction(AppearanceAction.ShowOnlineRatings(it)) },
+            subtitle = "IMDb and Rotten Tomatoes ratings on details pages, from Trakt",
+        )
     }
 }
 

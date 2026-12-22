@@ -6,6 +6,7 @@ import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.player.ListedTitle
 import studio.gooofy.arclight.core.player.TitleList
+import studio.gooofy.arclight.core.player.TitleRatings
 import studio.gooofy.arclight.core.storage.AccountSync
 import studio.gooofy.arclight.core.testing.InMemoryPreferenceStore
 import studio.gooofy.arclight.core.testing.TestSources
@@ -18,6 +19,7 @@ import studio.gooofy.arclight.features.trakt.data.TraktStateStore
 import studio.gooofy.arclight.features.trakt.data.TraktSync
 import studio.gooofy.arclight.features.trakt.domain.HistoryPlay
 import studio.gooofy.arclight.features.trakt.domain.LocalWatch
+import studio.gooofy.arclight.features.trakt.domain.RatedTitle
 import studio.gooofy.arclight.features.trakt.domain.RemoteWatch
 import studio.gooofy.arclight.features.trakt.domain.TraktActivities
 import studio.gooofy.arclight.features.trakt.domain.TraktApi
@@ -49,6 +51,8 @@ class FakeTraktApi : TraktApi {
     var listActivity = "lists"
     val sent = mutableListOf<LocalWatch>()
     val refreshes = mutableListOf<String>()
+    val ratings = mutableMapOf<RatedTitle, TitleRatings>()
+    val ratingRequests = mutableListOf<RatedTitle>()
     var watchedRequests = 0
     var activityRequests = 0
     var revoked: String? = null
@@ -108,6 +112,11 @@ class FakeTraktApi : TraktApi {
     override suspend fun lists(accessToken: String): List<TitleList> = authorized(accessToken) { listOf(TitleList("7", "Noir")) }
 
     override suspend fun titles(accessToken: String, listId: String): List<ListedTitle> = authorized(accessToken) { titles }
+
+    override suspend fun ratings(title: RatedTitle): TitleRatings = answer {
+        ratingRequests += title
+        ratings[title] ?: TitleRatings()
+    }
 
     private fun add(watch: RemoteWatch) {
         plays = plays + Play(nextId++, watch.copy(at = watch.at.toWholeMinute()))

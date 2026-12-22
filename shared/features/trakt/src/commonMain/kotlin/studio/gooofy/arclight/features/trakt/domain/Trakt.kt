@@ -7,6 +7,7 @@ import studio.gooofy.arclight.core.model.providerKeys
 import studio.gooofy.arclight.core.model.showKeys
 import studio.gooofy.arclight.core.player.ListedTitle
 import studio.gooofy.arclight.core.player.TitleList
+import studio.gooofy.arclight.core.player.TitleRatings
 import kotlin.time.Duration
 import kotlin.time.Instant
 
@@ -49,6 +50,12 @@ data class LocalWatch(
 
 data class HistoryPlay(val id: Long, val at: Instant, val season: Int? = null, val episode: Int? = null)
 
+sealed interface RatedTitle {
+    data class Movie(val imdbId: String) : RatedTitle
+    data class Show(val imdbId: String) : RatedTitle
+    data class Episode(val showImdbId: String, val season: Int, val number: Int) : RatedTitle
+}
+
 interface TraktApi {
     suspend fun exchange(code: String, verifier: String): TraktTokens
     suspend fun refresh(refreshToken: String): TraktTokens
@@ -61,6 +68,7 @@ interface TraktApi {
     suspend fun removePlays(accessToken: String, ids: List<Long>)
     suspend fun lists(accessToken: String): List<TitleList>
     suspend fun titles(accessToken: String, listId: String): List<ListedTitle>
+    suspend fun ratings(title: RatedTitle): TitleRatings
 }
 
 sealed interface TraktError {

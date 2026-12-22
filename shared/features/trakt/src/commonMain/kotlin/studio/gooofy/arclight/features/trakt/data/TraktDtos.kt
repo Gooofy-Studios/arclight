@@ -10,6 +10,7 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.player.ListedTitle
+import studio.gooofy.arclight.core.player.TitleRatings
 import studio.gooofy.arclight.features.trakt.domain.LocalWatch
 import studio.gooofy.arclight.features.trakt.domain.RemoteWatch
 import kotlin.time.Instant
@@ -159,6 +160,20 @@ internal data class ListedDto(val movie: TitleDto? = null, val show: TitleDto? =
         else -> null
     }
 }
+
+@Serializable
+internal data class RatingsDto(
+    val imdb: ImdbRatingDto? = null,
+    @SerialName("rotten_tomatoes") val rottenTomatoes: RottenTomatoesDto? = null,
+) {
+    fun toTitleRatings() = TitleRatings(imdb?.rating?.takeIf { it > 0 }, rottenTomatoes?.rating, rottenTomatoes?.userRating)
+}
+
+@Serializable
+internal data class ImdbRatingDto(val rating: Double? = null)
+
+@Serializable
+internal data class RottenTomatoesDto(val rating: Int? = null, @SerialName("user_rating") val userRating: Int? = null)
 
 internal object LenientDateSerializer : KSerializer<Instant?> {
     private val text = String.serializer().nullable

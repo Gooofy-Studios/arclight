@@ -1,5 +1,7 @@
 package studio.gooofy.arclight.features.library
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.model.ExtraKind
@@ -10,6 +12,8 @@ import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.UserData
 import studio.gooofy.arclight.core.model.VersionId
 import studio.gooofy.arclight.core.player.DeviceCapabilities
+import studio.gooofy.arclight.core.player.OnlineRatings
+import studio.gooofy.arclight.core.player.TitleRatings
 import studio.gooofy.arclight.core.player.TrackChoiceProvider
 import studio.gooofy.arclight.core.player.TrackChoices
 import studio.gooofy.arclight.core.player.TrackSelection
@@ -21,9 +25,16 @@ import studio.gooofy.arclight.core.testing.testItem
 import studio.gooofy.arclight.core.testing.testSession
 import studio.gooofy.arclight.features.library.data.DefaultLibraryRepository
 import studio.gooofy.arclight.features.library.presentation.DetailAction
+import studio.gooofy.arclight.features.library.presentation.DetailState
 import studio.gooofy.arclight.features.library.presentation.DetailViewModel
 import studio.gooofy.arclight.features.library.presentation.PlayLabel
+import studio.gooofy.arclight.features.library.presentation.audienceScoreLabel
+import studio.gooofy.arclight.features.library.presentation.criticScoreLabel
+import studio.gooofy.arclight.features.library.presentation.imdbRatingLabel
+import studio.gooofy.arclight.features.library.presentation.isAudienceFresh
+import studio.gooofy.arclight.features.library.presentation.isCriticFresh
 import studio.gooofy.arclight.features.library.presentation.playLabel
+import studio.gooofy.arclight.features.library.presentation.serverRatingLabel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -183,8 +194,33 @@ class DetailViewModelTest {
         assertEquals(AppError.SignedOut, detailViewModel().state.value.error)
     }
 
-    private fun TestScope.detailViewModel(id: String = "item"): DetailViewModel =
-        DefaultLibraryRepository(sources.access, sources.sessionStore).let { DetailViewModel(session.sourceId, ItemId(id), appleCapabilities, it, FirstVersionChoices, Unified(it).finder) }
+    @Test
+    fun onlineRatingsReplaceTheServersOwn() = runViewModelTest {
+        val online = MutableStateFlow(TitleRatings(8.2, 93, 59))
+        sources.connector.item = testItem(details = MediaDetails(communityRating = 7.9, criticRating = 40))
+        val viewModel = detailViewModel(ratings = FixedRatings(online))
+
+        with(viewModel.state.value) {
+            assertEquals(listOf("8.2", null, "93%", "59%"), ratingLabels)
+            assertTrue(isCriticFresh)
+            assertFalse(isAudienceFresh)
+        }
+
+        online.value = TitleRatings()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf(null, "7.9", "40%", null), viewModel.state.value.ratingLabels)
+        assertFalse(viewModel.state.value.isCriticFresh)
+    }
+
+    private val DetailState.ratingLabels get() = listOf(imdbRatingLabel, serverRatingLabel, criticScoreLabel, audienceScoreLabel)
+
+    private class FixedRatings(private val ratings: Flow<TitleRatings>) : OnlineRatings {
+        override fun ratings(item: MediaItem, series: MediaItem?): Flow<TitleRatings> = ratings
+    }
+
+    private fun TestScope.detailViewModel(id: String = "item", ratings: OnlineRatings = OnlineRatings.None): DetailViewModel =
+        DefaultLibraryRepository(sources.access, sources.sessionStore).let { DetailViewModel(session.sourceId, ItemId(id), appleCapabilities, it, FirstVersionChoices, Unified(it).finder, ratings) }
             .also { testScheduler.advanceUntilIdle() }
 
     private fun season(id: String) = testItem(id, type = MediaItemType.Season, versions = emptyList())

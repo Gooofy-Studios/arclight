@@ -27,6 +27,8 @@ class DefaultAppearanceRepository(private val store: PreferenceStore) : Appearan
 
     override fun setShowsMediaBadges(shows: Boolean) = setFlag(MEDIA_BADGES_KEY, shows) { copy(showsMediaBadges = shows) }
 
+    override fun setShowsOnlineRatings(shows: Boolean) = setFlag(ONLINE_RATINGS_KEY, shows) { copy(showsOnlineRatings = shows) }
+
     override fun setBlursBackdrops(blurs: Boolean) = setFlag(BLUR_BACKDROPS_KEY, blurs) { copy(blursBackdrops = blurs) }
 
     override fun setShowsSplash(shows: Boolean) = setFlag(SPLASH_KEY, shows) { copy(showsSplash = shows) }
@@ -54,6 +56,7 @@ class DefaultAppearanceRepository(private val store: PreferenceStore) : Appearan
             theme = store.enumValue(THEME_KEY) ?: defaults.theme,
             appearance = store.enumValue(APPEARANCE_KEY) ?: defaults.appearance,
             showsMediaBadges = store.flag(MEDIA_BADGES_KEY) ?: defaults.showsMediaBadges,
+            showsOnlineRatings = store.flag(ONLINE_RATINGS_KEY) ?: defaults.showsOnlineRatings,
             blursBackdrops = store.flag(BLUR_BACKDROPS_KEY) ?: defaults.blursBackdrops,
             showsSplash = store.flag(SPLASH_KEY) ?: defaults.showsSplash,
             playsSplashSound = store.flag(SPLASH_SOUND_KEY) ?: defaults.playsSplashSound,
@@ -72,6 +75,7 @@ class DefaultAppearanceRepository(private val store: PreferenceStore) : Appearan
         private const val THEME_KEY = "appearance_theme"
         private const val APPEARANCE_KEY = "appearance_mode"
         private const val MEDIA_BADGES_KEY = "appearance_media_badges"
+        private const val ONLINE_RATINGS_KEY = "appearance_online_ratings"
         private const val BLUR_BACKDROPS_KEY = "appearance_blur_backdrops"
         private const val SPLASH_KEY = "appearance_splash"
         private const val SPLASH_SOUND_KEY = "appearance_splash_sound"
@@ -82,6 +86,7 @@ class DefaultAppearanceRepository(private val store: PreferenceStore) : Appearan
         val SYNCED_KEYS = setOf(
             THEME_KEY,
             MEDIA_BADGES_KEY,
+            ONLINE_RATINGS_KEY,
             BLUR_BACKDROPS_KEY,
             SPLASH_KEY,
             SPLASH_SOUND_KEY,

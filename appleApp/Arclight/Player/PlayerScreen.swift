@@ -43,7 +43,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
                     .allowsHitTesting(false)
                 if let castingLabel = context.castingLabel {
                     CastingBackdrop(item: context.plan.item).ignoresSafeArea()
-                    CastingControls(engine: engine, context: context, label: castingLabel, showsChapters: showsChapters, showsRotate: viewState.suggestedOrientation != nil, actions: controlActions)
+                    CastingControls(engine: engine, context: context, label: castingLabel, showsChapters: showsChapters, actions: controlActions)
                 } else {
                     localPlayback(isPortrait: isPortrait, captionInset: captionInset(proxy))
                 }
@@ -120,7 +120,6 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
                 isPortrait: isPortrait,
                 speed: viewState.speed,
                 showsChapters: showsChapters,
-                showsRotate: viewState.suggestedOrientation != nil,
                 actions: controlActions
             )
             .simultaneousGesture(DragGesture(minimumDistance: 0).onEnded { _ in lastInteraction = .now })

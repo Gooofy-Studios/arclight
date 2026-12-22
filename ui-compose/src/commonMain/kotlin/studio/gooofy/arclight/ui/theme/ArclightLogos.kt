@@ -30,4 +30,22 @@ object ArclightLogos {
             .addPath(addPathNodes("M47.4 35.342c-13.607-7.935-12.32-25.203 2.097-31.88 26.124-6.531 29.117 13.78 22.652 30.412-6.542 24.11 18.095 23.662 19.925 10.067 3.605-18.412 19.394-26.695 31.67-16.359 12.598 12.135 7.074 36.581-17.827 34.187-16.03-1.545-19.552 19.585.839 21.183 32.228 1.915 42.49 22.167 31.04 35.865-15.993 15.15-37.691-4.439-45.512-19.505-6.8-9.307-17.321.11-13.423 6.502 12.983 19.465 2.923 31.229-10.906 30.62-13.37-.85-20.96-9.06-13.214-29.15 3.897-12.481-8.595-15.386-16.57-5.45-11.707 19.61-28.865 13.68-33.976 4.19-3.243-7.621-2.921-25.846 24.119-23.696 16.688 4.137 11.776-12.561-.63-13.633-9.245-.443-30.501-7.304-22.86-24.54 7.34-11.056 24.958-11.768 33.348 6.293 3.037 4.232 8.361 11.042 18.037 5.033 3.51-5.197 1.21-13.9-8.809-20.135z"), fill = SolidColor(Color(0xFF0FC755)))
             .build()
     }
+
+    val PopcornFresh: ImageVector by lazy {
+        ImageVector.Builder("popcornFresh", 140.dp, 140.dp, 140f, 140f)
+            .addPath(addPathNodes("M14 46a16 16 0 1 0 32 0a16 16 0 1 0 -32 0ZM38 40a18 18 0 1 0 36 0a18 18 0 1 0 -36 0ZM68 40a18 18 0 1 0 36 0a18 18 0 1 0 -36 0ZM94 46a16 16 0 1 0 32 0a16 16 0 1 0 -32 0Z"), fill = SolidColor(Color(0xFFF2B01E)))
+            .addPath(addPathNodes("M28 30a16 16 0 1 0 32 0a16 16 0 1 0 -32 0ZM52 22a18 18 0 1 0 36 0a18 18 0 1 0 -36 0ZM81 30a16 16 0 1 0 32 0a16 16 0 1 0 -32 0ZM55 46a15 15 0 1 0 30 0a15 15 0 1 0 -30 0Z"), fill = SolidColor(Color(0xFFFFD24A)))
+            .addPath(addPathNodes("M20 56L120 56L106 134L34 134Z"), fill = SolidColor(Color(0xFFF93208)))
+            .addPath(addPathNodes("M40 56L60 56L62.8 134L48.4 134ZM80 56L100 56L91.6 134L77.2 134Z"), fill = SolidColor(Color(0xFFFFF1D6)))
+            .build()
+    }
+
+    val PopcornSpilled: ImageVector by lazy {
+        ImageVector.Builder("popcornSpilled", 140.dp, 140.dp, 140f, 140f)
+            .addPath(addPathNodes("M17 68a13 13 0 1 0 26 0a13 13 0 1 0 -26 0ZM10 92a14 14 0 1 0 28 0a14 14 0 1 0 -28 0ZM23 112a13 13 0 1 0 26 0a13 13 0 1 0 -26 0Z"), fill = SolidColor(Color(0xFFF2B01E)))
+            .addPath(addPathNodes("M4 122a11 11 0 1 0 22 0a11 11 0 1 0 -22 0ZM26 126a12 12 0 1 0 24 0a12 12 0 1 0 -24 0ZM7 106a10 10 0 1 0 20 0a10 10 0 1 0 -20 0ZM28 88a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z"), fill = SolidColor(Color(0xFFFFD24A)))
+            .addPath(addPathNodes("M33.46 120.5L64.36 25.4L134.22 62.81L111.97 131.29Z"), fill = SolidColor(Color(0xFF5E8C31)))
+            .addPath(addPathNodes("M39.64 101.48L45.82 82.46L120.87 103.9L116.42 117.59ZM52 63.44L58.18 44.42L129.77 76.51L125.32 90.2Z"), fill = SolidColor(Color(0xFFFFF1D6)))
+            .build()
+    }
 }

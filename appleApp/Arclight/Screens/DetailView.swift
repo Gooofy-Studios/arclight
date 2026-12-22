@@ -58,7 +58,7 @@ private struct DetailContent: View {
         DetailHeroScroll(title: state.item?.title ?? "", imageUrl: state.item.flatMap { $0.portraitArtUrl ?? $0.backdropUrl ?? $0.thumbUrl }, largeImageUrl: state.item?.largePortraitArtUrl, showsWholeImage: state.item?.type == .episode) {
             if let item = state.item {
                 VStack(alignment: .leading, spacing: Space.xl) {
-                    DetailHeader(item: item, badges: state.badges)
+                    DetailHeader(item: item, state: state)
                     PlayActions(store: store, sheet: $sheet)
                     if let overview = item.overview, !overview.isEmpty {
                         Overview(text: overview)
@@ -175,7 +175,7 @@ struct FavoriteButton: View {
 
 private struct DetailHeader: View {
     let item: MediaItem
-    let badges: [String]
+    let state: DetailState
     @Environment(\.theme) private var theme
 
     private var isWide: Bool { item.type == .series || item.type == .episode }
@@ -187,8 +187,8 @@ private struct DetailHeader: View {
                 Text(heading).textStyle(.bodyStrong).foregroundStyle(theme.colors.accent)
             }
             title
-            Facts(item: item)
-            if !badges.isEmpty { Pills(labels: badges) }
+            Facts(item: item, state: state, alignment: isLeading ? .leading : .center)
+            if !state.badges.isEmpty { Pills(labels: state.badges) }
         }
         .frame(maxWidth: .infinity, alignment: isLeading ? .leading : .center)
     }
@@ -207,32 +207,45 @@ private struct DetailHeader: View {
 
 struct Facts: View {
     let item: MediaItem
+    let state: DetailState
+    var alignment = HorizontalAlignment.center
     @Environment(\.theme) private var theme
 
     var body: some View {
-        HStack(spacing: 14) {
-            ForEach(item.detailFacts, id: \.self) { Text($0) }
-            if let score = item.communityRatingLabel {
-                HStack(spacing: 6) {
-                    ImdbMark()
-                    Text(score)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("IMDb \(score)")
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 14) {
+                facts
+                ratings
             }
-            if let score = item.criticRatingLabel {
-                HStack(spacing: 4) {
-                    TomatoMark(isFresh: item.isCriticFresh)
-                    Text(score)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("Rotten Tomatoes \(score)")
+            VStack(alignment: alignment, spacing: Space.xs) {
+                HStack(spacing: 14) { facts }
+                HStack(spacing: 14) { ratings }
             }
         }
         .textStyle(.body)
         .foregroundStyle(theme.colors.muted)
         .lineLimit(1)
         .minimumScaleFactor(0.8)
+    }
+
+    private var facts: some View {
+        ForEach(item.detailFacts, id: \.self) { Text($0) }
+    }
+
+    @ViewBuilder
+    private var ratings: some View {
+        if let score = state.imdbRatingLabel {
+            Rating(name: "IMDb", score: score, spacing: 6) { ImdbMark() }
+        }
+        if let score = state.serverRatingLabel {
+            ServerRating(score: score)
+        }
+        if let score = state.criticScoreLabel {
+            Rating(name: "Rotten Tomatoes", score: score) { TomatoMark(isFresh: state.isCriticFresh) }
+        }
+        if let score = state.audienceScoreLabel {
+            Rating(name: "Rotten Tomatoes audience", score: score) { PopcornMark(isFresh: state.isAudienceFresh) }
+        }
     }
 }
 

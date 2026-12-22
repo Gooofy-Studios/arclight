@@ -310,6 +310,11 @@ object ArclightIcons {
             path("M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         }
     }
+    val Star: ImageVector by lazy {
+        arclightIcon("star") {
+            path("M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z", filled = true)
+        }
+    }
     val Sun: ImageVector by lazy {
         arclightIcon("sun") {
             path("M8 12A4 4 0 1 0 16 12A4 4 0 1 0 8 12Z", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)

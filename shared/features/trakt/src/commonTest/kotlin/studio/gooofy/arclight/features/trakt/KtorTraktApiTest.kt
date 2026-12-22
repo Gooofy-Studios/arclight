@@ -14,9 +14,11 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.test.runTest
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.network.networkJson
+import studio.gooofy.arclight.core.player.TitleRatings
 import studio.gooofy.arclight.features.trakt.data.KtorTraktApi
 import studio.gooofy.arclight.features.trakt.data.TraktApp
 import studio.gooofy.arclight.features.trakt.domain.LocalWatch
+import studio.gooofy.arclight.features.trakt.domain.RatedTitle
 import studio.gooofy.arclight.features.trakt.domain.TraktError
 import studio.gooofy.arclight.features.trakt.domain.TraktException
 import kotlin.test.Test
@@ -65,6 +67,22 @@ class KtorTraktApiTest {
             assertEquals("2", get("trakt-api-version"))
             assertEquals("client", get("trakt-api-key"))
         }
+    }
+
+    @Test
+    fun ratingsNeedNoSignIn() = runTest {
+        val api = api { request ->
+            if ("shows" in request.url.encodedPath) json("""{"imdb":{"rating":9.5},"rotten_tomatoes":{"rating":null,"user_rating":null}}""")
+            else json("""{"imdb":{"rating":9.3},"rotten_tomatoes":{"rating":89,"state":"fresh","user_rating":98,"user_state":"upright"}}""")
+        }
+
+        assertEquals(TitleRatings(9.3, 89, 98), api.ratings(RatedTitle.Movie("tt1")))
+        assertEquals(TitleRatings(9.5), api.ratings(RatedTitle.Show("tt2")))
+        assertEquals(TitleRatings(9.5), api.ratings(RatedTitle.Episode("tt2", 5, 14)))
+        assertEquals(listOf("/movies/tt1/ratings", "/shows/tt2/ratings", "/shows/tt2/seasons/5/episodes/14/ratings"), requests.map { it.url.encodedPath })
+        assertEquals("all", requests.first().url.parameters["extended"])
+        assertEquals("client", requests.first().headers["trakt-api-key"])
+        assertEquals(null, requests.first().headers["Authorization"])
     }
 
     @Test
