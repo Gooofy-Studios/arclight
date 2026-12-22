@@ -48,8 +48,10 @@ import studio.gooofy.arclight.features.library.presentation.playingLabel
 import studio.gooofy.arclight.features.playback.presentation.DeviceControl
 import studio.gooofy.arclight.features.playback.presentation.DevicePlayback
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 private val TIME_UPDATE_INTERVAL = 500.milliseconds
+private val DOWNLOAD_HEAD_START = 4.seconds
 private const val BUFFER_SHARE_OF_HEAP = 3
 private const val BYTES_PER_MEGABYTE = 1 shl 20
 
@@ -151,7 +153,6 @@ class PlaybackEngine(
         val target = seconds.coerceIn(0.0, duration)
         currentTime = target
         player.seekTo((target * 1000).toLong())
-        downloadFrom(target)
     }
 
     fun selectAudioTrack(streamIndex: Int) {
@@ -185,6 +186,7 @@ class PlaybackEngine(
     suspend fun observeTime() {
         while (true) {
             if (hasPosition) currentTime = playbackTime
+            resumeDownload()
             bufferedTime = maxOf(player.bufferedPosition.toSeconds(), downloadedTime())
             diagnosticRows = (player as? ExoPlayer)?.let(diagnostics::rows).orEmpty()
             updateDownloadRate()
@@ -194,14 +196,11 @@ class PlaybackEngine(
 
     private val hasPosition: Boolean get() = output != PlaybackOutput.GoogleCast || player.playbackState != Player.STATE_IDLE
 
-    private fun downloadFrom(seconds: Double) {
-        if (duration > 0) download?.downloadFrom(seconds / duration)
+    private fun resumeDownload() {
+        if (player.totalBufferedDuration >= DOWNLOAD_HEAD_START.inWholeMilliseconds) download?.resume()
     }
 
-    private fun downloadedTime(): Double {
-        if (duration <= 0) return 0.0
-        return (download?.downloadedFraction(currentTime / duration) ?: 0.0) * duration
-    }
+    private fun downloadedTime(): Double = (download?.downloadedFraction() ?: 0.0) * duration
 
     private fun updateDownloadRate() {
         val bytes = transfer.bytes
@@ -212,9 +211,7 @@ class PlaybackEngine(
     private fun refresh(events: Player.Events) {
         isPlaying = player.playWhenReady
         isLoading = player.playbackState == Player.STATE_BUFFERING
-        val knewDuration = duration > 0
         duration = player.duration.takeIf { it != C.TIME_UNSET }?.toSeconds() ?: duration
-        if (!knewDuration && duration > 0) downloadFrom(playbackTime)
         errorMessage = player.playerError?.let { "${it.errorCodeName}: ${it.message}" }
         videoAspect = player.videoSize.takeIf { it.width > 0 && it.height > 0 }?.let { Rational(it.width, it.height) } ?: videoAspect
         if (events.contains(Player.EVENT_TRACKS_CHANGED)) {
