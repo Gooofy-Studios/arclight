@@ -28,14 +28,22 @@ struct TuningDial: View, Animatable {
                             .offset(x: CGFloat(tick) * gap)
                     }
                 }
-                Capsule()
-                    .fill(theme.colors.accentBright)
-                    .frame(width: Self.tickWidth, height: Self.needleHeight)
-                    .shadow(color: theme.colors.accentBright, radius: 5)
-                    .offset(x: CGFloat(min(max(needle, 0), Double(max(count - 1, 0)))) * gap)
+                needleMark(at: min(max(needle, 0), last), gap: gap).opacity(1 - wrap)
+                if wrap > 0 { needleMark(at: 0, gap: gap).opacity(wrap) }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         }
         .frame(height: Self.needleHeight)
+    }
+
+    private var last: Double { Double(max(count - 1, 0)) }
+    private var wrap: Double { min(max(needle - last, 0), 1) }
+
+    private func needleMark(at spot: Double, gap: CGFloat) -> some View {
+        Capsule()
+            .fill(theme.colors.accentBright)
+            .frame(width: Self.tickWidth, height: Self.needleHeight)
+            .shadow(color: theme.colors.accentBright, radius: 5)
+            .offset(x: CGFloat(spot) * gap)
     }
 }

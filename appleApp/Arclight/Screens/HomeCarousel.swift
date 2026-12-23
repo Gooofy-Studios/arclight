@@ -5,9 +5,10 @@ struct HomeCarousel<Header: View>: View {
     let picks: [HomePick]
     let topInset: CGFloat
     let tint: HomeTint
-    @ViewBuilder let header: Header
-    @State private var current: Int? = 0
-    @State private var position: CGFloat = 0
+    let header: Header
+    private let loop: PickLoop
+    @State private var current: Int?
+    @State private var position: CGFloat
     @State private var isTouched = false
     @State private var tints: [String: Color] = [:]
     @Environment(\.windowLayout) private var layout
@@ -16,47 +17,82 @@ struct HomeCarousel<Header: View>: View {
     private static var advanceDelay: Duration { .seconds(6) }
 
     private var size: CarouselSize { layout.isTablet ? .tablet : .phone }
-    private var index: Int { min(current ?? 0, picks.count - 1) }
+    private var page: Int { current ?? Int(loop.startPage) }
+    private var lowerPage: Int { Int(position.rounded(.down)) }
+
+    init(picks: [HomePick], topInset: CGFloat, tint: HomeTint, @ViewBuilder header: () -> Header) {
+        self.picks = picks
+        self.topInset = topInset
+        self.tint = tint
+        self.header = header()
+        loop = PickLoop(count: Int32(picks.count))
+        _current = State(initialValue: Int(loop.startPage))
+        _position = State(initialValue: CGFloat(loop.startPage))
+    }
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
+            backdrops
             pages
             header
                 .padding(.top, topInset)
                 .frame(maxHeight: .infinity, alignment: .top)
-            PickDial(position: position, count: picks.count, size: size)
+            PickDial(position: loop.dialAt(position: position), count: picks.count, size: size)
                 .padding(.trailing, size.inset)
                 .padding(.bottom, size.bottom)
         }
         .frame(height: size.height + topInset)
-        .task(id: AdvanceTimer(page: index, isTouched: isTouched)) { await advanceLater() }
+        .task(id: AdvanceTimer(page: page, isTouched: isTouched)) { await advanceLater() }
         .task(id: picks.map(\.item.idValue)) { await loadTints() }
         .onChange(of: position) { blendTint() }
         .onChange(of: tints) { blendTint() }
     }
 
+    private var backdrops: some View {
+        ZStack {
+            ForEach(lowerPage - 1...lowerPage + 2, id: \.self) { page in
+                RemoteImage(url: pick(at: page).item.backdropArtUrl, showsPlaceholder: true)
+                    .clipShape(TrailingReveal(fraction: position - CGFloat(page - 1)))
+            }
+        }
+        .modifier(BackdropShading())
+    }
+
     private var pages: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: 0) {
-                ForEach(Array(picks.enumerated()), id: \.offset) { offset, pick in
-                    PickPage(pick: pick, size: size)
-                        .containerRelativeFrame(.horizontal)
-                        .id(offset)
+                ForEach(0..<Int(loop.pageCount), id: \.self) { _ in
+                    Color.clear.containerRelativeFrame([.horizontal, .vertical])
                 }
             }
             .scrollTargetLayout()
+            .overlay(alignment: .leading) { details }
         }
         .scrollTargetBehavior(.paging)
         .scrollPosition(id: $current)
-        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x / max($0.containerSize.width, 1) } action: { position = $1 }
+        .onScrollGeometryChange(for: PageOffset.self) { PageOffset(offset: $0.contentOffset.x, width: $0.containerSize.width) } action: { old, new in
+            if new.width == old.width, new.width > 0 { position = new.offset / new.width }
+        }
         .onScrollPhaseChange { _, phase in isTouched = phase.isTouched }
+    }
+
+    private var details: some View {
+        ZStack {
+            ForEach(lowerPage...lowerPage + 1, id: \.self) { page in
+                PickPage(pick: pick(at: page), size: size).shiftedByPages(CGFloat(page) - position)
+            }
+        }
+        .containerRelativeFrame([.horizontal, .vertical], alignment: .bottomLeading)
+        .pinnedToScrollView()
     }
 
     private func advanceLater() async {
         guard !isTouched, picks.count > 1 else { return }
         try? await Task.sleep(for: Self.advanceDelay)
         guard !Task.isCancelled else { return }
-        withAnimation(reducesMotion ? nil : .smooth(duration: 0.7)) { current = (index + 1) % picks.count }
+        let next = Int(loop.nextPage(page: Int32(page)))
+        let isNeighbour = next == page + 1
+        withAnimation(reducesMotion || !isNeighbour ? nil : .smooth(duration: 0.7)) { current = next }
     }
 
     private func loadTints() async {
@@ -67,15 +103,17 @@ struct HomeCarousel<Header: View>: View {
     }
 
     private func blendTint() {
-        let lower = max(0, min(Int(position.rounded(.down)), picks.count - 1))
-        let upper = min(lower + 1, picks.count - 1)
-        guard let from = tintOf(lower) ?? tintOf(upper) else { return }
-        let to = tintOf(upper) ?? from
-        tint.color = from.mix(with: to, by: Double(position) - Double(lower))
+        guard let from = tintOf(lowerPage) ?? tintOf(lowerPage + 1) else { return }
+        let to = tintOf(lowerPage + 1) ?? from
+        tint.color = from.mix(with: to, by: position - CGFloat(lowerPage))
     }
 
     private func tintOf(_ page: Int) -> Color? {
-        picks[page].item.backdropArtUrl.flatMap { tints[$0] }
+        pick(at: page).item.backdropArtUrl.flatMap { tints[$0] }
+    }
+
+    private func pick(at page: Int) -> HomePick {
+        picks[Int(loop.pickAt(page: Int32(page)))]
     }
 }
 
@@ -84,8 +122,32 @@ private struct AdvanceTimer: Hashable {
     let isTouched: Bool
 }
 
+nonisolated private struct TrailingReveal: Shape {
+    let fraction: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let width = rect.width * min(max(fraction, 0), 1)
+        return Path(CGRect(x: rect.maxX - width, y: rect.minY, width: width, height: rect.height))
+    }
+}
+
+private struct PageOffset: Equatable {
+    let offset: CGFloat
+    let width: CGFloat
+}
+
 private extension ScrollPhase {
     var isTouched: Bool { self == .tracking || self == .interacting }
+}
+
+private extension View {
+    func pinnedToScrollView() -> some View {
+        visualEffect { content, proxy in content.offset(x: -proxy.frame(in: .scrollView(axis: .horizontal)).minX) }
+    }
+
+    func shiftedByPages(_ shift: CGFloat) -> some View {
+        visualEffect { content, proxy in content.offset(x: shift * proxy.size.width) }
+    }
 }
 
 private extension MediaItem {
@@ -97,16 +159,13 @@ private struct PickPage: View {
     let size: CarouselSize
 
     var body: some View {
-        PickBackdrop(item: pick.item)
-            .overlay(alignment: .bottomLeading) {
-                HStack(alignment: .bottom) {
-                    PickDetails(pick: pick, size: size)
-                    Spacer(minLength: Space.l)
-                    Color.clear.frame(width: size.dialWidth, height: 1)
-                }
-                .padding(.horizontal, size.inset)
-                .padding(.bottom, size.bottom)
-            }
+        HStack(alignment: .bottom) {
+            PickDetails(pick: pick, size: size)
+            Spacer(minLength: Space.l)
+            Color.clear.frame(width: size.dialWidth, height: 1)
+        }
+        .padding(.horizontal, size.inset)
+        .padding(.bottom, size.bottom)
     }
 }
 
@@ -124,12 +183,11 @@ private struct CarouselSize {
     static let phone = CarouselSize(height: 430, inset: 20, bottom: 40, logoHeight: 44, logoWidth: 230, play: 48, dialWidth: 96, showsBlurb: false)
 }
 
-private struct PickBackdrop: View {
-    let item: MediaItem
+private struct BackdropShading: ViewModifier {
     @Environment(\.theme) private var theme
 
-    var body: some View {
-        RemoteImage(url: item.backdropArtUrl, showsPlaceholder: true)
+    func body(content: Content) -> some View {
+        content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
             .overlay { shades }
@@ -216,19 +274,19 @@ private struct PickActions: View {
 }
 
 private struct PickDial: View {
-    let position: CGFloat
+    let position: Double
     let count: Int
     let size: CarouselSize
     @Environment(\.theme) private var theme
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 8) {
-            Text(HomePicksKt.pickPosition(index: Int32(min(max(Int(position.rounded()), 0), count - 1)), count: Int32(count)))
+            Text(HomePicksKt.pickPosition(index: Int32(Int(position.rounded()) % count), count: Int32(count)))
                 .textStyle(.caption)
                 .tracking(1.1)
                 .monospacedDigit()
                 .foregroundStyle(theme.colors.muted)
-            TuningDial(count: count, needle: Double(position)).frame(width: size.dialWidth)
+            TuningDial(count: count, needle: position).frame(width: size.dialWidth)
         }
         .padding(.bottom, 4)
     }

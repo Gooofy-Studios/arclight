@@ -57,8 +57,15 @@ private fun DrawScope.drawDial(count: Int, needle: Float, tick: Color, glow: Col
         val height = (if (index % MAJOR_EVERY == 0) MajorTick else MinorTick).toPx()
         drawRoundRect(tick.copy(alpha = TICK_ALPHA), Offset(index * gap, size.height - height), Size(width, height), CornerRadius(width / 2))
     }
-    val x = needle.coerceIn(0f, (count - 1).coerceAtLeast(0).toFloat()) * gap
+    val last = (count - 1).coerceAtLeast(0).toFloat()
+    val wrap = (needle - last).coerceIn(0f, 1f)
+    drawNeedle(needle.coerceIn(0f, last) * gap, glow, strength = 1 - wrap)
+    if (wrap > 0f) drawNeedle(0f, glow, strength = wrap)
+}
+
+private fun DrawScope.drawNeedle(x: Float, glow: Color, strength: Float) {
+    val width = TickWidth.toPx()
     val height = NeedleHeight.toPx()
-    drawRoundRect(glow.copy(alpha = NEEDLE_GLOW_ALPHA), Offset(x - width * 2, 0f), Size(width * 5, height), CornerRadius(width * 2))
-    drawRoundRect(glow, Offset(x, 0f), Size(width, height), CornerRadius(width / 2))
+    drawRoundRect(glow.copy(alpha = NEEDLE_GLOW_ALPHA * strength), Offset(x - width * 2, 0f), Size(width * 5, height), CornerRadius(width * 2))
+    drawRoundRect(glow.copy(alpha = strength), Offset(x, 0f), Size(width, height), CornerRadius(width / 2))
 }

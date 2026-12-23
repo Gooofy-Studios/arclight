@@ -48,6 +48,7 @@ private struct HomeContent: View {
                 VStack(alignment: .leading, spacing: Space.xxl) {
                     if showsCarousel {
                         HomeCarousel(picks: state.picks, topInset: proxy.safeAreaInsets.top, tint: tint) { header(restingTop: restingTop).padding(.horizontal, inset) }
+                            .id(state.picks.count)
                     } else {
                         VStack(alignment: .leading, spacing: Space.l) {
                             header(restingTop: restingTop)
