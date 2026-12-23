@@ -11,6 +11,8 @@ import studio.gooofy.arclight.features.settings.presentation.AppearanceAction
 import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class AppearanceViewModelTest {
     private val store = InMemoryPreferenceStore()
@@ -55,5 +57,27 @@ class AppearanceViewModelTest {
         store.putString("appearance_theme", "Ink")
 
         assertEquals(AppearanceSettings(), DefaultAppearanceRepository(store).settings.value)
+    }
+
+    @Test
+    fun theSplashSoundPlaysOnlyOnTheFirstOpen() {
+        assertTrue(DefaultAppearanceRepository(store).claimSplashSound())
+        assertFalse(DefaultAppearanceRepository(store).claimSplashSound())
+        assertFalse(DefaultAppearanceRepository(store).settings.value.playsSplashSound)
+    }
+
+    @Test
+    fun turningTheSplashSoundOnPlaysItOnEveryOpen() {
+        DefaultAppearanceRepository(store).claimSplashSound()
+        DefaultAppearanceRepository(store).setPlaysSplashSound(true)
+
+        repeat(2) { assertTrue(DefaultAppearanceRepository(store).claimSplashSound()) }
+    }
+
+    @Test
+    fun aSplashSoundTurnedOffEarlierStaysSilent() {
+        DefaultAppearanceRepository(store).setPlaysSplashSound(false)
+
+        assertFalse(DefaultAppearanceRepository(store).claimSplashSound())
     }
 }

@@ -102,7 +102,7 @@ object ArclightShared {
 
     fun showsSplash(): Boolean = koin.get<AppearanceRepository>().settings.value.showsSplash
 
-    fun playsSplashSound(): Boolean = koin.get<AppearanceRepository>().settings.value.playsSplashSound
+    fun claimSplashSound(): Boolean = koin.get<AppearanceRepository>().claimSplashSound()
 
     fun homeReadiness(): HomeReadiness = koin.get()
 

@@ -43,7 +43,7 @@ fun MotionSettingsScreen(viewModel: AppearanceViewModel, onBack: () -> Unit, con
                     "Splash sound",
                     settings.playsSplashSound,
                     { viewModel.onAction(AppearanceAction.PlaySplashSound(it)) },
-                    subtitle = "Plays with the splash, unless your phone is on silent",
+                    subtitle = "Plays every time Arclight opens, unless your device is on silent",
                 )
             }
         }

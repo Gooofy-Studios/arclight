@@ -35,6 +35,12 @@ class DefaultAppearanceRepository(private val store: PreferenceStore) : Appearan
 
     override fun setPlaysSplashSound(plays: Boolean) = setFlag(SPLASH_SOUND_KEY, plays) { copy(playsSplashSound = plays) }
 
+    override fun claimSplashSound(): Boolean {
+        val isFirstSplash = store.flag(SPLASH_SOUND_PLAYED_KEY) != true
+        if (isFirstSplash) store.putString(SPLASH_SOUND_PLAYED_KEY, true.toString())
+        return store.flag(SPLASH_SOUND_KEY) ?: isFirstSplash
+    }
+
     override fun setShowsCarousel(shows: Boolean) = setFlag(CAROUSEL_KEY, shows) { copy(showsCarousel = shows) }
 
     override fun setTintsHome(tints: Boolean) = setFlag(HOME_TINT_KEY, tints) { copy(tintsHome = tints) }
@@ -79,6 +85,7 @@ class DefaultAppearanceRepository(private val store: PreferenceStore) : Appearan
         private const val BLUR_BACKDROPS_KEY = "appearance_blur_backdrops"
         private const val SPLASH_KEY = "appearance_splash"
         private const val SPLASH_SOUND_KEY = "appearance_splash_sound"
+        private const val SPLASH_SOUND_PLAYED_KEY = "appearance_splash_sound_played"
         private const val CAROUSEL_KEY = "appearance_home_carousel"
         private const val HOME_TINT_KEY = "appearance_home_tint"
         private const val TITLE_ZOOM_KEY = "appearance_title_zoom"

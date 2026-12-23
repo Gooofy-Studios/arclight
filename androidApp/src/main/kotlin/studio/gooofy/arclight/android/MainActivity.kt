@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalKeyboardInput provides keyboard) {
                     Box {
                         ArclightNavHost(appearance)
-                        SplashOverlay(animates = settings.showsSplash, playsSound = settings.playsSplashSound)
+                        SplashOverlay(animates = settings.showsSplash)
                     }
                 }
             }

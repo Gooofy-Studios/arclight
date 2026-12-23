@@ -29,7 +29,7 @@ struct MotionSettingsView: View {
                     ListDivider()
                     ToggleRow(
                         title: "Splash sound",
-                        subtitle: "Plays with the splash, unless your phone is on silent",
+                        subtitle: "Plays every time Arclight opens, unless your device is on silent",
                         isOn: appearance.binding(\.playsSplashSound) { AppearanceActionPlaySplashSound(plays: $0) }
                     )
                 }

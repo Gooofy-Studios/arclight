@@ -269,7 +269,7 @@ private final class SplashPlayerView: UIView {
         backgroundColor = UIColor(named: "SplashBackground")
         guard let url = SplashVideoFile.url(for: asset) else { return onFinishing() }
         let player = AVPlayer(url: url)
-        player.isMuted = !ArclightShared.shared.playsSplashSound()
+        player.isMuted = !ArclightShared.shared.claimSplashSound()
         try? AVAudioSession.sharedInstance().setCategory(.ambient)
         playerLayer.videoGravity = .resizeAspectFill
         playerLayer.player = player

@@ -66,6 +66,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.compose.koinInject
 import studio.gooofy.arclight.features.library.domain.HomeReadiness
+import studio.gooofy.arclight.features.settings.domain.AppearanceRepository
 import studio.gooofy.arclight.ui.components.SplashHandoff
 import studio.gooofy.arclight.ui.components.StaticTexture
 import studio.gooofy.arclight.ui.components.Wordmark
@@ -91,7 +92,7 @@ private const val HOME_SETTLE_MS = 300L
 private val splashBackground = Color(0xFF13100E)
 
 @Composable
-fun SplashOverlay(animates: Boolean, playsSound: Boolean) {
+fun SplashOverlay(animates: Boolean) {
     var isDone by rememberSaveable { mutableStateOf(false) }
     if (isDone) return
     var isFading by remember { mutableStateOf(false) }
@@ -115,7 +116,7 @@ fun SplashOverlay(animates: Boolean, playsSound: Boolean) {
         val logo = landing?.let { splashLogo(Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()), it.width / it.height) }
         Box(Modifier.fillMaxSize().fizzleOut(reducesMotion) { exit }.background(splashBackground).clipToBounds()) {
             val finishPlaying = { hasFinishedPlaying = true }
-            if (animates) SplashVideo(playsSound, onFinishing = finishPlaying) else SplashStill(onFinishing = finishPlaying)
+            if (animates) SplashVideo(onFinishing = finishPlaying) else SplashStill(onFinishing = finishPlaying)
             logo?.let { LogoCover(it) { coverAlpha(exit) } }
         }
         if (landing != null && logo != null) FlyingWordmark(logo, landing) { exit }
@@ -240,8 +241,10 @@ private fun SplashStill(onFinishing: () -> Unit) {
 }
 
 @Composable
-private fun SplashVideo(playsSound: Boolean, onFinishing: () -> Unit) {
+private fun SplashVideo(onFinishing: () -> Unit) {
     val context = LocalContext.current
+    val appearance = koinInject<AppearanceRepository>()
+    val playsSound = rememberSaveable { appearance.claimSplashSound() }
     val player = remember { splashPlayer(context, playsSound) }
 
     DisposableEffect(player) {
