@@ -124,6 +124,7 @@ class PlaybackEngine(
     var downloadBytesPerSecond by mutableStateOf<Double?>(null)
         private set
 
+    val playedFraction: Float get() = (currentTime / duration.coerceAtLeast(1.0)).toFloat()
     val playbackTime: Double get() = player.currentPosition.toSeconds()
 
     init {
@@ -173,6 +174,15 @@ class PlaybackEngine(
 
     fun setVolumeBoost(gain: Double) {
         booster?.setGain(gain)
+    }
+
+    val controlsDeviceVolume: Boolean get() = player.isCommandAvailable(Player.COMMAND_SET_DEVICE_VOLUME_WITH_FLAGS)
+
+    fun stepDeviceVolume(isUp: Boolean): Float {
+        val device = player.deviceInfo
+        val volume = (player.deviceVolume + if (isUp) 1 else -1).coerceIn(device.minVolume, device.maxVolume)
+        player.setDeviceVolume(volume, 0)
+        return volume / device.maxVolume.toFloat()
     }
 
     fun close() {

@@ -46,7 +46,7 @@ struct PlayerActions {
     let selectAudio: (Int) -> Void
     let selectQuality: (QualityOption) -> Void
     let selectVersion: (VersionOption) -> Void
-    let progress: (Double, Bool) -> Void
+    let progress: (Double, Bool, Double) -> Void
     let skip: () -> Void
     let playNext: () -> Void
     let dismissUpNext: () -> Void
@@ -73,7 +73,7 @@ extension PlayerActions {
             selectAudio: { viewModel.onAction(action: PlayerActionSelectAudio(streamIndex: Int32($0))) },
             selectQuality: { viewModel.onAction(action: PlayerActionSelectQuality(quality: $0)) },
             selectVersion: { viewModel.onAction(action: PlayerActionSelectVersion(version: $0)) },
-            progress: { viewModel.onAction(action: PlayerActionProgressed(positionSeconds: $0, isPlaying: $1)) },
+            progress: { viewModel.onAction(action: PlayerActionProgressed(positionSeconds: $0, isPlaying: $1, volume: KotlinDouble(value: $2))) },
             skip: { viewModel.onAction(action: PlayerActionSkip.shared) },
             playNext: { viewModel.onAction(action: PlayerActionPlayNext.shared) },
             dismissUpNext: { viewModel.onAction(action: PlayerActionDismissUpNext.shared) },

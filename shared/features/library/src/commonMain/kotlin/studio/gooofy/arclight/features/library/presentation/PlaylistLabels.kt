@@ -14,7 +14,7 @@ val PlaylistState.Ready.playLabel: PlayLabel?
         val target = startItem ?: return null
         val position = items.indexOf(target)
         val verb = if (target.isResumable) "Resume" else "Play"
-        val detail = listOfNotNull(target.playlistTitle(position).takeIf { position > 0 }, target.timeLeftLabel.takeIf { target.isResumable })
+        val detail = listOfNotNull(target.playlistTitle(position).takeIf { position > 0 }, target.timeLeftLabel)
         return PlayLabel(verb, detail.joinToString(", ").ifEmpty { null })
     }
 

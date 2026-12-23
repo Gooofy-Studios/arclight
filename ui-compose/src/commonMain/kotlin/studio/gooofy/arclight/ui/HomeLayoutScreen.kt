@@ -99,15 +99,22 @@ private fun HomeToggles(appearance: AppearanceViewModel) {
             "Home carousel",
             settings.showsCarousel,
             { appearance.onAction(AppearanceAction.ShowCarousel(it)) },
-            subtitle = "Featured picks at the top of Home",
+            subtitle = "Featured titles at the top of Home",
         )
         if (settings.showsCarousel) {
+            ListDivider()
+            ToggleRow(
+                "Continue watching in carousel",
+                settings.carouselResumes,
+                { appearance.onAction(AppearanceAction.ResumeInCarousel(it)) },
+                subtitle = "Replaces the featured titles",
+            )
             ListDivider()
             ToggleRow(
                 "Carousel color",
                 settings.tintsHome,
                 { appearance.onAction(AppearanceAction.TintHome(it)) },
-                subtitle = "Tints Home with the colors of the featured pick",
+                subtitle = "Tints Home with the colors of the featured title",
             )
         }
         ListDivider()

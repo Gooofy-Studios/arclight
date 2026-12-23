@@ -7,6 +7,7 @@ struct PagedRow<Page: View>: View {
     @ViewBuilder let page: (Int) -> Page
     @State private var current: Int?
     @State private var settled = SettledPage()
+    @State private var extent = ScrollExtent()
 
     var body: some View {
         VStack(spacing: spacing) {
@@ -20,7 +21,9 @@ struct PagedRow<Page: View>: View {
                         }
                     }
                     .scrollTargetLayout()
+                    .measuringScrollContent($extent)
                 }
+                .measuringScrollView($extent)
                 .scrollTargetBehavior(PageSnap(settled: settled, pageCount: pageCount, spacing: spacing))
                 .scrollPosition(id: $current)
                 .scrollClipDisabled()
@@ -30,9 +33,7 @@ struct PagedRow<Page: View>: View {
                     proxy.scrollTo(settled.page, anchor: .leading)
                 }
             }
-            if pageCount > 1 {
-                PageDots(count: pageCount, current: current ?? initialPage)
-            }
+            ScrollBar(extent: extent)
         }
     }
 }

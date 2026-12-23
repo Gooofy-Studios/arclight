@@ -29,6 +29,8 @@ import studio.gooofy.arclight.core.model.MediaVersion
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceKind
 import studio.gooofy.arclight.core.model.SourceSession
+import studio.gooofy.arclight.core.model.Suggestion
+import studio.gooofy.arclight.core.model.SuggestionReason
 import studio.gooofy.arclight.core.model.TranscodeRequest
 import studio.gooofy.arclight.core.model.TrickplayImages
 import studio.gooofy.arclight.core.model.UserData
@@ -60,6 +62,24 @@ class EmbyConnectorTest {
         assertEquals("PG", latest.parameters["MaxOfficialRating"])
         assertEquals("/Users/user/Items/Resume", adult.encodedPath)
         assertNull(adult.parameters["MaxOfficialRating"])
+    }
+
+    @Test
+    fun picksAreUnwatchedSuggestionsWithTheirReason() = runTest {
+        val picks = connector().unwatchedPicks(session, 10).associate { it.id.value to it.suggestion }
+
+        val because = Suggestion(SuggestionReason.Watched, "Superman")
+        assertEquals(mapOf("similar" to because, "suggested" to Suggestion()), picks)
+    }
+
+    @Test
+    fun picksAreRandomWhenTheServerHasNoSuggestions() = runTest {
+        connector().unwatchedPicks(session.copy(userId = "new"), 10)
+        connector().unwatchedPicks(session.copy(maxRating = ContentRating.PG), 10)
+
+        val paths = requests.map { it.url.encodedPath }.filterNot { it.endsWith("Recommendations") }
+        assertEquals(listOf("/Users/new/Suggestions", "/Users/new/Items", "/Users/user/Items"), paths)
+        assertEquals("Random", requests.last().url.parameters["SortBy"])
     }
 
     @Test
@@ -247,6 +267,14 @@ class EmbyConnectorTest {
         )
         request.url.parameters["MaxOfficialRating"] != null || request.url.encodedPath.endsWith("Resume") ->
             json("""{"Items":[],"TotalRecordCount":0}""")
+        request.url.encodedPath.endsWith("Recommendations") && request.url.parameters["UserId"] == "user" -> json(
+            """[{"RecommendationType":"SimilarToRecentlyPlayed","BaselineItemName":"Superman","Items":[{"Id":"similar","Type":"Movie"},{"Id":"seen","Type":"Movie","UserData":{"Played":true}}]}]""",
+        )
+        request.url.encodedPath.endsWith("user/Suggestions") -> json(
+            """{"Items":[{"Id":"suggested","Type":"Movie"},{"Id":"seen","Type":"Movie","UserData":{"Played":true}}],"TotalRecordCount":2}""",
+        )
+        request.url.parameters["SortBy"] == "Random" -> json("""{"Items":[],"TotalRecordCount":0}""")
+        request.url.encodedPath.endsWith("Suggestions") -> respondError(HttpStatusCode.NotFound)
         else -> respondToItems(request)
     }
 

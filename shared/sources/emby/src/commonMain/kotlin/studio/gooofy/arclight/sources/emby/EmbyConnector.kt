@@ -2,6 +2,7 @@ package studio.gooofy.arclight.sources.emby
 
 import io.ktor.client.HttpClient
 import studio.gooofy.arclight.core.model.ClientInfo
+import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.SourceKind
 import studio.gooofy.arclight.core.model.SourceSession
 import studio.gooofy.arclight.sources.embycommon.EmbyCompatibleConnector
@@ -17,6 +18,8 @@ class EmbyConnector(http: HttpClient, client: ClientInfo) : EmbyCompatibleConnec
     override fun recognizes(productName: String?): Boolean = productName == null || !productName.contains(SourceKind.Jellyfin.label, ignoreCase = true)
 
     override fun streamHeaders(session: SourceSession): Map<String, String> = mapOf("X-Emby-Token" to session.accessToken)
+
+    override suspend fun suggestions(session: SourceSession, limit: Int): List<MediaItem> = userSuggestions(session, limit)
 
     override fun playedDate(playedAt: Instant): String = playedAt.toString().filter(Char::isDigit).take(TIMESTAMP_DIGITS)
 }

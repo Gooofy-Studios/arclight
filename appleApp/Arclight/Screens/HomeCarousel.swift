@@ -53,7 +53,7 @@ struct HomeCarousel<Header: View>: View {
     private var backdrops: some View {
         ZStack {
             ForEach(lowerPage - 1...lowerPage + 2, id: \.self) { page in
-                RemoteImage(url: pick(at: page).item.backdropArtUrl, showsPlaceholder: true)
+                RemoteImage(url: pick(at: page).item.titlelessArtUrl, showsPlaceholder: true)
                     .clipShape(TrailingReveal(fraction: position - CGFloat(page - 1)))
             }
         }
@@ -99,7 +99,7 @@ struct HomeCarousel<Header: View>: View {
 
     private func loadTints() async {
         for pick in picks {
-            guard let url = pick.item.backdropArtUrl, tints[url] == nil else { continue }
+            guard let url = pick.item.titlelessArtUrl, tints[url] == nil else { continue }
             if let color = await ArtworkTintStore.tint(for: url) { tints[url] = color }
         }
     }
@@ -111,7 +111,7 @@ struct HomeCarousel<Header: View>: View {
     }
 
     private func tintOf(_ page: Int) -> Color? {
-        pick(at: page).item.backdropArtUrl.flatMap { tints[$0] }
+        pick(at: page).item.titlelessArtUrl.flatMap { tints[$0] }
     }
 
     private func pick(at page: Int) -> HomePick {
@@ -150,10 +150,6 @@ private extension View {
     func shiftedByPages(_ shift: CGFloat) -> some View {
         visualEffect { content, proxy in content.offset(x: shift * proxy.size.width) }
     }
-}
-
-private extension MediaItem {
-    var backdropArtUrl: String? { backdropUrl ?? wideArtUrl }
 }
 
 private struct PickPage: View {
@@ -229,10 +225,12 @@ private struct PickDetails: View {
                 .fontWeight(.semibold)
                 .tracking(1.7)
                 .foregroundStyle(theme.colors.accent)
+                .lineLimit(2)
+                .frame(maxWidth: size.logoWidth, alignment: .leading)
             if let logo = pick.item.logoUrl {
-                LogoImage(url: logo, title: pick.item.title, maxHeight: size.logoHeight, alignment: .leading, maxWidth: size.logoWidth)
+                LogoImage(url: logo, title: pick.item.headline, maxHeight: size.logoHeight, alignment: .leading, maxWidth: size.logoWidth)
             } else {
-                Text(pick.item.title).textStyle(.largeTitle).lineLimit(2)
+                Text(pick.item.headline).textStyle(.largeTitle).lineLimit(2)
             }
             Text(pick.facts).textStyle(.secondary).foregroundStyle(theme.colors.text.opacity(0.8)).lineLimit(1)
             if size.showsBlurb, let overview = pick.item.overview {
@@ -257,7 +255,7 @@ private struct PickActions: View {
         HStack(spacing: 14) {
             Button { if let target = pick.playTarget { navigate(Route(playing: target)) } } label: {
                 HStack(spacing: 10) {
-                    RingPlay(size: size.play)
+                    RingPlay(size: size.play, progress: Double(pick.playTarget?.resumeFraction ?? 0))
                     Text("Play").textStyle(.bodyStrong)
                 }
             }

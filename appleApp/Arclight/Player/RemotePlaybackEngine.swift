@@ -23,6 +23,7 @@ final class RemotePlaybackEngine: PlaybackEngine {
 
     func connect(control: @escaping (DeviceControl) -> Void) {
         self.control = control
+        PlaybackAudioSession.activate()
         clock = Timer.scheduledTimer(withTimeInterval: Self.tick, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.advance() }
         }

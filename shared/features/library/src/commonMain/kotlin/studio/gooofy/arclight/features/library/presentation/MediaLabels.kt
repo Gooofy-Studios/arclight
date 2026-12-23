@@ -20,7 +20,7 @@ val MediaItem.filamentFraction: Float?
 
 val MediaItem.timeLeftLabel: String?
     get() {
-        val runtime = runtimeSeconds ?: return null
+        val runtime = runtimeSeconds?.takeIf { isResumable } ?: return null
         val left = runtime - userData.positionSeconds
         return if (left > 0) "${durationLabel(left)} left" else null
     }
@@ -53,7 +53,10 @@ val MediaItem.upNextLabel: String?
     get() = listOfNotNull(playingLabel, runtimeSeconds?.let(::durationLabel)).joinToString(", ").ifEmpty { null }
 
 val MediaItem.resumeLabel: String?
-    get() = listOfNotNull(episodeLabel, timeLeftLabel).joinToString(". ").ifEmpty { null }
+    get() = resumeLines.joinToString(". ").ifEmpty { null }
+
+val MediaItem.resumeLines: List<String>
+    get() = listOfNotNull(episodeLabel, timeLeftLabel)
 
 val MediaItem.searchLabel: String?
     get() = when (type) {

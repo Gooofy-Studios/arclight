@@ -162,9 +162,15 @@ private struct RemotePlayerView: View {
         PlayerScreen(engine: engine, context: context, viewState: viewState) { Color.black }
             .onAppear {
                 engine.connect(control: context.actions.controlDevice)
-                engine.update(device)
+                update()
             }
-            .onChange(of: device) { engine.update(device) }
+            .onChange(of: device) { update() }
+            .onDisappear(perform: viewState.levels.stopFollowing)
+    }
+
+    private func update() {
+        engine.update(device)
+        if let volume = device.volume { viewState.levels.follow(volume.doubleValue) }
     }
 }
 

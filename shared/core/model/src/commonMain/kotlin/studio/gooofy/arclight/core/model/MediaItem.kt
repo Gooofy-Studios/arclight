@@ -34,6 +34,7 @@ data class MediaItem(
     val seriesBackdropUrl: String? = null,
     val largePortraitArtUrl: String? = null,
     val canBeFavorite: Boolean = true,
+    val suggestion: Suggestion? = null,
 ) {
     val portraitArtUrl: String? get() = seriesPosterUrl ?: posterUrl
     val wideArtUrl: String? get() = seriesThumbUrl ?: thumbUrl

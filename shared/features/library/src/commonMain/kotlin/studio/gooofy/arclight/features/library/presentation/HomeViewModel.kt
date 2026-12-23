@@ -86,12 +86,15 @@ data class HomeState(
     val servers: List<ServerSection> = emptyList(),
     val sections: List<HomeSection> = emptyList(),
     val picks: List<HomePick> = emptyList(),
+    val resumePicks: List<HomePick> = emptyList(),
     val serverMenu: HomeServerMenu? = null,
     val isLoading: Boolean = false,
     val hasServers: Boolean = true,
     val isBackOnAir: Boolean = false,
     val isRetrying: Boolean = false,
 ) {
+    fun carouselPicks(resumes: Boolean): List<HomePick> = if (resumes) resumePicks.ifEmpty { picks } else picks
+
     val isOffTheAir: Boolean
         get() = unreachableNotice != null && sections.isEmpty() && picks.isEmpty() && (!isLoading || isRetrying)
 
@@ -197,7 +200,9 @@ class HomeViewModel(
 
     private suspend fun showRows(input: HomeInput, rows: HomeRowLoader) {
         val servers = input.shownSessions.mapNotNull { homes[it.sourceId] }
-        val content = HomeContent(servers.map { it.section }, continueWatching(servers))
+        val resume = continueWatching(servers)
+        val content = HomeContent(servers.map { it.section }, resume)
+        _state.update { state -> state.copy(resumePicks = resume.take(PICKS_SIZE).map { HomePick(it, it, isResume = true) }) }
         val settings = HomeLayout.rows(input.saved, content.libraries).filter(HomeRowSetting::shown)
         publish(settings.mapNotNull { setting -> content.fixedSection(setting.row) ?: loaded.firstOrNull { it.row == setting.row } })
         publish(rows.sections(settings, content))
@@ -208,7 +213,7 @@ class HomeViewModel(
         val sources = sessions.map { it.sourceId }.toSet()
         homes.keys.retainAll(sources)
         publish(loaded.map { section -> section.withItems(section.items.filter { it.sourceId in sources }) })
-        _state.update { state -> state.copy(picks = state.picks.filter { it.item.sourceId in sources }) }
+        _state.update { state -> state.copy(picks = state.picks.from(sources), resumePicks = state.resumePicks.from(sources)) }
     }
 
     private fun retry() {
@@ -321,6 +326,8 @@ class HomeViewModel(
         const val PICKS_SIZE = 12
     }
 }
+
+private fun List<HomePick>.from(sources: Set<SourceId>): List<HomePick> = filter { it.item.sourceId in sources }
 
 private fun HomeSection.without(hidden: Set<HiddenItem>): HomeSection = withItems(items.withoutHidden(row, hidden))
 

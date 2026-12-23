@@ -16,6 +16,7 @@ sealed interface AppearanceAction {
     data class ShowSplash(val shows: Boolean) : AppearanceAction
     data class PlaySplashSound(val plays: Boolean) : AppearanceAction
     data class ShowCarousel(val shows: Boolean) : AppearanceAction
+    data class ResumeInCarousel(val resumes: Boolean) : AppearanceAction
     data class TintHome(val tints: Boolean) : AppearanceAction
     data class ZoomIntoTitles(val zooms: Boolean) : AppearanceAction
 }
@@ -33,6 +34,7 @@ class AppearanceViewModel(private val repository: AppearanceRepository) : ViewMo
             is AppearanceAction.ShowSplash -> repository.setShowsSplash(action.shows)
             is AppearanceAction.PlaySplashSound -> repository.setPlaysSplashSound(action.plays)
             is AppearanceAction.ShowCarousel -> repository.setShowsCarousel(action.shows)
+            is AppearanceAction.ResumeInCarousel -> repository.setCarouselResumes(action.resumes)
             is AppearanceAction.TintHome -> repository.setTintsHome(action.tints)
             is AppearanceAction.ZoomIntoTitles -> repository.setZoomsIntoTitles(action.zooms)
         }

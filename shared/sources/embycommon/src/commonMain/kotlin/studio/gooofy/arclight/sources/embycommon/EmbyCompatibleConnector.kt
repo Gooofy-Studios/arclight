@@ -21,6 +21,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.io.readByteArray
+import studio.gooofy.arclight.core.common.AppException
 import studio.gooofy.arclight.core.model.AuthRequest
 import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.model.ItemFilters
@@ -45,6 +46,7 @@ import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceSession
 import studio.gooofy.arclight.core.model.StreamEndpoint
 import studio.gooofy.arclight.core.model.SubtitleFormat
+import studio.gooofy.arclight.core.model.Suggestion
 import studio.gooofy.arclight.core.model.Conversion
 import studio.gooofy.arclight.core.model.TranscodeRequest
 import studio.gooofy.arclight.core.model.TrickplayImages
@@ -264,7 +266,33 @@ abstract class EmbyCompatibleConnector(
         }.map { it.toMediaItem(session) }
     }
 
-    override suspend fun unwatchedPicks(session: SourceSession, limit: Int): List<MediaItem> = safeCall {
+    override suspend fun unwatchedPicks(session: SourceSession, limit: Int): List<MediaItem> = coroutineScope {
+        if (session.maxRating != null) return@coroutineScope randomPicks(session, limit)
+        val recommended = async { orNone { recommendations(session, limit) } }
+        val others = async { orNone { suggestions(session, limit) }.ifEmpty { randomPicks(session, limit) } }
+        (recommended.await().shuffled().take(limit / 2) + others.await()).distinctBy { it.id }.take(limit)
+    }
+
+    protected open suspend fun suggestions(session: SourceSession, limit: Int): List<MediaItem> = emptyList()
+
+    private suspend fun orNone(load: suspend () -> List<MediaItem>): List<MediaItem> = try {
+        load()
+    } catch (_: AppException) {
+        emptyList()
+    }
+
+    private suspend fun recommendations(session: SourceSession, limit: Int): List<MediaItem> = safeCall {
+        get<List<RecommendationDto>>(session, "Movies/Recommendations") {
+            parameter("UserId", session.userId)
+            parameter("CategoryLimit", limit / 2)
+            parameter("ItemLimit", RECOMMENDATIONS_PER_REASON)
+            parameter("Fields", LIST_FIELDS)
+        }.flatMap { group -> group.items.map { it.toMediaItem(session).copy(suggestion = group.suggestion) } }
+            .filterNot { it.userData.played }
+            .distinctBy { it.id }
+    }
+
+    private suspend fun randomPicks(session: SourceSession, limit: Int): List<MediaItem> = safeCall {
         get<ItemsResultDto>(session, routes.items(session.userId)) {
             parameter("Recursive", true)
             parameter("IncludeItemTypes", "Movie,Series")
@@ -273,6 +301,15 @@ abstract class EmbyCompatibleConnector(
             parameter("Limit", limit)
             parameter("Fields", "$LIST_FIELDS,ChildCount")
         }.items.map { it.toMediaItem(session) }
+    }
+
+    protected suspend fun userSuggestions(session: SourceSession, limit: Int): List<MediaItem> = safeCall {
+        get<ItemsResultDto>(session, "Users/${session.userId}/Suggestions") {
+            parameter("IncludeItemTypes", "Movie,Series")
+            parameter("Filters", "IsUnplayed")
+            parameter("Limit", limit)
+            parameter("Fields", "$LIST_FIELDS,ChildCount")
+        }.items.map { it.toMediaItem(session).copy(suggestion = Suggestion()) }.filterNot { it.userData.played }
     }
 
     private suspend fun ratedRecentlyAdded(session: SourceSession, limit: Int, parentId: ItemId?): List<MediaItem> =
@@ -490,6 +527,7 @@ private const val COLLAGE_SIZE = 4
 private const val NEXT_EPISODE_WINDOW = 30
 private const val SURROUND_LAYOUTS = "5.1,6.1,7.1"
 private const val TITLE_FIELDS = "ProductionYear,SortName,Genres,ChildCount,CommunityRating,ProviderIds"
+private const val RECOMMENDATIONS_PER_REASON = 4
 private const val LIST_FIELDS = "Overview,ProductionYear,UserData,DateCreated,MediaSources,ProviderIds"
 
 internal fun normalizeBaseUrl(input: String): String {

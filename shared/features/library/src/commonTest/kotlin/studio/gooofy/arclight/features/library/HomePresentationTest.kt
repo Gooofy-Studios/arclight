@@ -3,17 +3,22 @@ package studio.gooofy.arclight.features.library
 import studio.gooofy.arclight.core.model.DvProfile
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.StreamType
+import studio.gooofy.arclight.core.model.Suggestion
+import studio.gooofy.arclight.core.model.SuggestionReason
 import studio.gooofy.arclight.core.testing.testItem
 import studio.gooofy.arclight.core.testing.testStream
 import studio.gooofy.arclight.core.testing.testVersion
 import studio.gooofy.arclight.features.library.presentation.HomeGreeting
+import studio.gooofy.arclight.features.library.presentation.HomePick
 import studio.gooofy.arclight.features.library.presentation.durationLabel
 import studio.gooofy.arclight.features.library.presentation.filamentFraction
 import studio.gooofy.arclight.features.library.presentation.headline
 import studio.gooofy.arclight.features.library.presentation.playerSubtitle
 import studio.gooofy.arclight.features.library.presentation.progressFraction
 import studio.gooofy.arclight.features.library.presentation.resumeLabel
+import studio.gooofy.arclight.features.library.presentation.resumeLines
 import studio.gooofy.arclight.features.library.presentation.searchLabel
+import studio.gooofy.arclight.features.library.presentation.tag
 import studio.gooofy.arclight.features.library.presentation.qualityBadge
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -51,6 +56,7 @@ class HomePresentationTest {
         assertEquals("Severance", episode.headline)
         assertEquals("S2 E4, Woe's Hollow. 23 min left", episode.resumeLabel)
         assertEquals(1_200f / 2_580f, episode.progressFraction)
+        assertEquals(listOf("S2 E4, Woe's Hollow"), episode.copy(userData = episode.userData.copy(positionSeconds = 0.0)).resumeLines)
     }
 
     @Test
@@ -82,5 +88,15 @@ class HomePresentationTest {
     @Test
     fun movieSearchLabelHasYearAndRuntime() {
         assertEquals("Movie, 2024, 2 h 57 min", testItem().copy(runtimeSeconds = 10_620.0).searchLabel)
+    }
+
+    @Test
+    fun picksSayWhyTheyWereSuggested() {
+        fun tag(suggestion: Suggestion?) = HomePick(testItem().copy(suggestion = suggestion), playTarget = null).tag
+
+        assertEquals("Because you watched Superman", tag(Suggestion(SuggestionReason.Watched, "Superman")))
+        assertEquals("More with Tom Hanks", tag(Suggestion(SuggestionReason.Actor, "Tom Hanks")))
+        assertEquals("Suggested for you", tag(Suggestion(SuggestionReason.Watched)))
+        assertEquals("From your library", tag(null))
     }
 }

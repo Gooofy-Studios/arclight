@@ -108,6 +108,41 @@ class DeviceCastingTest {
     }
 
     @Test
+    fun volumeChangesGoToTheDeviceAndOutlastItsLateReports() = runViewModelTest {
+        val viewModel = castingSender()
+        val status = CastMessage.Status("item", 30.0, 7_200.0, isPlaying = true, volume = 0.4)
+        casting.receiver.reply(status)
+        testScheduler.advanceUntilIdle()
+        assertEquals(0.4, viewModel.ready().device?.volume)
+
+        viewModel.onAction(PlayerAction.ControlDevice(DeviceControl.SetVolume(0.5)))
+        casting.receiver.reply(status)
+        testScheduler.advanceTimeBy(500)
+
+        assertEquals(CastMessage.SetVolume(0.5), casting.receiver.received.last())
+        assertEquals(0.5, viewModel.ready().device?.volume)
+
+        testScheduler.advanceUntilIdle()
+        casting.receiver.reply(status.copy(volume = 0.7))
+        testScheduler.advanceUntilIdle()
+        assertEquals(0.7, viewModel.ready().device?.volume)
+    }
+
+    @Test
+    fun theSenderSetsTheVolumeHereAndHearsAboutIt() = runViewModelTest {
+        val remote = FakeRemote()
+        val viewModel = receiver(remote)
+        val commands = recordCommands(viewModel)
+
+        remote.commands.emit(CastMessage.SetVolume(1.4))
+        viewModel.onAction(PlayerAction.Progressed(310.0, isPlaying = true, volume = 1.0))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf<PlayerCommand>(PlayerCommand.SetVolume(1.0)), commands)
+        assertEquals(1.0, (remote.reported.last() as CastMessage.Status).volume)
+    }
+
+    @Test
     fun theDeviceReportsWhereItIs() = runViewModelTest {
         val viewModel = castingSender()
 

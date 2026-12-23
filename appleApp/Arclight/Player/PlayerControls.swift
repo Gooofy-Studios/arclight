@@ -160,6 +160,8 @@ struct PlayerControls<Engine: PlaybackEngine>: View {
 }
 
 struct PlayerTitleRow: View {
+    private static let logoHeight: CGFloat = 34
+
     let item: MediaItem
     let onClose: () -> Void
 
@@ -167,12 +169,21 @@ struct PlayerTitleRow: View {
         HStack(spacing: Space.s) {
             RoundPlayerButton(icon: .x, label: "Close", extraTouch: Space.l, action: onClose)
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.headline).textStyle(.section).lineLimit(1)
+                title
                 if let subtitle = item.playerSubtitle {
                     Text(subtitle).textStyle(.secondary).opacity(0.8).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
+        }
+    }
+
+    @ViewBuilder private var title: some View {
+        if let logo = item.logoUrl {
+            LogoImage(url: logo, title: item.headline, maxHeight: Self.logoHeight, alignment: .leading, maxWidth: 200, titleStyle: .section, background: .black)
+                .frame(height: Self.logoHeight)
+        } else {
+            Text(item.headline).textStyle(.section).lineLimit(1)
         }
     }
 }
@@ -193,7 +204,7 @@ struct PlayerTransport<Engine: PlaybackEngine>: View {
             if showsSkipButtons {
                 SkipButton(seconds: skipSeconds, isForward: false, scale: scale) { actions.skip(-skipSeconds) }
             }
-            PlayPauseButton(isPlaying: engine.isPlaying, progress: engine.duration > 0 ? engine.currentTime / engine.duration : 0, scale: scale) {
+            PlayPauseButton(isPlaying: engine.isPlaying, progress: engine.playedFraction, scale: scale) {
                 engine.togglePlayback()
                 actions.interact()
             }

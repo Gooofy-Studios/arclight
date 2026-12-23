@@ -425,6 +425,23 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun theCarouselCanShowContinueWatching() = runViewModelTest {
+        sources.connector.unwatchedPicks[living.sourceId] = listOf(testItem("film", sourceId = living.sourceId))
+        val viewModel = homeViewModel()
+        assertEquals(listOf("film"), viewModel.state.value.carouselPicks(resumes = true).map { it.item.id.value })
+
+        sources.connector.continueWatching[living.sourceId] = listOf(testItem("started", sourceId = living.sourceId))
+        viewModel.onAction(HomeAction.Refresh)
+        testScheduler.advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertEquals(listOf("started"), state.carouselPicks(resumes = true).map { it.playTarget?.id?.value })
+        assertEquals(listOf("film"), state.carouselPicks(resumes = false).map { it.item.id.value })
+        assertEquals(listOf("started"), state.continueWatching.map { it.id.value })
+        viewModel.clear()
+    }
+
+    @Test
     fun choosingAServerShowsOnlyItsRows() = runViewModelTest {
         sources.connector.libraryRecentlyAdded[ItemId("Movies")] = listOf(testItem("film"))
         sources.connector.libraryRecentlyAdded[ItemId("Shows")] = listOf(testItem("show", type = MediaItemType.Series))

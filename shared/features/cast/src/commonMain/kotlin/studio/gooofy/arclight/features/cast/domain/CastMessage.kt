@@ -51,6 +51,10 @@ sealed interface CastMessage {
     data class SelectSubtitle(val streamIndex: Int? = null) : CastMessage
 
     @Serializable
+    @SerialName("volume")
+    data class SetVolume(val level: Double) : CastMessage
+
+    @Serializable
     @SerialName("stop")
     data object Stop : CastMessage
 
@@ -63,6 +67,7 @@ sealed interface CastMessage {
         val isPlaying: Boolean,
         val audioStreamIndex: Int? = null,
         val subtitleStreamIndex: Int? = null,
+        val volume: Double? = null,
     ) : CastMessage
 
     @Serializable

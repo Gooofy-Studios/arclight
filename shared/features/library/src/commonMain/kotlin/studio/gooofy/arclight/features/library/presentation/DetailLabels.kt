@@ -16,7 +16,7 @@ val DetailState.playLabel: PlayLabel?
         val target = playTarget ?: return null
         val episode = target.episodeCode.takeIf { item?.type == MediaItemType.Series }
         val verb = if (target.isResumable) "Resume" else "Play"
-        return PlayLabel(listOfNotNull(verb, episode).joinToString(" "), target.timeLeftLabel.takeIf { target.isResumable })
+        return PlayLabel(listOfNotNull(verb, episode).joinToString(" "), target.timeLeftLabel)
     }
 
 val DetailState.badges: List<String>

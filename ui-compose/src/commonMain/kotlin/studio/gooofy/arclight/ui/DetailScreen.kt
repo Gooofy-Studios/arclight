@@ -274,7 +274,7 @@ private fun DetailHeader(item: MediaItem, state: DetailState) {
 }
 
 @Composable
-internal fun Logo(
+fun Logo(
     url: String,
     title: String,
     maxHeight: Dp,

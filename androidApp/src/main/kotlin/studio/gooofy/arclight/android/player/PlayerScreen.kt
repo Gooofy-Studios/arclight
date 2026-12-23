@@ -210,7 +210,7 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
         isLocked = locked
         panel = null
         showsChapters = false
-        showsControls = !locked
+        showsControls = true
         interactions++
     }
 
@@ -224,6 +224,16 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
         skip(if (side == ScreenSide.Leading) -seconds.toDouble() else seconds.toDouble())
         val previous = (feedback as? PlayerFeedback.Seek)?.takeIf { it.side == side }?.seconds ?: 0
         showFeedback(PlayerFeedback.Seek(side, previous + seconds))
+    }
+
+    fun reportProgress() {
+        onAction(PlayerAction.Progressed(engine.currentTime, engine.isPlaying, levels?.volume()?.coerceAtMost(1f)?.toDouble()))
+    }
+
+    fun stepVolume(isUp: Boolean) {
+        val volume = if (isCasting) engine.stepDeviceVolume(isUp) else levels?.stepSystemVolume(isUp)
+        volume?.let { showFeedback(PlayerFeedback.Volume(it)) }
+        reportProgress()
     }
 
     fun changeVolume(change: (SystemLevels) -> Float) {
@@ -267,7 +277,7 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
         when (shortcut) {
             PlayerShortcut.PlayPause -> playOrPause()
             is PlayerShortcut.Skip -> skipToward(if (shortcut.isForward) ScreenSide.Trailing else ScreenSide.Leading)
-            is PlayerShortcut.Volume -> changeVolume { it.step(ScreenSide.Volume, (if (shortcut.isUp) PlayerKeys.VOLUME_STEP else -PlayerKeys.VOLUME_STEP).toFloat()) }
+            is PlayerShortcut.Volume -> if (isCasting && engine.controlsDeviceVolume) stepVolume(shortcut.isUp) else changeVolume { it.step(ScreenSide.Volume, (if (shortcut.isUp) PlayerKeys.VOLUME_STEP else -PlayerKeys.VOLUME_STEP).toFloat()) }
             PlayerShortcut.Mute -> changeVolume(SystemLevels::toggleMute)
             PlayerShortcut.Subtitles -> toggleSubtitles()
             PlayerShortcut.AcceptPrompt -> onAction(PlayerAction.AcceptPrompt)
@@ -281,9 +291,7 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
         interactions++
     }
 
-    OnVolumeKey(isEnabled = !isCasting && levels != null) { isUp ->
-        levels?.let { showFeedback(PlayerFeedback.Volume(it.stepSystemVolume(isUp))) }
-    }
+    OnVolumeKey(isEnabled = if (isCasting) engine.controlsDeviceVolume else levels != null, onStep = ::stepVolume)
 
     LaunchedEffect(interactions) {
         controlsAlpha.snapTo(1f)
@@ -314,13 +322,17 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
                 is PlayerCommand.Seek -> engine.seek(command.seconds)
                 PlayerCommand.Play -> engine.play()
                 PlayerCommand.Pause -> engine.pause()
+                is PlayerCommand.SetVolume -> {
+                    changeVolume { it.setLevel(ScreenSide.Volume, command.level.toFloat()) }
+                    reportProgress()
+                }
                 PlayerCommand.Close -> close()
             }
         }
     }
     LaunchedEffect(engine) {
         snapshotFlow { engine.currentTime to engine.isPlaying }
-            .collect { (position, isPlaying) -> onAction(PlayerAction.Progressed(position, isPlaying)) }
+            .collect { reportProgress() }
     }
     LaunchedEffect(engine, ready.device) {
         ready.device?.let(engine::updateDevice)
@@ -362,7 +374,10 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
         },
         onSwipeStart = { side -> levels?.let { showFeedback(PlayerFeedback.Level(side, it.begin(side), it.limit(side))) } },
         onSwipe = { side, delta -> levels?.let { showFeedback(PlayerFeedback.Level(side, it.adjust(side, delta), it.limit(side))) } },
-        onSwipeEnd = { feedbackShown++ },
+        onSwipeEnd = {
+            feedbackShown++
+            reportProgress()
+        },
         onScrubStart = {
             seekHaptics.begin(engine.currentTime.toFloat())
             showFeedback(PlayerFeedback.Scrub(engine.currentTime, engine.currentTime))
@@ -446,13 +461,10 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
                 )
             }
             AnimatedVisibility(isLocked && showsControls && !isInPictureInPicture, enter = fadeIn(), exit = fadeOut()) {
-                UnlockButton { setLocked(false) }
+                LockedControls(engine, onUnlock = { setLocked(false) }) { interactions++ }
             }
             if (engine.isLoading && !isInPictureInPicture) {
                 PlayerLoadingView(isConverted = ready.stream.isTranscoded, hasStarted = hasPlayed)
-            }
-            feedback?.takeUnless { isInPictureInPicture }?.let { value ->
-                PlayerFeedbackView(value) { side, level -> levels?.let { showFeedback(PlayerFeedback.Level(side, it.setLevel(side, level), it.limit(side))) } }
             }
             if (!showsPauseScreen) SubtitleOverlay(
                 ready = ready,
@@ -460,6 +472,9 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
                 screen = DpSize(maxWidth, maxHeight),
                 showsSample = panel == PlayerPanelKind.SubtitleStyle,
             )
+        }
+        feedback?.takeUnless { isInPictureInPicture }?.let { value ->
+            PlayerFeedbackView(value) { side, level -> levels?.let { showFeedback(PlayerFeedback.Level(side, it.setLevel(side, level), it.limit(side))) } }
         }
         ready.prompt?.takeUnless { isInPictureInPicture || showsPauseScreen }?.let { prompt ->
             PromptOverlay(
@@ -545,19 +560,30 @@ private fun panelExit(kind: PlayerPanelKind?, isSheet: Boolean) = when {
 }
 
 @Composable
-private fun UnlockButton(onClick: () -> Unit) {
-    val colors = ArclightTheme.colors
-    Box(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = ArclightSpace.m), contentAlignment = Alignment.CenterStart) {
-        Row(
-            Modifier.clickable(role = Role.Button, onClick = onClick),
-            horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xs),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(RoundButtonSize).background(colors.accent, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(ArclightIcons.Unlock, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(21.dp))
-            }
-            Text("Tap to unlock", style = ArclightTheme.typography.bodyStrong)
+private fun LockedControls(engine: PlaybackEngine, onUnlock: () -> Unit, onInteract: () -> Unit) {
+    Box(Modifier.fillMaxSize().safeDrawingPadding().padding(ArclightSpace.m)) {
+        UnlockButton(Modifier.align(Alignment.CenterStart), onUnlock)
+        Box(Modifier.align(Alignment.BottomCenter)) {
+            PlayPauseButton(engine.isPlaying, engine.playedFraction, {
+                engine.togglePlayback()
+                onInteract()
+            })
         }
+    }
+}
+
+@Composable
+private fun UnlockButton(modifier: Modifier, onClick: () -> Unit) {
+    val colors = ArclightTheme.colors
+    Row(
+        modifier.clickable(role = Role.Button, onClick = onClick),
+        horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(RoundButtonSize).background(colors.accent, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(ArclightIcons.Unlock, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(21.dp))
+        }
+        Text("Tap to unlock", style = ArclightTheme.typography.bodyStrong)
     }
 }
 

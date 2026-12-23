@@ -43,6 +43,8 @@ class DefaultAppearanceRepository(private val store: PreferenceStore) : Appearan
 
     override fun setShowsCarousel(shows: Boolean) = setFlag(CAROUSEL_KEY, shows) { copy(showsCarousel = shows) }
 
+    override fun setCarouselResumes(resumes: Boolean) = setFlag(CAROUSEL_RESUMES_KEY, resumes) { copy(carouselResumes = resumes) }
+
     override fun setTintsHome(tints: Boolean) = setFlag(HOME_TINT_KEY, tints) { copy(tintsHome = tints) }
 
     override fun setZoomsIntoTitles(zooms: Boolean) = setFlag(TITLE_ZOOM_KEY, zooms) { copy(zoomsIntoTitles = zooms) }
@@ -67,6 +69,7 @@ class DefaultAppearanceRepository(private val store: PreferenceStore) : Appearan
             showsSplash = store.flag(SPLASH_KEY) ?: defaults.showsSplash,
             playsSplashSound = store.flag(SPLASH_SOUND_KEY) ?: defaults.playsSplashSound,
             showsCarousel = store.flag(CAROUSEL_KEY) ?: defaults.showsCarousel,
+            carouselResumes = store.flag(CAROUSEL_RESUMES_KEY) ?: defaults.carouselResumes,
             tintsHome = store.flag(HOME_TINT_KEY) ?: defaults.tintsHome,
             zoomsIntoTitles = store.flag(TITLE_ZOOM_KEY) ?: defaults.zoomsIntoTitles,
         )
@@ -87,6 +90,7 @@ class DefaultAppearanceRepository(private val store: PreferenceStore) : Appearan
         private const val SPLASH_SOUND_KEY = "appearance_splash_sound"
         private const val SPLASH_SOUND_PLAYED_KEY = "appearance_splash_sound_played"
         private const val CAROUSEL_KEY = "appearance_home_carousel"
+        private const val CAROUSEL_RESUMES_KEY = "appearance_home_carousel_resumes"
         private const val HOME_TINT_KEY = "appearance_home_tint"
         private const val TITLE_ZOOM_KEY = "appearance_title_zoom"
 
@@ -98,6 +102,7 @@ class DefaultAppearanceRepository(private val store: PreferenceStore) : Appearan
             SPLASH_KEY,
             SPLASH_SOUND_KEY,
             CAROUSEL_KEY,
+            CAROUSEL_RESUMES_KEY,
             HOME_TINT_KEY,
             TITLE_ZOOM_KEY,
         )

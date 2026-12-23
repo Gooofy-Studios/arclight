@@ -191,6 +191,7 @@ final class SystemLevels {
     private static var boostedVolume: Double { 2 }
     private static var unmutedVolume: Double { 0.5 }
     private static var systemVolumeDelay: TimeInterval { 1 }
+    private static var echoTolerance: Double { 0.04 }
 
     private let volumeView = MPVolumeView(frame: CGRect(x: -100, y: -100, width: 1, height: 1))
     private let haptics = SteppedHaptics(step: hapticStep)
@@ -201,6 +202,8 @@ final class SystemLevels {
     private var allowsBoost = false
     private var onBoost: (Double) -> Void = { _ in }
     private(set) var boost = fullVolume
+    private(set) var followedVolume: Double?
+    private var ownVolume: Double?
 
     var volumeHost: UIView { volumeView }
 
@@ -263,6 +266,22 @@ final class SystemLevels {
         }
     }
 
+    func follow(_ volume: Double) {
+        if ownVolume == nil { ownVolume = systemVolume }
+        followedVolume = volume
+        if !isEcho(systemVolume) { volumeSlider?.value = Float(volume) }
+    }
+
+    func stopFollowing() {
+        followedVolume = nil
+        if let ownVolume { _ = setLevel(.volume, to: ownVolume) }
+        ownVolume = nil
+    }
+
+    func isEcho(_ volume: Double) -> Bool {
+        followedVolume.map { abs(volume - $0) <= Self.echoTolerance } ?? false
+    }
+
     var isChangingVolume: Bool { currentRecentVolume != nil }
 
     private func value(_ side: ScreenSide) -> Double {
@@ -271,10 +290,12 @@ final class SystemLevels {
 
     var volume: Double {
         if let currentRecentVolume { return currentRecentVolume }
-        let system = Double(AVAudioSession.sharedInstance().outputVolume)
+        let system = systemVolume
         if system < Self.fullVolume { setBoost(Self.fullVolume) }
         return system < Self.fullVolume ? system : boost
     }
+
+    private var systemVolume: Double { Double(AVAudioSession.sharedInstance().outputVolume) }
 
     private var currentRecentVolume: Double? {
         guard let recentVolume, Date.now.timeIntervalSince(recentVolume.setAt) < Self.systemVolumeDelay else { return nil }

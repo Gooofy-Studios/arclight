@@ -587,6 +587,7 @@ private fun HomeDestination(navController: NavController, appearance: Appearance
         greeting = HomeGreeting.forHour(LocalTime.now().hour),
         showsMediaBadges = settings.showsMediaBadges,
         isCarouselOn = settings.showsCarousel,
+        carouselResumes = settings.carouselResumes,
         tintsPage = settings.tintsHome,
         onOpenItem = { navController.open(it) },
         onPlayItem = { navController.play(it) },

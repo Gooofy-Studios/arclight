@@ -54,6 +54,7 @@ struct RootView: View {
                     isWide: isWide,
                     showsMediaBadges: appearance.state.showsMediaBadges,
                     isCarouselOn: appearance.state.showsCarousel,
+                    carouselResumes: appearance.state.carouselResumes,
                     tintsPage: appearance.state.tintsHome,
                     profile: profiles.state.active,
                     onProfiles: openProfiles,

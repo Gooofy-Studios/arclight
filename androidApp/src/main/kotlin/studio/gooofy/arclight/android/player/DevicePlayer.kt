@@ -1,6 +1,7 @@
 package studio.gooofy.arclight.android.player
 
 import android.os.Looper
+import androidx.media3.common.DeviceInfo
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
@@ -8,6 +9,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import studio.gooofy.arclight.features.playback.presentation.DeviceControl
 import studio.gooofy.arclight.features.playback.presentation.DevicePlayback
+import kotlin.math.roundToInt
 
 class DevicePlayer(private val onControl: (DeviceControl) -> Unit) : SimpleBasePlayer(Looper.getMainLooper()) {
     private var playback = DevicePlayback(positionSeconds = 0.0, durationSeconds = 0.0, isPlaying = false)
@@ -19,7 +21,9 @@ class DevicePlayer(private val onControl: (DeviceControl) -> Unit) : SimpleBaseP
     }
 
     override fun getState(): State = State.Builder()
-        .setAvailableCommands(DEVICE_COMMANDS)
+        .setAvailableCommands(if (playback.volume == null) DEVICE_COMMANDS else VOLUME_COMMANDS)
+        .setDeviceInfo(REMOTE_DEVICE)
+        .setDeviceVolume(volumeStep)
         .setPlaylist(listOf(MediaItemData.Builder(DEVICE_ITEM).setMediaItem(item).setDurationUs(playback.durationSeconds.toMicros()).build()))
         .setPlaybackState(Player.STATE_READY)
         .setPlayWhenReady(playback.isPlaying, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
@@ -38,6 +42,17 @@ class DevicePlayer(private val onControl: (DeviceControl) -> Unit) : SimpleBaseP
         return Futures.immediateVoidFuture()
     }
 
+    override fun handleSetDeviceVolume(deviceVolume: Int, flags: Int): ListenableFuture<*> {
+        val level = deviceVolume.coerceIn(0, VOLUME_STEPS) / VOLUME_STEPS.toDouble()
+        onControl(DeviceControl.SetVolume(level))
+        playback = playback.copy(positionSeconds = currentPosition / 1000.0, volume = level)
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleIncreaseDeviceVolume(flags: Int): ListenableFuture<*> = handleSetDeviceVolume(volumeStep + 1, flags)
+
+    override fun handleDecreaseDeviceVolume(flags: Int): ListenableFuture<*> = handleSetDeviceVolume(volumeStep - 1, flags)
+
     override fun handleSetMediaItems(mediaItems: List<MediaItem>, startIndex: Int, startPositionMs: Long): ListenableFuture<*> {
         item = mediaItems.firstOrNull() ?: MediaItem.EMPTY
         return Futures.immediateVoidFuture()
@@ -49,7 +64,10 @@ class DevicePlayer(private val onControl: (DeviceControl) -> Unit) : SimpleBaseP
 
     override fun handleRelease(): ListenableFuture<*> = Futures.immediateVoidFuture()
 
+    private val volumeStep: Int get() = ((playback.volume ?: 0.0) * VOLUME_STEPS).roundToInt()
+
     private companion object {
+        const val VOLUME_STEPS = 15
         const val DEVICE_ITEM = "device"
 
         val DEVICE_COMMANDS: Player.Commands = Player.Commands.Builder()
@@ -67,6 +85,16 @@ class DevicePlayer(private val onControl: (DeviceControl) -> Unit) : SimpleBaseP
                 Player.COMMAND_RELEASE,
             )
             .build()
+
+        val VOLUME_COMMANDS: Player.Commands = DEVICE_COMMANDS.buildUpon()
+            .addAll(
+                Player.COMMAND_GET_DEVICE_VOLUME,
+                Player.COMMAND_SET_DEVICE_VOLUME_WITH_FLAGS,
+                Player.COMMAND_ADJUST_DEVICE_VOLUME_WITH_FLAGS,
+            )
+            .build()
+
+        val REMOTE_DEVICE: DeviceInfo = DeviceInfo.Builder(DeviceInfo.PLAYBACK_TYPE_REMOTE).setMaxVolume(VOLUME_STEPS).build()
     }
 }
 

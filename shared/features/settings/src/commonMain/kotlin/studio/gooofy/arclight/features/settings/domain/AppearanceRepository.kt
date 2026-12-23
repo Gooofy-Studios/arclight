@@ -15,6 +15,7 @@ data class AppearanceSettings(
     val showsSplash: Boolean = true,
     val playsSplashSound: Boolean = false,
     val showsCarousel: Boolean = true,
+    val carouselResumes: Boolean = false,
     val tintsHome: Boolean = false,
     val zoomsIntoTitles: Boolean = true,
 )
@@ -31,6 +32,7 @@ interface AppearanceRepository {
     fun setPlaysSplashSound(plays: Boolean)
     fun claimSplashSound(): Boolean
     fun setShowsCarousel(shows: Boolean)
+    fun setCarouselResumes(resumes: Boolean)
     fun setTintsHome(tints: Boolean)
     fun setZoomsIntoTitles(zooms: Boolean)
 }

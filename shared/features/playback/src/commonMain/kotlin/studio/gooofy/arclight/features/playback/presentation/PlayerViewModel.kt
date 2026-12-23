@@ -118,12 +118,13 @@ sealed interface PlayerState {
 
 data class CastAccountChoice(val deviceName: String, val signedInAs: String, val userName: String)
 
-data class DevicePlayback(val positionSeconds: Double, val durationSeconds: Double, val isPlaying: Boolean)
+data class DevicePlayback(val positionSeconds: Double, val durationSeconds: Double, val isPlaying: Boolean, val volume: Double? = null)
 
 sealed interface DeviceControl {
     data object Play : DeviceControl
     data object Pause : DeviceControl
     data class Seek(val seconds: Double) : DeviceControl
+    data class SetVolume(val level: Double) : DeviceControl
 }
 
 data class SubtitleToggle(val streamIndex: Int?, val label: String)
@@ -135,7 +136,7 @@ data class SubtitleState(val streamIndex: Int? = null, val cues: List<SubtitleCu
 }
 
 sealed interface PlayerAction {
-    data class Progressed(val positionSeconds: Double, val isPlaying: Boolean) : PlayerAction
+    data class Progressed(val positionSeconds: Double, val isPlaying: Boolean, val volume: Double? = null) : PlayerAction
     data class SelectSubtitle(val streamIndex: Int?) : PlayerAction
     data class SelectQuality(val quality: QualityOption) : PlayerAction
     data class SelectAudio(val streamIndex: Int) : PlayerAction
@@ -189,6 +190,7 @@ class PlayerViewModel(
     private var receiver: CastReceiver? = null
     private val deviceLink = DeviceCastLink(viewModelScope, casting, ::deviceMessage, ::deviceLost)
     private var awaitedItemId: String? = null
+    private var volumeHold: Job? = null
     private var subtitlesBeforeCasting: Int? = null
     private var isPlaying = false
     private var resumesAfterInvitation = false
@@ -209,7 +211,7 @@ class PlayerViewModel(
 
     fun onAction(action: PlayerAction) {
         when (action) {
-            is PlayerAction.Progressed -> progressed(action.positionSeconds, action.isPlaying)
+            is PlayerAction.Progressed -> progressed(action.positionSeconds, action.isPlaying, action.volume)
             is PlayerAction.SelectSubtitle -> selectSubtitle(action.streamIndex)
             is PlayerAction.SelectQuality -> selectQuality(action.quality)
             is PlayerAction.SelectAudio -> selectAudio(action.streamIndex)
@@ -414,11 +416,11 @@ class PlayerViewModel(
         }
     }
 
-    private fun progressed(positionSeconds: Double, isPlaying: Boolean) {
+    private fun progressed(positionSeconds: Double, isPlaying: Boolean, volume: Double?) {
         this.isPlaying = isPlaying
         if (deviceLink.device != null) return
         this.positionSeconds = positionSeconds
-        if (start.isCast) reportToSender(isPlaying)
+        if (start.isCast) reportToSender(isPlaying, volume)
         tracker?.update(positionSeconds, isPlaying)?.let(::report)
         markWatchedAtThreshold(positionSeconds)
         (_state.value as? PlayerState.Ready)?.let { prompts.progressed(it.plan.item, positionSeconds, isPlaying) }
@@ -586,9 +588,18 @@ class PlayerViewModel(
             DeviceControl.Play -> CastMessage.Resume to playback.copy(isPlaying = true)
             DeviceControl.Pause -> CastMessage.Pause to playback.copy(isPlaying = false)
             is DeviceControl.Seek -> CastMessage.Seek(control.seconds) to playback.copy(positionSeconds = control.seconds)
+            is DeviceControl.SetVolume -> {
+                holdVolume()
+                CastMessage.SetVolume(control.level) to playback.copy(volume = control.level)
+            }
         }
         deviceLink.send(message)
         _state.value = ready.copy(device = shown)
+    }
+
+    private fun holdVolume() {
+        volumeHold?.cancel()
+        volumeHold = viewModelScope.launch { delay(VOLUME_SETTLE) }
     }
 
     private fun deviceMessage(message: CastMessage) {
@@ -610,7 +621,7 @@ class PlayerViewModel(
         if (status.itemId != itemId.value) return showOnDevice(ItemId(status.itemId), sendsPlay = false)
         _state.update { state ->
             (state as? PlayerState.Ready)?.copy(
-                device = DevicePlayback(status.positionSeconds, status.durationSeconds, status.isPlaying),
+                device = DevicePlayback(status.positionSeconds, status.durationSeconds, status.isPlaying, if (volumeHold?.isActive == true) state.device?.volume else status.volume),
                 subtitles = SubtitleState(status.subtitleStreamIndex),
                 stream = state.stream.copy(audioStreamIndex = status.audioStreamIndex),
             ) ?: state
@@ -658,7 +669,7 @@ class PlayerViewModel(
                 val version = item.versions.firstOrNull { it.id == versionId } ?: planner.bestVersion(item, capabilities) ?: return@launch
                 itemId = item.id
                 if (sendsPlay && !isSameItem) positionSeconds = item.userData.positionSeconds
-                val shown = ready(item, version).copy(castingTo = device.name, device = DevicePlayback(positionSeconds, item.runtimeSeconds ?: 0.0, isPlaying = true))
+                val shown = ready(item, version).copy(castingTo = device.name, device = DevicePlayback(positionSeconds, item.runtimeSeconds ?: 0.0, isPlaying = true, current.device?.volume))
                 tracker = null
                 _state.value = shown
                 loadNeighbours(item)
@@ -678,6 +689,7 @@ class PlayerViewModel(
             CastMessage.Resume -> _commands.tryEmit(PlayerCommand.Play)
             CastMessage.Pause -> _commands.tryEmit(PlayerCommand.Pause)
             is CastMessage.Seek -> _commands.tryEmit(PlayerCommand.Seek(command.seconds))
+            is CastMessage.SetVolume -> _commands.tryEmit(PlayerCommand.SetVolume(command.level.coerceIn(0.0, 1.0)))
             is CastMessage.SelectAudio -> selectAudio(command.streamIndex)
             is CastMessage.SelectSubtitle -> selectSubtitle(command.streamIndex)
             CastMessage.Stop -> _commands.tryEmit(PlayerCommand.Close)
@@ -685,7 +697,7 @@ class PlayerViewModel(
         }
     }
 
-    private fun reportToSender(isPlaying: Boolean) {
+    private fun reportToSender(isPlaying: Boolean, volume: Double?) {
         val ready = _state.value as? PlayerState.Ready ?: return
         val status = CastMessage.Status(
             itemId = itemId.value,
@@ -694,6 +706,7 @@ class PlayerViewModel(
             isPlaying = isPlaying,
             audioStreamIndex = ready.stream.audioStreamIndex,
             subtitleStreamIndex = ready.subtitles.streamIndex,
+            volume = volume,
         )
         remote.report(status)
     }
@@ -805,4 +818,5 @@ private fun List<MediaItem>.playableAfter(id: ItemId): MediaItem? =
     dropWhile { it.id != id }.drop(1).firstOrNull { it.isPlayable }
 
 private const val COMMAND_BUFFER = 4
+private val VOLUME_SETTLE = 1.seconds
 private val CAST_NOTICE_DURATION = 4.seconds

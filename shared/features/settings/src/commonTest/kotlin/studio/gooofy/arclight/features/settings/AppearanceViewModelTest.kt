@@ -35,6 +35,7 @@ class AppearanceViewModelTest {
         viewModel.onAction(AppearanceAction.ShowOnlineRatings(false))
         viewModel.onAction(AppearanceAction.BlurBackdrops(false))
         viewModel.onAction(AppearanceAction.ShowCarousel(false))
+        viewModel.onAction(AppearanceAction.ResumeInCarousel(true))
         viewModel.onAction(AppearanceAction.TintHome(true))
         viewModel.onAction(AppearanceAction.ZoomIntoTitles(false))
         viewModel.clear()
@@ -46,6 +47,7 @@ class AppearanceViewModelTest {
             showsOnlineRatings = false,
             blursBackdrops = false,
             showsCarousel = false,
+            carouselResumes = true,
             tintsHome = true,
             zoomsIntoTitles = false,
         )

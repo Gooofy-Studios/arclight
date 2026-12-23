@@ -9,6 +9,7 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 
 private const val PAGE_TURN_THRESHOLD = 0.02f
@@ -30,6 +31,13 @@ fun PagedRow(
             verticalAlignment = Alignment.Top,
             flingBehavior = PagerDefaults.flingBehavior(state, snapPositionalThreshold = PAGE_TURN_THRESHOLD),
         ) { page(it) }
-        if (state.pageCount > 1) PageDots(state.pageCount, state.currentPage)
+        PagerScrollBar(state, spacing)
     }
+}
+
+@Composable
+private fun PagerScrollBar(state: PagerState, spacing: Dp) {
+    val pageWidth = with(LocalDensity.current) { state.layoutInfo.pageSize.toDp() }
+    val stride = pageWidth + spacing
+    ScrollBar(stride * (state.currentPage + state.currentPageOffsetFraction), stride * state.pageCount - spacing, pageWidth)
 }

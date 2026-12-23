@@ -45,6 +45,10 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
                 if let castingLabel = context.castingLabel {
                     CastingBackdrop(item: context.plan.item).ignoresSafeArea()
                     CastingControls(engine: engine, context: context, label: castingLabel, showsChapters: showsChapters, actions: controlActions)
+                    if context.device != nil {
+                        volumeHost
+                        feedbackView
+                    }
                 } else {
                     localPlayback(isPortrait: isPortrait, captionInset: captionInset(proxy))
                 }
@@ -107,7 +111,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     }
 
     @ViewBuilder private func localPlayback(isPortrait: Bool, captionInset: CGFloat) -> some View {
-        VolumeHost(levels: viewState.levels).frame(width: 0, height: 0)
+        volumeHost
         PlayerGestureSurface(options: gestureOptions, handlers: gestureHandlers).ignoresSafeArea()
         if showsPauseScreen {
             PauseScreen(item: context.plan.item, position: engine.currentTime, duration: engine.duration, speed: viewState.speed) {
@@ -132,11 +136,9 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
             PlayerLoadingView(isConverted: context.stream.isTranscoded, hasStarted: hasPlayed).allowsHitTesting(false)
         }
         if isLocked, showsControls {
-            UnlockButton { setLocked(false) }.transition(.opacity)
+            LockedControls(engine: engine, onUnlock: { setLocked(false) }, onInteract: { lastInteraction = .now }).transition(.opacity)
         }
-        if let feedback {
-            PlayerFeedbackView(feedback: feedback, onSetLevel: setLevel)
-        }
+        feedbackView
         if !showsPauseScreen {
             SubtitleOverlay(
                 subtitles: context.subtitles,
@@ -146,6 +148,16 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
                 bottomInset: captionInset,
                 showsSample: panel == .subtitleStyle
             )
+        }
+    }
+
+    private var volumeHost: some View {
+        VolumeHost(levels: viewState.levels).frame(width: 0, height: 0)
+    }
+
+    @ViewBuilder private var feedbackView: some View {
+        if let feedback {
+            PlayerFeedbackView(feedback: feedback, onSetLevel: setLevel)
         }
     }
 
@@ -211,7 +223,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         switch onEnum(of: shortcut) {
         case .playPause: playOrPause()
         case .skip(let skip): self.skip(toward: skip.isForward ? .trailing : .leading)
-        case .volume(let volume): changeVolume { $0.step(.volume, by: volume.isUp ? PlayerKeys.shared.VOLUME_STEP : -PlayerKeys.shared.VOLUME_STEP) }
+        case .volume(let volume): stepVolume(by: volume.isUp ? PlayerKeys.shared.VOLUME_STEP : -PlayerKeys.shared.VOLUME_STEP)
         case .mute: changeVolume { $0.toggleMute() }
         case .subtitles: toggleSubtitles()
         case .acceptPrompt: context.actions.acceptPrompt()
@@ -234,6 +246,21 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     private func jump(to fraction: Double) {
         engine.seek(to: engine.duration * fraction)
         showsControls = true
+    }
+
+    private func stepVolume(by step: Double) {
+        if let volume = viewState.levels.followedVolume {
+            setDeviceVolume(volume + step)
+        } else {
+            changeVolume { $0.step(.volume, by: step) }
+        }
+    }
+
+    private func setDeviceVolume(_ volume: Double) {
+        let level = min(max(volume, 0), 1)
+        viewState.levels.follow(level)
+        context.actions.controlDevice(DeviceControlSetVolume(level: level))
+        showFeedback(.volume(level))
     }
 
     private func changeVolume(_ change: (SystemLevels) -> Double) {
@@ -301,7 +328,9 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         switch phase {
         case .began: showLevel(side, viewState.levels.begin(side))
         case .changed(let delta): showLevel(side, viewState.levels.adjust(side, by: delta))
-        case .ended: feedbackShown = .now
+        case .ended:
+            feedbackShown = .now
+            reportProgress()
         }
     }
 
@@ -320,8 +349,14 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     }
 
     private func showHardwareVolume() async {
-        for await _ in viewState.levels.hardwareVolumes() where !viewState.levels.isChangingVolume {
-            showFeedback(.volume(viewState.levels.volume))
+        let levels = viewState.levels
+        for await volume in levels.hardwareVolumes() where !levels.isChangingVolume && !levels.isEcho(volume) {
+            if levels.followedVolume != nil {
+                setDeviceVolume(volume)
+            } else {
+                showFeedback(.volume(levels.volume))
+                reportProgress()
+            }
         }
     }
 
@@ -375,7 +410,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
         isLocked = locked
         panel = nil
         showsChapters = false
-        showsControls = !locked
+        showsControls = true
         lastInteraction = .now
     }
 
@@ -439,6 +474,9 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
             case .seek(let seek): engine.seek(to: seek.seconds)
             case .play: engine.play()
             case .pause: engine.pause()
+            case .setVolume(let volume):
+                setLevel(.volume, volume.level)
+                reportProgress()
             case .close: close()
             }
         }
@@ -471,7 +509,7 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     }
 
     private func reportProgress() {
-        context.actions.progress(engine.currentTime, engine.isPlaying)
+        context.actions.progress(engine.currentTime, engine.isPlaying, min(viewState.levels.volume, 1))
     }
 }
 
@@ -492,6 +530,23 @@ private struct CastNotice: View {
     }
 }
 
+private struct LockedControls<Engine: PlaybackEngine>: View {
+    @ObservedObject var engine: Engine
+    let onUnlock: () -> Void
+    let onInteract: () -> Void
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            UnlockButton(action: onUnlock)
+            PlayPauseButton(isPlaying: engine.isPlaying, progress: engine.playedFraction) {
+                engine.togglePlayback()
+                onInteract()
+            }
+        }
+        .padding(Space.m)
+    }
+}
+
 private struct UnlockButton: View {
     let action: () -> Void
     @Environment(\.theme) private var theme
@@ -508,7 +563,6 @@ private struct UnlockButton: View {
         }
         .buttonStyle(.plain)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .padding(.horizontal, Space.m)
     }
 }
 

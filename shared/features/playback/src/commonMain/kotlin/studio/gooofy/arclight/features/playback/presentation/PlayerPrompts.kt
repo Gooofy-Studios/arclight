@@ -22,6 +22,7 @@ sealed interface PlayerCommand {
     data class Seek(val seconds: Double) : PlayerCommand
     data object Play : PlayerCommand
     data object Pause : PlayerCommand
+    data class SetVolume(val level: Double) : PlayerCommand
     data object Close : PlayerCommand
 }
 

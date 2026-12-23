@@ -2,6 +2,8 @@ package studio.gooofy.arclight.sources.embycommon
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import studio.gooofy.arclight.core.model.Suggestion
+import studio.gooofy.arclight.core.model.SuggestionReason
 
 @Serializable
 internal data class AuthenticateByNameRequest(
@@ -47,6 +49,25 @@ internal data class ItemsResultDto(
     @SerialName("Items") val items: List<BaseItemDto> = emptyList(),
     @SerialName("TotalRecordCount") val totalRecordCount: Int = 0,
 )
+
+@Serializable
+internal data class RecommendationDto(
+    @SerialName("Items") val items: List<BaseItemDto> = emptyList(),
+    @SerialName("RecommendationType") val type: String? = null,
+    @SerialName("BaselineItemName") val baselineItemName: String? = null,
+) {
+    val suggestion: Suggestion
+        get() = Suggestion(reason, baselineItemName)
+
+    private val reason: SuggestionReason?
+        get() = when (type) {
+            "SimilarToRecentlyPlayed" -> SuggestionReason.Watched
+            "SimilarToLikedItem" -> SuggestionReason.Liked
+            "HasDirectorFromRecentlyPlayed", "HasLikedDirector" -> SuggestionReason.Director
+            "HasActorFromRecentlyPlayed", "HasLikedActor" -> SuggestionReason.Actor
+            else -> null
+        }
+}
 
 @Serializable
 internal data class BaseItemDto(

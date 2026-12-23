@@ -29,6 +29,8 @@ public protocol PlaybackEngine: ObservableObject {
 public extension PlaybackEngine {
     var supportsVolumeBoost: Bool { false }
 
+    var playedFraction: Double { duration > 0 ? currentTime / duration : 0 }
+
     func setVolumeBoost(_ gain: Double?) {}
 
     func togglePlayback() {

@@ -85,7 +85,7 @@ class SystemLevels(private val activity: Activity) {
         if (side.adjustsBrightness) activity.window.attributes.screenBrightness.takeIf { it >= 0 } ?: systemBrightness()
         else volume()
 
-    private fun volume(): Float {
+    fun volume(): Float {
         val system = audio.getStreamVolume(AudioManager.STREAM_MUSIC) / maxVolume.toFloat()
         if (system < FULL_VOLUME) setBoost(FULL_VOLUME)
         return if (system < FULL_VOLUME) system else boost

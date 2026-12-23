@@ -34,6 +34,7 @@ import studio.gooofy.arclight.features.playback.domain.Trickplay
 import studio.gooofy.arclight.features.playback.presentation.PlayerAction
 import studio.gooofy.arclight.features.playback.presentation.PlayerState
 import studio.gooofy.arclight.features.playback.presentation.TransferRate
+import studio.gooofy.arclight.ui.Logo
 import studio.gooofy.arclight.ui.components.Filament
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
@@ -104,13 +105,21 @@ private fun TopBar(engine: PlaybackEngine, ready: PlayerState.Ready, isPortrait:
     }
 }
 
+private val TitleLogoHeight = 34.dp
+private val TitleLogoWidth = 200.dp
+
 @Composable
 fun TitleRow(ready: PlayerState.Ready, actions: PlayerControlActions) {
     val item = ready.plan.item
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s), verticalAlignment = Alignment.CenterVertically) {
         RoundPlayerButton(ArclightIcons.X, "Close", actions.close, extraTouch = ArclightSpace.l)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(item.headline, style = ArclightTheme.typography.section, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val logo = item.logoUrl
+            if (logo != null) {
+                Logo(logo, item.headline, TitleLogoHeight, Modifier.height(TitleLogoHeight), Alignment.CenterStart, TitleLogoWidth, ArclightTheme.typography.section, Color.Black)
+            } else {
+                Text(item.headline, style = ArclightTheme.typography.section, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             item.playerSubtitle?.let {
                 Text(it, style = ArclightTheme.typography.secondary, modifier = Modifier.alpha(0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -187,7 +196,7 @@ fun Transport(
         }
         PlayPauseButton(
             engine.isPlaying,
-            (engine.currentTime / engine.duration.coerceAtLeast(1.0)).toFloat(),
+            engine.playedFraction,
             {
                 engine.togglePlayback()
                 actions.interact()

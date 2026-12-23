@@ -29,14 +29,20 @@ private struct HomeLayoutList: View {
             SettingsGroup {
                 ToggleRow(
                     title: "Home carousel",
-                    subtitle: "Featured picks at the top of Home",
+                    subtitle: "Featured titles at the top of Home",
                     isOn: appearanceBinding(\.showsCarousel) { AppearanceActionShowCarousel(shows: $0) }
                 )
                 if appearance.state.showsCarousel {
                     ListDivider()
                     ToggleRow(
+                        title: "Continue watching in carousel",
+                        subtitle: "Replaces the featured titles",
+                        isOn: appearanceBinding(\.carouselResumes) { AppearanceActionResumeInCarousel(resumes: $0) }
+                    )
+                    ListDivider()
+                    ToggleRow(
                         title: "Carousel color",
-                        subtitle: "Tints Home with the colors of the featured pick",
+                        subtitle: "Tints Home with the colors of the featured title",
                         isOn: appearanceBinding(\.tintsHome) { AppearanceActionTintHome(tints: $0) }
                     )
                 }

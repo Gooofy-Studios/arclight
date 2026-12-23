@@ -48,7 +48,9 @@ import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.features.library.presentation.HomePick
 import studio.gooofy.arclight.features.library.presentation.PickLoop
 import studio.gooofy.arclight.features.library.presentation.facts
+import studio.gooofy.arclight.features.library.presentation.headline
 import studio.gooofy.arclight.features.library.presentation.pickPosition
+import studio.gooofy.arclight.features.library.presentation.resumeFraction
 import studio.gooofy.arclight.features.library.presentation.tag
 import studio.gooofy.arclight.ui.components.ArclightButton
 import studio.gooofy.arclight.ui.components.ButtonStyle
@@ -122,9 +124,9 @@ private fun AutoAdvance(pagerState: PagerState, loop: PickLoop) {
 
 @Composable
 private fun TintFollowsPages(pagerState: PagerState, picks: List<HomePick>, pickAt: (Int) -> HomePick, tint: PageTint) {
-    val tints = rememberArtworkTints(picks.mapNotNull { it.item.backdropArtUrl })
+    val tints = rememberArtworkTints(picks.mapNotNull { it.item.titlelessArtUrl })
     DisposableEffect(pagerState, picks, tints) {
-        tint.color = { blendedTint(pagerState.position) { page -> pickAt(page).item.backdropArtUrl?.let(tints::get) } }
+        tint.color = { blendedTint(pagerState.position) { page -> pickAt(page).item.titlelessArtUrl?.let(tints::get) } }
         onDispose {
             val last = tint.color()
             tint.color = { last }
@@ -140,8 +142,6 @@ private fun blendedTint(position: Float, tintOf: (Int) -> Color?): Color? {
 
 private val PagerState.position: Float get() = currentPage + currentPageOffsetFraction
 
-private val MediaItem.backdropArtUrl: String? get() = backdropUrl ?: wideArtUrl
-
 @Composable
 private fun PickBackdrops(pagerState: PagerState, pickAt: (Int) -> HomePick) {
     val colors = ArclightTheme.colors
@@ -150,7 +150,7 @@ private fun PickBackdrops(pagerState: PagerState, pickAt: (Int) -> HomePick) {
         for (page in lower - 1..lower + 2) {
             key(page) {
                 ResolvingImage(
-                    pickAt(page).item.backdropArtUrl,
+                    pickAt(page).item.titlelessArtUrl,
                     contentDescription = null,
                     Modifier.fillMaxSize().revealedFromEnd { pagerState.position - (page - 1) },
                     alignment = BackdropFocus,
@@ -194,12 +194,12 @@ private fun PickDetails(pick: HomePick, size: CarouselSize, onPlay: (MediaItem) 
         modifier.padding(start = size.inset, end = size.inset, bottom = size.bottom).widthIn(max = ContentMaxWidth),
         verticalArrangement = Arrangement.spacedBy(if (size.showsBlurb) 12.dp else 9.dp),
     ) {
-        Text(pick.tag.uppercase(), style = ArclightTheme.typography.caption.copy(letterSpacing = 0.14.em, fontWeight = FontWeight.SemiBold), color = colors.accent)
+        Text(pick.tag.uppercase(), style = ArclightTheme.typography.caption.copy(letterSpacing = 0.14.em, fontWeight = FontWeight.SemiBold), color = colors.accent, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = size.logoWidth))
         val logo = item.logoUrl
         if (logo != null) {
-            Logo(logo, item.title, size.logoHeight, Modifier, Alignment.CenterStart, maxWidth = size.logoWidth)
+            Logo(logo, item.headline, size.logoHeight, Modifier, Alignment.CenterStart, maxWidth = size.logoWidth)
         } else {
-            Text(item.title, style = ArclightTheme.typography.largeTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(item.headline, style = ArclightTheme.typography.largeTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Text(pick.facts, style = ArclightTheme.typography.secondary, color = colors.text.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (size.showsBlurb) {
@@ -216,7 +216,7 @@ private fun PickActions(pick: HomePick, size: CarouselSize, onPlay: (MediaItem) 
     Row(Modifier.padding(top = ArclightSpace.xxs), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         val target = pick.playTarget
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            RingPlayButton({ target?.let(onPlay) }, size = size.play)
+            RingPlayButton({ target?.let(onPlay) }, size = size.play, progress = target?.resumeFraction ?: 0f)
             Text("Play", style = ArclightTheme.typography.bodyStrong)
         }
         if (size.showsBlurb) {
