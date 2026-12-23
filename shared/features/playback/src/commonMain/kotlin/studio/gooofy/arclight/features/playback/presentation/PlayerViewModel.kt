@@ -502,13 +502,13 @@ class PlayerViewModel(
         stopLocalStream(ready)
         awaitedItemId = itemId.value
         castAccount = CastAccount.Match
-        deviceLink.start(device, playMessage(identity, ready))
         _state.value = ready.copy(
             castingTo = device.name,
             device = DevicePlayback(positionSeconds, ready.plan.item.runtimeSeconds ?: 0.0, isPlaying = true),
             subtitles = SubtitleState(ready.subtitles.streamIndex),
             castNotice = null,
         )
+        deviceLink.start(device, playMessage(identity, ready))
     }
 
     private fun stopLocalStream(ready: PlayerState.Ready) {

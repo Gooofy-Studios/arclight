@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
 import studio.gooofy.arclight.features.cast.domain.CastChannel
 import studio.gooofy.arclight.features.cast.domain.CastMessage
@@ -57,6 +58,8 @@ internal class DeviceCastLink(
 
     private suspend fun connect(device: NearbyDevice): CastChannel? = try {
         casting.connect(device)
+    } catch (_: TimeoutCancellationException) {
+        null
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {

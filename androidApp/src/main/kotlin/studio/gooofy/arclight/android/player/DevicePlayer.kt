@@ -19,7 +19,7 @@ class DevicePlayer(private val onControl: (DeviceControl) -> Unit) : SimpleBaseP
     }
 
     override fun getState(): State = State.Builder()
-        .setAvailableCommands(availableCommands)
+        .setAvailableCommands(DEVICE_COMMANDS)
         .setPlaylist(listOf(MediaItemData.Builder(DEVICE_ITEM).setMediaItem(item).setDurationUs(playback.durationSeconds.toMicros()).build()))
         .setPlaybackState(Player.STATE_READY)
         .setPlayWhenReady(playback.isPlaying, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
@@ -52,7 +52,7 @@ class DevicePlayer(private val onControl: (DeviceControl) -> Unit) : SimpleBaseP
     private companion object {
         const val DEVICE_ITEM = "device"
 
-        val availableCommands = Player.Commands.Builder()
+        val DEVICE_COMMANDS: Player.Commands = Player.Commands.Builder()
             .addAll(
                 Player.COMMAND_PLAY_PAUSE,
                 Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,

@@ -1,6 +1,7 @@
 package studio.gooofy.arclight.features.playback
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -10,6 +11,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.withTimeout
 import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.StreamType
@@ -156,6 +158,20 @@ class DeviceCastingTest {
 
         assertEquals(null, viewModel.ready().castingTo)
         assertEquals("Living room TV declined", viewModel.ready().castNotice)
+    }
+
+    @Test
+    fun aDeviceThatRefusesTheConnectionHandsPlaybackBack() = runViewModelTest {
+        casting.connection = { error("Refused") }
+
+        assertConnectionLost(sender())
+    }
+
+    @Test
+    fun aDeviceThatNeverAnswersHandsPlaybackBack() = runViewModelTest {
+        casting.connection = { withTimeout(100) { awaitCancellation() } }
+
+        assertConnectionLost(sender())
     }
 
     @Test
@@ -320,6 +336,14 @@ class DeviceCastingTest {
 
     private val invitation = CastInvitation(1, "Kitchen iPad", "VisionQuest: No Strings")
 
+    private fun TestScope.assertConnectionLost(viewModel: PlayerViewModel) {
+        viewModel.onAction(PlayerAction.CastToDevice(tv))
+        testScheduler.advanceTimeBy(1_000)
+
+        assertEquals(null, viewModel.ready().castingTo)
+        assertEquals("Lost connection to Living room TV", viewModel.ready().castNotice)
+    }
+
     private fun TestScope.recordCommands(viewModel: PlayerViewModel): List<PlayerCommand> {
         val commands = mutableListOf<PlayerCommand>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.commands.toList(commands) }
@@ -343,12 +367,13 @@ class DeviceCastingTest {
 
 private class FakeDeviceCasting : DeviceCasting {
     val receiver = FakeReceiverEnd()
+    var connection: suspend () -> CastChannel = { receiver.senderEnd }
 
     override val deviceName = "Kitchen iPhone"
 
     override fun identity(sourceId: SourceId) = CastIdentity("emby-server", "user", "Other")
 
-    override suspend fun connect(device: NearbyDevice): CastChannel = receiver.senderEnd
+    override suspend fun connect(device: NearbyDevice): CastChannel = connection()
 }
 
 private class FakeReceiverEnd {

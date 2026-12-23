@@ -19,6 +19,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import studio.gooofy.arclight.features.cast.domain.CastChannel
 import studio.gooofy.arclight.features.cast.domain.CastMessage
@@ -50,7 +51,9 @@ internal class TcpCastTransport : CastTransport {
     }
 
     override suspend fun connect(host: String, port: Int): CastChannel =
-        withTimeout(CONNECT_TIMEOUT) { SocketCastChannel(aSocket(selector).tcp().connect(host, port)) }
+        withContext(Dispatchers.IO) {
+            withTimeout(CONNECT_TIMEOUT) { SocketCastChannel(aSocket(selector).tcp().connect(host, port)) }
+        }
 }
 
 private class SocketCastChannel(private val socket: Socket) : CastChannel {
