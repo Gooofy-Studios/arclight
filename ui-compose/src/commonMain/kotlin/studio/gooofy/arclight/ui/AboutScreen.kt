@@ -16,7 +16,7 @@ import studio.gooofy.arclight.ui.components.SettingsPage
 import studio.gooofy.arclight.ui.components.ToggleRow
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 
-enum class AboutLink { WhatsNew, PlaybackTest, Licenses }
+enum class AboutLink { WhatsNew, Controls, PlaybackTest, Licenses }
 
 @Composable
 fun AboutScreen(
@@ -35,6 +35,8 @@ fun AboutScreen(
             ListRow(AboutCopy.VERSION, icon = ArclightIcons.Info, value = version, showsChevron = false)
             ListDivider()
             ListRow(AboutCopy.WHATS_NEW, icon = ArclightIcons.List, onClick = { onOpen(AboutLink.WhatsNew) })
+            ListDivider()
+            ListRow(AboutCopy.CONTROLS, subtitle = AboutCopy.CONTROLS_DETAIL, icon = ArclightIcons.Key, onClick = { onOpen(AboutLink.Controls) })
             ListDivider()
             ListRow(AboutCopy.HELP, icon = ArclightIcons.Globe, onClick = { uriHandler.openUri(ArclightLinks.HELP) })
             ListDivider()

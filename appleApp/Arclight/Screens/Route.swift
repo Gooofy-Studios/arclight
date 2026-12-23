@@ -18,6 +18,7 @@ enum Route: Hashable, Identifiable {
     case trakt
     case about
     case whatsNew
+    case controls
     case playbackTest
     case licenses
     case license(name: String)

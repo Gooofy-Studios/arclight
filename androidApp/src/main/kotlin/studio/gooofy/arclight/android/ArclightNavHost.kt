@@ -108,6 +108,7 @@ import studio.gooofy.arclight.ui.AppearanceScreen
 import studio.gooofy.arclight.ui.AudioLanguageScreen
 import studio.gooofy.arclight.ui.BrowseScreen
 import studio.gooofy.arclight.ui.CollectionScreen
+import studio.gooofy.arclight.ui.ControlsScreen
 import studio.gooofy.arclight.ui.DetailScreen
 import studio.gooofy.arclight.ui.EditProfileScreen
 import studio.gooofy.arclight.ui.FavoritesScreen
@@ -175,6 +176,7 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 @Serializable private data object TraktRoute
 @Serializable private data object AboutRoute
 @Serializable private data object WhatsNewRoute
+@Serializable private data object ControlsRoute
 @Serializable private data object PlaybackTestRoute
 @Serializable private data object LicensesRoute
 @Serializable private data class LicenseRoute(val name: String)
@@ -477,6 +479,7 @@ private fun NavGraphBuilder.settingsPages(
     }
     screen<AboutRoute> { AboutDestination(nav, layout) }
     screen<WhatsNewRoute> { WhatsNewScreen(onBack = { nav.popBackStack() }, layout.contentPadding()) }
+    screen<ControlsRoute> { ControlsScreen(koinViewModel(), shortcutModifier = "Ctrl+", onBack = { nav.popBackStack() }, layout.contentPadding()) }
     screen<PlaybackTestRoute> {
         val capabilities = rememberDeviceCapabilities()
         PlaybackTestScreen(remember(capabilities) { playbackTest(capabilities) }, onBack = { nav.popBackStack() }, layout.contentPadding())
@@ -520,6 +523,7 @@ private fun AboutDestination(navController: NavController, layout: ShellLayout) 
 private val AboutLink.route: Any
     get() = when (this) {
         AboutLink.WhatsNew -> WhatsNewRoute
+        AboutLink.Controls -> ControlsRoute
         AboutLink.PlaybackTest -> PlaybackTestRoute
         AboutLink.Licenses -> LicensesRoute
     }

@@ -13,6 +13,10 @@ struct AboutView: View {
                 ListDivider()
                 NavigationRow(route: .whatsNew, title: AboutCopy.shared.WHATS_NEW, icon: .list)
                 ListDivider()
+                NavigationRow(route: .controls, title: AboutCopy.shared.CONTROLS, subtitle: AboutCopy.shared.CONTROLS_DETAIL) {
+                    IconTile(icon: .key)
+                }
+                ListDivider()
                 LinkRow(title: AboutCopy.shared.HELP, icon: .globe, url: ArclightLinks.shared.HELP)
                 ListDivider()
                 LinkRow(title: AboutCopy.shared.FEEDBACK, icon: .share, url: ArclightLinks.shared.FEEDBACK)

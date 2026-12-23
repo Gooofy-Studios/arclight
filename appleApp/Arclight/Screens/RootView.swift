@@ -264,6 +264,8 @@ struct RootView: View {
             AboutView()
         case .whatsNew:
             WhatsNewView()
+        case .controls:
+            ControlsView()
         case .playbackTest:
             PlaybackTestView()
         case .licenses:

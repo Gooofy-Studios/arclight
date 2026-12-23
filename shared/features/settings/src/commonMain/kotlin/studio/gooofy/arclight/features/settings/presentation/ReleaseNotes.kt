@@ -13,7 +13,7 @@ object ReleaseNotes {
                 ReleaseChange("Trakt lists on Home", "Add your watchlist or any of your lists as a row, showing the titles on your servers."),
                 ReleaseChange("Trakt switches", "Choose what goes to Trakt and what comes back, or tap Sync now to compare everything again."),
                 ReleaseChange("IMDb and Rotten Tomatoes", "See the IMDb rating with the critics' and audience scores. Turn off Online ratings in Settings, Home screen to hide them."),
-                ReleaseChange("Keyboard shortcuts", "Control the player, switch tabs and search from a keyboard. On iPad, hold Command to see the app shortcuts."),
+                ReleaseChange("Keyboard shortcuts", "Control the player, switch tabs and search from a keyboard. See every key and gesture in Settings, About and help, Controls."),
                 ReleaseChange("Rotate button", "The rotate button in the player is always there, even with rotation lock on."),
                 ReleaseChange("Smoother playback on Android", "Fixed crashes with high-bitrate and 4K videos, and preloading now gets well ahead of what you're watching."),
             ),

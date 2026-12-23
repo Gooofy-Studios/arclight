@@ -10,6 +10,8 @@ enum class AppShortcut(val key: String, val title: String) {
     Refresh("r", "Refresh Home"),
     ;
 
+    fun label(modifier: String): String = "$modifier${key.uppercase()}" + if (this == Back) " or Esc" else ""
+
     companion object {
         fun of(key: String): AppShortcut? = entries.firstOrNull { it.key == key.lowercase() }
     }
