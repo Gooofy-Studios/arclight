@@ -7,13 +7,24 @@ data class ReleaseChange(val title: String, val detail: String)
 object ReleaseNotes {
     val releases = listOf(
         Release(
+            "0.9.4",
+            listOf(
+                ReleaseChange("Plex and Jellyfin", "Add Plex and Jellyfin servers next to your Emby ones."),
+                ReleaseChange("Keyboard shortcuts", "Control the player, switch tabs and search from a keyboard. See every key and gesture in Settings, About and help, Controls."),
+                ReleaseChange("Player gestures", "Swipe on the left for volume, in the middle to seek and on the right for brightness. The player's settings are now in Settings, Playback too."),
+                ReleaseChange("Standby screen", "The clock now appears after 30 seconds on pause. You can turn it off."),
+                ReleaseChange("New Home carousel", "Each picture uncovers the next, and the carousel loops without end."),
+                ReleaseChange("Faster loading", "Home and Library no longer wait for servers that can't be reached, and your progress updates right after you stop watching."),
+                ReleaseChange("Better converted video", "Videos your device can't play directly now keep their resolution, up to 1080p."),
+            ),
+        ),
+        Release(
             "0.9.3",
             listOf(
                 ReleaseChange("Trakt", "Connect Trakt in Settings to keep your watch history the same in both places. Part of Arclight Pro."),
                 ReleaseChange("Trakt lists on Home", "Add your watchlist or any of your lists as a row, showing the titles on your servers."),
                 ReleaseChange("Trakt switches", "Choose what goes to Trakt and what comes back, or tap Sync now to compare everything again."),
                 ReleaseChange("IMDb and Rotten Tomatoes", "See the IMDb rating with the critics' and audience scores. Turn off Online ratings in Settings, Home screen to hide them."),
-                ReleaseChange("Keyboard shortcuts", "Control the player, switch tabs and search from a keyboard. See every key and gesture in Settings, About and help, Controls."),
                 ReleaseChange("Rotate button", "The rotate button in the player is always there, even with rotation lock on."),
                 ReleaseChange("Smoother playback on Android", "Fixed crashes with high-bitrate and 4K videos, and preloading now gets well ahead of what you're watching."),
             ),
