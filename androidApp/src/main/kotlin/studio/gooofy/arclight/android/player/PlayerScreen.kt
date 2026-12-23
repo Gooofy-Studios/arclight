@@ -87,6 +87,7 @@ import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -97,7 +98,6 @@ import studio.gooofy.arclight.ui.components.TvScreen
 
 private val CONTROLS_TIMEOUT = 5.seconds
 private val FEEDBACK_TIMEOUT = 800.milliseconds
-private val PAUSE_SCREEN_DELAY = PlayerControlSettings.PAUSE_SCREEN_SECONDS.seconds
 private const val PAUSE_SCREEN_FADE_MILLIS = 600
 private const val CONTROLS_FADE_MILLIS = 300
 private const val SEEK_HAPTIC_SECONDS = 10f
@@ -302,12 +302,18 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
         showsControls = false
         controlsAlpha.snapTo(1f)
     }
-    LaunchedEffect(engine.isPlaying, engine.isLoading, panel, isLocked, isCasting, interactions, ready.controls.showsPauseScreen) {
+    LaunchedEffect(engine.isPlaying, engine.isLoading, panel, isLocked, isCasting, interactions, ready.controls.standbySeconds) {
         showsPauseScreen = false
-        if (!ready.controls.showsPauseScreen || engine.isPlaying || engine.isLoading || !hasPlayed || panel != null || isLocked || isCasting) return@LaunchedEffect
-        delay(PAUSE_SCREEN_DELAY)
+        if (ready.controls.standbySeconds == PlayerControlSettings.NEVER || engine.isPlaying || engine.isLoading || !hasPlayed || panel != null || isLocked || isCasting) return@LaunchedEffect
+        delay(ready.controls.standbySeconds.seconds)
         showsControls = false
         showsPauseScreen = true
+    }
+    LaunchedEffect(engine.isPlaying, engine.isLoading, interactions, ready.controls.screenOffMinutes) {
+        hostView.keepScreenOn = true
+        if (ready.controls.screenOffMinutes == PlayerControlSettings.NEVER || engine.isPlaying || engine.isLoading || !ready.canCast) return@LaunchedEffect
+        delay(ready.controls.screenOffMinutes.minutes)
+        hostView.keepScreenOn = false
     }
     LaunchedEffect(engine.isLoading) {
         if (!engine.isLoading) hasPlayed = true

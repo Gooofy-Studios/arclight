@@ -3,7 +3,7 @@ import SwiftUI
 
 enum PlayerControlRowContent {
     case toggle(title: String, subtitle: String?, isOn: Binding<Bool>)
-    case choice(title: String, options: [(value: String, label: String)], selection: Binding<String>)
+    case choice(title: String, subtitle: String?, options: [(value: String, label: String)], selection: Binding<String>)
 }
 
 struct PlayerControlRows<Row: View>: View {
@@ -27,7 +27,7 @@ struct PlayerControlRows<Row: View>: View {
         case .toggle(let toggle):
             .toggle(title: toggle.title, subtitle: toggle.subtitle, isOn: Binding(get: { toggle.isOn }, set: { _ in onUpdate(toggle.toggled) }))
         case .choice(let choice):
-            .choice(title: choice.title, options: choice.options.map { (value: $0.label, label: $0.label) }, selection: selection(of: choice))
+            .choice(title: choice.title, subtitle: choice.subtitle, options: choice.options.map { (value: $0.label, label: $0.label) }, selection: selection(of: choice))
         }
     }
 

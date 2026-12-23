@@ -39,7 +39,7 @@ struct SegmentedControl<Value: Hashable>: View {
                 .minimumScaleFactor(0.8)
                 .foregroundStyle(isSelected ? theme.colors.onAccent : theme.colors.muted)
                 .frame(maxWidth: fillsWidth ? .infinity : nil)
-                .padding(.horizontal, isCompact ? 10 : (fillsWidth ? 0 : Space.l))
+                .padding(.horizontal, fillsWidth ? 0 : (isCompact ? 10 : Space.l))
                 .padding(.vertical, isCompact ? 7 : 10)
                 .background(GeometryReader { proxy in
                     Color.clear.preference(key: OptionFramesKey.self, value: [index: proxy.frame(in: .named(Self.space))])

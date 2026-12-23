@@ -179,7 +179,7 @@ private fun VideoRows(ready: PlayerState.Ready, onOpen: (PlayerPanelKind?) -> Un
 @Composable
 private fun PanelControlSettingRow(row: PlayerControlRow, onUpdate: (PlayerControlSettings) -> Unit) = when (row) {
     is PlayerControlRow.Toggle -> PanelToggleRow(row.title, row.isOn, row.subtitle) { onUpdate(row.toggled) }
-    is PlayerControlRow.Choice -> PanelChoiceRow(row.title, row.options.map { it to it.label }, row.selected) { onUpdate(it.chosen) }
+    is PlayerControlRow.Choice -> PanelChoiceRow(row.title, row.options.map { it to it.label }, row.selected, row.subtitle) { onUpdate(it.chosen) }
 }
 
 @Composable

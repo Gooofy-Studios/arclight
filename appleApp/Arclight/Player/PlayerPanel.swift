@@ -219,13 +219,18 @@ struct PanelFooterDivider: View {
 
 struct PanelChoiceRow<Value: Hashable>: View {
     let title: String
+    var subtitle: String?
     let options: [(value: Value, label: String)]
     @Binding var selection: Value
+    @Environment(\.theme) private var theme
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            Text(title).textStyle(.bodyStrong)
-            SegmentedControl(options: options, selection: $selection)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).textStyle(.bodyStrong)
+                if let subtitle { Text(subtitle).textStyle(.caption).foregroundStyle(theme.colors.muted) }
+            }
+            SegmentedControl(options: options, selection: $selection, style: options.count > roomyOptions ? .compact : .standard)
         }
         .padding(.horizontal, PlayerPanelLayout.rowInset)
         .padding(.vertical, Space.xs)
@@ -266,3 +271,5 @@ struct PanelSyncFooter: View {
         .accessibilityLabel(label)
     }
 }
+
+private let roomyOptions = 5

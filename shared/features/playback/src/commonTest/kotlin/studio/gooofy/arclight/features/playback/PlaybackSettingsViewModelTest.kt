@@ -7,6 +7,7 @@ import studio.gooofy.arclight.core.testing.InMemoryPreferenceStore
 import studio.gooofy.arclight.core.testing.runViewModelTest
 import studio.gooofy.arclight.features.playback.data.DefaultPlaybackPreferences
 import studio.gooofy.arclight.features.playback.domain.FrameGuide
+import studio.gooofy.arclight.features.playback.domain.PlayerControlSettings
 import studio.gooofy.arclight.features.playback.domain.PreviewBackground
 import studio.gooofy.arclight.features.playback.domain.SkipMode
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsAction
@@ -64,13 +65,28 @@ class PlaybackSettingsViewModelTest {
     @Test
     fun playerControlsChangedInSettingsAreSaved() = runViewModelTest {
         val settings = PlaybackSettingsViewModel(preferences, ProAccess.Locked)
-        val standby = settings.controls.value.rows(PlayerControlSection.Playback, canBoostVolume = true)
-            .filterIsInstance<PlayerControlRow.Toggle>().single { it.title == "Standby screen" }
-        assertEquals(true, standby.isOn)
+        fun choose(title: String, label: String) {
+            val row = settings.controls.value.rows(PlayerControlSection.Playback, canBoostVolume = true)
+                .filterIsInstance<PlayerControlRow.Choice>().single { it.title == title }
+            settings.onAction(PlaybackSettingsAction.UpdateControls(row.options.single { it.label == label }.chosen))
+        }
 
-        settings.onAction(PlaybackSettingsAction.UpdateControls(standby.toggled))
+        choose("Standby screen", "2m")
+        choose("Let the screen turn off", "Never")
 
-        assertEquals(false, DefaultPlaybackPreferences(store, client).controls.value.showsPauseScreen)
+        val saved = DefaultPlaybackPreferences(store, client).controls.value
+        assertEquals(120 to PlayerControlSettings.NEVER, saved.standbySeconds to saved.screenOffMinutes)
+    }
+
+    @Test
+    fun standbyKeepsTheEarlierOnOffChoice() {
+        fun standbyFrom(stored: String): Int {
+            store.putString("playback_controls_pause_screen", stored)
+            return DefaultPlaybackPreferences(store, client).controls.value.standbySeconds
+        }
+
+        assertEquals(PlayerControlSettings.NEVER, standbyFrom("false"))
+        assertEquals(30, standbyFrom("true"))
     }
 
     @Test

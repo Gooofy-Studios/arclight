@@ -45,6 +45,7 @@ val PanelInset = 14.dp
 private val PanelSideWidth = 340.dp
 private val PanelSheetHeight = 470.dp
 private val RowInset = 22.dp
+private const val ROOMY_OPTIONS = 5
 
 @Composable
 fun PlayerPanel(
@@ -139,10 +140,13 @@ fun PanelControlRow(title: String, control: @Composable () -> Unit) {
 }
 
 @Composable
-fun <T> PanelChoiceRow(title: String, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+fun <T> PanelChoiceRow(title: String, options: List<Pair<T, String>>, selected: T, subtitle: String? = null, onSelect: (T) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = RowInset, vertical = ArclightSpace.xs), verticalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
-        Text(title, style = ArclightTheme.typography.bodyStrong, color = ArclightTheme.colors.text)
-        SegmentedControl(options, selected, onSelect)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = ArclightTheme.typography.bodyStrong, color = ArclightTheme.colors.text)
+            subtitle?.let { Text(it, style = ArclightTheme.typography.caption, color = ArclightTheme.colors.muted) }
+        }
+        SegmentedControl(options, selected, onSelect, isCompact = options.size > ROOMY_OPTIONS)
     }
 }
 

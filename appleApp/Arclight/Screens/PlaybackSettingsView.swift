@@ -9,7 +9,7 @@ struct PlaybackSettingsView: View {
                     NavigationRow(route: .audioLanguage, title: "Audio", value: store.state.label)
                 }
                 SettingsGroup {
-                    NavigationRow(route: .playerSettings, title: "Video player", subtitle: "Standby, buttons and gestures")
+                    NavigationRow(route: .playerSettings, title: "Video player", subtitle: "Standby, screen, buttons and gestures")
                 }
                 if DeviceCapabilities.current.convertsProfileSeven {
                     SettingsGroup(header: "Picture") {

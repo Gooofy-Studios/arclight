@@ -51,7 +51,7 @@ fun PlaybackSettingsScreen(
             ListRow("Audio", value = audioLanguage.label, onClick = onOpenAudioLanguage)
         }
         SettingsGroup {
-            ListRow("Video player", subtitle = "Standby, buttons and gestures", onClick = onOpenPlayerSettings)
+            ListRow("Video player", subtitle = "Standby, screen, buttons and gestures", onClick = onOpenPlayerSettings)
         }
         if (convertsProfileSeven) {
             SettingsGroup(header = "Picture") {

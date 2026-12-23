@@ -10,12 +10,17 @@ data class PlayerControlSettings(
     val holdSpeed: HoldSpeed = HoldSpeed.Twice,
     val showsDownloadSpeed: Boolean = true,
     val boostsVolume: Boolean = false,
-    val showsPauseScreen: Boolean = true,
+    val standbySeconds: Int = DEFAULT_STANDBY_SECONDS,
+    val screenOffMinutes: Int = DEFAULT_SCREEN_OFF_MINUTES,
 ) {
     companion object {
         const val DEFAULT_SKIP_SECONDS = 10
-        const val PAUSE_SCREEN_SECONDS = 30
+        const val DEFAULT_STANDBY_SECONDS = 30
+        const val DEFAULT_SCREEN_OFF_MINUTES = 5
+        const val NEVER = 0
         val SKIP_OPTIONS = listOf(5, DEFAULT_SKIP_SECONDS, 15, 30)
+        val STANDBY_OPTIONS = listOf(NEVER, 15, DEFAULT_STANDBY_SECONDS, 60, 120, 300)
+        val SCREEN_OFF_OPTIONS = listOf(NEVER, 1, 2, DEFAULT_SCREEN_OFF_MINUTES, 10, 30)
     }
 }
 

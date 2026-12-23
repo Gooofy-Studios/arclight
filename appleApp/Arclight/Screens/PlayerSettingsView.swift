@@ -27,9 +27,17 @@ private struct PlayerSettingsGroup: View {
         switch row {
         case .toggle(let title, let subtitle, let isOn):
             ToggleRow(title: title, subtitle: subtitle, isOn: isOn)
-        case .choice(let title, let options, let selection):
+        case .choice(let title, let subtitle?, let options, let selection):
+            VStack(spacing: 0) {
+                ListRow(title: title, subtitle: subtitle, showsChevron: false, leading: { EmptyView() }, trailing: { EmptyView() })
+                SegmentedControl(options: options, selection: selection, style: .compact)
+                    .padding(.horizontal, Space.l)
+                    .padding(.bottom, Space.s)
+            }
+        case .choice(let title, _, let options, let selection):
             ListRow(title: title, showsChevron: false, leading: { EmptyView() }) {
                 SegmentedControl(options: options, selection: selection, fillsWidth: false, style: .compact)
+                    .fixedSize()
             }
         }
     }

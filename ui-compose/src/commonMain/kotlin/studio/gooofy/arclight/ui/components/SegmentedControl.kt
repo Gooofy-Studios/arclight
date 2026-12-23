@@ -51,7 +51,11 @@ fun <T> SegmentedControl(
                     .clip(CircleShape)
                     .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(value) }
                     .padding(
-                        horizontal = if (isCompact) 10.dp else if (fillsWidth) ArclightSpace.s else ArclightSpace.l,
+                        horizontal = when {
+                            isCompact -> if (fillsWidth) 4.dp else 10.dp
+                            fillsWidth -> ArclightSpace.s
+                            else -> ArclightSpace.l
+                        },
                         vertical = if (isCompact) 7.dp else 10.dp,
                     ),
                 contentAlignment = Alignment.Center,

@@ -131,7 +131,7 @@ private struct PlayerSettingsPanel: View {
                 PlayerControlRows(controls: context.controls, section: section, canBoostVolume: canBoostVolume, onUpdate: context.actions.updateControls) { row in
                     switch row {
                     case .toggle(let title, let subtitle, let isOn): PanelToggleRow(title: title, isOn: isOn, subtitle: subtitle)
-                    case .choice(let title, let options, let selection): PanelChoiceRow(title: title, options: options, selection: selection)
+                    case .choice(let title, let subtitle, let options, let selection): PanelChoiceRow(title: title, subtitle: subtitle, options: options, selection: selection)
                     }
                 }
             }
