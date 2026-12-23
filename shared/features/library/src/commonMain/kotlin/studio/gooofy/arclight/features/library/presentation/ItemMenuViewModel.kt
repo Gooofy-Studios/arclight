@@ -26,7 +26,8 @@ data class ItemMenu(val item: MediaItem, val row: HomeRow? = null) {
     val entries: List<ItemMenuEntry>
         get() = listOfNotNull(
             ItemMenuEntry.Play.takeIf { item.isPlayable },
-            (if (item.userData.played) ItemMenuEntry.MarkUnwatched else ItemMenuEntry.MarkWatched).takeIf { item.type in WATCHABLE },
+            ItemMenuEntry.MarkWatched.takeIf { item.type in WATCHABLE && !item.isWatched },
+            ItemMenuEntry.MarkUnwatched.takeIf { item.type in WATCHABLE && item.userData.played },
             ItemMenuEntry.AddToCollection.takeIf { item.type == MediaItemType.Movie },
             (if (item.userData.isFavorite) ItemMenuEntry.RemoveFromFavorites else ItemMenuEntry.AddToFavorites).takeIf { item.canBeFavorite },
             ItemMenuEntry.ShowDetails.takeIf { item.type in WATCHABLE },
@@ -147,19 +148,21 @@ class ItemMenuViewModel(
     }
 
     private fun markPlayed(items: List<MediaItem>, played: Boolean) {
-        val otherCopies = mutableListOf<MediaItem>()
+        val otherCopies = mutableMapOf<MediaItem, List<MediaItem>>()
+        val flipped = items.filter { it.userData.played != played }
         change(
             notice = playedNotice(items.size, played),
+            canUndo = flipped.isNotEmpty(),
             apply = {
                 items.forEach { repository.setPlayed(it.sourceId, it.id, played) }
-                otherCopies += items.flatMap { copies.copiesOf(it) }
+                items.associateWithTo(otherCopies) { copies.copiesOf(it) }
                 history.marked(items, played)
-                otherCopies.changeEach { repository.setPlayed(it.sourceId, it.id, played) }
+                otherCopies.values.flatten().changeEach { repository.setPlayed(it.sourceId, it.id, played) }
             },
             revert = {
-                items.forEach { repository.setPlayed(it.sourceId, it.id, !played) }
-                history.marked(items, !played)
-                otherCopies.changeEach { repository.setPlayed(it.sourceId, it.id, !played) }
+                flipped.forEach { repository.setPlayed(it.sourceId, it.id, !played) }
+                history.marked(flipped, !played)
+                flipped.flatMap { otherCopies[it].orEmpty() }.changeEach { repository.setPlayed(it.sourceId, it.id, !played) }
             },
         )
     }
@@ -193,12 +196,12 @@ class ItemMenuViewModel(
         revert = { layout.setHidden(hidden, isHidden = false) },
     )
 
-    private fun change(notice: String, apply: suspend () -> Unit, revert: suspend () -> Unit) {
+    private fun change(notice: String, canUndo: Boolean = true, apply: suspend () -> Unit, revert: suspend () -> Unit) {
         viewModelScope.launch {
             try {
                 apply()
-                undo = revert
-                show(ItemNotice(notice, canUndo = true))
+                undo = revert.takeIf { canUndo }
+                show(ItemNotice(notice, canUndo))
             } catch (e: AppException) {
                 show(ItemNotice(e.error.userMessage))
             }

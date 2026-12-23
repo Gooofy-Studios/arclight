@@ -406,7 +406,7 @@ class PlayerViewModel(
                 itemId = item.id
                 isMarkedWatched = false
                 playSessionId = newPlaySessionId()
-                positionSeconds = item.userData.positionSeconds.takeUnless { item.userData.played } ?: 0.0
+                positionSeconds = item.userData.positionSeconds
                 show(ready(item, version))
             } catch (e: AppException) {
                 return@launch
@@ -657,7 +657,7 @@ class PlayerViewModel(
                 val item = if (isSameItem) current.plan.item else repository.item(sourceId, id)
                 val version = item.versions.firstOrNull { it.id == versionId } ?: planner.bestVersion(item, capabilities) ?: return@launch
                 itemId = item.id
-                if (sendsPlay && !isSameItem) positionSeconds = item.userData.positionSeconds.takeUnless { item.userData.played } ?: 0.0
+                if (sendsPlay && !isSameItem) positionSeconds = item.userData.positionSeconds
                 val shown = ready(item, version).copy(castingTo = device.name, device = DevicePlayback(positionSeconds, item.runtimeSeconds ?: 0.0, isPlaying = true))
                 tracker = null
                 _state.value = shown

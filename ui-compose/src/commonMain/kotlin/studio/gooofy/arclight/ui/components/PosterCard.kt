@@ -148,7 +148,7 @@ class PressAnchor {
     val bounds: Rect get() = coordinates?.takeIf { it.isAttached }?.boundsInWindow() ?: Rect.Zero
 
     val zoomOrigin: ZoomOrigin?
-        get() = coordinates?.takeIf { it.isAttached }?.let { ZoomOrigin(it.boundsInWindow(), it.findRootCoordinates().size) }
+        get() = coordinates?.takeIf { it.isAttached }?.let { ZoomOrigin(it.boundsInWindow(), it.findRootCoordinates().size, look?.radius ?: ArclightRadius.m) }
 }
 
 @Composable

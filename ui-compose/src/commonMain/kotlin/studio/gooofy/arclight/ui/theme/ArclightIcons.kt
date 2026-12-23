@@ -257,11 +257,10 @@ object ArclightIcons {
     }
     val Rotate: ImageVector by lazy {
         arclightIcon("rotate") {
-            path("M10.35 5.5H13.65A1.6 1.6 0 0 1 15.25 7.1V16.9A1.6 1.6 0 0 1 13.65 18.5H10.35A1.6 1.6 0 0 1 8.75 16.9V7.1A1.6 1.6 0 0 1 10.35 5.5Z", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-            path("M3.2 9.6A9 9 0 0 1 9.6 3.2", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-            path("M7.2 2.6 9.6 3.2 9 5.6", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-            path("M20.8 14.4A9 9 0 0 1 14.4 20.8", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-            path("M16.8 21.4 14.4 20.8 15 18.4", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            path("M4.8 2.8H9.8A2 2 0 0 1 11.8 4.8V15.8A2 2 0 0 1 9.8 17.8H4.8A2 2 0 0 1 2.8 15.8V4.8A2 2 0 0 1 4.8 2.8Z", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            path("M15.4 12.2H19.2A2 2 0 0 1 21.2 14.2V19.2A2 2 0 0 1 19.2 21.2H9.4", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            path("M15.2 3.4A5.4 5.4 0 0 1 20.4 8.6", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            path("M18.2 7 20.4 8.8 22.2 6.6", strokeWidth = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         }
     }
     val Search: ImageVector by lazy {

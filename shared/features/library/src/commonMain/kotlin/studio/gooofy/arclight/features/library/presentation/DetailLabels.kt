@@ -30,7 +30,9 @@ val DetailState.audioLabel: String get() = tracks?.selectedAudio?.label ?: "Defa
 
 val DetailState.subtitleLabel: String get() = tracks?.selectedSubtitle?.label ?: "Off"
 
-val MediaItem.isResumable: Boolean get() = !userData.played && userData.positionSeconds > 0
+val MediaItem.isResumable: Boolean get() = userData.positionSeconds > 0
+
+val MediaItem.isWatched: Boolean get() = userData.played && !isResumable
 
 val MediaItem.detailFacts: List<String>
     get() {
@@ -76,8 +78,8 @@ val MediaItem.numberedTitle: String get() = episodeNumber?.let { "$it. $title" }
 val MediaItem.episodeStatus: String?
     get() {
         val progress = when {
-            userData.played -> "watched"
             isResumable -> timeLeftLabel
+            userData.played -> "watched"
             else -> null
         }
         return listOfNotNull(runtimeSeconds?.let(::durationLabel), progress).joinToString(", ").ifEmpty { null }

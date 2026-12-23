@@ -60,7 +60,7 @@ struct EpisodeFilament: View {
 
     var body: some View {
         if let fraction = item.filamentFraction {
-            ChargingFilament(fraction: fraction.doubleValue, isFinished: item.userData.played, glows: isCurrent)
+            ChargingFilament(fraction: fraction.doubleValue, isFinished: item.isWatched, glows: isCurrent)
         }
     }
 }

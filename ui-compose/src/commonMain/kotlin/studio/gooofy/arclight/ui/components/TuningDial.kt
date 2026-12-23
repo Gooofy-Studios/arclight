@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -26,7 +27,7 @@ private val MajorTick = 12.dp
 private val MinorTick = 7.dp
 private const val MAJOR_EVERY = 3
 private const val TICK_ALPHA = 0.35f
-private const val NEEDLE_GLOW_ALPHA = 0.3f
+private val NeedleBlur = 5.dp
 private const val SWEEP_MILLIS = 1800
 
 @Composable
@@ -66,6 +67,6 @@ private fun DrawScope.drawDial(count: Int, needle: Float, tick: Color, glow: Col
 private fun DrawScope.drawNeedle(x: Float, glow: Color, strength: Float) {
     val width = TickWidth.toPx()
     val height = NeedleHeight.toPx()
-    drawRoundRect(glow.copy(alpha = NEEDLE_GLOW_ALPHA * strength), Offset(x - width * 2, 0f), Size(width * 5, height), CornerRadius(width * 2))
+    drawGlow(glow, NeedleBlur.toPx(), alpha = strength) { drawRoundRect(Rect(Offset(x, 0f), Size(width, height)), width / 2, it) }
     drawRoundRect(glow.copy(alpha = strength), Offset(x, 0f), Size(width, height), CornerRadius(width / 2))
 }

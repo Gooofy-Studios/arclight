@@ -32,10 +32,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -46,7 +44,6 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.roundToIntRect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.launch
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.features.library.presentation.BrowseAction
@@ -79,7 +76,6 @@ import studio.gooofy.arclight.ui.components.WindowLayout
 import studio.gooofy.arclight.ui.components.PickerOption
 import studio.gooofy.arclight.ui.components.PickerSheet
 import studio.gooofy.arclight.ui.components.PosterCard
-import studio.gooofy.arclight.ui.components.ScrollToTopButton
 import studio.gooofy.arclight.ui.components.SweepingDial
 import studio.gooofy.arclight.ui.components.withHorizontal
 import studio.gooofy.arclight.ui.theme.ArclightIcons
@@ -87,7 +83,6 @@ import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 private val PosterMinWidth = 104.dp
-private const val SCROLLED_DOWN_ITEMS = 12
 private val CollectionMinWidth = 150.dp
 private val TabletCollectionMinWidth = 200.dp
 private val EpisodeMinWidth = 340.dp
@@ -124,7 +119,6 @@ fun BrowseGrid(
     onOpenItem: (MediaItem) -> Unit,
     contentPadding: PaddingValues,
     emptyState: SegmentEmptyState? = null,
-    showsScrollToTop: Boolean = false,
     header: LazyGridScope.() -> Unit,
 ) {
     var isNamingCollection by remember { mutableStateOf(false) }
@@ -133,49 +127,40 @@ fun BrowseGrid(
     val isEpisodeList = state.items.isNotEmpty() && state.items.all { it.type == MediaItemType.Episode }
     val gridState = rememberLazyGridState()
     OnTabReselected { gridState.animateScrollToItem(0) }
-    val scope = rememberCoroutineScope()
-    val isScrolledDown by remember { derivedStateOf { gridState.firstVisibleItemIndex > SCROLLED_DOWN_ITEMS } }
     val window = LocalWindowLayout.current
     val isPosterGrid = !isEpisodeList && !state.items.isCollectionList()
-    Box(Modifier.fillMaxSize()) {
-        LazyVerticalGrid(
-            columns = gridColumns(window, state.items, isEpisodeList),
-            modifier = Modifier.fillMaxSize(),
-            state = gridState,
-            contentPadding = contentPadding.withHorizontal(window.cardInset),
-            horizontalArrangement = Arrangement.spacedBy(if (window.isTablet) TabletGridSpacing else 12.dp),
-            verticalArrangement = Arrangement.spacedBy(
-                when {
-                    isEpisodeList -> ArclightSpace.s
-                    window.isTablet && isPosterGrid -> TabletRowSpacing
-                    else -> ArclightSpace.xl
-                },
-            ),
-        ) {
-            header()
-            if (state.isFilterable) {
-                item(span = { GridItemSpan(maxLineSpan) }) { LibraryToolbar(state, onAction, { sortAnchor = it }, { filterAnchor = it }) }
-            }
-            state.error?.let { error ->
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    ErrorCard(error.userMessage, Modifier.padding(horizontal = window.titleInset)) { onAction(BrowseAction.Retry) }
-                }
-            }
-            items(state.items, key = { item -> "${item.sourceId.value}/${item.id.value}" }) { item ->
-                BrowseCell(item, isEpisodeList, showsMediaBadges) { onOpenItem(item) }
-            }
-            if (state.showsMoreFooter) {
-                item(span = { GridItemSpan(maxLineSpan) }, key = LOADING_MORE_KEY) { LoadingMore(state.loadedCount, onAction) }
-            }
-            if (state.isEmpty) {
-                item(span = { GridItemSpan(maxLineSpan) }) { EmptyBrowse(state, emptyState) { isNamingCollection = true } }
+    LazyVerticalGrid(
+        columns = gridColumns(window, state.items, isEpisodeList),
+        modifier = Modifier.fillMaxSize(),
+        state = gridState,
+        contentPadding = contentPadding.withHorizontal(window.cardInset),
+        horizontalArrangement = Arrangement.spacedBy(if (window.isTablet) TabletGridSpacing else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(
+            when {
+                isEpisodeList -> ArclightSpace.s
+                window.isTablet && isPosterGrid -> TabletRowSpacing
+                else -> ArclightSpace.xl
+            },
+        ),
+    ) {
+        header()
+        if (state.isFilterable) {
+            item(span = { GridItemSpan(maxLineSpan) }) { LibraryToolbar(state, onAction, { sortAnchor = it }, { filterAnchor = it }) }
+        }
+        state.error?.let { error ->
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                ErrorCard(error.userMessage, Modifier.padding(horizontal = window.titleInset)) { onAction(BrowseAction.Retry) }
             }
         }
-        ScrollToTopButton(
-            showsScrollToTop && isScrolledDown,
-            onClick = { scope.launch { gridState.animateScrollToItem(0) } },
-            modifier = Modifier.align(Alignment.BottomStart).padding(start = window.cardInset, bottom = contentPadding.calculateBottomPadding() + ArclightSpace.s),
-        )
+        items(state.items, key = { item -> "${item.sourceId.value}/${item.id.value}" }) { item ->
+            BrowseCell(item, isEpisodeList, showsMediaBadges) { onOpenItem(item) }
+        }
+        if (state.showsMoreFooter) {
+            item(span = { GridItemSpan(maxLineSpan) }, key = LOADING_MORE_KEY) { LoadingMore(state.loadedCount, onAction) }
+        }
+        if (state.isEmpty) {
+            item(span = { GridItemSpan(maxLineSpan) }) { EmptyBrowse(state, emptyState) { isNamingCollection = true } }
+        }
     }
     state.sheet?.let { FilterSheetView(it, filterAnchor, onAction) }
     if (state.isSortOpen) {

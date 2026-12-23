@@ -34,6 +34,7 @@ import studio.gooofy.arclight.features.library.presentation.criticScoreLabel
 import studio.gooofy.arclight.features.library.presentation.imdbRatingLabel
 import studio.gooofy.arclight.features.library.presentation.isAudienceFresh
 import studio.gooofy.arclight.features.library.presentation.isCriticFresh
+import studio.gooofy.arclight.features.library.presentation.isWatched
 import studio.gooofy.arclight.features.library.presentation.playLabel
 import studio.gooofy.arclight.features.library.presentation.serverRatingLabel
 import kotlin.test.Test
@@ -125,6 +126,30 @@ class DetailViewModelTest {
 
         assertEquals(listOf(similar), state.similar)
         assertEquals(listOf("Add to collection", "Go to Saga"), state.moreEntries.map { it.label })
+    }
+
+    @Test
+    fun similarTitlesStayTheSameWhenComingBack() = runViewModelTest {
+        val shown = testItem("other")
+        sources.connector.item = testItem()
+        sources.connector.similar[ItemId("item")] = listOf(shown)
+        val viewModel = detailViewModel()
+
+        sources.connector.similar[ItemId("item")] = listOf(testItem("another"))
+        viewModel.onAction(DetailAction.Refresh)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf(shown), viewModel.state.value.similar)
+    }
+
+    @Test
+    fun rewatchingAWatchedTitleOffersResume() = runViewModelTest {
+        sources.connector.item = testItem(played = true, positionSeconds = 600.0, runtimeSeconds = 3600.0)
+
+        val state = detailViewModel().state.value
+
+        assertEquals(PlayLabel("Resume", "50 min left"), state.playLabel)
+        assertFalse(state.item!!.isWatched)
     }
 
     @Test

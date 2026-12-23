@@ -337,7 +337,7 @@ struct PlayActions: View {
         }
     }
 
-    private var isWatched: Bool { state.item?.userData.played ?? false }
+    private var isWatched: Bool { state.item?.isWatched ?? false }
 }
 
 struct ActionLabel: View {

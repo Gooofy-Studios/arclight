@@ -12,13 +12,14 @@ enum PlayerOrientation {
     private(set) static var locksScene = false
     private static var relock: Task<Void, Never>?
 
-    static func lock(_ orientations: UIInterfaceOrientationMask) {
+    static func lock(_ orientations: UIInterfaceOrientationMask, turningTo target: UIInterfaceOrientationMask? = nil) {
         supported = orientations
+        let target = target ?? orientations
         guard let scene = currentScene else { return }
         setSceneLocked(false, in: scene)
         presentedChain(in: scene).forEach { $0.setNeedsUpdateOfSupportedInterfaceOrientations() }
-        scene.requestGeometryUpdate(.iOS(interfaceOrientations: orientations))
-        relockOnceRotated(to: orientations, in: scene)
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: target))
+        relockOnceRotated(to: target, in: scene)
     }
 
     private static func relockOnceRotated(to orientations: UIInterfaceOrientationMask, in scene: UIWindowScene) {
@@ -54,9 +55,12 @@ enum PlayerOrientation {
         lock(appDefault)
     }
 
-    static var flipped: UIInterfaceOrientationMask {
-        guard currentScene?.effectiveGeometry.interfaceOrientation.isLandscape == true else { return .landscape }
-        return UIDevice.current.userInterfaceIdiom == .pad ? [.portrait, .portraitUpsideDown] : .portrait
+    static var current: UIInterfaceOrientation {
+        currentScene?.effectiveGeometry.interfaceOrientation ?? .unknown
+    }
+
+    static var portrait: UIInterfaceOrientationMask {
+        UIDevice.current.userInterfaceIdiom == .pad ? [.portrait, .portraitUpsideDown] : .portrait
     }
 
     private static func presentedChain(in scene: UIWindowScene) -> [UIViewController] {

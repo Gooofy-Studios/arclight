@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -18,6 +20,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -52,7 +56,7 @@ fun PauseScreen(item: MediaItem, positionSeconds: Double, durationSeconds: Doubl
     val watched = (positionSeconds / durationSeconds.coerceAtLeast(1.0)).toFloat()
     BoxWithConstraints(Modifier.fillMaxSize().background(Dim)) {
         PauseClockFace(clock, watched, isCompact = maxHeight < CompactHeight, Modifier.align(Alignment.Center).padding(bottom = ClockLift))
-        Box(Modifier.fillMaxSize().safeDrawingPadding().padding(ScreenInset)) {
+        Box(Modifier.fillMaxSize().padding(horizontal = sideInset(), vertical = ScreenInset)) {
             Column(Modifier.align(Alignment.BottomStart), verticalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
                 Text(
                     "Paused".uppercase(),
@@ -71,6 +75,12 @@ fun PauseScreen(item: MediaItem, positionSeconds: Double, durationSeconds: Doubl
             RingPlayButton(onPlay, Modifier.align(Alignment.BottomEnd), size = PlaySize, progress = watched)
         }
     }
+}
+
+@Composable
+private fun sideInset(): Dp {
+    val cutout = WindowInsets.displayCutout.asPaddingValues()
+    return maxOf(ScreenInset, cutout.calculateLeftPadding(LayoutDirection.Ltr), cutout.calculateRightPadding(LayoutDirection.Ltr))
 }
 
 class PauseClock(val now: String, val endsAt: String)

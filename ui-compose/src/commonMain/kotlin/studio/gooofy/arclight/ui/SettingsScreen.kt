@@ -38,8 +38,8 @@ import studio.gooofy.arclight.ui.components.ListDivider
 import studio.gooofy.arclight.ui.components.ListRow
 import studio.gooofy.arclight.ui.components.OnTabReselected
 import studio.gooofy.arclight.ui.components.ProfileFace
-import studio.gooofy.arclight.ui.components.fadesUnderStatusBar
 import studio.gooofy.arclight.ui.components.settingsWidth
+import studio.gooofy.arclight.ui.components.shadesStatusBar
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
@@ -64,7 +64,7 @@ fun SettingsScreen(
     val scrollState = rememberScrollState()
     OnTabReselected { scrollState.animateScrollTo(0) }
     Column(
-        Modifier.fillMaxSize().fadesUnderStatusBar(contentPadding.calculateTopPadding()).verticalScroll(scrollState).padding(contentPadding).settingsWidth(),
+        Modifier.fillMaxSize().shadesStatusBar(contentPadding.calculateTopPadding()).verticalScroll(scrollState).padding(contentPadding).settingsWidth(),
         verticalArrangement = Arrangement.spacedBy(ArclightSpace.xl),
     ) {
         LargeTitle("Settings")

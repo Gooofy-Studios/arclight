@@ -91,9 +91,9 @@ import studio.gooofy.arclight.ui.components.SplashHandoff
 import studio.gooofy.arclight.ui.components.Toast
 import studio.gooofy.arclight.ui.components.WIDE_RATIO
 import studio.gooofy.arclight.ui.components.Wordmark
-import studio.gooofy.arclight.ui.components.fadesUnderStatusBar
 import studio.gooofy.arclight.ui.components.rememberRowReveal
 import studio.gooofy.arclight.ui.components.rowArrival
+import studio.gooofy.arclight.ui.components.shadesStatusBar
 import studio.gooofy.arclight.ui.components.withTop
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightRadius
@@ -139,7 +139,7 @@ fun HomeScreen(
         val header = @Composable {
             HomeHeader(showsWordmark, wordmarkSpot, profile, onProfiles, state.serverMenu) { viewModel.onAction(HomeAction.ChooseServer(it)) }
         }
-        LazyColumn(Modifier.fillMaxSize().fadesUnderStatusBar(contentPadding.calculateTopPadding()) { listState.leavingTop(fadeDistance) }, listState, contentPadding = if (showsCarousel) contentPadding.withTop(0.dp) else contentPadding) {
+        LazyColumn(Modifier.fillMaxSize().shadesStatusBar(contentPadding.calculateTopPadding()) { listState.leavingTop(fadeDistance) }, listState, contentPadding = if (showsCarousel) contentPadding.withTop(0.dp) else contentPadding) {
             if (showsCarousel) {
                 item {
                     HomeCarousel(state.picks, contentPadding.calculateTopPadding(), tint, onPlayItem, onOpenItem, header)

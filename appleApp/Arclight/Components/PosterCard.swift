@@ -42,15 +42,14 @@ struct Artwork: View {
         if imageUrl == nil, !collageUrls.isEmpty {
             Color.clear
                 .aspectRatio(PosterFan.aspectRatio, contentMode: .fit)
-                .overlay { PosterFan(urls: collageUrls).environment(\.itemMenuSourceID, nil) }
+                .overlay { PosterFan(urls: collageUrls).environment(\.itemMenuSource, nil) }
                 .itemMenuArtwork(imageUrl: nil, collageUrls: collageUrls, ratio: PosterFan.aspectRatio, radius: radius)
         } else {
-            Rectangle()
-                .fill(theme.colors.raised)
+            Color.clear
                 .aspectRatio(aspectRatio, contentMode: .fit)
                 .overlay { RemoteImage(url: imageUrl, showsPlaceholder: true) }
                 .clipShape(.rect(cornerRadius: radius))
-                .shadow(color: theme.colors.shadow, radius: 10, y: 8)
+                .background(theme.colors.raised.shadow(.drop(color: theme.colors.shadow, radius: 10, y: 8)), in: .rect(cornerRadius: radius))
                 .itemMenuArtwork(imageUrl: imageUrl, collageUrls: [], ratio: aspectRatio, radius: radius)
         }
     }

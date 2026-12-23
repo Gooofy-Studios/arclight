@@ -20,10 +20,9 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 private const val WARM_UP_MILLIS = 250L
 private const val COOL_DOWN_MILLIS = 700
-private const val GLOW_LAYERS = 4
 private const val TAIL_SHARE = 1.8f
 private val EdgeWidth = 1.5.dp
-private val GlowStep = 1.5.dp
+private val EdgeBlur = 6.dp
 
 fun Modifier.warmingEdge(radius: Dp): Modifier = composed {
     val color = ArclightTheme.colors.accentBright
@@ -40,11 +39,9 @@ fun Modifier.warmingEdge(radius: Dp): Modifier = composed {
         val corner = radius.toPx()
         val tail = corner * TAIL_SHARE
         val edge = topEdge(size.width, corner, tail, inset = EdgeWidth.toPx() / 2)
-        repeat(GLOW_LAYERS) { layer ->
-            val glow = color.copy(alpha = strength / (layer + 1))
-            val fade = Brush.verticalGradient(0f to glow, 1f / TAIL_SHARE to glow, 1f to Color.Transparent, startY = 0f, endY = tail)
-            drawPath(edge, fade, style = Stroke(EdgeWidth.toPx() + GlowStep.toPx() * layer * 2))
-        }
+        val fade = Brush.verticalGradient(0f to color, 1f / TAIL_SHARE to color, 1f to color.copy(alpha = 0f), startY = 0f, endY = tail)
+        drawGlow(fade, EdgeBlur.toPx(), EdgeWidth.toPx(), strength) { drawPath(edge, it) }
+        drawPath(edge, fade, strength, Stroke(EdgeWidth.toPx()))
     }
 }
 

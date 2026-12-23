@@ -6,6 +6,7 @@
 
     <application
         android:name=".ArclightApplication"
+        android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
         android:label="Arclight"
         android:roundIcon="@mipmap/ic_launcher"

@@ -10,18 +10,56 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.PaintingStyle
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
-private const val GLOW_REACH = 1.1f
 private const val BULB_REACH = 0.7f
 private const val BULB_ALPHA = 0.5f
+
+internal expect fun Paint.blur(sigma: Float)
+
+internal fun DrawScope.drawGlow(brush: Brush, blur: Float, stroke: Float? = null, alpha: Float = 1f, draw: Canvas.(Paint) -> Unit) {
+    if (blur <= 0f || alpha <= 0f) return
+    val paint = Paint()
+    brush.applyTo(size, paint, alpha)
+    stroke?.let {
+        paint.style = PaintingStyle.Stroke
+        paint.strokeWidth = it
+        paint.strokeCap = StrokeCap.Round
+    }
+    paint.blur(blur)
+    drawIntoCanvas { it.draw(paint) }
+}
+
+fun DrawScope.drawGlow(color: Color, blur: Float, stroke: Float? = null, alpha: Float = 1f, draw: Canvas.(Paint) -> Unit) =
+    drawGlow(SolidColor(color), blur, stroke, alpha, draw)
+
+fun Canvas.drawRoundRect(rect: Rect, radius: Float, paint: Paint) =
+    drawRoundRect(rect.left, rect.top, rect.right, rect.bottom, radius, radius, paint)
+
+fun Modifier.glow(shape: Shape, color: Color, blur: Dp, offsetY: Dp = 0.dp): Modifier =
+    dropShadow(shape, Shadow(radius = blur * SHADOW_RADIUS_SCALE, color = color, offset = DpOffset(0.dp, offsetY)))
+
+private const val SHADOW_RADIUS_SCALE = 1.732f
 
 fun Modifier.bulbGlow(color: Color, strength: Float = 1f): Modifier = drawBehind {
     if (strength <= 0f) return@drawBehind

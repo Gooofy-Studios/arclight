@@ -16,6 +16,7 @@ struct RollingDigits: View {
 
     var body: some View {
         HStack(alignment: .lastTextBaseline, spacing: 4) {
+            suffixLabel.padding(.trailing, 4).hidden()
             ForEach(Array(counter.enumerated()), id: \.offset) { _, character in
                 if character.isNumber {
                     Text(String(character))
@@ -28,14 +29,17 @@ struct RollingDigits: View {
                     Text(String(character)).font(font)
                 }
             }
-            if !suffix.isEmpty {
-                Text(suffix)
-                    .font(.system(size: size.fontSize * Self.suffixScale, design: .monospaced))
-                    .foregroundStyle(theme.colors.muted)
-                    .padding(.leading, 4)
-            }
+            suffixLabel.padding(.leading, 4)
         }
         .foregroundStyle(theme.colors.text)
+    }
+
+    @ViewBuilder private var suffixLabel: some View {
+        if !suffix.isEmpty {
+            Text(suffix)
+                .font(.system(size: size.fontSize * Self.suffixScale, design: .monospaced))
+                .foregroundStyle(theme.colors.muted)
+        }
     }
 
     private var font: Font {

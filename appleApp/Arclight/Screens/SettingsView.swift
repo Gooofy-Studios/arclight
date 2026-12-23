@@ -61,7 +61,7 @@ private struct SettingsList: View {
             .frame(maxWidth: .infinity)
         }
         .scrollsToTopOnTabReselect()
-        .fadesUnderStatusBar()
+        .shadesStatusBar()
     }
 
     private var profileCard: some View {

@@ -20,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
@@ -63,7 +62,7 @@ fun SearchField(
                 Modifier
                     .fillMaxWidth()
                     .height(ArclightControl.field)
-                    .shadow(18.dp, CircleShape, ambientColor = colors.accent, spotColor = colors.accent.copy(alpha = FIELD_GLOW_ALPHA))
+                    .glow(CircleShape, colors.accent.copy(alpha = FIELD_GLOW_ALPHA), blur = 18.dp)
                     .background(colors.surface, CircleShape)
                     .border(1.dp, colors.accentBright.copy(alpha = FIELD_EDGE_ALPHA), CircleShape)
                     .padding(start = 20.dp, end = ArclightSpace.l),

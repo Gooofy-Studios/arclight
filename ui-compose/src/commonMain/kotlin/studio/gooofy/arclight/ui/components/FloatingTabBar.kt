@@ -20,7 +20,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -45,9 +44,8 @@ fun <T> FloatingTabBar(
     val pills = rememberPillTracker()
     Row(
         modifier
-            .shadow(24.dp, CircleShape, spotColor = colors.shadow)
-            .clip(CircleShape)
-            .background(colors.glass.copy(alpha = TAB_FILL_ALPHA))
+            .glow(CircleShape, colors.shadow, blur = 18.dp, offsetY = 14.dp)
+            .background(colors.glass.copy(alpha = TAB_FILL_ALPHA), CircleShape)
             .border(1.dp, colors.line, CircleShape)
             .padding(7.dp)
             .slidingPill(pills, selected, colors.accent, glow = PillGlow(colors.accent.copy(alpha = TAB_GLOW_ALPHA), colors.accentBright.copy(alpha = TAB_EDGE_ALPHA)))

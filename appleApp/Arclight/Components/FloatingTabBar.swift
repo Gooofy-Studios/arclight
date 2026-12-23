@@ -24,9 +24,8 @@ struct FloatingTabBar<Value: Hashable>: View {
         }
         .padding(7)
         .background(.ultraThinMaterial, in: Capsule())
-        .background(theme.colors.glass, in: Capsule())
+        .background(theme.colors.glass.shadow(.drop(color: theme.colors.shadow, radius: 18, y: 14)), in: Capsule())
         .overlay(Capsule().stroke(theme.colors.line))
-        .shadow(color: theme.colors.shadow, radius: 18, y: 14)
     }
 
     private func tabButton(_ tab: TabItem<Value>) -> some View {
@@ -45,9 +44,8 @@ struct FloatingTabBar<Value: Hashable>: View {
             .background {
                 if isSelected {
                     Capsule()
-                        .fill(theme.colors.accent)
+                        .fill(theme.colors.accent.shadow(.drop(color: theme.colors.accent.opacity(0.4), radius: 12, y: 8)))
                         .overlay { litEdge }
-                        .shadow(color: theme.colors.accent.opacity(0.4), radius: 12, y: 8)
                         .matchedGeometryEffect(id: "pill", in: pill)
                 }
             }

@@ -59,7 +59,8 @@ class HomePresentationTest {
 
         assertNull(item.filamentFraction)
         assertEquals(0.25f, item.copy(userData = item.userData.copy(positionSeconds = 250.0)).filamentFraction)
-        assertEquals(1f, item.copy(userData = item.userData.copy(played = true, positionSeconds = 250.0)).filamentFraction)
+        assertEquals(1f, item.copy(userData = item.userData.copy(played = true)).filamentFraction)
+        assertEquals(0.25f, item.copy(userData = item.userData.copy(played = true, positionSeconds = 250.0)).filamentFraction)
     }
 
     @Test

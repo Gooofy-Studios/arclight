@@ -66,8 +66,10 @@ import studio.gooofy.arclight.ui.components.SweepingDial
 import studio.gooofy.arclight.ui.components.TabletInset
 import studio.gooofy.arclight.ui.components.WIDE_RATIO
 import studio.gooofy.arclight.ui.components.WindowTier
-import studio.gooofy.arclight.ui.components.fadesUnderStatusBar
 import studio.gooofy.arclight.ui.components.highlighted
+import studio.gooofy.arclight.ui.components.pressable
+import studio.gooofy.arclight.ui.components.rememberPressAnchor
+import studio.gooofy.arclight.ui.components.shadesStatusBar
 import studio.gooofy.arclight.ui.components.withHorizontal
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightRadius
@@ -106,7 +108,7 @@ fun SearchScreen(viewModel: SearchViewModel, callbacks: SearchCallbacks, content
     }
     val listState = rememberLazyListState()
     OnTabReselected { listState.animateScrollToItem(0) }
-    LazyColumn(Modifier.fillMaxSize().fadesUnderStatusBar(contentPadding.calculateTopPadding()), listState, contentPadding = padding, userScrollEnabled = !state.showsNoMatches) {
+    LazyColumn(Modifier.fillMaxSize().shadesStatusBar(contentPadding.calculateTopPadding()), listState, contentPadding = padding, userScrollEnabled = !state.showsNoMatches) {
         item { LargeTitle("Search", Modifier.padding(top = ArclightSpace.l)) }
         item { QueryField(state, viewModel::onAction) }
         if (state.hasQuery) {
@@ -278,17 +280,18 @@ private fun BestMatchCard(match: BestMatch, callbacks: SearchCallbacks, modifier
     val colors = ArclightTheme.colors
     val item = match.hit.item
     val shape = RoundedCornerShape(ArclightRadius.xl)
+    val anchor = rememberPressAnchor()
     Row(
         modifier
             .fillMaxWidth()
             .clip(shape)
             .background(colors.surface)
             .border(1.dp, colors.line, shape)
-            .clickable { callbacks.onOpenItem(item) }
+            .pressable(anchor, { callbacks.onOpenItem(item) }, onLongClick = null)
             .padding(ArclightSpace.m),
         horizontalArrangement = Arrangement.spacedBy(ArclightSpace.l),
     ) {
-        Artwork(item.posterUrl, item.title, Modifier.width(if (isLarge) TabletBestMatchPosterWidth else BestMatchPosterWidth).aspectRatio(POSTER_RATIO), radius = ArclightRadius.m)
+        Artwork(item.posterUrl, item.title, Modifier.width(if (isLarge) TabletBestMatchPosterWidth else BestMatchPosterWidth).aspectRatio(POSTER_RATIO), radius = ArclightRadius.m, anchor = anchor)
         Column(Modifier.weight(1f).padding(top = 6.dp)) {
             Text(highlighted(item.title, match.hit.match), style = if (isLarge) ArclightTheme.typography.title else ArclightTheme.typography.section, maxLines = 2, overflow = TextOverflow.Ellipsis)
             match.detail?.let { Text(it, style = ArclightTheme.typography.secondary, color = colors.muted, modifier = Modifier.padding(top = 6.dp)) }

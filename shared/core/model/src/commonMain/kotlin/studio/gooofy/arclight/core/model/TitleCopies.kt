@@ -12,9 +12,12 @@ fun MediaItem.withCopies(others: List<MediaItem>): MediaItem {
     )
 }
 
-private fun combinedUserData(all: List<UserData>) = UserData(
-    played = all.any { it.played },
-    positionSeconds = all.maxOf { it.positionSeconds },
-    lastPlayedAt = all.mapNotNull { it.lastPlayedAt }.maxOrNull(),
-    isFavorite = all.any { it.isFavorite },
-)
+private fun combinedUserData(all: List<UserData>): UserData {
+    val played = all.any { it.played }
+    return UserData(
+        played = played,
+        positionSeconds = all.filter { it.played == played }.maxOf { it.positionSeconds },
+        lastPlayedAt = all.mapNotNull { it.lastPlayedAt }.maxOrNull(),
+        isFavorite = all.any { it.isFavorite },
+    )
+}

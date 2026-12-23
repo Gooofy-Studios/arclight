@@ -10,6 +10,7 @@ struct HomeCarousel<Header: View>: View {
     @State private var current: Int?
     @State private var position: CGFloat
     @State private var isTouched = false
+    @State private var isVisible = true
     @State private var tints: [String: Color] = [:]
     @Environment(\.windowLayout) private var layout
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
@@ -42,7 +43,8 @@ struct HomeCarousel<Header: View>: View {
                 .padding(.bottom, size.bottom)
         }
         .frame(height: size.height + topInset)
-        .task(id: AdvanceTimer(page: page, isTouched: isTouched)) { await advanceLater() }
+        .task(id: AdvanceTimer(page: page, isPaused: isTouched || !isVisible)) { await advanceLater() }
+        .onScrollVisibilityChange { isVisible = $0 }
         .task(id: picks.map(\.item.idValue)) { await loadTints() }
         .onChange(of: position) { blendTint() }
         .onChange(of: tints) { blendTint() }
@@ -87,7 +89,7 @@ struct HomeCarousel<Header: View>: View {
     }
 
     private func advanceLater() async {
-        guard !isTouched, picks.count > 1 else { return }
+        guard !isTouched, isVisible, picks.count > 1 else { return }
         try? await Task.sleep(for: Self.advanceDelay)
         guard !Task.isCancelled else { return }
         let next = Int(loop.nextPage(page: Int32(page)))
@@ -119,7 +121,7 @@ struct HomeCarousel<Header: View>: View {
 
 private struct AdvanceTimer: Hashable {
     let page: Int
-    let isTouched: Bool
+    let isPaused: Bool
 }
 
 nonisolated private struct TrailingReveal: Shape {

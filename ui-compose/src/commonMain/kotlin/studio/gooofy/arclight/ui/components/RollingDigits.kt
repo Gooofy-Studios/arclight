@@ -21,8 +21,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
@@ -41,7 +43,11 @@ fun RollingDigits(text: String, size: DigitTileSize, modifier: Modifier = Modifi
     val roll = rollTransition(LocalReducesMotion.current)
     val counter = text.substring(0, text.indexOfLast(Char::isDigit) + 1)
     val suffix = text.removePrefix(counter).trim()
+    val suffixStyle = style.copy(fontSize = size.fontSize * SUFFIX_SCALE, color = colors.muted)
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (suffix.isNotEmpty()) {
+            Text(suffix, style = suffixStyle, modifier = Modifier.padding(end = 4.dp).alpha(0f).clearAndSetSemantics {})
+        }
         counter.forEach { character ->
             if (character.isDigit()) {
                 Box(Modifier.size(size.width, size.height).clip(TileShape).background(colors.surface), contentAlignment = Alignment.Center) {
@@ -52,7 +58,7 @@ fun RollingDigits(text: String, size: DigitTileSize, modifier: Modifier = Modifi
             }
         }
         if (suffix.isNotEmpty()) {
-            Text(suffix, style = style.copy(fontSize = size.fontSize * SUFFIX_SCALE, color = colors.muted), modifier = Modifier.padding(start = 4.dp).align(Alignment.Bottom))
+            Text(suffix, style = suffixStyle, modifier = Modifier.padding(start = 4.dp).align(Alignment.Bottom))
         }
     }
 }

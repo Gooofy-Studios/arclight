@@ -12,7 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.dp
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
@@ -32,7 +31,7 @@ fun Toast(
     Row(
         modifier
             .padding(horizontal = ArclightSpace.l)
-            .shadow(24.dp, CircleShape, ambientColor = colors.accent, spotColor = colors.accent.copy(alpha = GLOW_ALPHA))
+            .glow(CircleShape, colors.accent.copy(alpha = GLOW_ALPHA), blur = 24.dp)
             .clip(CircleShape)
             .background(colors.surface.copy(alpha = SURFACE_ALPHA))
             .border(1.dp, colors.accentBright.copy(alpha = EDGE_ALPHA), CircleShape)

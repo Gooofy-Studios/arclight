@@ -16,7 +16,7 @@ val MediaItem.resumeFraction: Float
     get() = progressFraction?.takeIf { isResumable } ?: 0f
 
 val MediaItem.filamentFraction: Float?
-    get() = if (userData.played) 1f else progressFraction?.takeIf { isResumable }
+    get() = if (isWatched) 1f else progressFraction?.takeIf { isResumable }
 
 val MediaItem.timeLeftLabel: String?
     get() {

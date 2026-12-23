@@ -249,7 +249,7 @@ private struct BestMatchCard: View {
     var body: some View {
         NavigationLink(value: Route(opening: item)) {
             HStack(alignment: .top, spacing: Space.l) {
-                Artwork(imageUrl: item.posterUrl, radius: Radius.m).frame(width: layout.isTablet ? 150 : 104)
+                Artwork(imageUrl: item.posterUrl, radius: Radius.m).frame(width: layout.isTablet ? 150 : 104).titleZoomSource(Route(opening: item))
                 VStack(alignment: .leading, spacing: 0) {
                     HighlightedText(text: item.title, match: match.hit.match, color: theme.colors.text)
                         .textStyle(layout.isTablet ? .title : .section)
@@ -315,7 +315,8 @@ private struct ResultGroup: View {
                         imageUrl: art.url(hit.item),
                         imageWidth: art.width,
                         imageRatio: art.ratio,
-                        titleMatch: hit.match
+                        titleMatch: hit.match,
+                        zoomRoute: Route(opening: hit.item)
                     )
                 }
                 .buttonStyle(.plain)

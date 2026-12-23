@@ -25,20 +25,31 @@ struct ItemMenuSender {
     }
 }
 
-struct MenuArtwork: Equatable {
+nonisolated struct MenuArtwork: Equatable {
     var frame: CGRect
     var pressedFrame: CGRect?
     let imageUrl: String?
     let collageUrls: [String]
     let ratio: CGFloat
     let radius: CGFloat
+
+    func placed(at frame: CGRect) -> MenuArtwork {
+        var artwork = self
+        artwork.frame = frame
+        return artwork
+    }
+}
+
+final class ItemMenuSource {
+    var frame = CGRect.zero
+    var artwork: MenuArtwork?
 }
 
 extension EnvironmentValues {
     @Entry var navigate = NavigateAction { _ in }
     @Entry var showItemMenu = ShowItemMenuAction { _, _ in }
     @Entry var sendItemMenu = ItemMenuSender { _ in }
-    @Entry var itemMenuSourceID: String?
+    @Entry var itemMenuSource: ItemMenuSource?
     @Entry var presentedItemMenuID: String?
 }
 
@@ -57,8 +68,7 @@ struct ItemButton<Label: View>: View {
     var row: HomeRow?
     let route: Route
     @ViewBuilder let label: () -> Label
-    @State private var frame = CGRect.zero
-    @State private var artwork: MenuArtwork?
+    @State private var source = ItemMenuSource()
     @State private var isPressing = false
     @State private var isHovered = false
     @Environment(\.navigate) private var navigate
@@ -67,15 +77,9 @@ struct ItemButton<Label: View>: View {
 
     var body: some View {
         label()
-            .environment(\.itemMenuSourceID, item.listId)
+            .environment(\.itemMenuSource, source)
             .opacity(presentedID == item.listId ? 0 : 1)
-            .onPreferenceChange(MenuArtworkKey.self) { artwork = $0 }
-            .background {
-                GeometryReader { proxy in
-                    Color.clear.preference(key: LabelFrameKey.self, value: proxy.frame(in: .global))
-                }
-            }
-            .onPreferenceChange(LabelFrameKey.self) { frame = $0 }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { source.frame = $0 }
             .titleZoomSource(route)
             .scaleEffect(isPressing ? PressFeel.scale : isHovered ? PressFeel.hoverScale : 1)
             .animation(.easeOut(duration: 0.15), value: isHovered)
@@ -90,13 +94,13 @@ struct ItemButton<Label: View>: View {
     }
 
     private func showMenu() {
-        var source = artwork ?? fallbackArtwork
-        source.pressedFrame = source.frame.scaled(by: isPressing ? PressFeel.scale : 1, around: CGPoint(x: frame.midX, y: frame.midY))
-        showItemMenu(ItemMenu(item: item, row: row), from: source)
+        var artwork = source.artwork ?? fallbackArtwork
+        artwork.pressedFrame = artwork.frame.scaled(by: isPressing ? PressFeel.scale : 1, around: CGPoint(x: source.frame.midX, y: source.frame.midY))
+        showItemMenu(ItemMenu(item: item, row: row), from: artwork)
     }
 
     private var fallbackArtwork: MenuArtwork {
-        MenuArtwork(frame: frame, imageUrl: item.posterUrl ?? item.thumbUrl, collageUrls: item.collageUrls, ratio: posterRatio, radius: Radius.m)
+        MenuArtwork(frame: source.frame, imageUrl: item.posterUrl ?? item.thumbUrl, collageUrls: item.collageUrls, ratio: posterRatio, radius: Radius.m)
     }
 }
 
@@ -121,44 +125,16 @@ private extension CGRect {
     }
 }
 
-private struct LabelFrameKey: PreferenceKey {
-    static let defaultValue = CGRect.zero
-
-    static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
-        value = nextValue()
-    }
-}
-
-private struct MenuArtworkKey: PreferenceKey {
-    static let defaultValue: MenuArtwork? = nil
-
-    static func reduce(value: inout MenuArtwork?, nextValue: () -> MenuArtwork?) {
-        value = value ?? nextValue()
-    }
-}
-
 private struct ItemMenuArtworkSource: ViewModifier {
     let imageUrl: String?
     let collageUrls: [String]
     let ratio: CGFloat
     let radius: CGFloat
-    @Environment(\.itemMenuSourceID) private var sourceID
+    @Environment(\.itemMenuSource) private var source
 
     func body(content: Content) -> some View {
-        if sourceID != nil {
-            content
-                .overlay {
-                    GeometryReader { proxy in
-                        Color.clear.preference(key: MenuArtworkKey.self, value: artwork(in: proxy.frame(in: .global)))
-                    }
-                }
-        } else {
-            content
-        }
-    }
-
-    private func artwork(in frame: CGRect) -> MenuArtwork {
-        MenuArtwork(frame: frame, imageUrl: imageUrl, collageUrls: collageUrls, ratio: ratio, radius: radius)
+        let artwork = MenuArtwork(frame: .zero, imageUrl: imageUrl, collageUrls: collageUrls, ratio: ratio, radius: radius)
+        content.onGeometryChange(for: MenuArtwork.self) { artwork.placed(at: $0.frame(in: .global)) } action: { source?.artwork = $0 }
     }
 }
 

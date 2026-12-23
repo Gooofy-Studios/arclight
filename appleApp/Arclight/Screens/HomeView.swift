@@ -79,7 +79,7 @@ private struct HomeContent: View {
             }
             .scrollsToTopOnTabReselect()
             .ignoresSafeArea(edges: showsCarousel ? .top : [])
-            .fadesUnderStatusBar()
+            .shadesStatusBar()
         }
         .background { if showsCarousel, tintsPage { PageTint(tint: tint) } }
         .overlay(alignment: .bottom) {

@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -31,6 +32,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import studio.gooofy.arclight.features.playback.presentation.SwipeSeek
 import studio.gooofy.arclight.ui.components.RingLabel
+import studio.gooofy.arclight.ui.components.drawGlow
+import studio.gooofy.arclight.ui.components.drawRoundRect
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
@@ -38,6 +41,7 @@ import kotlin.math.roundToInt
 
 private val FeedbackFill = Color.Black.copy(alpha = 0.5f)
 private val FeedbackEdgeInset = 54.dp
+private val LevelEdgeInset = 84.dp
 private const val FULL_LEVEL = 1.005f
 private val SeekRingSize = 64.dp
 private const val SEEK_RING_ARC = 0.25f
@@ -62,7 +66,7 @@ fun PlayerFeedbackView(feedback: PlayerFeedback, onSetLevel: (ScreenSide, Float)
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         when (feedback) {
             is PlayerFeedback.Seek -> SeekFeedback(feedback, Modifier.align(feedback.side.alignment).padding(horizontal = FeedbackEdgeInset * 2))
-            is PlayerFeedback.Level -> LevelFeedback(feedback, Modifier.align(feedback.side.alignment).padding(horizontal = FeedbackEdgeInset)) {
+            is PlayerFeedback.Level -> LevelFeedback(feedback, Modifier.align(feedback.side.alignment).padding(horizontal = LevelEdgeInset)) {
                 onSetLevel(feedback.side, it)
             }
             is PlayerFeedback.Volume -> FeedbackPill(percentLabel(feedback.value), ArclightIcons.Audio, Modifier.align(Alignment.TopCenter).padding(top = ArclightSpace.l))
@@ -117,7 +121,6 @@ private fun LevelBands(lit: Float, boosted: Float, modifier: Modifier) {
         val height = BandHeight.toPx()
         val step = height + BandGap.toPx()
         val corner = CornerRadius(BandCorner.toPx())
-        val glow = BandGlow.toPx()
         for (band in 0 until BAND_COUNT) {
             val share = (band + 1f) / BAND_COUNT
             val top = size.height - height - band * step
@@ -126,7 +129,7 @@ private fun LevelBands(lit: Float, boosted: Float, modifier: Modifier) {
                 continue
             }
             val color = if (share > boosted + BAND_ROUNDING) colors.accent else colors.accentBright
-            drawRoundRect(colors.ringGlow.copy(alpha = colors.ringGlow.alpha * BAND_GLOW_ALPHA), Offset(-glow, top - glow), Size(size.width + glow * 2, height + glow * 2), CornerRadius(BandCorner.toPx() + glow))
+            drawGlow(colors.ringGlow, BandBlur.toPx()) { drawRoundRect(Rect(0f, top, size.width, top + height), corner.x, it) }
             drawRoundRect(color, Offset(0f, top), Size(size.width, height), corner)
         }
     }
@@ -137,8 +140,7 @@ private val BandWidth = 28.dp
 private val BandHeight = 7.dp
 private val BandGap = 5.dp
 private val BandCorner = 2.dp
-private val BandGlow = 2.dp
-private const val BAND_GLOW_ALPHA = 0.5f
+private val BandBlur = 2.dp
 private const val UNLIT_ALPHA = 0.13f
 private const val BAND_ROUNDING = 0.001f
 

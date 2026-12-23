@@ -15,24 +15,25 @@ struct PauseScreen: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            Color.black.opacity(0.7).allowsHitTesting(false)
-            GeometryReader { proxy in
+        GeometryReader { proxy in
+            ZStack(alignment: .bottom) {
+                Color.black.opacity(0.7).allowsHitTesting(false)
                 PauseClockFace(watched: watched, remaining: max(duration - position, 0) / speed, isCompact: proxy.size.height < 500)
                     .padding(.bottom, 70)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .allowsHitTesting(false)
+                HStack(alignment: .bottom) {
+                    ident.allowsHitTesting(false)
+                    Spacer(minLength: Space.l)
+                    Button(action: onPlay) { RingPlay(size: Self.playSize, progress: watched) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Play")
+                }
+                .padding(.horizontal, max(Self.inset, proxy.safeAreaInsets.leading, proxy.safeAreaInsets.trailing))
+                .padding(.bottom, Self.inset)
             }
-            .allowsHitTesting(false)
-            HStack(alignment: .bottom) {
-                ident.allowsHitTesting(false)
-                Spacer(minLength: Space.l)
-                Button(action: onPlay) { RingPlay(size: Self.playSize, progress: watched) }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Play")
-            }
-            .padding(Self.inset)
+            .ignoresSafeArea()
         }
-        .ignoresSafeArea(edges: .horizontal)
     }
 
     private var watched: Double {

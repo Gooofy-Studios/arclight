@@ -18,7 +18,7 @@ extension Route {
 }
 
 extension View {
-    @ViewBuilder func titleZoomSource(_ route: Route) -> some View {
+    @ViewBuilder func titleZoomSource(_ route: Route?) -> some View {
         modifier(TitleZoomSource(route: route))
     }
 
@@ -34,11 +34,11 @@ extension View {
 }
 
 private struct TitleZoomSource: ViewModifier {
-    let route: Route
+    let route: Route?
     @Environment(\.titleZoom) private var namespace
 
     func body(content: Content) -> some View {
-        if let namespace, route.opensTitle {
+        if let namespace, let route, route.opensTitle {
             content.matchedTransitionSource(id: route, in: namespace)
         } else {
             content

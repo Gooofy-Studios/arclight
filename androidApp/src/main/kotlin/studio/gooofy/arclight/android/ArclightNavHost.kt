@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -338,6 +337,8 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                             exitTransition = shellTransitions.exit,
                             popEnterTransition = shellTransitions.popEnter,
                             popExitTransition = shellTransitions.popExit,
+                            predictivePopEnterTransition = shellTransitions.swipeEnter,
+                            predictivePopExitTransition = shellTransitions.swipeExit,
                         ) {
                             mainScreen<HomeRoute> { HomeDestination(navController, appearance, pro, profiles, layout, homeRefreshes) }
                             mainScreen<LibraryRoute> { LibraryDestination(navController, appearance, layout) }
@@ -381,9 +382,9 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                                 )
                             }
                             screen<BrowseRoute> { entry -> BrowseDestination(entry.toRoute(), navController, appearance, layout) }
-                            screen<DetailRoute> { entry -> TitleScreen(entry) { DetailDestination(entry.toRoute(), navController, appearance, layout) } }
-                            screen<PlaylistRoute> { entry -> TitleScreen(entry) { PlaylistDestination(entry.toRoute(), navController, layout) } }
-                            screen<CollectionRoute> { entry -> TitleScreen(entry) { CollectionDestination(entry.toRoute(), navController, appearance, layout) } }
+                            titleScreen<DetailRoute> { entry -> DetailDestination(entry.toRoute(), navController, appearance, layout) }
+                            titleScreen<PlaylistRoute> { entry -> PlaylistDestination(entry.toRoute(), navController, layout) }
+                            titleScreen<CollectionRoute> { entry -> CollectionDestination(entry.toRoute(), navController, appearance, layout) }
                             screen<PersonRoute> { entry -> WithoutGlitches { PersonDestination(entry.toRoute(), navController, appearance, layout) } }
                             screen<TrailerRoute> { entry -> TrailerScreen(entry.toRoute<TrailerRoute>().videoId, onClose = { navController.popBackStack() }) }
                             screen<TitleListRoute> { entry -> TitleListDestination(entry.toRoute(), navController, appearance, layout) }
@@ -726,6 +727,8 @@ private fun SettingsSplit(navController: NavController, appearance: AppearanceVi
                     exitTransition = paneTransitions.exit,
                     popEnterTransition = paneTransitions.popEnter,
                     popExitTransition = paneTransitions.popExit,
+                    predictivePopEnterTransition = paneTransitions.swipeEnter,
+                    predictivePopExitTransition = paneTransitions.swipeExit,
                 ) {
                     settingsPages(pane, navController, appearance, pro, profiles, ShellLayout(isWide = true, hasTabBar = false, isPane = true))
                 }
@@ -932,13 +935,6 @@ private fun MediaInfoDestination(route: MediaInfoRoute, navController: NavContro
         parametersOf(SourceId(route.sourceId), ItemId(route.itemId), route.versionId?.let(::VersionId), capabilities)
     }
     MediaInfoScreen(viewModel, onBack = { navController.popBackStack() }, layout.contentPadding())
-}
-
-@Composable
-private fun TitleScreen(entry: NavBackStackEntry, content: @Composable () -> Unit) {
-    val titleZoom = LocalTitleZoom.current
-    DisposableEffect(entry.id) { onDispose { titleZoom.release(entry.id) } }
-    WithoutGlitches(content)
 }
 
 private fun NavBackStackEntry.opensTitle() = destination.hasRoute<DetailRoute>() || destination.hasRoute<PlaylistRoute>() || destination.hasRoute<CollectionRoute>()

@@ -87,6 +87,7 @@ import studio.gooofy.arclight.features.library.presentation.extraLabel
 import studio.gooofy.arclight.features.library.presentation.imdbRatingLabel
 import studio.gooofy.arclight.features.library.presentation.isAudienceFresh
 import studio.gooofy.arclight.features.library.presentation.isCriticFresh
+import studio.gooofy.arclight.features.library.presentation.isWatched
 import studio.gooofy.arclight.features.library.presentation.playLabel
 import studio.gooofy.arclight.features.library.presentation.resumeFraction
 import studio.gooofy.arclight.features.library.presentation.seasonExtrasTitle
@@ -373,7 +374,7 @@ private fun RowScope.ActionButtons(
 ) {
     val target = state.playTarget
     val item = state.item
-    val isWatched = item?.userData?.played == true
+    val isWatched = item?.isWatched == true
     val select = itemMenuSelector()
     if (state.canRestart && target != null) {
         ActionButton(ArclightIcons.Restart, "Restart", showsTitles) { onPlay(target, state.start(fromBeginning = true)) }

@@ -13,12 +13,13 @@ struct MediaRow<Trailing: View>: View {
     var imageRadius: CGFloat = 15
     var titleColor: Color?
     var titleMatch: TextMatch?
+    var zoomRoute: Route?
     @ViewBuilder var trailing: () -> Trailing
     @Environment(\.theme) private var theme
 
     var body: some View {
         HStack(spacing: 14) {
-            Artwork(imageUrl: imageUrl, aspectRatio: imageRatio, radius: imageRadius).frame(width: imageWidth)
+            Artwork(imageUrl: imageUrl, aspectRatio: imageRatio, radius: imageRadius).frame(width: imageWidth).titleZoomSource(zoomRoute)
             VStack(alignment: .leading, spacing: 3) {
                 HighlightedText(text: title, match: titleMatch, color: titleColor ?? theme.colors.text).textStyle(.bodyStrong).lineLimit(2)
                 if let subtitle {
@@ -36,8 +37,8 @@ struct MediaRow<Trailing: View>: View {
 }
 
 extension MediaRow where Trailing == EmptyView {
-    init(title: String, subtitle: String?, imageUrl: String?, imageWidth: CGFloat, imageRatio: CGFloat, imageRadius: CGFloat = 15, titleColor: Color? = nil, titleMatch: TextMatch? = nil) {
-        self.init(title: title, subtitle: subtitle, imageUrl: imageUrl, imageWidth: imageWidth, imageRatio: imageRatio, imageRadius: imageRadius, titleColor: titleColor, titleMatch: titleMatch) { EmptyView() }
+    init(title: String, subtitle: String?, imageUrl: String?, imageWidth: CGFloat, imageRatio: CGFloat, imageRadius: CGFloat = 15, titleColor: Color? = nil, titleMatch: TextMatch? = nil, zoomRoute: Route? = nil) {
+        self.init(title: title, subtitle: subtitle, imageUrl: imageUrl, imageWidth: imageWidth, imageRatio: imageRatio, imageRadius: imageRadius, titleColor: titleColor, titleMatch: titleMatch, zoomRoute: zoomRoute) { EmptyView() }
     }
 }
 

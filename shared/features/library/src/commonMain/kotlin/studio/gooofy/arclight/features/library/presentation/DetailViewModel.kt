@@ -125,7 +125,12 @@ class DetailViewModel(
 
     init {
         reload()
-        viewModelScope.launch { repository.changes.collect { reload() } }
+        viewModelScope.launch {
+            repository.changes.collect {
+                reload()
+                refreshSimilar(it)
+            }
+        }
         viewModelScope.launch { followRatings() }
     }
 
@@ -222,8 +227,15 @@ class DetailViewModel(
     private suspend fun loadExtras(item: MediaItem) = coroutineScope {
         val extras = async { orEmpty { repository.extras(sourceId, itemId) } }
         val collections = async { if (item.type == MediaItemType.Movie) orEmpty { repository.collectionsContaining(sourceId, itemId) } else emptyList() }
-        val similar = async { orEmpty { repository.similar(sourceId, itemId) } }
-        _state.update { it.copy(extras = extras.await(), collections = collections.await(), similar = similar.await()) }
+        val similar = async { _state.value.similar.ifEmpty { orEmpty { repository.similar(sourceId, itemId) } } }
+        val (loadedExtras, loadedCollections, loadedSimilar) = awaitAll(extras, collections, similar)
+        _state.update { it.copy(extras = loadedExtras, collections = loadedCollections, similar = it.similar.ifEmpty { loadedSimilar }) }
+    }
+
+    private suspend fun refreshSimilar(id: ItemId) {
+        val stale = _state.value.similar.firstOrNull { it.id == id } ?: return
+        val fresh = orEmpty { listOf(repository.item(stale.sourceId, id)) }.firstOrNull() ?: return
+        _state.update { state -> state.copy(similar = state.similar.map { if (it.id == id) fresh else it }) }
     }
 
     private suspend fun orEmpty(load: suspend () -> List<MediaItem>): List<MediaItem> = try {

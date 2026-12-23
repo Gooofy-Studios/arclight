@@ -50,18 +50,14 @@ fun Modifier.slidingPill(tracker: PillTracker, selected: Any?, color: Color, tra
 
 class PillGlow(val halo: Color, val edge: Color)
 
-private val GlowDrop = 6.dp
-private val GlowStep = 4.dp
-private const val GLOW_LAYERS = 4
+private val GlowDrop = 8.dp
+private val GlowBlur = 12.dp
 private val LitEdgeWidth = 2.dp
 private const val LIT_EDGE_START = 0.55f
 
 private fun DrawScope.drawPillGlow(glow: PillGlow, rect: Rect) {
-    for (layer in GLOW_LAYERS downTo 1) {
-        val grow = GlowStep.toPx() * layer
-        val haloRect = Rect(rect.left - grow, rect.top - grow + GlowDrop.toPx(), rect.right + grow, rect.bottom + grow + GlowDrop.toPx())
-        drawRoundRect(glow.halo.copy(alpha = glow.halo.alpha / GLOW_LAYERS), haloRect.topLeft, haloRect.size, CornerRadius(haloRect.height / 2))
-    }
+    val halo = rect.translate(0f, GlowDrop.toPx())
+    drawGlow(glow.halo, GlowBlur.toPx()) { drawRoundRect(halo, halo.height / 2, it) }
 }
 
 private fun DrawScope.drawLitEdge(edge: Color, rect: Rect) {

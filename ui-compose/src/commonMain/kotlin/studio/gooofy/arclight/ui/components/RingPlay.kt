@@ -56,7 +56,6 @@ private val MinStroke = 2.5.dp
 private val RingInset = 2.dp
 private const val GLOW_RATIO = 0.03f
 private const val RIM_GLOW_RATIO = 0.05f
-private const val RIM_GLOW_ALPHA = 0.5f
 private const val RIM_ALPHA = 0.3f
 private const val CHECK_RATIO = 0.17f
 private const val CHECK_STROKE_RATIO = 0.06f
@@ -168,23 +167,14 @@ private fun DrawScope.drawRing(colors: ArclightColors, progress: Float, mark: Ri
 }
 
 private fun DrawScope.drawRim(colors: ArclightColors, radius: Float, stroke: Float, glow: Float) {
-    drawCircle(colors.ringGlow.copy(alpha = colors.ringGlow.alpha * RIM_GLOW_ALPHA), radius, style = Stroke(stroke + glow * 2))
+    drawGlow(colors.ringGlow, glow, stroke, alpha = RIM_ALPHA) { drawCircle(center, radius, it) }
     drawCircle(colors.ringArc.copy(alpha = RIM_ALPHA), radius, style = Stroke(stroke))
 }
 
 private fun DrawScope.drawGlowingArc(colors: ArclightColors, radius: Float, stroke: Float, progress: Float, glow: Float) {
-    val topLeft = Offset(center.x - radius, center.y - radius)
-    val arcSize = Size(radius * 2, radius * 2)
-    drawGlowing(colors, stroke, glow) { color, width ->
-        drawArc(color, TOP_OF_CIRCLE, FULL_CIRCLE * progress, false, topLeft, arcSize, style = Stroke(width, cap = StrokeCap.Round))
-    }
-}
-
-private fun DrawScope.drawGlowing(colors: ArclightColors, stroke: Float, glow: Float, draw: DrawScope.(Color, Float) -> Unit) {
-    listOf(stroke + glow * 2 to 0.45f, stroke + glow to 0.8f).forEach { (width, alpha) ->
-        draw(colors.ringGlow.copy(alpha = colors.ringGlow.alpha * alpha), width)
-    }
-    draw(colors.ringArc, stroke)
+    val bounds = Rect(center, radius)
+    drawGlow(colors.ringGlow, glow, stroke) { drawArc(bounds, TOP_OF_CIRCLE, FULL_CIRCLE * progress, false, it) }
+    drawArc(colors.ringArc, TOP_OF_CIRCLE, FULL_CIRCLE * progress, false, bounds.topLeft, bounds.size, style = Stroke(stroke, cap = StrokeCap.Round))
 }
 
 private fun DrawScope.drawPill(colors: ArclightColors, progress: Float, mark: RingMark) {
@@ -201,7 +191,8 @@ private fun DrawScope.drawPill(colors: ArclightColors, progress: Float, mark: Ri
 private fun DrawScope.drawPillProgress(colors: ArclightColors, bounds: Rect, stroke: Float, progress: Float, glow: Float) {
     val measure = PathMeasure().apply { setPath(pillOutlineFromTop(bounds), false) }
     val played = Path().apply { measure.getSegment(0f, measure.length * progress, this) }
-    drawGlowing(colors, stroke, glow) { color, width -> drawPath(played, color, style = Stroke(width, cap = StrokeCap.Round)) }
+    drawGlow(colors.ringGlow, glow, stroke) { drawPath(played, it) }
+    drawPath(played, colors.ringArc, style = Stroke(stroke, cap = StrokeCap.Round))
 }
 
 private fun pillOutlineFromTop(bounds: Rect): Path = Path().apply {

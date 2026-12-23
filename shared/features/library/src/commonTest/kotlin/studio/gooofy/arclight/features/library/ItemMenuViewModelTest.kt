@@ -79,6 +79,22 @@ class ItemMenuViewModelTest {
     }
 
     @Test
+    fun finishingARewatchKeepsTheTitleWatched() = runViewModelTest {
+        val rewatched = movie.copy(userData = movie.userData.copy(played = true, positionSeconds = 600.0))
+        val viewModel = itemMenu()
+        assertTrue(ItemMenu(rewatched).entries.containsAll(listOf(ItemMenuEntry.MarkWatched, ItemMenuEntry.MarkUnwatched)))
+
+        viewModel.onAction(ItemMenuAction.Select(ItemMenu(rewatched), ItemMenuEntry.MarkWatched))
+        testScheduler.runCurrent()
+        assertEquals(ItemNotice("Marked as watched", canUndo = false), viewModel.state.value.notice)
+
+        viewModel.onAction(ItemMenuAction.Undo)
+        testScheduler.runCurrent()
+        assertEquals(listOf(ItemId("dune") to true), sources.connector.playedChanges)
+        viewModel.clear()
+    }
+
+    @Test
     fun markingAnEpisodeWatchedOffersTheUnwatchedOnesBeforeIt() = runViewModelTest {
         val (first, second, third) = episodes(played = false)
         val viewModel = itemMenu()

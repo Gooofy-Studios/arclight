@@ -100,11 +100,12 @@ private struct LibraryContent: View {
     private func segmentPage(_ index: Int) -> some View {
         if state.segments.indices.contains(index) {
             let segment = state.segments[index]
-            ScrollToTopScrollView {
+            ScrollView {
                 SegmentContent(segment: segment, showsMediaBadges: showsMediaBadges)
                     .padding(.top, segmentsFade)
                     .padding(.bottom, Space.xl)
             }
+            .scrollsToTopOnTabReselect()
         }
     }
 

@@ -22,15 +22,16 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.features.library.presentation.filamentFraction
+import studio.gooofy.arclight.features.library.presentation.isWatched
 import studio.gooofy.arclight.ui.theme.ArclightColors
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 private const val FADED_START_ALPHA = 0.33f
 private const val FULL_COLOR_STOP = 0.6f
-private const val GLOW_SPREAD = 3f
-private const val GLOW_ALPHA = 0.35f
+private const val GLOW_BLUR = 1.5f
+private const val EXTRA_GLOW_BLUR = 2f
 private const val BUFFERED_ALPHA = 2f
-private const val TIP_GLOW_SCALE = 1.6f
+private const val TIP_BLUR = 0.8f
 private const val TIP_CORE_SCALE = 0.45f
 private const val CHARGE_MILLIS = 350
 private const val SETTLE_MILLIS = 600
@@ -50,7 +51,7 @@ fun Filament(fraction: Float, modifier: Modifier = Modifier, thickness: Dp = 3.d
 @Composable
 fun EpisodeFilament(item: MediaItem, modifier: Modifier = Modifier, isCurrent: Boolean = false) {
     val fraction = item.filamentFraction ?: return
-    ChargingFilament(fraction, item.userData.played, modifier, glows = isCurrent)
+    ChargingFilament(fraction, item.isWatched, modifier, glows = isCurrent)
 }
 
 @Composable
@@ -80,8 +81,8 @@ private fun DrawScope.drawFilament(colors: ArclightColors, fraction: Float, buff
         drawLine(track.copy(alpha = (track.alpha * BUFFERED_ALPHA).coerceAtMost(1f)), start, Offset(size.width * buffered, y), size.height, StrokeCap.Round)
     }
     if (fraction <= 0f) return
-    drawLine(colors.filamentGlow.copy(alpha = (colors.filamentGlow.alpha * GLOW_ALPHA * glow).coerceAtMost(1f)), start, end, size.height * GLOW_SPREAD * glow, StrokeCap.Round)
-    if (glow > 1f) drawLine(colors.accentBright.copy(alpha = (glow - 1f).coerceAtMost(1f) * GLOW_ALPHA), start, end, size.height * GLOW_SPREAD * glow * 2, StrokeCap.Round)
+    drawGlow(colors.filamentGlow, size.height * GLOW_BLUR * glow, stroke = size.height) { drawLine(start, end, it) }
+    drawGlow(colors.accentBright, size.height * EXTRA_GLOW_BLUR * glow, stroke = size.height, alpha = (glow - 1f).coerceIn(0f, 1f)) { drawLine(start, end, it) }
     val brush = Brush.horizontalGradient(
         0f to colors.filamentFill.copy(alpha = FADED_START_ALPHA),
         FULL_COLOR_STOP to colors.filamentFill,
@@ -93,7 +94,7 @@ private fun DrawScope.drawFilament(colors: ArclightColors, fraction: Float, buff
 
 private fun DrawScope.drawTip(colors: ArclightColors, fraction: Float, radius: Float) {
     val tip = Offset(size.width * fraction, size.height / 2)
-    drawCircle(colors.filamentGlow.copy(alpha = colors.filamentGlow.alpha * GLOW_ALPHA), radius * TIP_GLOW_SCALE, tip)
+    drawGlow(colors.filamentGlow, radius * TIP_BLUR) { drawCircle(tip, radius, it) }
     drawCircle(colors.ringArc, radius, tip)
     drawCircle(colors.ringMark, radius * TIP_CORE_SCALE, tip)
 }

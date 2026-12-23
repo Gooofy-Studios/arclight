@@ -87,6 +87,7 @@ import studio.gooofy.arclight.ui.components.DenSheet
 import studio.gooofy.arclight.ui.components.ListCard
 import studio.gooofy.arclight.ui.components.ListDivider
 import studio.gooofy.arclight.ui.components.ListRow
+import studio.gooofy.arclight.ui.components.LocalTitleZoom
 import studio.gooofy.arclight.ui.components.POSTER_RATIO
 import studio.gooofy.arclight.ui.components.PressAnchor
 import studio.gooofy.arclight.ui.components.StaticTexture
@@ -136,6 +137,7 @@ fun ItemMenuHost(
     val lift = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
+    val titleZoom = LocalTitleZoom.current
     val dismiss: () -> Unit = {
         scope.launch {
             lift.animateTo(0f, spring(dampingRatio = LOWER_DAMPING, stiffness = Spring.StiffnessMediumLow))
@@ -155,6 +157,7 @@ fun ItemMenuHost(
                 onPlay(menu.item)
             }
             ItemMenuEntry.ShowDetails -> {
+                titleZoom.press(presented?.anchor?.zoomOrigin)
                 leave()
                 onOpen(menu.item)
             }

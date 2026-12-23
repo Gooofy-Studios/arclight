@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
@@ -28,7 +27,7 @@ fun GlowingCaret(width: Dp, height: Dp, modifier: Modifier = Modifier, blinks: B
         modifier
             .size(width, height)
             .graphicsLayer { alpha = shown }
-            .shadow(6.dp, RectangleShape, ambientColor = color, spotColor = color)
+            .glow(RectangleShape, color, blur = 4.dp)
             .background(color),
     )
 }

@@ -19,6 +19,7 @@ enum PlayerFeedback: Equatable {
 
 struct PlayerFeedbackView: View {
     private static var edgeInset: CGFloat { 54 }
+    private static var levelEdgeInset: CGFloat { 84 }
 
     let feedback: PlayerFeedback
     let onSetLevel: (ScreenSide, Double) -> Void
@@ -33,7 +34,7 @@ struct PlayerFeedbackView: View {
         case .level(let side, let value, let limit):
             LevelFeedback(side: side, value: value, limit: limit) { onSetLevel(side, $0) }
                 .frame(maxWidth: .infinity, alignment: side == .leading ? .leading : .trailing)
-                .padding(.horizontal, Self.edgeInset)
+                .padding(.horizontal, Self.levelEdgeInset)
         case .volume(let value):
             FeedbackPill(text: percentLabel(value), icon: .audio).frame(maxHeight: .infinity, alignment: .top).padding(.top, Space.l).allowsHitTesting(false)
         case .fit(let label):
