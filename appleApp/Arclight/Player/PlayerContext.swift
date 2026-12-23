@@ -112,27 +112,31 @@ final class PlayerViewState: ObservableObject {
     let levels = SystemLevels()
     let seekHaptics = SteppedHaptics(step: 10)
     private var orientations: UIInterfaceOrientationMask = .landscape
-    private var nextLandscape: UIInterfaceOrientationMask = .landscape
+    private var lastLandscape: UIInterfaceOrientationMask = .landscape
+    private let heldOrientation = HeldOrientation()
 
     func enter() {
         PlayerOrientation.lock(orientations)
+        heldOrientation.start()
         UIApplication.shared.isIdleTimerDisabled = true
     }
 
     func rotate() {
         let current = PlayerOrientation.current
-        if current.isLandscape {
-            orientations = PlayerOrientation.portrait
-            nextLandscape = current == .landscapeLeft ? .landscapeRight : .landscapeLeft
-            PlayerOrientation.lock(orientations)
-        } else {
-            orientations = .landscape
-            PlayerOrientation.lock(orientations, turningTo: nextLandscape)
-        }
+        if current.isLandscape { lastLandscape = current.mask }
+        let target = heldElsewhere(than: current) ?? (current.isLandscape ? PlayerOrientation.portrait : lastLandscape)
+        orientations = UIInterfaceOrientationMask.landscape.contains(target) ? .landscape : PlayerOrientation.portrait
+        PlayerOrientation.lock(orientations, turningTo: target)
+    }
+
+    private func heldElsewhere(than current: UIInterfaceOrientation) -> UIInterfaceOrientationMask? {
+        guard let held = heldOrientation.current, !held.contains(current.mask) else { return nil }
+        return held
     }
 
     func leave() {
         levels.restoreBrightness()
+        heldOrientation.stop()
         PlayerOrientation.unlock()
         UIApplication.shared.isIdleTimerDisabled = false
     }

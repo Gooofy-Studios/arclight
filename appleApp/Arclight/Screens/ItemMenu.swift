@@ -157,13 +157,11 @@ private struct ItemMenuHost: ViewModifier {
             .environment(\.presentedItemMenuID, presented?.menu.item.listId)
             .overlay {
                 if presented != nil {
-                    ZStack {
-                        Rectangle().fill(.ultraThinMaterial)
-                        StaticTexture(density: 0.5, alpha: 0.1, seed: 2)
-                    }
-                    .ignoresSafeArea()
-                    .opacity(isLifted ? 1 : 0)
-                    .allowsHitTesting(false)
+                    Rectangle()
+                        .fill(.ultraThinMaterial)
+                        .ignoresSafeArea()
+                        .opacity(isLifted ? 1 : 0)
+                        .allowsHitTesting(false)
                 }
             }
             .overlay {

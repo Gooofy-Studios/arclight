@@ -10,31 +10,61 @@ enum PlayerOrientation {
     }
 
     private(set) static var locksScene = false
-    private static var relock: Task<Void, Never>?
+    private static var turn: Task<Void, Never>?
 
     static func lock(_ orientations: UIInterfaceOrientationMask, turningTo target: UIInterfaceOrientationMask? = nil) {
-        supported = orientations
-        let target = target ?? orientations
-        guard let scene = currentScene else { return }
-        setSceneLocked(false, in: scene)
-        presentedChain(in: scene).forEach { $0.setNeedsUpdateOfSupportedInterfaceOrientations() }
-        scene.requestGeometryUpdate(.iOS(interfaceOrientations: target))
-        relockOnceRotated(to: target, in: scene)
+        guard let scene = currentScene else { return supported = orientations }
+        rotate(to: target ?? orientations, in: scene) { hasRotated in
+            let staysPut = hasRotated && UIDevice.current.userInterfaceIdiom == .pad
+            support(staysPut ? current.mask : orientations, in: scene)
+            setSceneLocked(staysPut, in: scene)
+        }
     }
 
-    private static func relockOnceRotated(to orientations: UIInterfaceOrientationMask, in scene: UIWindowScene) {
-        relock?.cancel()
-        guard UIDevice.current.userInterfaceIdiom == .pad else { return }
-        relock = Task {
-            for _ in 0..<20 where !Task.isCancelled {
-                let current = scene.effectiveGeometry.interfaceOrientation.mask
-                if !current.isEmpty, orientations.contains(current) {
-                    setSceneLocked(true, in: scene)
-                    return
-                }
-                try? await Task.sleep(for: .milliseconds(50))
+    static func unlock() {
+        guard let scene = currentScene else { return supported = appDefault }
+        rotate(to: appDefault, in: scene)
+    }
+
+    private static func rotate(to target: UIInterfaceOrientationMask, in scene: UIWindowScene, onEnd: @escaping @MainActor (Bool) -> Void = { _ in }) {
+        turn?.cancel()
+        let wasLocked = isLockedBySystem(scene)
+        setSceneLocked(false, in: scene)
+        if !wasLocked { request(target, in: scene) }
+        turn = Task {
+            if wasLocked {
+                await wait { !isLockedBySystem(scene) }
+                guard !Task.isCancelled else { return }
+                request(target, in: scene)
             }
+            let hasRotated = await wait { !target.isDisjoint(with: scene.effectiveGeometry.interfaceOrientation.mask) }
+            guard !Task.isCancelled else { return }
+            onEnd(hasRotated)
         }
+    }
+
+    private static func request(_ orientations: UIInterfaceOrientationMask, in scene: UIWindowScene) {
+        support(orientations, in: scene)
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: orientations))
+    }
+
+    private static func support(_ orientations: UIInterfaceOrientationMask, in scene: UIWindowScene) {
+        supported = orientations
+        presentedChain(in: scene).forEach { $0.setNeedsUpdateOfSupportedInterfaceOrientations() }
+    }
+
+    @discardableResult
+    private static func wait(until isDone: () -> Bool) async -> Bool {
+        for _ in 0..<20 where !Task.isCancelled {
+            if isDone() { return true }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        return isDone()
+    }
+
+    private static func isLockedBySystem(_ scene: UIWindowScene) -> Bool {
+        guard #available(iOS 26.0, *) else { return false }
+        return scene.effectiveGeometry.isInterfaceOrientationLocked
     }
 
     private static func setSceneLocked(_ locked: Bool, in scene: UIWindowScene) {
@@ -50,10 +80,6 @@ enum PlayerOrientation {
         else { return }
         method_exchangeImplementations(system, ours)
     }()
-
-    static func unlock() {
-        lock(appDefault)
-    }
 
     static var current: UIInterfaceOrientation {
         currentScene?.effectiveGeometry.interfaceOrientation ?? .unknown
@@ -78,7 +104,7 @@ private extension UIViewController {
     }
 }
 
-private extension UIInterfaceOrientation {
+extension UIInterfaceOrientation {
     var mask: UIInterfaceOrientationMask {
         switch self {
         case .portrait: .portrait
