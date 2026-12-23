@@ -7,6 +7,18 @@ data class ReleaseChange(val title: String, val detail: String)
 object ReleaseNotes {
     val releases = listOf(
         Release(
+            "0.9.5",
+            listOf(
+                ReleaseChange("Smoother scrolling", "Home scrolls more smoothly, most of all on iPad, and posters now slide under the status bar."),
+                ReleaseChange("Rotate button", "On iPhone and iPad, it turns the video to match how you hold the device, even with rotation lock on. Press again to flip between landscape and portrait."),
+                ReleaseChange("Rewatching", "Titles you're watching again show Resume, and you can mark them as watched when you're done."),
+                ReleaseChange("Smoother Android", "Pages follow your finger when you swipe back, and posters open into their details page."),
+                ReleaseChange("Search results", "Tapping a result now zooms into its details."),
+                ReleaseChange("Tidier player", "The volume and brightness bars no longer cover the buttons, and the standby clock is centered."),
+                ReleaseChange("Fixes", "Home rotates again on iPad after you leave a video, and More like this stays the same when you come back from an actor."),
+            ),
+        ),
+        Release(
             "0.9.4",
             listOf(
                 ReleaseChange("Plex and Jellyfin", "Add Plex and Jellyfin servers next to your Emby ones."),
