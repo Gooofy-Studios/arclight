@@ -15,7 +15,7 @@ object ReleaseNotes {
                 ReleaseChange("Smoother Android", "Pages follow your finger when you swipe back, and posters open into their details page."),
                 ReleaseChange("Search results", "Tapping a result now zooms into its details."),
                 ReleaseChange("Tidier player", "The volume and brightness bars no longer cover the buttons, and the standby clock is centered."),
-                ReleaseChange("Fixes", "Home rotates again on iPad after you leave a video, and More like this stays the same when you come back from an actor."),
+                ReleaseChange("Fixes", "Casting from Android to another Arclight device now connects, Home rotates again on iPad after you leave a video, and More like this stays the same when you come back from an actor."),
             ),
         ),
         Release(
