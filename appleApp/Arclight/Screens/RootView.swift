@@ -98,7 +98,12 @@ struct RootView: View {
         .sheet(isPresented: $showsPaywall) {
             if layout.tier >= .medium, layout.isLandscape {
                 paywall
-                    .frame(width: tabletPaywallWidth, height: min(layout.size.height - Space.xxl * 2, tabletPaywallMaxHeight))
+                    .frame(
+                        idealWidth: tabletPaywallWidth,
+                        maxWidth: .infinity,
+                        idealHeight: min(layout.size.height - Space.xxl * 2, tabletPaywallMaxHeight),
+                        maxHeight: .infinity
+                    )
                     .presentationSizing(.fitted)
             } else {
                 paywall

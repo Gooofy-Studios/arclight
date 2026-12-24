@@ -91,6 +91,7 @@ private struct PaywallContent: View {
             .frame(maxHeight: .infinity, alignment: .top)
             .background(alignment: .topLeading) {
                 RadialGradient(colors: [theme.colors.accent.opacity(0.3), .clear], center: .topLeading, startRadius: 0, endRadius: 420)
+                    .ignoresSafeArea()
             }
             ScrollView {
                 VStack(spacing: 0) {
