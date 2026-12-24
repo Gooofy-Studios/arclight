@@ -7,6 +7,17 @@ data class ReleaseChange(val title: String, val detail: String)
 object ReleaseNotes {
     val releases = listOf(
         Release(
+            "0.9.7",
+            listOf(
+                ReleaseChange("Free for everyone", "Unlimited servers, profiles, the home screen editor, automatic skip and Trakt no longer need Pro."),
+                ReleaseChange("What Pro is now", "Pro adds an account that keeps your servers and settings the same on all your devices. You need it to create an account and to sync."),
+                ReleaseChange("New account codes", "Account numbers now mix letters and digits, which makes them harder to guess. Older numbers still work."),
+                ReleaseChange("Restoring Pro", "Signing in to your account now brings back Pro bought with the same store account."),
+                ReleaseChange("Deleted accounts", "When you delete your account, your other devices sign out too. Your servers and settings stay on them."),
+                ReleaseChange("Darker standby screen", "The picture behind the clock is dimmer."),
+            ),
+        ),
+        Release(
             "0.9.6",
             listOf(
                 ReleaseChange("Suggestions in the carousel", "Home's carousel suggests titles and says why each one was picked."),
