@@ -7,6 +7,16 @@ data class ReleaseChange(val title: String, val detail: String)
 object ReleaseNotes {
     val releases = listOf(
         Release(
+            "0.9.6",
+            listOf(
+                ReleaseChange("Suggestions in the carousel", "Home's carousel suggests titles and says why each one was picked."),
+                ReleaseChange("Continue watching", "Cards show your server's own artwork with the time left below, and open the title's details. You can show them in the carousel too, in Settings, Home screen."),
+                ReleaseChange("Standby and screen off", "Choose how long a paused video waits before the clock appears, and whether the screen can turn off."),
+                ReleaseChange("Tidier player", "The title's logo replaces its name, and play and pause still work while the controls are locked."),
+                ReleaseChange("Casting volume", "The volume buttons now control the device you're casting to."),
+            ),
+        ),
+        Release(
             "0.9.5",
             listOf(
                 ReleaseChange("Smoother scrolling", "Home scrolls more smoothly, most of all on iPad, and posters now slide under the status bar."),
