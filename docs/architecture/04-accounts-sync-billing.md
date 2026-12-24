@@ -136,20 +136,34 @@ Local storage stays the source of truth. Supabase is a mailbox between devices.
 
 - Every change to a synced item is recorded locally with the time it was made, and kept until it
   has been pushed.
-- Push one second after a change. Pull on launch and whenever the app comes back to the front.
+- Push one second after a change. Pull on launch, whenever the app comes back to the front, and
+  when Sync now is pressed.
+- While the app is open it also listens on Supabase Realtime, and pulls when one of the account's
+  rows changes. The free plan allows 200 devices listening at once. Past that, a device still
+  syncs on launch, on return and with Sync now.
+- Six switches choose what syncs on each device: Servers and profiles, Trakt, Home screen,
+  Appearance, Playback, and Subtitles.
 - Pull before push. A remote row wins unless this device has an unpushed change that is newer.
   Settings are one row per key, so changing subtitle size on the TV doesn't overwrite audio
   language from the phone.
 - Signing in merges: everything already on the device is queued for upload, and the account's
   items are downloaded. Where both have the same setting, the account's value wins unless the
   device changed it after signing in.
+- Signing in to a different account than this device last used asks first, and nothing syncs until
+  it's answered. The device's servers, profiles and Trakt sign-ins are either added to the account
+  or removed from the device. They're removed only after the account has been read and its servers
+  have been tried. Cancelling signs out. A newly created account doesn't ask.
+- Signing out asks whether to keep the servers, profiles and Trakt sign-ins on the device or remove
+  them. Removing syncs first, then signs out, and doesn't delete anything from the account. Signing
+  in again brings back what had synced.
 - A synced server is signed in to with the synced password and this device's own device ID. If the
   server can't be reached (a home server while you're away), it's retried on every sync until it
-  works.
+  works. It stays on the retry list until the sign-in succeeds, so closing the app halfway
+  doesn't lose it.
 - Offline: changes stay queued and push on the next sync.
 
 This is a few hundred lines in `features/account`. The data is tiny, so a sync framework would be
-more machinery than problem. Realtime (live updates while two devices are open) can come later.
+more machinery than problem.
 
 ## Trakt
 

@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -85,6 +84,7 @@ import studio.gooofy.arclight.ui.components.DenSheet
 import studio.gooofy.arclight.ui.components.ListCard
 import studio.gooofy.arclight.ui.components.ListDivider
 import studio.gooofy.arclight.ui.components.ListRow
+import studio.gooofy.arclight.ui.components.LoadingDial
 import studio.gooofy.arclight.ui.components.LocalTitleZoom
 import studio.gooofy.arclight.ui.components.POSTER_RATIO
 import studio.gooofy.arclight.ui.components.PressAnchor
@@ -338,7 +338,7 @@ private fun CollectionPickerSheet(picker: CollectionPicker, onAction: (ItemMenuA
                 CircleButton(ArclightIcons.X, "Close", { onAction(ItemMenuAction.ClosePicker) })
             }
             when {
-                picker.isLoading -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally), color = ArclightTheme.colors.accent)
+                picker.isLoading -> LoadingDial()
                 picker.collections.isNotEmpty() -> ListCard {
                     picker.collections.forEachIndexed { index, collection ->
                         if (index > 0) ListDivider()

@@ -8,37 +8,74 @@ private let subscriptionsURL = URL(string: "https://apps.apple.com/account/subsc
 
 struct AccountView: View {
     let pro: ProStore
+    @State private var copies = 0
 
     var body: some View {
         WithViewModel(make: { ViewModelStore(ArclightShared.shared.accountViewModel(), state: \.state) }) { store in
-            if let account = store.state.account, store.state.isNew {
-                NewAccountNumber(store: store, number: account.number)
-            } else {
-                SettingsPage(title: AccountCopy.shared.TITLE) {
-                    if let account = store.state.account {
-                        SignedInAccount(store: store, pro: pro, number: account.number)
-                    } else if store.state.isAvailable {
-                        SignedOutAccount(store: store, pro: pro)
-                    }
-                    if let error = store.state.error {
-                        AccountMessage(text: error.text, isError: true)
-                    }
-                    ProStatusGroup(pro: pro) {
-                        if store.state.account != nil {
-                            SignOutRow(store: store)
-                            ListDivider()
-                            DeleteAccountRow(store: store, pro: pro)
-                        }
+            AccountContent(store: store, pro: pro, onCopy: copy)
+                .toast(AccountCopy.shared.COPIED, trigger: copies)
+        }
+    }
+
+    private func copy(_ number: AccountNumber) {
+        UIPasteboard.general.string = number.code
+        copies += 1
+    }
+}
+
+private struct AccountContent: View {
+    let store: AccountStore
+    let pro: ProStore
+    let onCopy: (AccountNumber) -> Void
+
+    var body: some View {
+        if let account = store.state.account, store.state.isNew {
+            NewAccountNumber(store: store, number: account.number, onCopy: onCopy)
+        } else {
+            SettingsPage(title: AccountCopy.shared.TITLE) {
+                if let account = store.state.account {
+                    SignedInAccount(store: store, pro: pro, number: account.number, onCopy: onCopy)
+                } else if store.state.isAvailable {
+                    SignedOutAccount(store: store, pro: pro)
+                }
+                if let error = store.state.error {
+                    AccountMessage(text: error.text, isError: true)
+                }
+                ProStatusGroup(pro: pro) {
+                    if store.state.account != nil {
+                        SignOutRow(store: store)
+                        ListDivider()
+                        DeleteAccountRow(store: store, pro: pro)
                     }
                 }
             }
+            .denDialog(isPresented: Binding(get: { store.state.asksAboutSwitch }, set: { if !$0 { signOut() } })) {
+                DenDialog(
+                    icon: .user,
+                    title: AccountCopy.shared.SWITCH_TITLE,
+                    message: AccountCopy.shared.SWITCH_NOTE,
+                    confirm: AccountCopy.shared.SWITCH_REMOVE,
+                    link: DialogLink(label: AccountCopy.shared.SWITCH_ADD) { answer(.addDevice) },
+                    onConfirm: { answer(.accountOnly) },
+                    onCancel: signOut
+                )
+            }
         }
+    }
+
+    private func answer(_ answer: SwitchAnswer) {
+        store.viewModel.onAction(action: AccountActionAnswerSwitch(answer: answer))
+    }
+
+    private func signOut() {
+        store.viewModel.onAction(action: AccountActionSignOut(removesItems: false))
     }
 }
 
 private struct SignedOutAccount: View {
     let store: AccountStore
     let pro: ProStore
+    @State private var entry = ""
     @Environment(\.openPaywall) private var openPaywall
 
     var body: some View {
@@ -49,12 +86,17 @@ private struct SignedOutAccount: View {
             }
             ArclightTextField(
                 label: AccountCopy.shared.SIGN_IN_HEADER,
-                text: Binding(get: { store.state.entry }, set: { store.viewModel.onAction(action: AccountActionEntryChanged(text: $0)) }),
+                text: $entry,
                 placeholder: AccountCopy.shared.ENTRY_PLACEHOLDER
             )
             .keyboardType(.asciiCapable)
             .textInputAutocapitalization(.characters)
             .autocorrectionDisabled()
+            .onChange(of: entry) {
+                let code = AccountNumber.companion.typed(text: entry)
+                entry = AccountNumber.companion.grouped(code: code)
+                store.viewModel.onAction(action: AccountActionEntryChanged(text: code))
+            }
             .padding(.top, Space.s)
             BusyButton(title: AccountCopy.shared.SIGN_IN, store: store, activity: .signingIn, kind: .secondary) {
                 store.viewModel.onAction(action: AccountActionSignIn.shared)
@@ -68,6 +110,7 @@ private struct SignedInAccount: View {
     let store: AccountStore
     let pro: ProStore
     let number: AccountNumber
+    let onCopy: (AccountNumber) -> Void
     @State private var showsNumber = false
     @Environment(\.openPaywall) private var openPaywall
 
@@ -77,27 +120,64 @@ private struct SignedInAccount: View {
         } buttons: {
             Button(showsNumber ? AccountCopy.shared.HIDE : AccountCopy.shared.SHOW) { showsNumber.toggle() }
                 .buttonStyle(ArclightButtonStyle(kind: .secondary, isCompact: true))
-            CopyNumberButton(number: number)
+            CopyNumberButton { onCopy(number) }
         }
         SettingsGroup(header: AccountCopy.shared.SYNC_HEADER, footer: AccountCopy.shared.SYNC_NOTE) {
-            syncRow(.servers, icon: .server)
-            ListDivider()
-            syncRow(.settings, icon: .gear)
+            ForEach(SyncGroup.allCases, id: \.self) { group in
+                if group != SyncGroup.allCases.first { ListDivider() }
+                syncRow(group)
+            }
+        }
+        SettingsGroup {
             if let progress = store.state.syncProgress {
-                ListDivider()
                 SyncProgressRow(progress: progress)
+            } else {
+                SyncNowRow {
+                    guard pro.state.isPro else { return openPaywall() }
+                    store.viewModel.onAction(action: AccountActionSyncNow.shared)
+                }
             }
         }
     }
 
-    private func syncRow(_ group: SyncGroup, icon: ArclightIcon) -> some View {
-        ToggleRow(title: group.title, icon: icon, isOn: Binding(
+    private func syncRow(_ group: SyncGroup) -> some View {
+        ToggleRow(title: group.title, icon: group.icon, isOn: Binding(
             get: { pro.state.isPro && store.state.syncGroups.contains(group) },
             set: { enabled in
                 guard pro.state.isPro else { return openPaywall() }
                 store.viewModel.onAction(action: AccountActionSetSync(group: group, enabled: enabled))
             }
         ))
+    }
+}
+
+private extension SyncGroup {
+    var icon: ArclightIcon {
+        switch self {
+        case .servers: .server
+        case .trakt: .trakt
+        case .home: .home
+        case .appearance: .palette
+        case .playback: .play
+        case .subtitles: .cc
+        }
+    }
+}
+
+private struct SyncNowRow: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ListRow(
+                title: AccountCopy.shared.SYNC_NOW,
+                subtitle: AccountCopy.shared.SYNC_NOW_DETAIL,
+                showsChevron: false,
+                leading: { IconTile(icon: .sync) },
+                trailing: { EmptyView() }
+            )
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -116,6 +196,7 @@ private struct SyncProgressRow: View {
 private struct NewAccountNumber: View {
     let store: AccountStore
     let number: AccountNumber
+    let onCopy: (AccountNumber) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
 
@@ -129,7 +210,7 @@ private struct NewAccountNumber: View {
             AccountNumberCard {
                 Text(number.twoLines).multilineTextAlignment(.center)
             } buttons: {
-                CopyNumberButton(number: number)
+                CopyNumberButton { onCopy(number) }
             }
             (Text(AccountCopy.shared.LOSS_LEAD).bold().foregroundStyle(theme.colors.accent) + Text(" " + AccountCopy.shared.lossNote(storeName: storeName)))
                 .textStyle(.secondary)
@@ -173,10 +254,10 @@ private struct AccountNumberCard<Number: View, Buttons: View>: View {
 }
 
 private struct CopyNumberButton: View {
-    let number: AccountNumber
+    let action: () -> Void
 
     var body: some View {
-        Button(AccountCopy.shared.COPY) { UIPasteboard.general.string = number.code }
+        Button(AccountCopy.shared.COPY, action: action)
             .buttonStyle(ArclightButtonStyle(kind: .secondary, isCompact: true))
     }
 }
@@ -212,21 +293,24 @@ private struct SignOutRow: View {
     @State private var confirms = false
 
     var body: some View {
-        DangerRow(title: store.state.activity == .signingOut ? store.state.buttonLabel : AccountCopy.shared.SIGN_OUT) { confirms = true }
+        DangerRow(title: AccountCopy.shared.SIGN_OUT, isLoading: store.state.activity == .signingOut) { confirms = true }
             .disabled(store.state.isBusy)
             .denDialog(isPresented: $confirms) {
                 DenDialog(
                     icon: .user,
                     title: AccountCopy.shared.SIGN_OUT + "?",
                     message: AccountCopy.shared.SIGN_OUT_NOTE,
-                    confirm: AccountCopy.shared.SIGN_OUT_CONFIRM,
-                    onConfirm: {
-                        confirms = false
-                        store.viewModel.onAction(action: AccountActionSignOut.shared)
-                    },
+                    confirm: AccountCopy.shared.SIGN_OUT_REMOVE,
+                    link: DialogLink(label: AccountCopy.shared.SIGN_OUT_KEEP) { signOut(removesItems: false) },
+                    onConfirm: { signOut(removesItems: true) },
                     onCancel: { confirms = false }
                 )
             }
+    }
+
+    private func signOut(removesItems: Bool) {
+        confirms = false
+        store.viewModel.onAction(action: AccountActionSignOut(removesItems: removesItems))
     }
 }
 
@@ -239,7 +323,7 @@ private struct DeleteAccountRow: View {
     private var renews: Bool { pro.state.status.renews }
 
     var body: some View {
-        DangerRow(title: store.state.activity == .deleting ? store.state.buttonLabel : AccountCopy.shared.DELETE) { confirms = true }
+        DangerRow(title: AccountCopy.shared.DELETE, isLoading: store.state.activity == .deleting) { confirms = true }
             .disabled(store.state.isBusy)
             .denDialog(isPresented: $confirms) {
                 DenDialog(
@@ -266,11 +350,9 @@ private struct BusyButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Text(store.state.activity == activity ? store.state.buttonLabel : title)
-        }
-        .buttonStyle(ArclightButtonStyle(kind: kind))
-        .disabled(store.state.isBusy)
+        Button(title, action: action)
+            .buttonStyle(ArclightButtonStyle(kind: kind, isLoading: store.state.activity == activity))
+            .disabled(store.state.isBusy)
     }
 }
 

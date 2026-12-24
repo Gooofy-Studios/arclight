@@ -8,6 +8,7 @@ struct ArclightButtonStyle: ButtonStyle {
 
     var kind: ButtonKind = .primary
     var isCompact = false
+    var isLoading = false
     @Environment(\.theme) private var theme
     @Environment(\.isEnabled) private var isEnabled
 
@@ -15,13 +16,14 @@ struct ArclightButtonStyle: ButtonStyle {
         configuration.label
             .textStyle(.button)
             .foregroundStyle(content)
+            .showsProgress(isLoading, tint: content)
             .frame(maxWidth: .infinity, minHeight: isCompact ? Self.compactHeight : Control.button)
             .padding(.horizontal, isCompact ? Space.s : Space.xl)
             .background(container, in: Capsule())
             .pointerHighlight()
             .pressGlitch(configuration.isPressed && kind == .primary)
             .shadow(color: kind == .primary ? theme.colors.shadow : .clear, radius: 12, y: 8)
-            .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.45)
+            .opacity(isEnabled || isLoading ? (configuration.isPressed ? 0.8 : 1) : 0.45)
     }
 
     private var container: Color {
@@ -38,6 +40,12 @@ struct ArclightButtonStyle: ButtonStyle {
         case .secondary: theme.colors.text
         case .ghost: theme.colors.accent
         }
+    }
+}
+
+extension View {
+    func showsProgress(_ isLoading: Bool, tint: Color) -> some View {
+        opacity(isLoading ? 0 : 1).overlay { if isLoading { SweepingDial(count: 10, tint: tint).frame(width: 64) } }
     }
 }
 

@@ -141,7 +141,7 @@ class DetailViewModel(
             is DetailAction.SelectVersion -> selectVersion(action.version)
             is DetailAction.SetRemembersVersion -> setRemembersVersion(action.remembers)
             is DetailAction.SelectAudio -> updateSelection { it.copy(audioStreamIndex = action.streamIndex) }
-            is DetailAction.SelectSubtitle -> updateSelection { it.copy(subtitleStreamIndex = action.streamIndex) }
+            is DetailAction.SelectSubtitle -> selectSubtitle(action.streamIndex)
         }
     }
 
@@ -271,7 +271,18 @@ class DetailViewModel(
 
     private fun keptChoices(item: MediaItem, current: TrackChoices?): TrackChoices? {
         val fresh = trackChoices.choices(item, capabilities, current?.selectedVersion?.takeIf { current.isChosen })
-        return if (current != null && fresh?.versions == current.versions) current else fresh
+        return if (current != null && fresh?.versions == current.versions) current.withSubtitleOf(fresh) else fresh
+    }
+
+    private fun TrackChoices.withSubtitleOf(fresh: TrackChoices): TrackChoices =
+        if (fresh.selectedVersion != selectedVersion) this
+        else copy(selection = selection.copy(subtitleStreamIndex = fresh.selection.subtitleStreamIndex))
+
+    private fun selectSubtitle(streamIndex: Int?) {
+        val item = _state.value.item ?: return
+        val version = _state.value.tracks?.selectedVersion ?: return
+        trackChoices.rememberSubtitle(item, version, streamIndex)
+        updateSelection { it.copy(subtitleStreamIndex = streamIndex) }
     }
 
     private fun selectVersion(version: VersionOption) {

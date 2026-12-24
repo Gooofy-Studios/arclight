@@ -347,6 +347,16 @@ class PlayerViewModelTest {
     }
 
     @Test
+    fun theChosenSubtitleIsUsedNextTime() = runViewModelTest {
+        playerViewModel().run {
+            ready()
+            onAction(PlayerAction.SelectSubtitle(4))
+        }
+
+        assertEquals(4, playerViewModel().ready().plan.subtitleStreamIndex)
+    }
+
+    @Test
     fun theSubtitleToggleBringsBackTheLastTrack() = runViewModelTest {
         val viewModel = playerViewModel()
         viewModel.ready()

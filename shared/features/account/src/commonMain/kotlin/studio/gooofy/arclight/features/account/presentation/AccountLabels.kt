@@ -2,7 +2,7 @@ package studio.gooofy.arclight.features.account.presentation
 
 import studio.gooofy.arclight.features.account.domain.AccountError
 import studio.gooofy.arclight.features.account.domain.AccountNumber
-import studio.gooofy.arclight.features.account.domain.SyncGroup
+import studio.gooofy.arclight.core.model.SyncGroup
 import studio.gooofy.arclight.features.account.domain.SyncProgress
 import kotlin.math.roundToInt
 
@@ -17,16 +17,24 @@ object AccountCopy {
     const val SHOW = "Show"
     const val HIDE = "Hide"
     const val COPY = "Copy"
+    const val COPIED = "Account number copied"
     const val NEW_TITLE = "Here's your account number"
     const val NEW_SUMMARY = "It's how you sign in on other devices. There's no email or password, so keep it somewhere safe."
     const val LOSS_LEAD = "If you lose it,"
     const val SAVED = "I've saved it"
     const val SYNC_HEADER = "Sync"
     const val SYNCING = "Syncing"
+    const val SYNC_NOW = "Sync now"
+    const val SYNC_NOW_DETAIL = "Changes sync on their own. Use this if something looks out of date."
     const val SYNC_NOTE = "Server passwords and sign-ins are encrypted on this device with a key made from your account number. We can't read them."
     const val SIGN_OUT = "Sign out of this device"
-    const val SIGN_OUT_CONFIRM = "Sign out"
-    const val SIGN_OUT_NOTE = "Signing out keeps everything on this device. Make sure you've saved your number first."
+    const val SIGN_OUT_KEEP = "Sign out and keep them"
+    const val SIGN_OUT_REMOVE = "Sign out and remove them"
+    const val SIGN_OUT_NOTE = "Do you want to keep the servers, profiles and Trakt sign-ins on this device? If you remove them, the ones that have synced come back when you sign in again. Make sure you've saved your number first."
+    const val SWITCH_TITLE = "Keep what's on this device?"
+    const val SWITCH_NOTE = "This device was last used with a different account. Its servers, profiles and Trakt sign-ins can be added to this account, or removed from this device. The other account won't change."
+    const val SWITCH_ADD = "Add to this account"
+    const val SWITCH_REMOVE = "Remove from this device"
     const val DELETE = "Delete account"
     const val DELETE_CONFIRM = "Delete"
     const val DELETE_NOTE = "Your account number and everything synced with it are deleted for good. What's on this device stays."
@@ -44,8 +52,12 @@ object AccountCopy {
 
 val SyncGroup.title: String
     get() = when (this) {
-        SyncGroup.Servers -> "Servers"
-        SyncGroup.Settings -> "Settings and subtitle style"
+        SyncGroup.Servers -> "Servers and profiles"
+        SyncGroup.Trakt -> "Trakt"
+        SyncGroup.Home -> "Home screen"
+        SyncGroup.Appearance -> "Appearance"
+        SyncGroup.Playback -> "Playback"
+        SyncGroup.Subtitles -> "Subtitles"
     }
 
 val AccountNumber.masked: String
@@ -57,15 +69,6 @@ val AccountNumber.twoLines: String
 private val AccountNumber.lastGroup: Int get() = AccountNumber.LENGTH / GROUP_LENGTH - 1
 private const val GROUP_LENGTH = 4
 private const val MASK = "••••"
-
-val AccountState.buttonLabel: String
-    get() = when (activity) {
-        AccountActivity.Creating -> "Creating"
-        AccountActivity.SigningIn -> "Signing in"
-        AccountActivity.SigningOut -> "Signing out"
-        AccountActivity.Deleting -> "Deleting"
-        null -> ""
-    }
 
 val AccountState.settingsValue: String
     get() = if (account != null) "On" else "Off"

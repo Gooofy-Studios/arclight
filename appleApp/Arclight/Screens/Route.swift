@@ -26,6 +26,7 @@ enum Route: Hashable, Identifiable {
     case addHomeRow
     case account
     case audioLanguage
+    case subtitleLanguage
     case playerSettings
     case profile(ProfileRoute)
 

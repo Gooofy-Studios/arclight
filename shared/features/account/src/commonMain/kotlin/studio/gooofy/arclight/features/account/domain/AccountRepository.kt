@@ -2,7 +2,7 @@ package studio.gooofy.arclight.features.account.domain
 
 import kotlinx.coroutines.flow.StateFlow
 
-data class Account(val userId: String, val number: AccountNumber)
+data class Account(val userId: String, val number: AccountNumber, val isNew: Boolean = false)
 
 interface AccountRepository {
     val isAvailable: Boolean

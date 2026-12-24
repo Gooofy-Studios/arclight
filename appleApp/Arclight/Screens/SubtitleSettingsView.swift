@@ -18,6 +18,7 @@ private struct SubtitleSettingsContent: View {
     var body: some View {
         SettingsPage(title: "Subtitles") {
             SubtitlePreviews(store: store)
+            SettingsGroup { SubtitleLanguageRow() }
             SettingsGroup(header: "Text") {
                 ListRow(title: "Size", showsChevron: false, leading: { EmptyView() }) {
                     SizeSlider(sizes: options.subtitleSizes, selection: binding(\.size) { style.with(size: $0) })

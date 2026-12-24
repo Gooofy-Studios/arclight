@@ -44,6 +44,7 @@ fun ArclightTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     isSecret: Boolean = false,
     prefix: FieldPrefix? = null,
+    visualTransformation: VisualTransformation = if (isSecret) PasswordVisualTransformation() else VisualTransformation.None,
 ) {
     val colors = ArclightTheme.colors
     val interaction = remember { MutableInteractionSource() }
@@ -57,7 +58,7 @@ fun ArclightTextField(
             textStyle = ArclightTheme.typography.body.copy(color = colors.text),
             cursorBrush = SolidColor(colors.accent),
             keyboardOptions = keyboardOptions,
-            visualTransformation = if (isSecret) PasswordVisualTransformation() else VisualTransformation.None,
+            visualTransformation = visualTransformation,
             interactionSource = interaction,
             decorationBox = { field ->
                 Box(

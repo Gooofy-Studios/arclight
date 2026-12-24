@@ -97,7 +97,7 @@ private struct LinkProgress: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            ProgressView().controlSize(.small).tint(theme.colors.accent)
+            InlineDial()
             Text(text).textStyle(.secondary).foregroundStyle(theme.colors.muted)
         }
         .padding(.top, 18)

@@ -73,7 +73,7 @@ private struct HomeLayoutList: View {
             .buttonStyle(.plain)
         }
         if store.state.isLoading {
-            ProgressView().frame(maxWidth: .infinity)
+            LoadingDial()
         } else if layout.isTablet {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: layoutCardMinWidth), spacing: Space.m)], spacing: Space.m) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in

@@ -14,6 +14,7 @@ import studio.gooofy.arclight.core.model.SourceKind
 import studio.gooofy.arclight.features.sources.presentation.AddServerCopy
 import studio.gooofy.arclight.features.sources.presentation.AddServerState
 import studio.gooofy.arclight.features.sources.presentation.summary
+import studio.gooofy.arclight.ui.components.InlineDial
 import studio.gooofy.arclight.ui.components.ServerLogo
 import studio.gooofy.arclight.ui.theme.ArclightRadius
 import androidx.compose.foundation.layout.Arrangement
@@ -29,7 +30,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import studio.gooofy.arclight.ui.components.FieldLabel
@@ -190,7 +190,7 @@ private fun DiscoveredServers(isSearching: Boolean, servers: List<DiscoveredServ
     if (!isSearching && servers.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
         Row(horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xs), verticalAlignment = Alignment.CenterVertically) {
-            if (isSearching) CircularProgressIndicator(Modifier.size(14.dp), color = ArclightTheme.colors.accent, strokeWidth = 2.dp)
+            if (isSearching) InlineDial()
             Text(
                 if (isSearching) AddServerCopy.SEARCHING else AddServerCopy.FOUND,
                 style = ArclightTheme.typography.secondary,

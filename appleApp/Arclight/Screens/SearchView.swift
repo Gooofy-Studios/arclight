@@ -117,7 +117,7 @@ private struct SearchContent: View {
         } else if state.showsNoMatches {
             EmptyState(title: "No matches", message: state.noMatchesMessage).padding(.top, 72)
         } else if state.isLoading {
-            SweepingDial(count: 18).frame(width: 170).frame(maxWidth: .infinity).padding(.top, 72)
+            LoadingDial().padding(.top, 72)
         } else {
             if let best = state.shownBestMatch {
                 BestMatchCard(match: best, onOpen: opened)

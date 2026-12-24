@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -68,6 +67,7 @@ import studio.gooofy.arclight.ui.components.EmptyState
 import studio.gooofy.arclight.ui.components.EpisodeRow
 import studio.gooofy.arclight.ui.components.ErrorCard
 import studio.gooofy.arclight.ui.components.LargeTitle
+import studio.gooofy.arclight.ui.components.LoadingDial
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.OnTabReselected
 import studio.gooofy.arclight.ui.components.TabletGridSpacing
@@ -76,7 +76,6 @@ import studio.gooofy.arclight.ui.components.WindowLayout
 import studio.gooofy.arclight.ui.components.PickerOption
 import studio.gooofy.arclight.ui.components.PickerSheet
 import studio.gooofy.arclight.ui.components.PosterCard
-import studio.gooofy.arclight.ui.components.SweepingDial
 import studio.gooofy.arclight.ui.components.withHorizontal
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
@@ -179,14 +178,10 @@ fun BrowseGrid(
 @Composable
 private fun LoadingMore(loadedCount: Int, onAction: (BrowseAction) -> Unit) {
     LaunchedEffect(loadedCount) { onAction(BrowseAction.LoadMore) }
-    Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
-        SweepingDial(SMALL_DIAL_TICKS, Modifier.width(SmallDialWidth))
-    }
+    LoadingDial(Modifier.height(64.dp))
 }
 
 private const val LOADING_MORE_KEY = "loading-more"
-private const val SMALL_DIAL_TICKS = 18
-private val SmallDialWidth = 170.dp
 
 @Composable
 private fun EmptyBrowse(state: BrowseState, emptyState: SegmentEmptyState?, onNewCollection: () -> Unit) {

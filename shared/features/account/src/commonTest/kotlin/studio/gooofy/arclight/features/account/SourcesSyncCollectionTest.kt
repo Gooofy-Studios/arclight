@@ -1,8 +1,14 @@
 package studio.gooofy.arclight.features.account
 
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import studio.gooofy.arclight.core.common.AppError
+import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceKind
+import studio.gooofy.arclight.core.storage.SessionStore
 import studio.gooofy.arclight.core.testing.TestSources
 import studio.gooofy.arclight.core.testing.testSession
 import studio.gooofy.arclight.features.account.data.SourcesSyncCollection
@@ -13,7 +19,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class SourcesSyncCollectionTest {
-    private val home = testSession().copy(username = "ahmed", password = "secret")
+    private val home = testSession(id = "emby:https://den.example/emby:user-1").copy(username = "ahmed", password = "secret")
     private val key = home.sourceId.value
 
     private val thisDevice = TestSources()
@@ -38,6 +44,7 @@ class SourcesSyncCollectionTest {
     @Test
     fun aSyncedServerSignsInAsThisDevice() = runTest {
         collection.apply(key, exportedFromAnotherDevice())
+        collection.finish()
 
         val request = thisDevice.connector.authRequests.single()
         assertEquals(thisDevice.sessionStore.deviceId, request.deviceId)
@@ -46,13 +53,48 @@ class SourcesSyncCollectionTest {
     }
 
     @Test
+    fun aServerHiddenByAnEarlierVersionComesBack() = runTest {
+        val hidden = home.copy(sourceId = SourceId("/den.example/emby:user-1"), profileId = "emby:https:")
+        thisDevice.sessionStore.saveSynced(hidden)
+
+        val reopened = SessionStore(thisDevice.secureStore, thisDevice.profiles)
+
+        assertEquals(listOf(home), reopened.sessions.value)
+    }
+
+    @Test
+    fun aHiddenServerAddedAgainByHandIsNotDoubled() = runTest {
+        thisDevice.sessionStore.saveSynced(home.copy(sourceId = SourceId("/den.example/emby:user-1"), profileId = "emby:https:", accessToken = "hidden"))
+        thisDevice.sessionStore.saveSynced(home)
+
+        val reopened = SessionStore(thisDevice.secureStore, thisDevice.profiles)
+
+        assertEquals(listOf(home), reopened.allSessions)
+    }
+
+    @Test
     fun anUnreachableServerIsTriedAgainLater() = runTest {
         thisDevice.connector.failure = AppError.Unreachable
         collection.apply(key, exportedFromAnotherDevice())
+        collection.finish()
         assertTrue(thisDevice.sessionStore.sessions.value.isEmpty())
 
         thisDevice.connector.failure = null
-        collection.retry()
+        collection.finish()
+
+        assertEquals(listOf(key), thisDevice.sessionStore.sessions.value.map { it.sourceId.value })
+    }
+
+    @Test
+    fun aServerSurvivesTheAppClosingDuringSignIn() = runTest {
+        thisDevice.connector.authenticatesAfter = Job()
+        collection.apply(key, exportedFromAnotherDevice())
+        val signIn = launch { collection.finish() }
+        runCurrent()
+        signIn.cancelAndJoin()
+        thisDevice.connector.authenticatesAfter = null
+
+        SourcesSyncCollection(thisDevice.sessionStore, thisDevice.connectors, thisDevice.secureStore).finish()
 
         assertEquals(listOf(key), thisDevice.sessionStore.sessions.value.map { it.sourceId.value })
     }
@@ -64,6 +106,7 @@ class SourcesSyncCollectionTest {
         val exported = SourcesSyncCollection(other.sessionStore, other.connectors, other.secureStore).export(kidsKey)
 
         collection.apply(kidsKey, assertIs<Exported.Present>(exported).value)
+        collection.finish()
 
         val session = thisDevice.sessionStore.allSessions.single()
         assertEquals("kids", session.profileId)
@@ -75,6 +118,7 @@ class SourcesSyncCollectionTest {
     @Test
     fun aRemovedServerIsRemovedHere() = runTest {
         collection.apply(key, exportedFromAnotherDevice())
+        collection.finish()
 
         collection.apply(key, null)
 
@@ -88,6 +132,7 @@ class SourcesSyncCollectionTest {
         val exported = SourcesSyncCollection(other.sessionStore, other.connectors, other.secureStore).export("plex")
 
         collection.apply("plex", assertIs<Exported.Present>(exported).value)
+        collection.finish()
 
         val request = thisDevice.plex.authRequests.single()
         assertEquals("account" to "den-id", request.accountToken to request.serverId)

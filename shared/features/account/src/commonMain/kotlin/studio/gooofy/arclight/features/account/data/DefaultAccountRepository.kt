@@ -33,18 +33,20 @@ class DefaultAccountRepository(
         val backend = requireBackend()
         repeat(CREATE_ATTEMPTS) {
             val number = crypto.randomNumber()
-            if (backend.create(crypto.deriveKeys(number), link.customerId) == CreateResult.Created) return signIn(number)
+            if (backend.create(crypto.deriveKeys(number), link.customerId) == CreateResult.Created) return signIn(number, isNew = true)
         }
         throw AccountException(AccountError.Unknown)
     }
 
-    override suspend fun signIn(number: AccountNumber): Account {
+    override suspend fun signIn(number: AccountNumber): Account = signIn(number, isNew = false)
+
+    private suspend fun signIn(number: AccountNumber, isNew: Boolean): Account {
         val keys = crypto.deriveKeys(number)
         val userId = requireBackend().signIn(keys)
         store.putString(NUMBER_KEY, number.code)
         store.putString(USER_ID_KEY, userId)
         store.putString(VAULT_KEY, keys.vaultKey)
-        return Account(userId, number).also(::update)
+        return Account(userId, number, isNew).also(::update)
     }
 
     override suspend fun signOut() {

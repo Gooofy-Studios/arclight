@@ -29,10 +29,12 @@ class PlaybackPlanner(private val sourceNames: SourceNames = SourceNames { null 
         capabilities: DeviceCapabilities,
         audioLanguage: AudioLanguage? = null,
         prefersHdr10: Boolean = false,
+        subtitles: SubtitleRules = SubtitleRules(),
     ): PlaybackPlan {
         val assessment = assess(version, capabilities, prefersHdr10)
         val audioTracks = audioTracks(version, capabilities)
         val subtitleTracks = subtitleTracks(version, subtitleEndpoints)
+        val audioStreamIndex = preferredAudioIndex(version, audioTracks, audioLanguage)
         return PlaybackPlan(
             item = item,
             version = version,
@@ -42,24 +44,31 @@ class PlaybackPlanner(private val sourceNames: SourceNames = SourceNames { null 
             startSeconds = item.userData.positionSeconds,
             qualities = qualities(version, assessment, capabilities),
             audioTracks = audioTracks,
-            audioStreamIndex = preferredAudioIndex(version, audioTracks, audioLanguage),
+            audioStreamIndex = audioStreamIndex,
             subtitleTracks = subtitleTracks,
-            subtitleStreamIndex = defaultSubtitleIndex(version),
+            subtitleStreamIndex = subtitles.streamIndex(version, audioStreamIndex),
             reasons = assessment.reasons,
         )
     }
 
-    fun choices(item: MediaItem, capabilities: DeviceCapabilities, audioLanguage: AudioLanguage?, pick: VersionPick = VersionPick.Default): TrackChoices? {
+    fun choices(
+        item: MediaItem,
+        capabilities: DeviceCapabilities,
+        audioLanguage: AudioLanguage?,
+        pick: VersionPick = VersionPick.Default,
+        subtitles: SubtitleRules = SubtitleRules(),
+    ): TrackChoices? {
         val options = versionOptions(item, capabilities)
         val chosen = pick.key?.let { key -> options.firstOrNull(key::matches) }
         val selected = chosen ?: defaultOption(item, options, capabilities, pick.prefersBestCopy) ?: return null
         val version = versionOf(item, selected) ?: return null
         val audioTracks = audioTracks(version, capabilities)
+        val audioStreamIndex = preferredAudioIndex(version, audioTracks, audioLanguage)
         return TrackChoices(
             versions = options,
             audioTracks = audioTracks,
             subtitles = version.playableSubtitles.map { SubtitleOption(it.index, it.label) },
-            selection = TrackSelection(version.id, preferredAudioIndex(version, audioTracks, audioLanguage), defaultSubtitleIndex(version), selected.sourceId),
+            selection = TrackSelection(version.id, audioStreamIndex, subtitles.streamIndex(version, audioStreamIndex), selected.sourceId),
             isChosen = chosen != null,
             isRemembered = chosen != null && pick.isRemembered,
         )
@@ -203,8 +212,6 @@ class PlaybackPlanner(private val sourceNames: SourceNames = SourceNames { null 
         }
     }
 
-    private fun defaultSubtitleIndex(version: MediaVersion): Int? = version.playableSubtitles.firstOrNull { it.isForced }?.index
-
     private fun subtitleTracks(version: MediaVersion, endpoints: Map<Int, StreamEndpoint>): List<SubtitleTrack> =
         version.playableSubtitles.mapNotNull { stream ->
             val delivery = if (stream.isTextSubtitle) {
@@ -217,9 +224,6 @@ class PlaybackPlanner(private val sourceNames: SourceNames = SourceNames { null 
 
     private val MediaStream.hasHdrBaseLayer: Boolean
         get() = dvProfile?.compatibilityId in HDR_BASE_LAYERS
-
-    private val MediaVersion.playableSubtitles: List<MediaStream>
-        get() = (textSubtitles + imageSubtitles).sortedBy { it.index }
 
     private inner class Assessment(val videoPath: VideoPath, val reasons: List<PlanReason>, private val isHdr: Boolean) {
         val isDirectPlayable: Boolean get() = reasons.none { it.blocksDirectPlay }

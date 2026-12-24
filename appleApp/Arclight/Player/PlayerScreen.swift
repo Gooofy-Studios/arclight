@@ -496,12 +496,12 @@ struct PlayerScreen<Engine: PlaybackEngine, Video: View>: View {
     }
 
     private var pauseWatch: PauseWatch {
-        PauseWatch(delay: context.controls.standbySeconds, isPlaying: engine.isPlaying, isLoading: engine.isLoading, isBusy: panel != nil || isLocked || isCasting, lastInteraction: lastInteraction)
+        PauseWatch(delay: context.controls.standbySeconds, isPlaying: engine.isPlaying, isLoading: engine.isLoading, isBusy: panel != nil || isCasting, lastInteraction: lastInteraction)
     }
 
     private func showPauseScreenWhenIdle() async {
         showsPauseScreen = false
-        guard context.controls.standbySeconds != PlayerControlSettings.companion.NEVER, !engine.isPlaying, !engine.isLoading, hasPlayed, panel == nil, !isLocked, !isCasting else { return }
+        guard context.controls.standbySeconds != PlayerControlSettings.companion.NEVER, !engine.isPlaying, !engine.isLoading, hasPlayed, panel == nil, !isCasting else { return }
         try? await Task.sleep(for: .seconds(Int(context.controls.standbySeconds)))
         guard !Task.isCancelled else { return }
         showsControls = false

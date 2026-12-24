@@ -290,6 +290,8 @@ struct RootView: View {
             AccountView(pro: pro)
         case .audioLanguage:
             AudioLanguageView()
+        case .subtitleLanguage:
+            SubtitleLanguageView()
         case .playerSettings:
             PlayerSettingsView()
         case .profile(let route):

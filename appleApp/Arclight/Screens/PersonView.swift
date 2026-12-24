@@ -24,7 +24,7 @@ private struct PersonContent: View {
         ScrollView {
             switch onEnum(of: state) {
             case .loading:
-                ProgressView().padding(.top, 160).frame(maxWidth: .infinity)
+                LoadingDial().padding(.top, 160)
             case .failed(let failed):
                 Text(failed.error.userMessage).textStyle(.body).foregroundStyle(theme.colors.muted).padding(.top, 160).frame(maxWidth: .infinity)
             case .ready(let ready):

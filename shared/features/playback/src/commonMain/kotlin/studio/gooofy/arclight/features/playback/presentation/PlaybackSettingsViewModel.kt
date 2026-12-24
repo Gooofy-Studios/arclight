@@ -15,9 +15,11 @@ import studio.gooofy.arclight.features.playback.domain.PreviewBackground
 import studio.gooofy.arclight.features.playback.domain.SkipMode
 import studio.gooofy.arclight.features.playback.domain.SubtitleBackground
 import studio.gooofy.arclight.features.playback.domain.SubtitleColor
+import studio.gooofy.arclight.features.playback.domain.SubtitleLanguageSetting
 import studio.gooofy.arclight.features.playback.domain.SubtitleOpacity
 import studio.gooofy.arclight.features.playback.domain.SubtitleSize
 import studio.gooofy.arclight.features.playback.domain.SubtitleStyle
+import studio.gooofy.arclight.features.playback.domain.SubtitleTiming
 import studio.gooofy.arclight.features.playback.domain.WatchedThreshold
 
 val WatchedThreshold.label: String
@@ -32,6 +34,24 @@ val AudioLanguageSetting.label: String
 val AudioLanguageSetting.deviceOptionLabel: String
     get() = device?.let { "Device language (${it.name})" } ?: "Device language"
 
+const val SUBTITLES_OFF_LABEL = "Off"
+const val SUBTITLE_LANGUAGE_NOTE = "What you pick while watching is remembered for that movie or show, and comes first."
+
+val SubtitleLanguageSetting.label: String
+    get() = language?.name ?: SUBTITLES_OFF_LABEL
+
+val SubtitleTiming.label: String
+    get() = when (this) {
+        SubtitleTiming.Always -> "Always"
+        SubtitleTiming.OtherLanguages -> "If needed"
+    }
+
+val SubtitleLanguageSetting.timingDetail: String
+    get() = when (timing) {
+        SubtitleTiming.Always -> "On for every video that has them"
+        SubtitleTiming.OtherLanguages -> "Only when the audio isn't in ${language?.name}"
+    }
+
 data class EpisodeSettings(val introSkip: SkipMode, val creditsSkip: SkipMode, val playsNextEpisode: Boolean)
 
 private fun PlaybackPreferences.episodeSettings() =
@@ -44,6 +64,7 @@ sealed interface PlaybackSettingsAction {
     data class SelectCreditsSkip(val mode: SkipMode) : PlaybackSettingsAction
     data class SetPlaysNextEpisode(val enabled: Boolean) : PlaybackSettingsAction
     data class SelectSubtitleStyle(val style: SubtitleStyle) : PlaybackSettingsAction
+    data class SelectSubtitleLanguage(val setting: SubtitleLanguageSetting) : PlaybackSettingsAction
     data class SetPrefersHdr10(val enabled: Boolean) : PlaybackSettingsAction
     data class SetDownloadsWholeVideo(val enabled: Boolean) : PlaybackSettingsAction
     data class SetWarnsAwayFromServer(val enabled: Boolean) : PlaybackSettingsAction
@@ -63,6 +84,8 @@ class PlaybackSettingsViewModel(private val preferences: PlaybackPreferences) : 
         combine(preferences.introSkip, preferences.creditsSkip, preferences.playsNextEpisode) { _, _, _ -> preferences.episodeSettings() }
             .stateIn(viewModelScope, SharingStarted.Eagerly, preferences.episodeSettings())
     val subtitleStyle: StateFlow<SubtitleStyle> = preferences.subtitleStyle
+    val subtitleLanguage: StateFlow<SubtitleLanguageSetting> = preferences.subtitleLanguage
+    val subtitleTimings: List<SubtitleTiming> = SubtitleTiming.entries
     val prefersHdr10: StateFlow<Boolean> = preferences.prefersHdr10
     val downloadsWholeVideo: StateFlow<Boolean> = preferences.downloadsWholeVideo
     val warnsAwayFromServer: StateFlow<Boolean> = preferences.warnsAwayFromServer
@@ -85,6 +108,7 @@ class PlaybackSettingsViewModel(private val preferences: PlaybackPreferences) : 
             is PlaybackSettingsAction.SelectCreditsSkip -> preferences.setCreditsSkip(action.mode)
             is PlaybackSettingsAction.SetPlaysNextEpisode -> preferences.setPlaysNextEpisode(action.enabled)
             is PlaybackSettingsAction.SelectSubtitleStyle -> preferences.setSubtitleStyle(action.style)
+            is PlaybackSettingsAction.SelectSubtitleLanguage -> preferences.setSubtitleLanguage(action.setting)
             is PlaybackSettingsAction.SetPrefersHdr10 -> preferences.setPrefersHdr10(action.enabled)
             is PlaybackSettingsAction.SetDownloadsWholeVideo -> preferences.setDownloadsWholeVideo(action.enabled)
             is PlaybackSettingsAction.SetWarnsAwayFromServer -> preferences.setWarnsAwayFromServer(action.enabled)

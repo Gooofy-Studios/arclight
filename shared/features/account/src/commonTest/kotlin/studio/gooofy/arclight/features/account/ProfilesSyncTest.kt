@@ -3,6 +3,7 @@ package studio.gooofy.arclight.features.account
 import kotlinx.coroutines.test.runTest
 import studio.gooofy.arclight.core.model.Profile
 import studio.gooofy.arclight.core.storage.SyncedPreferenceStore
+import studio.gooofy.arclight.core.model.SyncGroup
 import studio.gooofy.arclight.core.storage.SyncedSettings
 import studio.gooofy.arclight.core.testing.InMemoryPreferenceStore
 import studio.gooofy.arclight.core.testing.TestSources
@@ -43,7 +44,7 @@ class ProfilesSyncTest {
     fun eachProfilesSettingsAreShared() = runTest {
         val sources = TestSources().apply { profiles.save(sam) }
         var reloads = 0
-        val settings = listOf(SyncedSettings(setOf("audio"), isPerProfile = true) { reloads++ }, SyncedSettings(setOf("theme")) {})
+        val settings = listOf(SyncedSettings(setOf("audio"), SyncGroup.Playback, isPerProfile = true) { reloads++ }, SyncedSettings(setOf("theme"), SyncGroup.Appearance) {})
         val store = SyncedPreferenceStore(InMemoryPreferenceStore(), { setOf("audio", "theme") }, { setOf("audio") }, { sources.profiles.active.id })
         val collection = SettingsSyncCollection(store, sources.profiles) { settings }
         val samAudio = SyncedPreferenceStore.profileKey(sam.id, "audio")

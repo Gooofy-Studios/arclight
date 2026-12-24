@@ -81,7 +81,7 @@ private struct WholeScreenPreview: View {
     var body: some View {
         GeometryReader { proxy in
             FrameGuideOutlines(guides: GuideLine.shown(in: shownGuides), lineWidth: Self.guideWidth)
-            PlayerScreenCaptions(style: store.state, screen: screen)
+            PlayerScreenCaptions(style: store.state, screen: screen, bottomInset: store.state.position.bottomInset(screen: screen.size, safeBottom: screen.safeArea.bottom))
                 .scaleEffect(scale(toFit: proxy.size.width), anchor: .topLeading)
                 .allowsHitTesting(false)
         }
@@ -109,7 +109,7 @@ private struct ActualSizePreview: View {
             .previewSize(screen: screen, matchesWholeScreen: matchesWholeScreen, visibleHeight: Self.visibleHeight)
             .background(Color(rgb: Int(scene.rgb)))
             .overlay(alignment: .bottom) {
-                PlayerScreenCaptions(style: store.state.with(position: SubtitlePosition.companion.Default), screen: screen)
+                PlayerScreenCaptions(style: store.state, screen: screen, bottomInset: SubtitleInset.resting)
                     .allowsHitTesting(false)
             }
             .previewFrame(scene: $scene)
@@ -138,13 +138,14 @@ private extension View {
 private struct PlayerScreenCaptions: View {
     let style: SubtitleStyle
     let screen: PlayerScreenShape
+    let bottomInset: CGFloat
 
     var body: some View {
         CaptionLayer(
             cues: [SubtitleStyleLabelsKt.subtitlePreviewCue],
             style: style,
             topInset: SubtitleInset.resting,
-            bottomInset: style.position.bottomInset(screen: screen.size, safeBottom: screen.safeArea.bottom)
+            bottomInset: bottomInset
         )
         .padding(screen.safeArea)
         .frame(width: screen.size.width, height: screen.size.height)

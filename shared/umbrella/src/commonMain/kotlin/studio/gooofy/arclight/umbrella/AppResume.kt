@@ -14,6 +14,7 @@ class AppResume(private val sources: SourceAccess, private val sync: SyncEngine,
     }
 
     fun paused() {
+        sync.pause()
         castReceiver.stop()
     }
 }

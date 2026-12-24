@@ -102,7 +102,13 @@ class SessionStore(
     }
 
     private fun load(): List<SourceSession> =
-        secureStore.getString(SESSIONS_KEY)?.let { Json.decodeFromString(serializer, it) }.orEmpty()
+        secureStore.getString(SESSIONS_KEY)?.let { Json.decodeFromString(serializer, it) }.orEmpty().let(::restoreHidden)
+
+    // Up to 0.9.7, sync split "emby:https://host" at its first slash and saved the server under a profile named "emby:https:".
+    private fun restoreHidden(sessions: List<SourceSession>): List<SourceSession> {
+        val (hidden, kept) = sessions.partition { ':' in it.profileId }
+        return (kept + hidden.map { it.copy(sourceId = SourceId(syncKey(it)), profileId = MAIN_PROFILE_ID) }).distinctBy(::syncKey)
+    }
 
     private fun SourceSession.matches(other: SourceSession) = sourceId == other.sourceId && profileId == other.profileId
 
@@ -115,5 +121,8 @@ class SessionStore(
         fun syncKey(session: SourceSession): String =
             if (session.profileId == MAIN_PROFILE_ID) session.sourceId.value
             else "${session.profileId}/${session.sourceId.value}"
+
+        fun profileId(syncKey: String): String =
+            syncKey.substringBefore('/', MAIN_PROFILE_ID).takeUnless { ':' in it } ?: MAIN_PROFILE_ID
     }
 }

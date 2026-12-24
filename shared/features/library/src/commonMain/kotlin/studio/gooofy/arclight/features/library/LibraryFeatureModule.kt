@@ -6,6 +6,7 @@ import org.koin.core.module.dsl.viewModelOf
 import org.koin.core.qualifier.named
 import org.koin.dsl.bind
 import org.koin.dsl.module
+import studio.gooofy.arclight.core.model.SyncGroup
 import studio.gooofy.arclight.core.storage.SyncedSettings
 import studio.gooofy.arclight.features.library.data.DefaultHomeLayoutRepository
 import studio.gooofy.arclight.features.library.data.DefaultLibraryRepository
@@ -41,13 +42,13 @@ val libraryFeatureModule = module {
     singleOf(::DefaultSearchHistory) bind SearchHistory::class
     singleOf(::DefaultHomeLayoutRepository) bind HomeLayoutRepository::class
     singleOf(::DefaultUnifiedLibraryRepository) bind UnifiedLibraryRepository::class
-    single(named<DefaultUnifiedLibraryRepository>()) { SyncedSettings(DefaultUnifiedLibraryRepository.SYNCED_KEYS, isPerProfile = true) { get<DefaultUnifiedLibraryRepository>().reload() } }
+    single(named<DefaultUnifiedLibraryRepository>()) { SyncedSettings(DefaultUnifiedLibraryRepository.SYNCED_KEYS, SyncGroup.Servers, isPerProfile = true) { get<DefaultUnifiedLibraryRepository>().reload() } }
     singleOf(::UnifiedTitles)
     singleOf(::ListedTitles)
     singleOf(::HomeReadiness)
     singleOf(::UnifiedCopyFinder) bind TitleCopyFinder::class
     viewModelOf(::UnifiedLibraryViewModel)
-    single(named<DefaultHomeLayoutRepository>()) { SyncedSettings(DefaultHomeLayoutRepository.SYNCED_KEYS, isPerProfile = true) { get<DefaultHomeLayoutRepository>().reload() } }
+    single(named<DefaultHomeLayoutRepository>()) { SyncedSettings(DefaultHomeLayoutRepository.SYNCED_KEYS, SyncGroup.Home, isPerProfile = true) { get<DefaultHomeLayoutRepository>().reload() } }
     viewModelOf(::HomeViewModel)
     viewModelOf(::SearchViewModel)
     viewModelOf(::FavoritesViewModel)

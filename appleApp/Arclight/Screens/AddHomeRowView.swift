@@ -52,7 +52,7 @@ private struct RowChoices: View {
         VStack(alignment: .leading, spacing: Space.xl) {
             LargeTitle(text: "Add a row").padding(.horizontal, Space.xl - Space.l)
             if state.isLoading {
-                ProgressView().frame(maxWidth: .infinity)
+                LoadingDial()
             } else {
                 choices("From a library", state.libraries.map { ($0.name, AddHomeRowActionChooseLibrary(library: $0) as AddHomeRowAction) })
                 choices("From Trakt", state.lists.map { ($0.name, AddHomeRowActionAddList(list: $0) as AddHomeRowAction) })

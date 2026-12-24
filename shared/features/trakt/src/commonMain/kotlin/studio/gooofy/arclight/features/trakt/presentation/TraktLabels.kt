@@ -7,7 +7,6 @@ object TraktCopy {
     const val TITLE = "Trakt"
     const val SUMMARY = "Connect Trakt to keep your watch history the same in both places, and to add your watchlist and lists to Home."
     const val CONNECT = "Connect Trakt"
-    const val CONNECTING = "Connecting"
     const val RECONNECT = "Sign in again"
     const val DISCONNECT = "Disconnect"
     const val DISCONNECT_TITLE = "Disconnect Trakt?"

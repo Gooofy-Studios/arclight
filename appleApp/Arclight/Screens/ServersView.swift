@@ -159,7 +159,7 @@ private struct UserStepSheet: View {
         StepSheet(onClose: { send(ServerSettingsActionCloseUsers.shared) }) {
             StepHeader(title: serverName, message: ServersCopy.shared.USERS_MESSAGE)
             if step.isLoading {
-                ProgressView().frame(maxWidth: .infinity)
+                LoadingDial()
             } else {
                 ServerUserList(users: step.users, chosen: step.marked, onChoose: { send(ServerSettingsActionChooseUser(user: $0)) })
             }
@@ -178,7 +178,6 @@ private struct UserStepSheet: View {
 private struct AddressStepSheet: View {
     let step: AddressStep
     let send: (ServerSettingsAction) -> Void
-    @Environment(\.theme) private var theme
 
     var body: some View {
         StepSheet(onClose: { send(ServerSettingsActionCloseAddress.shared) }) {
@@ -190,11 +189,9 @@ private struct AddressStepSheet: View {
                 onPathChange: { send(ServerSettingsActionAddressPathChanged(value: $0)) }
             )
             StepError(error: step.error)
-            Button { send(ServerSettingsActionSaveAddress.shared) } label: {
-                if step.isSaving { ProgressView().tint(theme.colors.onAccent) } else { Text(ServersCopy.shared.ADD_ADDRESS_CONFIRM) }
-            }
-            .buttonStyle(ArclightButtonStyle())
-            .disabled(!step.canSave)
+            Button(ServersCopy.shared.ADD_ADDRESS_CONFIRM) { send(ServerSettingsActionSaveAddress.shared) }
+                .buttonStyle(ArclightButtonStyle(isLoading: step.isSaving))
+                .disabled(!step.canSave)
         }
     }
 }

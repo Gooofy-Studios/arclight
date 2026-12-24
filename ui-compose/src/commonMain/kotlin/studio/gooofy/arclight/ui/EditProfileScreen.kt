@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,6 +40,7 @@ import studio.gooofy.arclight.features.profiles.presentation.EditProfileState
 import studio.gooofy.arclight.features.profiles.presentation.EditProfileViewModel
 import studio.gooofy.arclight.features.profiles.presentation.LinkStep
 import studio.gooofy.arclight.features.profiles.presentation.PinSetup
+import studio.gooofy.arclight.ui.components.LoadingDial
 import studio.gooofy.arclight.ui.components.PasswordSignIn
 import studio.gooofy.arclight.ui.components.ServerUserList
 import studio.gooofy.arclight.ui.components.StepColumn
@@ -202,7 +202,7 @@ private fun Restrictions(state: EditProfileState, onAction: (EditProfileAction) 
 private fun ColumnScope.LinkServerStep(step: LinkStep, onAction: (EditProfileAction) -> Unit) {
     StepHeader(step.server.name, "Pick the server user this profile watches as.")
     if (step.isLoading) {
-        CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally), color = ArclightTheme.colors.accent)
+        LoadingDial()
     } else {
         ServerUserList(step.users, step.chosen, { onAction(EditProfileAction.ChooseUser(it)) }) {
             ListRow(

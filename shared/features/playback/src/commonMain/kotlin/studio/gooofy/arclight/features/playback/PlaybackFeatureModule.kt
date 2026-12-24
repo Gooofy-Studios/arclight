@@ -8,6 +8,7 @@ import org.koin.dsl.bind
 import org.koin.dsl.module
 import studio.gooofy.arclight.core.player.TrackChoiceProvider
 import studio.gooofy.arclight.core.storage.SessionStore
+import studio.gooofy.arclight.core.model.SyncGroup
 import studio.gooofy.arclight.core.storage.SyncedSettings
 import studio.gooofy.arclight.features.playback.data.DefaultPlaybackPreferences
 import studio.gooofy.arclight.features.playback.data.DefaultPlaybackRepository
@@ -26,7 +27,8 @@ val playbackFeatureModule = module {
     singleOf(::DefaultPlaybackRepository) bind PlaybackRepository::class
     single { PlaybackPlanner(sessionSourceNames(get())) }
     singleOf(::DefaultPlaybackPreferences) bind PlaybackPreferences::class
-    single(named<DefaultPlaybackPreferences>()) { SyncedSettings(DefaultPlaybackPreferences.SYNCED_KEYS, isPerProfile = true) { get<DefaultPlaybackPreferences>().reload() } }
+    single(named<DefaultPlaybackPreferences>()) { SyncedSettings(DefaultPlaybackPreferences.SYNCED_KEYS, SyncGroup.Playback, isPerProfile = true) { get<DefaultPlaybackPreferences>().reload() } }
+    single(named(SUBTITLE_SETTINGS)) { SyncedSettings(DefaultPlaybackPreferences.SYNCED_SUBTITLE_KEYS, SyncGroup.Subtitles, isPerProfile = true) { get<DefaultPlaybackPreferences>().reload() } }
     singleOf(::PlannerTrackChoices) bind TrackChoiceProvider::class
     single { PlaybackReporter(get(), libraryChanges = get()) }
     singleOf(::Diagnostics)
@@ -38,3 +40,5 @@ val playbackFeatureModule = module {
 }
 
 private fun sessionSourceNames(sessions: SessionStore) = SourceNames { sourceId -> sessions.sessions.value.firstOrNull { it.sourceId == sourceId }?.name }
+
+private const val SUBTITLE_SETTINGS = "subtitle_settings"

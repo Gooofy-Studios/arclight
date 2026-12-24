@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,7 +52,7 @@ fun ArclightButton(
     val interaction = remember { MutableInteractionSource() }
     Row(
         modifier
-            .alpha(if (enabled) 1f else DISABLED_ALPHA)
+            .alpha(if (enabled || isLoading) 1f else DISABLED_ALPHA)
             .height(if (isCompact) CompactButtonHeight else ArclightControl.button)
             .then(if (style == ButtonStyle.Primary) Modifier.pressGlitch(interaction) else Modifier)
             .then(if (style == ButtonStyle.Primary) Modifier.shadow(12.dp, CircleShape, spotColor = colors.shadow) else Modifier)
@@ -65,7 +64,7 @@ fun ArclightButton(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (isLoading) {
-            CircularProgressIndicator(Modifier.size(20.dp), color = content, strokeWidth = 2.dp)
+            BusyDial(text, content)
         } else {
             icon?.let { Icon(it, contentDescription = null, tint = content, modifier = Modifier.size(19.dp)) }
             Text(text, style = ArclightTheme.typography.button, color = content)

@@ -13,7 +13,7 @@ struct CollectionView: View {
             ScrollView {
                 VStack(spacing: Space.l) {
                     switch onEnum(of: store.state) {
-                    case .loading: ProgressView().frame(maxWidth: .infinity).padding(.top, Space.xxl)
+                    case .loading: LoadingDial().padding(.top, Space.xxl)
                     case .failed(let failed): Text(failed.error.userMessage).textStyle(.body).foregroundStyle(theme.colors.muted)
                     case .ready(let ready): CollectionContent(state: ready, showsMediaBadges: showsMediaBadges)
                     }

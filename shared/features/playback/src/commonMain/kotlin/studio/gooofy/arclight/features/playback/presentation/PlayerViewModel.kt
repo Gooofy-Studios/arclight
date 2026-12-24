@@ -59,6 +59,8 @@ import studio.gooofy.arclight.features.playback.domain.castQuality
 import studio.gooofy.arclight.features.playback.domain.forReceiver
 import studio.gooofy.arclight.features.playback.domain.conversion
 import studio.gooofy.arclight.features.playback.domain.subtitles.SubtitleParser
+import studio.gooofy.arclight.features.playback.domain.rememberSubtitle
+import studio.gooofy.arclight.features.playback.domain.subtitleRules
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
@@ -210,7 +212,7 @@ class PlayerViewModel(
     fun onAction(action: PlayerAction) {
         when (action) {
             is PlayerAction.Progressed -> progressed(action.positionSeconds, action.isPlaying, action.volume)
-            is PlayerAction.SelectSubtitle -> selectSubtitle(action.streamIndex)
+            is PlayerAction.SelectSubtitle -> chooseSubtitle(action.streamIndex)
             is PlayerAction.SelectQuality -> selectQuality(action.quality)
             is PlayerAction.SelectAudio -> selectAudio(action.streamIndex)
             is PlayerAction.SelectVersion -> selectVersion(action.version)
@@ -292,6 +294,7 @@ class PlayerViewModel(
             activeCapabilities,
             preferences.audioLanguage.value.effective,
             prefersHdr10 = preferences.prefersHdr10(sourceId, item.id),
+            subtitles = preferences.subtitleRules(item),
         ).let { plan -> receiver?.let { plan.forReceiver(it.type) } ?: plan }
         val selected = selection?.let { planned.copy(audioStreamIndex = it.audioStreamIndex, subtitleStreamIndex = it.subtitleStreamIndex) } ?: planned
         val plan = if (receiver == null) selected else selected.copy(subtitleStreamIndex = null)
@@ -773,6 +776,12 @@ class PlayerViewModel(
 
     private fun qualityFor(plan: PlaybackPlan, requested: QualityOption, audioStreamIndex: Int?): QualityOption =
         if (receiver == null) requested else castQuality(plan, requested, audioStreamIndex)
+
+    private fun chooseSubtitle(streamIndex: Int?) {
+        val ready = _state.value as? PlayerState.Ready ?: return
+        if (ready.allowsSubtitles && !start.isExtra && !start.isCast) preferences.rememberSubtitle(ready.plan.item, ready.plan.version, streamIndex)
+        selectSubtitle(streamIndex)
+    }
 
     private fun selectSubtitle(streamIndex: Int?) {
         val ready = _state.value as? PlayerState.Ready ?: return

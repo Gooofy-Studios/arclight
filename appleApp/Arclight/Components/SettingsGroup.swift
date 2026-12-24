@@ -125,6 +125,7 @@ struct ToggleRow: View {
 
 struct DangerRow: View {
     let title: String
+    var isLoading = false
     let action: () -> Void
     @Environment(\.theme) private var theme
 
@@ -133,6 +134,7 @@ struct DangerRow: View {
             Text(title)
                 .textStyle(.bodyStrong)
                 .foregroundStyle(theme.colors.danger)
+                .showsProgress(isLoading, tint: theme.colors.danger)
                 .frame(maxWidth: .infinity, minHeight: 54)
                 .contentShape(.rect)
         }

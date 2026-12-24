@@ -19,11 +19,14 @@ import studio.gooofy.arclight.features.playback.domain.PlayerControlSettings
 import studio.gooofy.arclight.features.playback.domain.PreviewBackground
 import studio.gooofy.arclight.features.playback.domain.SkipMode
 import studio.gooofy.arclight.features.playback.domain.SubtitleBackground
+import studio.gooofy.arclight.features.playback.domain.SubtitleChoice
 import studio.gooofy.arclight.features.playback.domain.SubtitleColor
+import studio.gooofy.arclight.features.playback.domain.SubtitleLanguageSetting
 import studio.gooofy.arclight.features.playback.domain.SubtitleOpacity
 import studio.gooofy.arclight.features.playback.domain.SubtitlePosition
 import studio.gooofy.arclight.features.playback.domain.SubtitleSize
 import studio.gooofy.arclight.features.playback.domain.SubtitleStyle
+import studio.gooofy.arclight.features.playback.domain.SubtitleTiming
 import studio.gooofy.arclight.features.playback.domain.VersionKey
 import studio.gooofy.arclight.features.playback.domain.WatchedThreshold
 
@@ -42,6 +45,8 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
     override val playsNextEpisode: StateFlow<Boolean> = _playsNextEpisode.asStateFlow()
     override val subtitleStyle: StateFlow<SubtitleStyle> = _subtitleStyle.asStateFlow()
 
+    private val _subtitleLanguage = MutableStateFlow(storedSubtitleLanguage())
+    override val subtitleLanguage: StateFlow<SubtitleLanguageSetting> = _subtitleLanguage.asStateFlow()
     private val _prefersHdr10 = MutableStateFlow(storedPrefersHdr10())
     override val prefersHdr10: StateFlow<Boolean> = _prefersHdr10.asStateFlow()
     private val _downloadsWholeVideo = MutableStateFlow(storedDownloadsWholeVideo())
@@ -90,6 +95,12 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         store.putString(SUBTITLE_BOX_OPACITY_KEY, style.boxOpacity.percent.toString())
         store.putString(SUBTITLE_POSITION_KEY, style.position.percent.toString())
         _subtitleStyle.value = style
+    }
+
+    override fun setSubtitleLanguage(setting: SubtitleLanguageSetting) {
+        store.putString(SUBTITLE_LANGUAGE_KEY, setting.language?.code.orEmpty())
+        store.putString(SUBTITLE_TIMING_KEY, setting.timing.name)
+        _subtitleLanguage.value = setting
     }
 
     override fun setPrefersHdr10(enabled: Boolean) {
@@ -157,7 +168,27 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
             if (fields.size == REMEMBERED_FIELDS) fields[0] to VersionKey(SourceId(fields[1]), VersionId(fields[2])) else null
         }.toMap()
 
+    override fun rememberedSubtitle(titleKey: String): SubtitleChoice? =
+        rememberedSubtitleLines().firstOrNull { it.first() == titleKey }?.let { (_, kind, language, title) ->
+            if (kind == SUBTITLE_OFF) SubtitleChoice.Off
+            else SubtitleChoice.Track(language.ifEmpty { null }, title.ifEmpty { null }, isForced = kind == SUBTITLE_FORCED)
+        }
+
+    override fun setRememberedSubtitle(titleKey: String, choice: SubtitleChoice) {
+        val fields = when (choice) {
+            SubtitleChoice.Off -> listOf(titleKey, SUBTITLE_OFF, "", "")
+            is SubtitleChoice.Track -> listOf(titleKey, if (choice.isForced) SUBTITLE_FORCED else SUBTITLE_FULL, choice.language.orEmpty(), choice.title.orEmpty())
+        }
+        val line = fields.map { it.replace(SEPARATORS, " ") }
+        val lines = rememberedSubtitleLines().filterNot { it.first() == titleKey } + listOf(line)
+        store.putString(REMEMBERED_SUBTITLES_KEY, lines.takeLast(MAX_REMEMBERED_SUBTITLES).joinToString(LINE) { it.joinToString(FIELD) })
+    }
+
+    private fun rememberedSubtitleLines(): List<List<String>> =
+        store.getString(REMEMBERED_SUBTITLES_KEY).orEmpty().split(LINE).map { it.split(FIELD) }.filter { it.size == REMEMBERED_SUBTITLE_FIELDS }
+
     fun reload() {
+        _subtitleLanguage.value = storedSubtitleLanguage()
         _audioLanguage.value = storedAudioLanguage()
         _watchedThreshold.value = storedWatchedThreshold()
         _introSkip.value = skipMode(INTRO_SKIP_KEY)
@@ -187,6 +218,11 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         background = stored(SUBTITLE_BACKGROUND_KEY) ?: SubtitleBackground.None,
         boxOpacity = SubtitleOpacity.options.firstOrNull { it.percent.toString() == store.getString(SUBTITLE_BOX_OPACITY_KEY) } ?: SubtitleOpacity.Default,
         position = SubtitlePosition.options.firstOrNull { it.percent.toString() == store.getString(SUBTITLE_POSITION_KEY) } ?: SubtitlePosition.Default,
+    )
+
+    private fun storedSubtitleLanguage() = SubtitleLanguageSetting(
+        language = AudioLanguage.find(store.getString(SUBTITLE_LANGUAGE_KEY)),
+        timing = stored(SUBTITLE_TIMING_KEY) ?: SubtitleTiming.Always,
     )
 
     private fun storedFrameGuides(): Set<FrameGuide> {
@@ -242,6 +278,9 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         private const val SUBTITLE_BACKGROUND_KEY = "playback_subtitle_background"
         private const val SUBTITLE_POSITION_KEY = "playback_subtitle_position"
         private const val SUBTITLE_BOX_OPACITY_KEY = "playback_subtitle_box_opacity"
+        private const val SUBTITLE_LANGUAGE_KEY = "playback_subtitle_language"
+        private const val SUBTITLE_TIMING_KEY = "playback_subtitle_timing"
+        private const val REMEMBERED_SUBTITLES_KEY = "playback_remembered_subtitles"
         private const val PREFERS_HDR10_KEY = "playback_prefers_hdr10"
         private const val DOWNLOADS_WHOLE_VIDEO_KEY = "playback_downloads_whole_video"
         private const val WARNS_AWAY_KEY = "playback_warns_away_from_server"
@@ -263,14 +302,25 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         private const val PREVIEW_BACKGROUND_KEY = "playback_subtitle_preview_background"
         private const val LINE = "\n"
         private const val FIELD = "\t"
+        private val SEPARATORS = Regex("[\\t\\r\\n]")
         private const val REMEMBERED_FIELDS = 3
+        private const val REMEMBERED_SUBTITLE_FIELDS = 4
+        private const val MAX_REMEMBERED_SUBTITLES = 500
+        private const val SUBTITLE_OFF = "off"
+        private const val SUBTITLE_FULL = "full"
+        private const val SUBTITLE_FORCED = "forced"
 
         val SYNCED_KEYS = setOf(
             AUDIO_LANGUAGE_KEY, WATCHED_PERCENT_KEY, INTRO_SKIP_KEY, CREDITS_SKIP_KEY, PLAYS_NEXT_KEY,
-            SUBTITLE_SIZE_KEY, SUBTITLE_COLOR_KEY, SUBTITLE_BACKGROUND_KEY, SUBTITLE_POSITION_KEY, SUBTITLE_BOX_OPACITY_KEY, PREFERS_HDR10_KEY,
+            PREFERS_HDR10_KEY,
             EPISODE_BUTTONS_KEY, SKIP_BUTTONS_KEY, SKIP_SECONDS_KEY, DOUBLE_TAP_KEY, SWIPE_KEY, SWIPE_SEEK_KEY, HOLD_SPEED_KEY, DOWNLOAD_SPEED_KEY, BOOST_VOLUME_KEY,
             STANDBY_KEY, SCREEN_OFF_KEY,
             TRAILERS_IN_APP_KEY, REMEMBERED_VERSIONS_KEY,
+        )
+
+        val SYNCED_SUBTITLE_KEYS = setOf(
+            SUBTITLE_SIZE_KEY, SUBTITLE_COLOR_KEY, SUBTITLE_BACKGROUND_KEY, SUBTITLE_POSITION_KEY, SUBTITLE_BOX_OPACITY_KEY,
+            SUBTITLE_LANGUAGE_KEY, SUBTITLE_TIMING_KEY, REMEMBERED_SUBTITLES_KEY,
         )
     }
 }

@@ -9,7 +9,9 @@ import studio.gooofy.arclight.core.testing.runViewModelTest
 import studio.gooofy.arclight.features.account.data.DefaultAccountRepository
 import studio.gooofy.arclight.features.account.data.StoredSyncChoices
 import studio.gooofy.arclight.features.account.domain.AccountError
-import studio.gooofy.arclight.features.account.domain.SyncGroup
+import studio.gooofy.arclight.features.account.domain.AccountRepository
+import studio.gooofy.arclight.features.account.domain.SyncEngine
+import studio.gooofy.arclight.core.model.SyncGroup
 import studio.gooofy.arclight.features.account.presentation.AccountAction
 import studio.gooofy.arclight.features.account.presentation.AccountViewModel
 import kotlin.test.Test
@@ -53,7 +55,7 @@ class AccountViewModelTest {
         viewModel.onAction(AccountAction.SetSync(SyncGroup.Servers, enabled = false))
         advanceUntilIdle()
 
-        assertEquals(setOf(SyncGroup.Settings), viewModel.state.value.syncGroups)
+        assertEquals(SyncGroup.entries.toSet() - SyncGroup.Servers, viewModel.state.value.syncGroups)
     }
 
     @Test
@@ -81,6 +83,15 @@ class AccountViewModelTest {
     }
 
     @Test
+    fun theEntryKeepsOnlyWhatACodeCanHold() = runViewModelTest {
+        val viewModel = AccountViewModel(repository, StoredSyncChoices(InMemoryPreferenceStore()), IdleSyncEngine)
+
+        viewModel.onAction(AccountAction.EntryChanged("7kqm-2xtd 9hrb!4vno 999"))
+
+        assertEquals("7KQM2XTD9HRB4VN0", viewModel.state.value.entry)
+    }
+
+    @Test
     fun aFailedSignInShowsWhy() = runViewModelTest {
         val viewModel = AccountViewModel(repository, StoredSyncChoices(InMemoryPreferenceStore()), IdleSyncEngine)
 
@@ -100,6 +111,40 @@ class AccountViewModelTest {
         assertEquals("user-9", viewModel.state.value.account?.userId)
         assertFalse(viewModel.state.value.isNew)
         assertEquals("", viewModel.state.value.entry)
+    }
+
+    @Test
+    fun signingOutRemovesThingsOnlyWhenAskedTo() = runViewModelTest {
+        val engine = RecordingSyncEngine(repository)
+        val viewModel = AccountViewModel(repository, StoredSyncChoices(InMemoryPreferenceStore()), engine)
+        viewModel.onAction(AccountAction.Create)
+        advanceUntilIdle()
+
+        viewModel.onAction(AccountAction.SignOut(removesItems = false))
+        advanceUntilIdle()
+        assertEquals(emptyList(), engine.calls)
+
+        backend.accounts["1234567812345678@test"] = "user-9"
+        signIn(viewModel, "1234 5678 1234 5678")
+        viewModel.onAction(AccountAction.SignOut(removesItems = true))
+        advanceUntilIdle()
+
+        assertEquals(listOf("sync signed in", "remove signed out"), engine.calls)
+        assertNull(viewModel.state.value.account)
+    }
+
+    private class RecordingSyncEngine(private val repository: AccountRepository) : SyncEngine by IdleSyncEngine {
+        val calls = mutableListOf<String>()
+
+        override suspend fun sync() {
+            calls += "sync $signedIn"
+        }
+
+        override suspend fun removeFromDevice() {
+            calls += "remove $signedIn"
+        }
+
+        private val signedIn get() = if (repository.account.value != null) "signed in" else "signed out"
     }
 
     private fun TestScope.signIn(viewModel: AccountViewModel, number: String) {

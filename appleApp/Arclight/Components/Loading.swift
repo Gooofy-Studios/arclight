@@ -50,13 +50,35 @@ private struct LoadingPoster: View {
     }
 }
 
+struct LoadingDial: View {
+    var tint: Color?
+
+    var body: some View {
+        SweepingDial(count: 18, tint: tint)
+            .frame(width: 170)
+            .frame(maxWidth: .infinity)
+            .accessibilityElement()
+            .accessibilityLabel("Loading")
+    }
+}
+
+struct InlineDial: View {
+    var tint: Color?
+
+    var body: some View {
+        SweepingDial(count: 7, tint: tint, scale: 0.6).frame(width: 30).accessibilityHidden(true)
+    }
+}
+
 struct SweepingDial: View {
     let count: Int
+    var tint: Color?
+    var scale: CGFloat = 1
     @State private var needle = 0.0
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     var body: some View {
-        TuningDial(count: count, needle: needle).onAppear(perform: sweep)
+        TuningDial(count: count, needle: needle, tint: tint, scale: scale).onAppear(perform: sweep)
     }
 
     private func sweep() {

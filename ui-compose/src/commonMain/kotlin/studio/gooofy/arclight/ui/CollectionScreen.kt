@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
@@ -31,6 +30,7 @@ import studio.gooofy.arclight.features.library.presentation.qualityBadge
 import studio.gooofy.arclight.ui.components.BackBarScreen
 import studio.gooofy.arclight.ui.components.ArclightButton
 import studio.gooofy.arclight.ui.components.Backdrop
+import studio.gooofy.arclight.ui.components.LoadingDial
 import studio.gooofy.arclight.ui.components.PosterCard
 import studio.gooofy.arclight.ui.components.PosterFan
 import studio.gooofy.arclight.ui.components.withHorizontal
@@ -66,7 +66,7 @@ fun CollectionScreen(
             ) {
                 when (val current = state) {
                     CollectionState.Loading -> item(span = { GridItemSpan(maxLineSpan) }) {
-                        Box(Modifier.padding(top = ArclightSpace.xxl), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = ArclightTheme.colors.accent) }
+                        LoadingDial(Modifier.padding(top = ArclightSpace.xxl))
                     }
                     is CollectionState.Failed -> item(span = { GridItemSpan(maxLineSpan) }) {
                         Text(current.error.userMessage, style = ArclightTheme.typography.body, color = ArclightTheme.colors.muted)

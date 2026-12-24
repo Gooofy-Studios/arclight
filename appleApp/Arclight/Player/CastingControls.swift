@@ -51,7 +51,7 @@ struct CastingControls<Engine: PlaybackEngine>: View {
     private var status: some View {
         HStack(spacing: Space.xs) {
             if engine.isLoading {
-                ProgressView().tint(.white)
+                InlineDial(tint: .white)
             } else {
                 IconImage(.cast, size: 20)
             }

@@ -55,6 +55,7 @@ import studio.gooofy.arclight.ui.components.EmptyState
 import studio.gooofy.arclight.ui.components.ErrorCard
 import studio.gooofy.arclight.ui.components.FilterChips
 import studio.gooofy.arclight.ui.components.LargeTitle
+import studio.gooofy.arclight.ui.components.LoadingDial
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.MediaRow
 import studio.gooofy.arclight.ui.components.OnTabReselected
@@ -62,7 +63,6 @@ import studio.gooofy.arclight.ui.components.POSTER_RATIO
 import studio.gooofy.arclight.ui.components.Pills
 import studio.gooofy.arclight.ui.components.SearchField
 import studio.gooofy.arclight.ui.components.SectionHeader
-import studio.gooofy.arclight.ui.components.SweepingDial
 import studio.gooofy.arclight.ui.components.TabletInset
 import studio.gooofy.arclight.ui.components.WIDE_RATIO
 import studio.gooofy.arclight.ui.components.WindowTier
@@ -363,14 +363,10 @@ private val BestMatchPosterWidth = 104.dp
 private val TabletBestMatchPosterWidth = 150.dp
 private val TabletSearchWidth = 700.dp
 private val GenreMinWidth = 220.dp
-private const val SEARCH_DIAL_TICKS = 18
-private val SearchDialWidth = 170.dp
 
 @Composable
 private fun Searching() {
-    Box(Modifier.fillMaxWidth().padding(top = 72.dp), contentAlignment = Alignment.Center) {
-        SweepingDial(SEARCH_DIAL_TICKS, Modifier.width(SearchDialWidth))
-    }
+    LoadingDial(Modifier.padding(top = 72.dp))
 }
 
 @Composable

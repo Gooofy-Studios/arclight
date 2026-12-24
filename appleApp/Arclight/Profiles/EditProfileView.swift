@@ -153,7 +153,7 @@ private struct LinkServerSheet: View {
         StepSheet(onClose: { send(EditProfileActionCloseLink.shared) }) {
             StepHeader(title: step.server.name, message: "Pick the server user this profile watches as.")
             if step.isLoading {
-                ProgressView().frame(maxWidth: .infinity)
+                LoadingDial()
             } else {
                 ServerUserList(users: step.users, chosen: step.chosen, onChoose: { send(EditProfileActionChooseUser(user: $0)) }) {
                     Button { send(EditProfileActionUnlink.shared) } label: {

@@ -3,11 +3,12 @@ package studio.gooofy.arclight.features.account.data
 import studio.gooofy.arclight.core.storage.SyncedSecrets
 import studio.gooofy.arclight.features.account.domain.Exported
 import studio.gooofy.arclight.features.account.domain.SyncCollection
-import studio.gooofy.arclight.features.account.domain.SyncGroup
+import studio.gooofy.arclight.core.model.SyncGroup
 
 class SecretsSyncCollection(private val secrets: SyncedSecrets) : SyncCollection {
     override val name: String = SyncedSecrets.COLLECTION
-    override val group: SyncGroup = SyncGroup.Servers
+
+    override fun group(key: String): SyncGroup = SyncGroup.Trakt
 
     override fun localKeys(): List<String> = secrets.values.value.keys.toList()
 

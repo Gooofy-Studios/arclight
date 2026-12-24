@@ -355,7 +355,7 @@ private struct CollectionPickerSheet: View {
                     CircleButton(icon: .x, label: "Close") { send(ItemMenuActionClosePicker.shared) }
                 }
                 if picker.isLoading {
-                    ProgressView().frame(maxWidth: .infinity)
+                    LoadingDial()
                 } else if !picker.collections.isEmpty {
                     ListCard {
                         ForEach(Array(picker.collections.enumerated()), id: \.offset) { index, collection in

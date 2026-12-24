@@ -66,16 +66,13 @@ struct PasswordSignIn: View {
     let password: Binding<String>
     let isSigningIn: Bool
     let onSignIn: () -> Void
-    @Environment(\.theme) private var theme
 
     var body: some View {
         ArclightTextField(label: "\(user.name)'s \(user.secretName)", text: password, isSecret: true)
             .keyboardType(user.usesPin ? .numberPad : .default)
-        Button(action: onSignIn) {
-            if isSigningIn { ProgressView().tint(theme.colors.onAccent) } else { Text("Sign in") }
-        }
-        .buttonStyle(ArclightButtonStyle())
-        .disabled(password.wrappedValue.isEmpty || isSigningIn)
+        Button("Sign in", action: onSignIn)
+            .buttonStyle(ArclightButtonStyle(isLoading: isSigningIn))
+            .disabled(password.wrappedValue.isEmpty || isSigningIn)
     }
 }
 

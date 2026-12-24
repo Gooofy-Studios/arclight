@@ -24,6 +24,7 @@ import studio.gooofy.arclight.ui.components.StepSlider
 fun SubtitleSettingsScreen(
     playback: PlaybackSettingsViewModel,
     onBack: () -> Unit,
+    onOpenLanguage: () -> Unit,
     contentPadding: PaddingValues,
 ) {
     val style by playback.subtitleStyle.collectAsStateWithLifecycle()
@@ -38,6 +39,7 @@ fun SubtitleSettingsScreen(
             scene = previewBackground,
             onScene = { playback.onAction(PlaybackSettingsAction.SelectPreviewBackground(it)) },
         )
+        SettingsGroup { SubtitleLanguageRow(playback, onOpenLanguage) }
         SettingsGroup(header = "Text") {
             ListRow("Size", showsChevron = false, trailing = {
                 SizeSlider(playback.subtitleSizes, style.size) { select(style.copy(size = it)) }

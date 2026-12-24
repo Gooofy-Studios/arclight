@@ -96,10 +96,10 @@ private fun SyncNowRow(isEnabled: Boolean, onClick: () -> Unit) {
 private fun ConnectButton(title: String, state: TraktState, onConnect: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.l)) {
         ArclightButton(
-            if (state.isConnecting) TraktCopy.CONNECTING else title,
+            title,
             onClick = onConnect,
             modifier = Modifier.fillMaxWidth(),
-            enabled = !state.isConnecting,
+            isLoading = state.isConnecting,
         )
         state.error?.let { TraktMessage(it.text, isError = true) }
     }

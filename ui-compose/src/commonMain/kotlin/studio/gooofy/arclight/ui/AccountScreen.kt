@@ -3,9 +3,11 @@ package studio.gooofy.arclight.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -15,31 +17,36 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import studio.gooofy.arclight.core.model.SyncGroup
 import studio.gooofy.arclight.features.account.domain.AccountNumber
-import studio.gooofy.arclight.features.account.domain.SyncGroup
+import studio.gooofy.arclight.features.account.domain.SwitchAnswer
 import studio.gooofy.arclight.features.account.domain.SyncProgress
 import studio.gooofy.arclight.features.account.presentation.AccountAction
 import studio.gooofy.arclight.features.account.presentation.AccountActivity
 import studio.gooofy.arclight.features.account.presentation.AccountCopy
 import studio.gooofy.arclight.features.account.presentation.AccountState
 import studio.gooofy.arclight.features.account.presentation.AccountViewModel
-import studio.gooofy.arclight.features.account.presentation.buttonLabel
 import studio.gooofy.arclight.features.account.presentation.countLabel
 import studio.gooofy.arclight.features.account.presentation.masked
 import studio.gooofy.arclight.features.account.presentation.percentLabel
@@ -51,6 +58,7 @@ import studio.gooofy.arclight.features.pro.presentation.ProState
 import studio.gooofy.arclight.features.pro.presentation.settingsValue
 import studio.gooofy.arclight.ui.components.ArclightButton
 import studio.gooofy.arclight.ui.components.ArclightTextField
+import studio.gooofy.arclight.ui.components.BriefToast
 import studio.gooofy.arclight.ui.components.ButtonStyle
 import studio.gooofy.arclight.ui.components.DangerRow
 import studio.gooofy.arclight.ui.components.DenDialog
@@ -76,31 +84,55 @@ fun AccountScreen(
     pro: ProState,
     onBack: () -> Unit,
     onCopy: (String) -> Unit,
+    showsCopyToast: Boolean,
     onOpenPaywall: () -> Unit,
     onManageSubscription: () -> Unit,
     contentPadding: PaddingValues,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var copies by remember { mutableIntStateOf(0) }
+    val copy: (String) -> Unit = {
+        onCopy(it)
+        copies++
+    }
+    Box(Modifier.fillMaxSize()) {
+        AccountContent(state, pro, viewModel::onAction, onBack, copy, onOpenPaywall, onManageSubscription, contentPadding)
+        if (showsCopyToast) BriefToast(AccountCopy.COPIED, copies, Modifier.align(Alignment.BottomCenter).padding(contentPadding))
+    }
+}
+
+@Composable
+private fun AccountContent(
+    state: AccountState,
+    pro: ProState,
+    onAction: (AccountAction) -> Unit,
+    onBack: () -> Unit,
+    onCopy: (String) -> Unit,
+    onOpenPaywall: () -> Unit,
+    onManageSubscription: () -> Unit,
+    contentPadding: PaddingValues,
+) {
     val account = state.account
     if (account != null && state.isNew) {
-        NewAccountNumber(account.number, onBack, onCopy, contentPadding) { viewModel.onAction(AccountAction.SavedNumber) }
+        NewAccountNumber(account.number, onBack, onCopy, contentPadding) { onAction(AccountAction.SavedNumber) }
         return
     }
     SettingsPage(AccountCopy.TITLE, onBack, contentPadding) {
         if (account != null) {
-            SignedInAccount(state, pro, account.number, viewModel::onAction, onCopy, onOpenPaywall)
+            SignedInAccount(state, pro, account.number, onAction, onCopy, onOpenPaywall)
         } else if (state.isAvailable) {
-            SignedOutAccount(state, pro, viewModel::onAction, onOpenPaywall)
+            SignedOutAccount(state, pro, onAction, onOpenPaywall)
         }
         state.error?.let { AccountMessage(it.text, isError = true) }
         ProStatusGroup(pro, onOpenPaywall, onManageSubscription) {
             if (account != null) {
-                SignOutRow(state) { viewModel.onAction(AccountAction.SignOut) }
+                SignOutRow(state) { onAction(AccountAction.SignOut(removesItems = it)) }
                 ListDivider()
-                DeleteAccountRow(state, pro, onManageSubscription) { viewModel.onAction(AccountAction.Delete) }
+                DeleteAccountRow(state, pro, onManageSubscription) { onAction(AccountAction.Delete) }
             }
         }
     }
+    if (state.asksAboutSwitch) SwitchAccountDialog(onAction)
 }
 
 @Composable
@@ -117,11 +149,35 @@ private fun SignedOutAccount(state: AccountState, pro: ProState, onAction: (Acco
             modifier = Modifier.padding(top = ArclightSpace.s),
             placeholder = AccountCopy.ENTRY_PLACEHOLDER,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii),
+            visualTransformation = GroupedCode,
         )
         BusyButton(AccountCopy.SIGN_IN, state, AccountActivity.SigningIn, ButtonStyle.Secondary, enabled = state.canSignIn) {
             onAction(AccountAction.SignIn)
         }
     }
+}
+
+@Composable
+private fun SwitchAccountDialog(onAction: (AccountAction) -> Unit) {
+    DenDialog(
+        ArclightIcons.User,
+        AccountCopy.SWITCH_TITLE,
+        AccountCopy.SWITCH_NOTE,
+        AccountCopy.SWITCH_REMOVE,
+        onConfirm = { onAction(AccountAction.AnswerSwitch(SwitchAnswer.AccountOnly)) },
+        onDismiss = { onAction(AccountAction.SignOut(removesItems = false)) },
+        link = DialogLink(AccountCopy.SWITCH_ADD) { onAction(AccountAction.AnswerSwitch(SwitchAnswer.AddDevice)) },
+    )
+}
+
+private object GroupedCode : VisualTransformation {
+    override fun filter(text: AnnotatedString) = TransformedText(AnnotatedString(AccountNumber.grouped(text.text)), GroupOffsets)
+}
+
+private object GroupOffsets : OffsetMapping {
+    override fun originalToTransformed(offset: Int): Int = offset + (offset - 1).coerceAtLeast(0) / AccountNumber.GROUP
+
+    override fun transformedToOriginal(offset: Int): Int = offset - offset / (AccountNumber.GROUP + 1)
 }
 
 @Composable
@@ -144,14 +200,32 @@ private fun SignedInAccount(
         CopyNumberButton(number, onCopy)
     }
     SettingsGroup(header = AccountCopy.SYNC_HEADER, footer = AccountCopy.SYNC_NOTE) {
-        SyncRow(SyncGroup.Servers, ArclightIcons.Server, state, pro, onAction, onOpenPaywall)
-        ListDivider()
-        SyncRow(SyncGroup.Settings, ArclightIcons.Gear, state, pro, onAction, onOpenPaywall)
-        state.syncProgress?.let {
-            ListDivider()
-            SyncProgressRow(it)
+        SyncGroup.entries.forEachIndexed { index, group ->
+            if (index > 0) ListDivider()
+            SyncRow(group, state, pro, onAction, onOpenPaywall)
         }
     }
+    SettingsGroup {
+        when (val progress = state.syncProgress) {
+            null -> SyncNowRow { if (pro.isPro) onAction(AccountAction.SyncNow) else onOpenPaywall() }
+            else -> SyncProgressRow(progress)
+        }
+    }
+}
+
+private val SyncGroup.icon: ImageVector
+    get() = when (this) {
+        SyncGroup.Servers -> ArclightIcons.Server
+        SyncGroup.Trakt -> ArclightIcons.Trakt
+        SyncGroup.Home -> ArclightIcons.Home
+        SyncGroup.Appearance -> ArclightIcons.Palette
+        SyncGroup.Playback -> ArclightIcons.Play
+        SyncGroup.Subtitles -> ArclightIcons.Cc
+    }
+
+@Composable
+private fun SyncNowRow(onClick: () -> Unit) {
+    ListRow(AccountCopy.SYNC_NOW, subtitle = AccountCopy.SYNC_NOW_DETAIL, icon = ArclightIcons.Sync, showsChevron = false, onClick = onClick)
 }
 
 @Composable
@@ -169,7 +243,6 @@ private val SyncRingSize = 40.dp
 @Composable
 private fun SyncRow(
     group: SyncGroup,
-    icon: ImageVector,
     state: AccountState,
     pro: ProState,
     onAction: (AccountAction) -> Unit,
@@ -179,7 +252,7 @@ private fun SyncRow(
         group.title,
         checked = pro.isPro && group in state.syncGroups,
         onCheckedChange = { enabled -> if (pro.isPro) onAction(AccountAction.SetSync(group, enabled)) else onOpenPaywall() },
-        icon = icon,
+        icon = group.icon,
     )
 }
 
@@ -267,23 +340,26 @@ private fun ProStatusGroup(pro: ProState, onOpenPaywall: () -> Unit, onManageSub
 }
 
 @Composable
-private fun SignOutRow(state: AccountState, onSignOut: () -> Unit) {
+private fun SignOutRow(state: AccountState, onSignOut: (Boolean) -> Unit) {
     var confirms by remember { mutableStateOf(false) }
+    val signOut = { removesItems: Boolean ->
+        confirms = false
+        onSignOut(removesItems)
+    }
     DangerRow(
-        if (state.activity == AccountActivity.SigningOut) state.buttonLabel else AccountCopy.SIGN_OUT,
+        AccountCopy.SIGN_OUT,
         enabled = !state.isBusy,
+        isLoading = state.activity == AccountActivity.SigningOut,
     ) { confirms = true }
     if (confirms) {
         DenDialog(
             ArclightIcons.User,
             AccountCopy.SIGN_OUT + "?",
             AccountCopy.SIGN_OUT_NOTE,
-            AccountCopy.SIGN_OUT_CONFIRM,
-            onConfirm = {
-                confirms = false
-                onSignOut()
-            },
+            AccountCopy.SIGN_OUT_REMOVE,
+            onConfirm = { signOut(true) },
             onDismiss = { confirms = false },
+            link = DialogLink(AccountCopy.SIGN_OUT_KEEP) { signOut(false) },
         )
     }
 }
@@ -293,8 +369,9 @@ private fun DeleteAccountRow(state: AccountState, pro: ProState, onManageSubscri
     var confirms by remember { mutableStateOf(false) }
     val renews = pro.status.renews
     DangerRow(
-        if (state.activity == AccountActivity.Deleting) state.buttonLabel else AccountCopy.DELETE,
+        AccountCopy.DELETE,
         enabled = !state.isBusy,
+        isLoading = state.activity == AccountActivity.Deleting,
     ) { confirms = true }
     if (confirms) {
         DenDialog(
@@ -322,11 +399,12 @@ private fun BusyButton(
     onClick: () -> Unit,
 ) {
     ArclightButton(
-        text = if (state.activity == activity) state.buttonLabel else title,
+        text = title,
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         style = style,
         enabled = enabled && !state.isBusy,
+        isLoading = state.activity == activity,
     )
 }
 

@@ -60,11 +60,7 @@ fun PaywallState.saveLabel(plan: StorePlan): String? {
 private const val MONTHS_IN_YEAR = 12
 
 val PaywallState.buttonLabel: String
-    get() = when (activity) {
-        PaywallActivity.Purchasing -> "Purchasing"
-        PaywallActivity.Restoring -> "Restoring"
-        else -> selectedPlan?.purchaseLabel ?: "Continue"
-    }
+    get() = selectedPlan?.purchaseLabel ?: "Continue"
 
 private val StorePlan.purchaseLabel: String
     get() = when {

@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import studio.gooofy.arclight.features.playback.domain.FrameGuide
 import studio.gooofy.arclight.features.playback.domain.PreviewBackground
-import studio.gooofy.arclight.features.playback.domain.SubtitlePosition
 import studio.gooofy.arclight.features.playback.domain.SubtitleStyle
 import studio.gooofy.arclight.features.playback.presentation.subtitlePreviewCue
 import studio.gooofy.arclight.ui.components.ColorSwatches
@@ -122,8 +121,9 @@ private fun ActualSizeSection(
         PreviewFrame(scene, onScene) {
             Spacer(area)
             PlayerScreenCaptions(
-                style.copy(position = SubtitlePosition.Default),
+                style,
                 screen,
+                SubtitleInsets.Resting,
                 Modifier.matchParentSize().clipToBounds().wrapContentSize(Alignment.BottomCenter, unbounded = true).size(screen.width, screen.height),
             )
         }
@@ -161,18 +161,18 @@ private fun WholeScreen(style: SubtitleStyle, screen: PlayerScreenShape, guides:
         val density = LocalDensity.current
         FrameGuideOutlines(guides, WholeScreenGuideWidth)
         CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale)) {
-            PlayerScreenCaptions(style, screen, Modifier.fillMaxSize())
+            PlayerScreenCaptions(style, screen, style.position.bottomInset(DpSize(screen.width, screen.height)), Modifier.fillMaxSize())
         }
     }
 }
 
 @Composable
-private fun PlayerScreenCaptions(style: SubtitleStyle, screen: PlayerScreenShape, modifier: Modifier) {
+private fun PlayerScreenCaptions(style: SubtitleStyle, screen: PlayerScreenShape, bottomInset: Dp, modifier: Modifier) {
     SubtitleLayer(
         listOf(subtitlePreviewCue),
         style,
         SubtitleInsets.Resting,
-        style.position.bottomInset(DpSize(screen.width, screen.height)),
+        bottomInset,
         modifier.padding(horizontal = screen.sideInset),
     )
 }

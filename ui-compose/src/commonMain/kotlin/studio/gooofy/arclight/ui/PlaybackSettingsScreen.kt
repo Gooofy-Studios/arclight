@@ -28,6 +28,7 @@ fun PlaybackSettingsScreen(
     convertsProfileSeven: Boolean,
     onBack: () -> Unit,
     onOpenAudioLanguage: () -> Unit,
+    onOpenSubtitleLanguage: () -> Unit,
     onOpenPlayerSettings: () -> Unit,
     contentPadding: PaddingValues,
 ) {
@@ -43,6 +44,8 @@ fun PlaybackSettingsScreen(
     SettingsPage("Playback", onBack, contentPadding) {
         SettingsGroup(header = "Language") {
             ListRow("Audio", value = audioLanguage.label, onClick = onOpenAudioLanguage)
+            ListDivider()
+            SubtitleLanguageRow(playback, onOpenSubtitleLanguage)
         }
         SettingsGroup {
             ListRow("Video player", subtitle = "Standby, screen, buttons and gestures", onClick = onOpenPlayerSettings)

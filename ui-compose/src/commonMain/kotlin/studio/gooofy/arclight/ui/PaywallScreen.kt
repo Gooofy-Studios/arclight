@@ -10,6 +10,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.TextStyle
 import studio.gooofy.arclight.features.settings.presentation.ArclightLinks
+import studio.gooofy.arclight.ui.components.BusyDial
+import studio.gooofy.arclight.ui.components.LoadingDial
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.WindowTier
 import androidx.compose.foundation.background
@@ -31,7 +33,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -188,9 +189,7 @@ private fun FeatureList(modifier: Modifier) {
 @Composable
 private fun Plans(state: PaywallState, modifier: Modifier, onSelect: (StorePlan) -> Unit) {
     if (state.activity == PaywallActivity.Loading && state.plans.isEmpty()) {
-        Box(modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = ArclightTheme.colors.accent)
-        }
+        LoadingDial(modifier.height(120.dp))
         return
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -268,11 +267,16 @@ private fun PaywallActions(state: PaywallState, onEnterAccount: (() -> Unit)?, o
                 onClick = { onAction(PaywallAction.Purchase) },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !state.isBusy && state.selectedPlan != null,
+                isLoading = state.activity == PaywallActivity.Purchasing,
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(ArclightSpace.l)) {
             onEnterAccount?.let { LinkText(PaywallCopy.ENTER_ACCOUNT, colors.accent, FontWeight.SemiBold, onClick = it) }
-            LinkText(PaywallCopy.RESTORE, colors.muted, enabled = !state.isBusy) { onAction(PaywallAction.Restore) }
+            if (state.activity == PaywallActivity.Restoring) {
+                BusyDial(PaywallCopy.RESTORE, colors.muted)
+            } else {
+                LinkText(PaywallCopy.RESTORE, colors.muted, enabled = !state.isBusy) { onAction(PaywallAction.Restore) }
+            }
         }
         if (onEnterAccount != null) FinePrint(PaywallCopy.ACCOUNT_HINT)
         FinePrint(PaywallCopy.RENEWAL_NOTE)

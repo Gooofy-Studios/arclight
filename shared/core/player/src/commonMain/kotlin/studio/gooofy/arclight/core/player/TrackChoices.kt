@@ -45,4 +45,6 @@ interface TrackChoiceProvider {
     fun choices(item: MediaItem, capabilities: DeviceCapabilities, version: VersionOption? = null): TrackChoices?
 
     fun remember(item: MediaItem, version: VersionOption?)
+
+    fun rememberSubtitle(item: MediaItem, version: VersionOption, streamIndex: Int?)
 }

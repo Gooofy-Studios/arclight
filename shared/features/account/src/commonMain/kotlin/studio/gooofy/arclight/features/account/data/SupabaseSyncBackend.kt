@@ -6,6 +6,18 @@ import io.supabase.auth.auth
 import io.supabase.functions.functions
 import io.supabase.postgrest.from
 import io.supabase.postgrest.query.Order
+import io.supabase.realtime.PostgresAction
+import io.supabase.realtime.RealtimeChannel
+import io.supabase.realtime.channel
+import io.supabase.realtime.postgresChangeFlow
+import io.supabase.realtime.realtime
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -33,6 +45,24 @@ class SupabaseSyncBackend(private val client: SupabaseClient) : SyncBackend {
         client.from(TABLE).upsert(rows) { onConflict = CONFLICT_COLUMNS }
     }
 
+    override fun changes(accountId: String): Flow<Unit> = channelFlow {
+        client.auth.awaitInitialization()
+        val channel = client.channel(TABLE)
+        val rows = channel.postgresChangeFlow<PostgresAction>(SCHEMA) {
+            table = TABLE
+            filter = "$ACCOUNT_ID=eq.$accountId"
+        }
+        try {
+            coroutineScope {
+                launch { rows.collect { send(Unit) } }
+                launch { channel.status.filter { it == RealtimeChannel.Status.SUBSCRIBED }.collect { send(Unit) } }
+                channel.subscribe()
+            }
+        } finally {
+            withContext(NonCancellable) { client.realtime.removeChannel(channel) }
+        }
+    }
+
     @Serializable
     private data class AccessDto(@SerialName("paid_until") val paidUntil: Long)
 
@@ -56,6 +86,8 @@ class SupabaseSyncBackend(private val client: SupabaseClient) : SyncBackend {
 
     private companion object {
         const val RENEW_ACCESS = "renew-access"
+        const val SCHEMA = "public"
+        const val ACCOUNT_ID = "account_id"
         const val TABLE = "sync_items"
         const val UPDATED_AT = "updated_at"
         const val CONFLICT_COLUMNS = "account_id,collection,item_key"

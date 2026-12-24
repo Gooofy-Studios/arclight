@@ -1,8 +1,9 @@
 package studio.gooofy.arclight.core.storage
 
 import studio.gooofy.arclight.core.model.MAIN_PROFILE_ID
+import studio.gooofy.arclight.core.model.SyncGroup
 
-class SyncedSettings(val keys: Set<String>, val isPerProfile: Boolean = false, val reload: () -> Unit)
+class SyncedSettings(val keys: Set<String>, val group: SyncGroup, val isPerProfile: Boolean = false, val reload: () -> Unit)
 
 class SyncedPreferenceStore(
     private val store: PreferenceStore,

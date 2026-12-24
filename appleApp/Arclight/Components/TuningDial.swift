@@ -3,6 +3,8 @@ import SwiftUI
 struct TuningDial: View, Animatable {
     let count: Int
     var needle: Double
+    var tint: Color?
+    var scale: CGFloat = 1
     @Environment(\.theme) private var theme
 
     private static let tickWidth: CGFloat = 2
@@ -23,8 +25,8 @@ struct TuningDial: View, Animatable {
                 ForEach(0..<count, id: \.self) { tick in
                     if Double(tick) != needle {
                         Capsule()
-                            .fill(theme.colors.text.opacity(0.35))
-                            .frame(width: Self.tickWidth, height: tick % Self.majorEvery == 0 ? Self.majorTick : Self.minorTick)
+                            .fill((tint ?? theme.colors.text).opacity(0.35))
+                            .frame(width: Self.tickWidth, height: (tick % Self.majorEvery == 0 ? Self.majorTick : Self.minorTick) * scale)
                             .offset(x: CGFloat(tick) * gap)
                     }
                 }
@@ -33,7 +35,7 @@ struct TuningDial: View, Animatable {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         }
-        .frame(height: Self.needleHeight)
+        .frame(height: Self.needleHeight * scale)
     }
 
     private var last: Double { Double(max(count - 1, 0)) }
@@ -41,9 +43,9 @@ struct TuningDial: View, Animatable {
 
     private func needleMark(at spot: Double, gap: CGFloat) -> some View {
         Capsule()
-            .fill(theme.colors.accentBright)
-            .frame(width: Self.tickWidth, height: Self.needleHeight)
-            .shadow(color: theme.colors.accentBright, radius: 5)
+            .fill(tint ?? theme.colors.accentBright)
+            .frame(width: Self.tickWidth, height: Self.needleHeight * scale)
+            .shadow(color: tint ?? theme.colors.accentBright, radius: 5 * scale)
             .offset(x: CGFloat(spot) * gap)
     }
 }

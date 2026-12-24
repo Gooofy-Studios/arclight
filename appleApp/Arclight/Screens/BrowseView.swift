@@ -115,9 +115,8 @@ struct BrowseContent: View {
     }
 
     private var loadingMore: some View {
-        SweepingDial(count: 18)
-            .frame(width: 170)
-            .frame(maxWidth: .infinity, minHeight: 64)
+        LoadingDial()
+            .frame(minHeight: 64)
             .task(id: state.loadedCount) { send(BrowseActionLoadMore.shared) }
     }
 

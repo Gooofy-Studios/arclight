@@ -121,12 +121,16 @@ fun ToggleRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Uni
 }
 
 @Composable
-fun DangerRow(title: String, enabled: Boolean = true, onClick: () -> Unit) {
+fun DangerRow(title: String, enabled: Boolean = true, isLoading: Boolean = false, onClick: () -> Unit) {
     Box(
         Modifier.fillMaxWidth().heightIn(min = DangerRowHeight).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(title, style = ArclightTheme.typography.bodyStrong, color = ArclightTheme.colors.danger)
+        if (isLoading) {
+            BusyDial(title, ArclightTheme.colors.danger)
+        } else {
+            Text(title, style = ArclightTheme.typography.bodyStrong, color = ArclightTheme.colors.danger)
+        }
     }
 }
 

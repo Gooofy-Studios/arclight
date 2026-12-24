@@ -109,8 +109,8 @@ private struct ConnectButton: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.l) {
-            Button(store.state.isConnecting ? TraktCopy.shared.CONNECTING : title, action: connect)
-                .buttonStyle(ArclightButtonStyle())
+            Button(title, action: connect)
+                .buttonStyle(ArclightButtonStyle(isLoading: store.state.isConnecting))
                 .disabled(store.state.isConnecting)
             if let error = store.state.error {
                 TraktMessage(text: error.text, isError: true)

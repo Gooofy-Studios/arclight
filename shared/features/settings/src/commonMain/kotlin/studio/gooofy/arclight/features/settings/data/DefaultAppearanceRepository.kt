@@ -101,10 +101,9 @@ class DefaultAppearanceRepository(private val store: PreferenceStore) : Appearan
             BLUR_BACKDROPS_KEY,
             SPLASH_KEY,
             SPLASH_SOUND_KEY,
-            CAROUSEL_KEY,
-            CAROUSEL_RESUMES_KEY,
-            HOME_TINT_KEY,
             TITLE_ZOOM_KEY,
         )
+
+        val SYNCED_HOME_KEYS = setOf(CAROUSEL_KEY, CAROUSEL_RESUMES_KEY, HOME_TINT_KEY)
     }
 }

@@ -3,8 +3,6 @@ package studio.gooofy.arclight.ui
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import studio.gooofy.arclight.features.sources.presentation.AddressStep
 import studio.gooofy.arclight.features.sources.presentation.ServerSettingsAction
@@ -12,6 +10,7 @@ import studio.gooofy.arclight.features.sources.presentation.ServerSettingsState
 import studio.gooofy.arclight.features.sources.presentation.ServerSettingsViewModel
 import studio.gooofy.arclight.features.sources.presentation.UserStep
 import studio.gooofy.arclight.ui.components.ArclightButton
+import studio.gooofy.arclight.ui.components.LoadingDial
 import studio.gooofy.arclight.ui.components.PasswordSignIn
 import studio.gooofy.arclight.ui.components.ServerAddressFields
 import studio.gooofy.arclight.ui.components.ServerUserList
@@ -176,7 +175,7 @@ private fun ServerSettings(
 private fun ColumnScope.UserStepContent(serverName: String, step: UserStep, onAction: (ServerSettingsAction) -> Unit) {
     StepHeader(serverName, ServersCopy.USERS_MESSAGE)
     if (step.isLoading) {
-        CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally), color = ArclightTheme.colors.accent)
+        LoadingDial()
     } else {
         ServerUserList(step.users, step.marked, { onAction(ServerSettingsAction.ChooseUser(it)) })
     }

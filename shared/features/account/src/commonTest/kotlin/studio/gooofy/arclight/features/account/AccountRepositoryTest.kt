@@ -55,7 +55,7 @@ class AccountRepositoryTest {
     fun theAccountIsRememberedAcrossLaunches() = runTest {
         val created = repository().create()
 
-        assertEquals(created, repository().account.value)
+        assertEquals(created.copy(isNew = false), repository().account.value)
         assertEquals(listOf<String?>("user-1", "user-1"), linked)
         assertEquals(1, newSignIns)
     }

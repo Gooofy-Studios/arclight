@@ -259,7 +259,7 @@ class DetailViewModelTest {
     }
 
     private fun TestScope.detailViewModel(id: String = "item", ratings: OnlineRatings = OnlineRatings.None, changes: LibraryChanges = LibraryChanges()): DetailViewModel =
-        DefaultLibraryRepository(sources.access, sources.sessionStore, changes).let { DetailViewModel(session.sourceId, ItemId(id), appleCapabilities, it, FirstVersionChoices, Unified(it).finder, ratings) }
+        DefaultLibraryRepository(sources.access, sources.sessionStore, changes).let { DetailViewModel(session.sourceId, ItemId(id), appleCapabilities, it, FirstVersionChoices(), Unified(it).finder, ratings) }
             .also { testScheduler.advanceUntilIdle() }
 
     private fun season(id: String) = testItem(id, type = MediaItemType.Season, versions = emptyList())
@@ -270,17 +270,23 @@ class DetailViewModelTest {
         details = MediaDetails(seasonId = ItemId(seasonId)),
     ).copy(seasonNumber = 2, episodeNumber = 5)
 
-    internal object FirstVersionChoices : TrackChoiceProvider {
+    internal class FirstVersionChoices : TrackChoiceProvider {
+        var subtitle: Int? = null
+
         override fun choices(item: MediaItem, capabilities: DeviceCapabilities, version: VersionOption?): TrackChoices? {
             val chosen = item.versions.firstOrNull { it.id == version?.id } ?: item.versions.firstOrNull() ?: return null
             return TrackChoices(
                 versions = item.versions.map { VersionOption(it.id, it.container, item.sourceId, item.id) },
                 audioTracks = emptyList(),
                 subtitles = emptyList(),
-                selection = TrackSelection(chosen.id, chosen.audio.firstOrNull()?.index, null),
+                selection = TrackSelection(chosen.id, chosen.audio.firstOrNull()?.index, subtitle),
             )
         }
 
         override fun remember(item: MediaItem, version: VersionOption?) = Unit
+
+        override fun rememberSubtitle(item: MediaItem, version: VersionOption, streamIndex: Int?) {
+            subtitle = streamIndex
+        }
     }
 }

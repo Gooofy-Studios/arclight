@@ -137,7 +137,7 @@ private struct PaywallContent: View {
 
     @ViewBuilder private var plans: some View {
         if state.activity == .loading && state.plans.isEmpty {
-            ProgressView().tint(theme.colors.accent).frame(maxWidth: .infinity, minHeight: 120)
+            LoadingDial().frame(minHeight: 120)
         } else {
             VStack(spacing: 10) {
                 ForEach(state.plans, id: \.period) { plan in
@@ -156,7 +156,7 @@ private struct PaywallContent: View {
                     .buttonStyle(ArclightButtonStyle())
             } else {
                 Button(state.buttonLabel) { store.viewModel.onAction(action: PaywallActionPurchase.shared) }
-                    .buttonStyle(ArclightButtonStyle())
+                    .buttonStyle(ArclightButtonStyle(isLoading: state.activity == .purchasing))
                     .disabled(state.isBusy || state.selectedPlan == nil)
             }
             HStack(spacing: Space.l) {
@@ -167,6 +167,7 @@ private struct PaywallContent: View {
                 }
                 Button(PaywallCopy.shared.RESTORE) { store.viewModel.onAction(action: PaywallActionRestore.shared) }
                     .foregroundStyle(theme.colors.muted)
+                    .showsProgress(state.activity == .restoring, tint: theme.colors.muted)
                     .disabled(state.isBusy)
             }
             .textStyle(.secondary)

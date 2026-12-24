@@ -35,7 +35,7 @@ fun AudioLanguageScreen(viewModel: PlaybackSettingsViewModel, onBack: () -> Unit
 }
 
 @Composable
-private fun LanguageRow(title: String, isSelected: Boolean, onSelect: () -> Unit) {
+internal fun LanguageRow(title: String, isSelected: Boolean, onSelect: () -> Unit) {
     ListRow(title, showsChevron = false, onClick = onSelect, trailing = {
         if (isSelected) Icon(ArclightIcons.Check, contentDescription = "Selected", tint = ArclightTheme.colors.accent, modifier = Modifier.size(20.dp))
     })

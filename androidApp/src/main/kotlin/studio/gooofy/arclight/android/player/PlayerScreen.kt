@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
@@ -82,6 +81,7 @@ import studio.gooofy.arclight.features.playback.presentation.SwipeSeek
 import studio.gooofy.arclight.features.playback.presentation.VideoFit
 import studio.gooofy.arclight.features.playback.presentation.VideoZoom
 import studio.gooofy.arclight.ui.components.CastingBackdrop
+import studio.gooofy.arclight.ui.components.LoadingDial
 import studio.gooofy.arclight.ui.components.SubtitleInsets
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
@@ -125,7 +125,7 @@ fun PlayerScreen(sourceId: SourceId, itemId: ItemId, start: PlaybackStart, onBac
         CompositionLocalProvider(LocalContentColor provides Color.White) {
             Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                 when (val current = state) {
-                    PlayerState.Preparing -> CircularProgressIndicator(color = ArclightTheme.colors.accent)
+                    PlayerState.Preparing -> LoadingDial(tint = Color.White)
                     is PlayerState.Failed -> Text(current.error.userMessage, style = ArclightTheme.typography.body)
                     is PlayerState.AwayFromServer -> AwayFromServerDialog(
                         onPlay = { viewModel.onAction(PlayerAction.PlayAwayFromServer(it)) },
@@ -302,9 +302,9 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
         showsControls = false
         controlsAlpha.snapTo(1f)
     }
-    LaunchedEffect(engine.isPlaying, engine.isLoading, panel, isLocked, isCasting, interactions, ready.controls.standbySeconds) {
+    LaunchedEffect(engine.isPlaying, engine.isLoading, panel, isCasting, interactions, ready.controls.standbySeconds) {
         showsPauseScreen = false
-        if (ready.controls.standbySeconds == PlayerControlSettings.NEVER || engine.isPlaying || engine.isLoading || !hasPlayed || panel != null || isLocked || isCasting) return@LaunchedEffect
+        if (ready.controls.standbySeconds == PlayerControlSettings.NEVER || engine.isPlaying || engine.isLoading || !hasPlayed || panel != null || isCasting) return@LaunchedEffect
         delay(ready.controls.standbySeconds.seconds)
         showsControls = false
         showsPauseScreen = true

@@ -11,6 +11,7 @@ kotlin {
         implementation(libs.supabase.auth)
         implementation(libs.supabase.functions)
         implementation(libs.supabase.postgrest)
+        implementation(libs.supabase.realtime)
         implementation(libs.libsodium)
         implementation(libs.kotlinx.serialization.json)
     }

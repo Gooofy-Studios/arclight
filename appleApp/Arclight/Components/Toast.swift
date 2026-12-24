@@ -1,5 +1,34 @@
 import SwiftUI
 
+extension View {
+    func toast(_ text: String, trigger: Int) -> some View {
+        modifier(BriefToast(text: text, trigger: trigger))
+    }
+}
+
+private struct BriefToast: ViewModifier {
+    let text: String
+    let trigger: Int
+    @State private var isShown = false
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .bottom) {
+                if isShown { Toast(text: text).padding(.bottom, Space.xs) }
+            }
+            .animation(.snappy, value: isShown)
+            .task(id: trigger) { await show() }
+    }
+
+    private func show() async {
+        guard trigger > 0 else { return }
+        isShown = true
+        AccessibilityNotification.Announcement(text).post()
+        guard (try? await Task.sleep(for: .seconds(2))) != nil else { return }
+        isShown = false
+    }
+}
+
 struct Toast: View {
     let text: String
     var actionLabel: String?

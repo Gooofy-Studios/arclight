@@ -34,6 +34,8 @@ class PendingEdits(
 
     fun settled(key: SyncItemKey, editedAt: Long) = change { pending -> if (pending[key] == editedAt) pending - key else pending }
 
+    fun discardAll() = change { emptyMap() }
+
     private fun change(transform: (Map<SyncItemKey, Long>) -> Map<SyncItemKey, Long>) {
         _edits.update(transform)
         store.putString(KEY, Json.encodeToString(serializer, _edits.value.map { (key, at) -> Edit(key, at) }))

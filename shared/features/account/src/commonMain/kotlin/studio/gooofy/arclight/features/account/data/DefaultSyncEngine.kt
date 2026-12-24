@@ -1,13 +1,16 @@
 package studio.gooofy.arclight.features.account.data
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -21,6 +24,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import studio.gooofy.arclight.core.common.ProAccess
+import studio.gooofy.arclight.core.model.SyncGroup
 import studio.gooofy.arclight.core.storage.PendingEdits
 import studio.gooofy.arclight.core.storage.PreferenceStore
 import studio.gooofy.arclight.core.storage.SyncItemKey
@@ -28,6 +32,7 @@ import studio.gooofy.arclight.features.account.domain.Account
 import studio.gooofy.arclight.features.account.domain.AccountCrypto
 import studio.gooofy.arclight.features.account.domain.AccountRepository
 import studio.gooofy.arclight.features.account.domain.Exported
+import studio.gooofy.arclight.features.account.domain.SwitchAnswer
 import studio.gooofy.arclight.features.account.domain.SyncBackend
 import studio.gooofy.arclight.features.account.domain.SyncChoices
 import studio.gooofy.arclight.features.account.domain.SyncCipher
@@ -53,9 +58,15 @@ class DefaultSyncEngine(
 ) : SyncEngine {
     private val mutex = Mutex()
     private var active: Account? = null
+    private var finishing: Job? = null
+    private val pushed = mutableMapOf<String, String>()
+    private val isInFront = MutableStateFlow(false)
     private val _progress = MutableStateFlow<SyncProgress?>(null)
+    private val _asksAboutSwitch = MutableStateFlow(false)
+    private var switchAnswer = CompletableDeferred<SwitchAnswer>()
 
     override val progress: StateFlow<SyncProgress?> = _progress.asStateFlow()
+    override val asksAboutSwitch: StateFlow<Boolean> = _asksAboutSwitch.asStateFlow()
 
     @OptIn(FlowPreview::class)
     override fun start() {
@@ -64,10 +75,12 @@ class DefaultSyncEngine(
             combine(accounts.account, pro.isPro) { account, isPro -> account.takeIf { isPro } }
                 .distinctUntilChanged()
                 .collectLatest { account ->
-                    active = account
+                    active = null
                     if (account == null) return@collectLatest
-                    prepare(account)
+                    prepare(backend, account)
+                    active = account
                     sync()
+                    launch { followRemoteChanges(backend, account) }
                     edits.edits.drop(1).filter { it.isNotEmpty() }.debounce(PUSH_DELAY_MS).collect { sync() }
                 }
         }
@@ -75,11 +88,23 @@ class DefaultSyncEngine(
         scope.launch { signOutIfDeleted() }
     }
 
+    @OptIn(FlowPreview::class)
+    private suspend fun followRemoteChanges(backend: SyncBackend, account: Account) {
+        isInFront.collectLatest { inFront ->
+            if (inFront) backend.changes(account.userId).catch {}.debounce(PULL_DELAY_MS).collect { sync() }
+        }
+    }
+
     override fun resume() {
+        isInFront.value = true
         scope.launch {
             signOutIfDeleted()
             sync()
         }
+    }
+
+    override fun pause() {
+        isInFront.value = false
     }
 
     private suspend fun signOutIfDeleted() {
@@ -96,6 +121,7 @@ class DefaultSyncEngine(
         val backend = backend ?: return
         val vaultKey = accounts.vaultKey() ?: return
         mutex.withLock {
+            if (active != account) return
             try {
                 _progress.value = SyncProgress(done = 0, total = 0)
                 renewAccess(backend)
@@ -109,14 +135,79 @@ class DefaultSyncEngine(
                 _progress.value = null
             }
         }
+        finishApplying()
     }
 
-    private fun prepare(account: Account) {
-        if (store.getString(ACCOUNT_KEY) == account.userId) return
-        store.putString(ACCOUNT_KEY, account.userId)
-        store.putString(ACCESS_KEY, "")
-        catchUp(collections)
+    private fun finishApplying() {
+        if (finishing?.isActive == true) return
+        finishing = scope.launch { collections.forEach { it.finish() } }
     }
+
+    override fun answerSwitch(answer: SwitchAnswer) {
+        switchAnswer.complete(answer)
+    }
+
+    override suspend fun removeFromDevice() = mutex.withLock {
+        active = null
+        collections.forEach { collection ->
+            collection.heldKeys().filter { collection.group(it) in PERSONAL_GROUPS }.forEach { collection.apply(it, null) }
+        }
+        edits.discardAll()
+        store.putString(ACCOUNT_KEY, "")
+    }
+
+    private suspend fun prepare(backend: SyncBackend, account: Account) {
+        if (store.getString(ACCOUNT_KEY) == account.userId) return
+        store.putString(ACCESS_KEY, "")
+        pushed.clear()
+        if (needsSwitchAnswer(account)) {
+            while (askAboutSwitch() == SwitchAnswer.AccountOnly) {
+                if (keepOnlyAccountItems(backend)) {
+                    store.putString(ACCOUNT_KEY, account.userId)
+                    return
+                }
+            }
+        }
+        store.putString(ACCOUNT_KEY, account.userId)
+        catchUp { true }
+    }
+
+    private fun needsSwitchAnswer(account: Account): Boolean =
+        !account.isNew && !store.getString(ACCOUNT_KEY).isNullOrEmpty() && personalItems().isNotEmpty()
+
+    private suspend fun askAboutSwitch(): SwitchAnswer {
+        switchAnswer = CompletableDeferred()
+        _asksAboutSwitch.value = true
+        return try {
+            switchAnswer.await()
+        } finally {
+            _asksAboutSwitch.value = false
+        }
+    }
+
+    private suspend fun keepOnlyAccountItems(backend: SyncBackend): Boolean = try {
+        val cipher = crypto.syncCipher(checkNotNull(accounts.vaultKey()))
+        val before = personalItems()
+        edits.discardAll()
+        store.putString(CURSOR_KEY, "")
+        val inAccount = mutex.withLock {
+            renewAccess(backend)
+            val rows = backend.pull(null)
+            rows.forEach { apply(it, cipher) }
+            rows.filterNot { it.deleted }.mapNotNull { row -> open(row, cipher)?.let { SyncItemKey(row.collection, it.key) } }.toSet()
+        }
+        collections.forEach { it.finish() }
+        mutex.withLock { (before - inAccount).forEach { enabled(it)?.apply(it.key, null) } }
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
+
+    private fun personalItems(): Set<SyncItemKey> = collections
+        .flatMap { collection -> collection.heldKeys().map { SyncItemKey(collection.name, it) } }
+        .filterTo(mutableSetOf()) { enabled(it)?.group(it.key) in PERSONAL_GROUPS }
 
     private suspend fun rejoinTurnedOnGroups() {
         var previous = choices.enabled.value
@@ -124,18 +215,18 @@ class DefaultSyncEngine(
             val turnedOn = enabled - previous
             previous = enabled
             if (turnedOn.isEmpty() || active == null) return@collect
-            catchUp(collections.filter { it.group in turnedOn })
+            catchUp { it in turnedOn }
             sync()
         }
     }
 
-    private fun catchUp(rejoining: List<SyncCollection>) {
+    private fun catchUp(includes: (SyncGroup?) -> Boolean) {
         store.putString(CURSOR_KEY, "")
-        edits.include(rejoining.flatMap { collection -> collection.localKeys().map { SyncItemKey(collection.name, it) } })
+        edits.include(collections.flatMap { collection -> collection.localKeys().filter { includes(collection.group(it)) }.map { SyncItemKey(collection.name, it) } })
     }
 
-    private fun enabled(name: String): SyncCollection? =
-        collections.firstOrNull { it.name == name }?.takeIf { it.group in choices.enabled.value }
+    private fun enabled(item: SyncItemKey): SyncCollection? =
+        collections.firstOrNull { it.name == item.collection }?.takeIf { it.group(item.key) in choices.enabled.value }
 
     private suspend fun renewAccess(backend: SyncBackend) {
         val paidUntil = store.getString(ACCESS_KEY)?.toLongOrNull() ?: 0
@@ -143,7 +234,6 @@ class DefaultSyncEngine(
     }
 
     private suspend fun pull(backend: SyncBackend, cipher: SyncCipher) {
-        collections.forEach { it.retry() }
         val rows = backend.pull(store.getString(CURSOR_KEY)?.ifEmpty { null })
         _progress.value = SyncProgress(done = 0, total = rows.size + edits.edits.value.size)
         rows.forEach {
@@ -154,20 +244,25 @@ class DefaultSyncEngine(
     }
 
     private suspend fun apply(row: SyncRow, cipher: SyncCipher) {
-        val collection = enabled(row.collection) ?: return
-        val payload = runCatching { json.decodeFromString(Payload.serializer(), cipher.open(row.payload)) }.getOrNull() ?: return
+        if (pushed[row.itemKey] == row.payload) return
+        val payload = open(row, cipher) ?: return
         val key = SyncItemKey(row.collection, payload.key)
+        val collection = enabled(key) ?: return
         val editedAt = edits.edits.value[key]
         if (editedAt != null && editedAt > Instant.parse(row.updatedAt).toEpochMilliseconds()) return
         collection.apply(payload.key, payload.value.takeUnless { row.deleted })
         editedAt?.let { edits.settled(key, it) }
     }
 
+    private fun open(row: SyncRow, cipher: SyncCipher): Payload? =
+        runCatching { json.decodeFromString(Payload.serializer(), cipher.open(row.payload)) }.getOrNull()
+
     private suspend fun push(backend: SyncBackend, cipher: SyncCipher, account: Account) {
         val pending = edits.edits.value
         if (pending.isEmpty()) return
         val uploads = pending.keys.mapNotNull { upload(it, cipher) }
         if (uploads.isNotEmpty()) backend.push(account.userId, uploads)
+        uploads.forEach { pushed[it.itemKey] = it.payload }
         pending.forEach { (key, editedAt) -> edits.settled(key, editedAt) }
         advance(pending.size)
     }
@@ -177,7 +272,7 @@ class DefaultSyncEngine(
     }
 
     private fun upload(key: SyncItemKey, cipher: SyncCipher): SyncUpload? {
-        val collection = enabled(key.collection) ?: return null
+        val collection = enabled(key) ?: return null
         val value = when (val exported = collection.export(key.key)) {
             is Exported.Present -> exported.value
             Exported.Absent -> null
@@ -193,8 +288,10 @@ class DefaultSyncEngine(
     private companion object {
         const val ACCOUNT_KEY = "sync_account"
         const val ACCESS_KEY = "sync_paid_until"
-        const val CURSOR_KEY = "sync_cursor"
+        const val CURSOR_KEY = "sync_row_cursor" // Not "sync_cursor", so devices that lost a server once read every row again.
         const val PUSH_DELAY_MS = 1_000L
+        const val PULL_DELAY_MS = 300L
+        val PERSONAL_GROUPS = setOf(SyncGroup.Servers, SyncGroup.Trakt)
         val json = Json { ignoreUnknownKeys = true }
     }
 }

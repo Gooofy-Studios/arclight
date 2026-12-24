@@ -34,6 +34,7 @@ class FakeSourceConnector(override val kind: SourceKind = SourceKind.Emby) : Sou
     var failure: AppError? = null
     val failingSources = mutableMapOf<SourceId, AppError>()
     val answersAfter = mutableMapOf<SourceId, Job>()
+    var authenticatesAfter: Job? = null
     val probesAfter = mutableMapOf<String, Job>()
 
     val libraries = mutableMapOf<SourceId, List<Library>>()
@@ -88,6 +89,7 @@ class FakeSourceConnector(override val kind: SourceKind = SourceKind.Emby) : Sou
     val createdCollections = mutableListOf<Pair<String, ItemId?>>()
 
     override suspend fun authenticate(request: AuthRequest): SourceSession {
+        authenticatesAfter?.join()
         failure?.let { throw AppException(it) }
         authRequests += request
         passwords[request.username]?.let { if (it != request.password) throw AppException(AppError.Unauthorized) }

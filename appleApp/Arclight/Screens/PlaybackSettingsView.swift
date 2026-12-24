@@ -7,6 +7,8 @@ struct PlaybackSettingsView: View {
             SettingsPage(title: "Playback") {
                 SettingsGroup(header: "Language") {
                     NavigationRow(route: .audioLanguage, title: "Audio", value: store.state.label)
+                    ListDivider()
+                    SubtitleLanguageRow()
                 }
                 SettingsGroup {
                     NavigationRow(route: .playerSettings, title: "Video player", subtitle: "Standby, screen, buttons and gestures")
@@ -54,6 +56,56 @@ struct AudioLanguageView: View {
     private func select(_ language: AudioLanguage?, in store: PlaybackSettingsStore) {
         store.viewModel.onAction(action: PlaybackSettingsActionSelectAudioLanguage(language: language))
     }
+}
+
+struct SubtitleLanguageRow: View {
+    var body: some View {
+        WithViewModel(make: makeSubtitleLanguageStore) { store in
+            NavigationRow(route: .subtitleLanguage, title: "Subtitle language", value: store.state.label)
+        }
+    }
+}
+
+struct SubtitleLanguageView: View {
+    var body: some View {
+        WithViewModel(make: makeSubtitleLanguageStore) { store in
+            SettingsPage(title: "Subtitle language") {
+                if store.state.language != nil {
+                    SettingsGroup {
+                        ListRow(title: "Show", subtitle: store.state.timingDetail, showsChevron: false, leading: { EmptyView() }) {
+                            SegmentedControl(
+                                options: store.viewModel.subtitleTimings.map { (value: $0, label: $0.label) },
+                                selection: Binding(get: { store.state.timing }, set: { select(SubtitleLanguageSetting(language: store.state.language, timing: $0), in: store) }),
+                                fillsWidth: false,
+                                style: .compact
+                            )
+                        }
+                    }
+                }
+                SettingsGroup(footer: PlaybackSettingsViewModelKt.SUBTITLE_LANGUAGE_NOTE) {
+                    LanguageRow(title: PlaybackSettingsViewModelKt.SUBTITLES_OFF_LABEL, isSelected: store.state.language == nil) {
+                        select(SubtitleLanguageSetting(language: nil, timing: store.state.timing), in: store)
+                    }
+                    ForEach(store.viewModel.languages, id: \.code) { language in
+                        ListDivider()
+                        LanguageRow(title: language.name, isSelected: store.state.language?.code == language.code) {
+                            select(SubtitleLanguageSetting(language: language, timing: store.state.timing), in: store)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func select(_ setting: SubtitleLanguageSetting, in store: SubtitleLanguageStore) {
+        store.viewModel.onAction(action: PlaybackSettingsActionSelectSubtitleLanguage(setting: setting))
+    }
+}
+
+private typealias SubtitleLanguageStore = ViewModelStore<PlaybackSettingsViewModel, SubtitleLanguageSetting>
+
+private func makeSubtitleLanguageStore() -> SubtitleLanguageStore {
+    ViewModelStore(ArclightShared.shared.playbackSettingsViewModel(), state: \.subtitleLanguage)
 }
 
 private typealias PlaybackSettingsStore = ViewModelStore<PlaybackSettingsViewModel, AudioLanguageSetting>

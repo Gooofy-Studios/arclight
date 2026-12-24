@@ -123,14 +123,10 @@ private struct ConnectForm: View {
                 if let error = state.error {
                     Text(error.userMessage).textStyle(.secondary).foregroundStyle(theme.colors.accent)
                 }
-                Button {
-                    store.viewModel.onAction(action: AddServerActionSubmit.shared)
-                } label: {
-                    if store.state.isSubmitting { ProgressView().tint(theme.colors.onAccent) } else { Text("Connect") }
-                }
-                .buttonStyle(ArclightButtonStyle())
-                .disabled(!store.state.canSubmit || store.state.isSubmitting)
-                .padding(.top, Space.xs)
+                Button("Connect") { store.viewModel.onAction(action: AddServerActionSubmit.shared) }
+                    .buttonStyle(ArclightButtonStyle(isLoading: store.state.isSubmitting))
+                    .disabled(!store.state.canSubmit || store.state.isSubmitting)
+                    .padding(.top, Space.xs)
             }
             .frame(maxWidth: 520)
             .padding(.horizontal, Space.xl + 2)
@@ -183,7 +179,7 @@ private struct DiscoveredServers: View {
         if isSearching || !servers.isEmpty {
             VStack(alignment: .leading, spacing: Space.s) {
                 HStack(spacing: Space.xs) {
-                    if isSearching { ProgressView().controlSize(.small).tint(theme.colors.accent) }
+                    if isSearching { InlineDial() }
                     Text(isSearching ? AddServerCopy.shared.SEARCHING : AddServerCopy.shared.FOUND)
                         .textStyle(.secondary)
                         .foregroundStyle(theme.colors.muted)

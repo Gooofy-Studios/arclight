@@ -21,6 +21,8 @@ interface PlaybackPreferences {
 
     val subtitleStyle: StateFlow<SubtitleStyle>
 
+    val subtitleLanguage: StateFlow<SubtitleLanguageSetting>
+
     val prefersHdr10: StateFlow<Boolean>
 
     val controls: StateFlow<PlayerControlSettings>
@@ -41,6 +43,7 @@ interface PlaybackPreferences {
     fun setCreditsSkip(mode: SkipMode)
     fun setPlaysNextEpisode(enabled: Boolean)
     fun setSubtitleStyle(style: SubtitleStyle)
+    fun setSubtitleLanguage(setting: SubtitleLanguageSetting)
     fun setPrefersHdr10(enabled: Boolean)
     fun setControls(controls: PlayerControlSettings)
     fun setDownloadsWholeVideo(enabled: Boolean)
@@ -52,4 +55,6 @@ interface PlaybackPreferences {
     fun setDolbyVisionChoice(sourceId: SourceId, itemId: ItemId, choice: DolbyVisionChoice)
     fun rememberedVersion(titleKey: String): VersionKey?
     fun setRememberedVersion(titleKey: String, version: VersionKey?)
+    fun rememberedSubtitle(titleKey: String): SubtitleChoice?
+    fun setRememberedSubtitle(titleKey: String, choice: SubtitleChoice)
 }

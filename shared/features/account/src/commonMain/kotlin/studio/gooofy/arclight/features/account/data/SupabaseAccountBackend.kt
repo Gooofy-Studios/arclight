@@ -15,6 +15,7 @@ import io.supabase.exceptions.RestException
 import io.supabase.functions.Functions
 import io.supabase.functions.functions
 import io.supabase.postgrest.Postgrest
+import io.supabase.realtime.Realtime
 import kotlinx.coroutines.CancellationException
 import kotlinx.io.IOException
 import kotlinx.serialization.json.buildJsonObject
@@ -26,6 +27,7 @@ import studio.gooofy.arclight.features.account.domain.AccountError
 import studio.gooofy.arclight.features.account.domain.AccountException
 import studio.gooofy.arclight.features.account.domain.AccountKeys
 import studio.gooofy.arclight.features.account.domain.CreateResult
+import kotlin.time.Duration
 
 data class AccountServer(val url: String, val key: String) {
     companion object {
@@ -39,6 +41,7 @@ fun supabaseClient(server: AccountServer, store: SecureStore): SupabaseClient = 
     install(Auth) { sessionManager = SecureSessionManager(store) }
     install(Functions)
     install(Postgrest)
+    install(Realtime) { disconnectOnEmptyChannelsAfter = Duration.ZERO }
 }
 
 class SupabaseAccountBackend(private val client: SupabaseClient) : AccountBackend {

@@ -6,11 +6,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,6 +20,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import studio.gooofy.arclight.features.playback.presentation.PlayerAction
 import studio.gooofy.arclight.features.playback.presentation.PlayerState
+import studio.gooofy.arclight.ui.components.InlineDial
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
@@ -68,7 +67,7 @@ fun CastingControls(
 private fun CastingStatus(label: String, isLoading: Boolean) {
     Row(Modifier.alpha(0.85f), horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xs), verticalAlignment = Alignment.CenterVertically) {
         if (isLoading) {
-            CircularProgressIndicator(Modifier.size(StatusIconSize), color = Color.White, strokeWidth = 2.dp)
+            InlineDial(Color.White)
         } else {
             Icon(ArclightIcons.Cast, contentDescription = null, tint = Color.White, modifier = Modifier.size(StatusIconSize))
         }

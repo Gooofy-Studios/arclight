@@ -21,7 +21,7 @@ struct MediaInfoSheet: View {
                     CircleButton(icon: .x, label: "Close", action: onClose)
                     Text("Media info").textStyle(.largeTitle)
                     switch onEnum(of: store.state) {
-                    case .loading: ProgressView().frame(maxWidth: .infinity)
+                    case .loading: LoadingDial()
                     case .failed(let failed): Text(failed.error.userMessage).textStyle(.body)
                     case .ready(let ready): MediaInfoContent(store: store, info: ready.info)
                     }

@@ -26,6 +26,7 @@ struct TabletDetail: View {
                     sections(item).padding(.horizontal, tabletInset)
                 }
                 .padding(.bottom, Space.xxl)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .locksTopBounce()
             } else if let error = state.error {
                 Text(error.userMessage).textStyle(.body).foregroundStyle(theme.colors.muted).padding(.top, 120)

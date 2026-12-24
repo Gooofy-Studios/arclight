@@ -15,6 +15,9 @@ import studio.gooofy.arclight.features.playback.domain.SubtitleOpacity
 import studio.gooofy.arclight.features.playback.domain.SubtitlePosition
 import studio.gooofy.arclight.features.playback.domain.SubtitleSize
 import studio.gooofy.arclight.features.playback.domain.SubtitleStyle
+import studio.gooofy.arclight.features.playback.domain.SubtitleChoice
+import studio.gooofy.arclight.features.playback.domain.SubtitleLanguageSetting
+import studio.gooofy.arclight.features.playback.domain.SubtitleTiming
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -100,6 +103,24 @@ class PlaybackPreferencesTest {
         preferences().setSubtitleStyle(style)
 
         assertEquals(style, preferences().subtitleStyle.value)
+    }
+
+    @Test
+    fun keepsTheSubtitleLanguageAndWhatWasPicked() {
+        val setting = SubtitleLanguageSetting(AudioLanguage.find("eng"), SubtitleTiming.OtherLanguages)
+        val track = SubtitleChoice.Track("ara", "Full\tdialogue", isForced = false)
+        preferences().run {
+            setSubtitleLanguage(setting)
+            setRememberedSubtitle("show", track)
+            setRememberedSubtitle("movie", SubtitleChoice.Off)
+        }
+
+        val restored = preferences()
+
+        assertEquals(setting, restored.subtitleLanguage.value)
+        assertEquals(track.copy(title = "Full dialogue"), restored.rememberedSubtitle("show"))
+        assertEquals(SubtitleChoice.Off, restored.rememberedSubtitle("movie"))
+        assertEquals(null, restored.rememberedSubtitle("other"))
     }
 
     @Test

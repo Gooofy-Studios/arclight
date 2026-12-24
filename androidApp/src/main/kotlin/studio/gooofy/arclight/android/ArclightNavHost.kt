@@ -111,6 +111,7 @@ import studio.gooofy.arclight.ui.ControlsScreen
 import studio.gooofy.arclight.ui.DetailScreen
 import studio.gooofy.arclight.ui.EditProfileScreen
 import studio.gooofy.arclight.ui.FavoritesScreen
+import studio.gooofy.arclight.ui.SubtitleLanguageScreen
 import studio.gooofy.arclight.ui.TitleListScreen
 import studio.gooofy.arclight.ui.HomeLayoutScreen
 import studio.gooofy.arclight.ui.HomeScreen
@@ -167,6 +168,7 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 @Serializable private data object HomeLayoutRoute
 @Serializable private data object AddHomeRowRoute
 @Serializable private data object AudioLanguageRoute
+@Serializable private data object SubtitleLanguageRoute
 @Serializable private data object PlayerSettingsRoute
 @Serializable private data object ServersRoute
 @Serializable private data class ServerRoute(val sourceId: String)
@@ -454,6 +456,7 @@ private fun NavGraphBuilder.settingsPages(
     }
     screen<AddHomeRowRoute> { AddHomeRowScreen(koinViewModel(), onFinished = { nav.popBackStack() }, layout.contentPadding()) }
     screen<AudioLanguageRoute> { AudioLanguageScreen(koinViewModel(), onBack = { nav.popBackStack() }, layout.contentPadding()) }
+    screen<SubtitleLanguageRoute> { SubtitleLanguageScreen(koinViewModel(), onBack = { nav.popBackStack() }, layout.contentPadding()) }
     screen<ServersRoute> { ServersDestination(nav, shell, layout) }
     screen<ServerRoute> { entry ->
         ServerScreen(koinViewModel(), koinViewModel { parametersOf(entry.toRoute<ServerRoute>().sourceId) }, onBack = { nav.popBackStack() }, layout.contentPadding())
@@ -465,11 +468,19 @@ private fun NavGraphBuilder.settingsPages(
             convertsProfileSeven = rememberDeviceCapabilities().convertsProfileSeven,
             onBack = { nav.popBackStack() },
             onOpenAudioLanguage = { nav.navigate(AudioLanguageRoute) },
+            onOpenSubtitleLanguage = { nav.navigate(SubtitleLanguageRoute) },
             onOpenPlayerSettings = { nav.navigate(PlayerSettingsRoute) },
             contentPadding = layout.contentPadding(),
         )
     }
-    screen<SubtitleSettingsRoute> { SubtitleSettingsScreen(koinViewModel(), onBack = { nav.popBackStack() }, layout.contentPadding()) }
+    screen<SubtitleSettingsRoute> {
+        SubtitleSettingsScreen(
+            koinViewModel(),
+            onBack = { nav.popBackStack() },
+            onOpenLanguage = { nav.navigate(SubtitleLanguageRoute) },
+            contentPadding = layout.contentPadding(),
+        )
+    }
     screen<TraktRoute> {
         TraktDestination(onBack = { nav.popBackStack() }, layout.contentPadding())
     }
@@ -810,6 +821,7 @@ private fun AccountDestination(navController: NavController, shell: NavControlle
         proState,
         onBack = { navController.popBackStack() },
         onCopy = { context.copyToClipboard(it) },
+        showsCopyToast = !SYSTEM_CONFIRMS_COPY,
         onOpenPaywall = { shell.navigate(PaywallRoute) },
         onManageSubscription = { uriHandler.openUri(PLAY_SUBSCRIPTIONS_URL) },
         contentPadding = layout.contentPadding(),
@@ -988,6 +1000,8 @@ private fun NavController.seeAll(seeAll: HomeSeeAll) {
 private fun NavController.play(item: MediaItem, start: PlaybackStart = PlaybackStart()) {
     navigate(PlayerRoute.of(item.sourceId.value, item.id.value, start))
 }
+
+private val SYSTEM_CONFIRMS_COPY = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
 private fun Context.copyToClipboard(text: String) {
     getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, text))
