@@ -49,17 +49,31 @@ private struct AccountContent: View {
                     }
                 }
             }
-            .denDialog(isPresented: Binding(get: { store.state.asksAboutSwitch }, set: { if !$0 { signOut() } })) {
-                DenDialog(
-                    icon: .user,
-                    title: AccountCopy.shared.SWITCH_TITLE,
-                    message: AccountCopy.shared.SWITCH_NOTE,
-                    confirm: AccountCopy.shared.SWITCH_REMOVE,
-                    link: DialogLink(label: AccountCopy.shared.SWITCH_ADD) { answer(.addDevice) },
-                    onConfirm: { answer(.accountOnly) },
-                    onCancel: signOut
-                )
-            }
+            .switchAccountDialog(store)
+        }
+    }
+}
+
+extension View {
+    func switchAccountDialog(_ store: AccountStore) -> some View {
+        modifier(SwitchAccountDialog(store: store))
+    }
+}
+
+private struct SwitchAccountDialog: ViewModifier {
+    let store: AccountStore
+
+    func body(content: Content) -> some View {
+        content.denDialog(isPresented: Binding(get: { store.state.asksAboutSwitch }, set: { if !$0 { signOut() } })) {
+            DenDialog(
+                icon: .user,
+                title: AccountCopy.shared.SWITCH_TITLE,
+                message: AccountCopy.shared.SWITCH_NOTE,
+                confirm: AccountCopy.shared.SWITCH_REMOVE,
+                link: DialogLink(label: AccountCopy.shared.SWITCH_ADD) { answer(.addDevice) },
+                onConfirm: { answer(.accountOnly) },
+                onCancel: signOut
+            )
         }
     }
 
@@ -75,7 +89,6 @@ private struct AccountContent: View {
 private struct SignedOutAccount: View {
     let store: AccountStore
     let pro: ProStore
-    @State private var entry = ""
     @Environment(\.openPaywall) private var openPaywall
 
     var body: some View {
@@ -84,8 +97,22 @@ private struct SignedOutAccount: View {
             BusyButton(title: AccountCopy.shared.CREATE, store: store, activity: .creating, kind: .primary) {
                 if pro.state.isPro { store.viewModel.onAction(action: AccountActionCreate.shared) } else { openPaywall() }
             }
+            AccountNumberForm(store: store, label: AccountCopy.shared.SIGN_IN_HEADER, kind: .secondary)
+                .padding(.top, Space.s)
+        }
+    }
+}
+
+struct AccountNumberForm: View {
+    let store: AccountStore
+    let label: String
+    let kind: ButtonKind
+    @State private var entry = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.l) {
             ArclightTextField(
-                label: AccountCopy.shared.SIGN_IN_HEADER,
+                label: label,
                 text: $entry,
                 placeholder: AccountCopy.shared.ENTRY_PLACEHOLDER
             )
@@ -97,8 +124,7 @@ private struct SignedOutAccount: View {
                 entry = AccountNumber.companion.grouped(code: code)
                 store.viewModel.onAction(action: AccountActionEntryChanged(text: code))
             }
-            .padding(.top, Space.s)
-            BusyButton(title: AccountCopy.shared.SIGN_IN, store: store, activity: .signingIn, kind: .secondary) {
+            BusyButton(title: AccountCopy.shared.SIGN_IN, store: store, activity: .signingIn, kind: kind) {
                 store.viewModel.onAction(action: AccountActionSignIn.shared)
             }
             .disabled(!store.state.canSignIn)
@@ -356,7 +382,7 @@ private struct BusyButton: View {
     }
 }
 
-private struct AccountMessage: View {
+struct AccountMessage: View {
     let text: String
     var isError = false
     @Environment(\.theme) private var theme

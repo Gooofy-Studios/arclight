@@ -16,20 +16,25 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import studio.gooofy.arclight.core.common.ProAccess
 import studio.gooofy.arclight.core.model.SyncGroup
 import studio.gooofy.arclight.core.storage.PendingEdits
 import studio.gooofy.arclight.core.storage.PreferenceStore
+import studio.gooofy.arclight.core.storage.SessionStore
 import studio.gooofy.arclight.core.storage.SyncItemKey
 import studio.gooofy.arclight.features.account.domain.Account
 import studio.gooofy.arclight.features.account.domain.AccountCrypto
+import studio.gooofy.arclight.features.account.domain.AccountError
+import studio.gooofy.arclight.features.account.domain.AccountException
 import studio.gooofy.arclight.features.account.domain.AccountRepository
 import studio.gooofy.arclight.features.account.domain.Exported
 import studio.gooofy.arclight.features.account.domain.SwitchAnswer
@@ -57,7 +62,7 @@ class DefaultSyncEngine(
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) : SyncEngine {
     private val mutex = Mutex()
-    private var active: Account? = null
+    private val active = MutableStateFlow<Account?>(null)
     private var finishing: Job? = null
     private val pushed = mutableMapOf<String, String>()
     private val isInFront = MutableStateFlow(false)
@@ -75,10 +80,10 @@ class DefaultSyncEngine(
             combine(accounts.account, pro.isPro) { account, isPro -> account.takeIf { isPro } }
                 .distinctUntilChanged()
                 .collectLatest { account ->
-                    active = null
+                    active.value = null
                     if (account == null) return@collectLatest
                     prepare(backend, account)
-                    active = account
+                    active.value = account
                     sync()
                     launch { followRemoteChanges(backend, account) }
                     edits.edits.drop(1).filter { it.isNotEmpty() }.debounce(PUSH_DELAY_MS).collect { sync() }
@@ -117,25 +122,43 @@ class DefaultSyncEngine(
     }
 
     override suspend fun sync() {
-        val account = active ?: return
-        val backend = backend ?: return
-        val vaultKey = accounts.vaultKey() ?: return
-        mutex.withLock {
-            if (active != account) return
+        trySync()
+    }
+
+    override suspend fun fetchServers(): Boolean {
+        val backend = backend ?: throw AccountException(AccountError.Unavailable)
+        backend.renewAccess()
+        withTimeoutOrNull(START_WAIT_MS) { active.combine(asksAboutSwitch) { account, asks -> account != null || asks }.first { it } }
+            ?: throw AccountException(AccountError.Unknown)
+        active.first { it != null }
+        if (!trySync()) throw AccountException(AccountError.Unknown)
+        withTimeoutOrNull(CONNECT_WAIT_MS) { finishing?.join() }
+        return collections.any { it.name == SessionStore.COLLECTION && it.heldKeys().isNotEmpty() }
+    }
+
+    private suspend fun trySync(): Boolean {
+        val account = active.value ?: return false
+        val backend = backend ?: return false
+        val vaultKey = accounts.vaultKey() ?: return false
+        val isSynced = mutex.withLock {
+            if (active.value != account) return false
             try {
                 _progress.value = SyncProgress(done = 0, total = 0)
                 renewAccess(backend)
                 val cipher = crypto.syncCipher(vaultKey)
                 pull(backend, cipher)
                 push(backend, cipher, account)
+                true
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
+                false
             } finally {
                 _progress.value = null
             }
         }
         finishApplying()
+        return isSynced
     }
 
     private fun finishApplying() {
@@ -148,7 +171,7 @@ class DefaultSyncEngine(
     }
 
     override suspend fun removeFromDevice() = mutex.withLock {
-        active = null
+        active.value = null
         collections.forEach { collection ->
             collection.heldKeys().filter { collection.group(it) in PERSONAL_GROUPS }.forEach { collection.apply(it, null) }
         }
@@ -214,7 +237,7 @@ class DefaultSyncEngine(
         choices.enabled.collect { enabled ->
             val turnedOn = enabled - previous
             previous = enabled
-            if (turnedOn.isEmpty() || active == null) return@collect
+            if (turnedOn.isEmpty() || active.value == null) return@collect
             catchUp { it in turnedOn }
             sync()
         }
@@ -291,6 +314,8 @@ class DefaultSyncEngine(
         const val CURSOR_KEY = "sync_row_cursor" // Not "sync_cursor", so devices that lost a server once read every row again.
         const val PUSH_DELAY_MS = 1_000L
         const val PULL_DELAY_MS = 300L
+        const val START_WAIT_MS = 15_000L
+        const val CONNECT_WAIT_MS = 30_000L
         val PERSONAL_GROUPS = setOf(SyncGroup.Servers, SyncGroup.Trakt)
         val json = Json { ignoreUnknownKeys = true }
     }

@@ -142,23 +142,29 @@ private fun SignedOutAccount(state: AccountState, pro: ProState, onAction: (Acco
         BusyButton(AccountCopy.CREATE, state, AccountActivity.Creating, ButtonStyle.Primary) {
             if (pro.isPro) onAction(AccountAction.Create) else onOpenPaywall()
         }
+        AccountNumberForm(state, AccountCopy.SIGN_IN_HEADER, ButtonStyle.Secondary, onAction, Modifier.padding(top = ArclightSpace.s))
+    }
+}
+
+@Composable
+internal fun AccountNumberForm(state: AccountState, label: String, style: ButtonStyle, onAction: (AccountAction) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(ArclightSpace.l)) {
         ArclightTextField(
             value = state.entry,
             onValueChange = { onAction(AccountAction.EntryChanged(it)) },
-            label = AccountCopy.SIGN_IN_HEADER,
-            modifier = Modifier.padding(top = ArclightSpace.s),
+            label = label,
             placeholder = AccountCopy.ENTRY_PLACEHOLDER,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii),
             visualTransformation = GroupedCode,
         )
-        BusyButton(AccountCopy.SIGN_IN, state, AccountActivity.SigningIn, ButtonStyle.Secondary, enabled = state.canSignIn) {
+        BusyButton(AccountCopy.SIGN_IN, state, AccountActivity.SigningIn, style, enabled = state.canSignIn) {
             onAction(AccountAction.SignIn)
         }
     }
 }
 
 @Composable
-private fun SwitchAccountDialog(onAction: (AccountAction) -> Unit) {
+internal fun SwitchAccountDialog(onAction: (AccountAction) -> Unit) {
     DenDialog(
         ArclightIcons.User,
         AccountCopy.SWITCH_TITLE,
@@ -409,7 +415,7 @@ private fun BusyButton(
 }
 
 @Composable
-private fun AccountMessage(text: String, isError: Boolean = false) {
+internal fun AccountMessage(text: String, isError: Boolean = false) {
     Text(
         text,
         style = ArclightTheme.typography.secondary,

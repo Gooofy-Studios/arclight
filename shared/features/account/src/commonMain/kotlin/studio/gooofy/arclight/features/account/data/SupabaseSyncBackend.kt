@@ -1,8 +1,10 @@
 package studio.gooofy.arclight.features.account.data
 
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpStatusCode
 import io.supabase.SupabaseClient
 import io.supabase.auth.auth
+import io.supabase.exceptions.RestException
 import io.supabase.functions.functions
 import io.supabase.postgrest.from
 import io.supabase.postgrest.query.Order
@@ -21,14 +23,20 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import studio.gooofy.arclight.features.account.domain.AccountError
+import studio.gooofy.arclight.features.account.domain.AccountException
 import studio.gooofy.arclight.features.account.domain.SyncBackend
 import studio.gooofy.arclight.features.account.domain.SyncRow
 import studio.gooofy.arclight.features.account.domain.SyncUpload
 
 class SupabaseSyncBackend(private val client: SupabaseClient) : SyncBackend {
-    override suspend fun renewAccess(): Long {
+    override suspend fun renewAccess(): Long = mapErrors {
         client.auth.awaitInitialization()
-        return Json.decodeFromString<AccessDto>(client.functions(RENEW_ACCESS).bodyAsText()).paidUntil
+        try {
+            Json.decodeFromString<AccessDto>(client.functions(RENEW_ACCESS).bodyAsText()).paidUntil
+        } catch (e: RestException) {
+            throw if (e.statusCode == HttpStatusCode.PaymentRequired.value) AccountException(AccountError.NeedsPro, e) else e
+        }
     }
 
     override suspend fun pull(since: String?): List<SyncRow> {

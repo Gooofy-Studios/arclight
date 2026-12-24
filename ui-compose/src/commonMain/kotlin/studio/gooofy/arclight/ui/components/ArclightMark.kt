@@ -2,14 +2,12 @@ package studio.gooofy.arclight.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -23,6 +21,7 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import studio.gooofy.arclight.features.settings.domain.ThemeName
 import studio.gooofy.arclight.ui.resources.Res
+import studio.gooofy.arclight.ui.resources.app_tile
 import studio.gooofy.arclight.ui.resources.wordmark_charcoal_dark
 import studio.gooofy.arclight.ui.resources.wordmark_charcoal_light
 import studio.gooofy.arclight.ui.resources.wordmark_storm_dark
@@ -73,18 +72,12 @@ private fun wordmarkImage(isDark: Boolean): DrawableResource = when (ArclightThe
 
 @Composable
 fun AppTile(size: Dp) {
-    val colors = ArclightTheme.colors
     val shape = RoundedCornerShape(size * APP_TILE_RADIUS)
-    Box(
-        Modifier
-            .size(size)
-            .shadow(14.dp, shape, spotColor = colors.shadow)
-            .background(Brush.verticalGradient(listOf(colors.tileTop, colors.tileBottom)), shape),
-        contentAlignment = Alignment.Center,
-    ) {
-        ArclightMark(height = size * APP_TILE_MARK)
-    }
+    Image(
+        painterResource(Res.drawable.app_tile),
+        contentDescription = null,
+        Modifier.size(size).shadow(14.dp, shape, spotColor = ArclightTheme.colors.shadow).clip(shape),
+    )
 }
 
 private const val APP_TILE_RADIUS = 0.24f
-private const val APP_TILE_MARK = 0.52f

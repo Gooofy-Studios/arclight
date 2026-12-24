@@ -5,7 +5,6 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
@@ -36,19 +35,19 @@ import androidx.navigation.compose.composable
 import androidx.navigationevent.NavigationEvent
 import studio.gooofy.arclight.ui.components.DenBackground
 import studio.gooofy.arclight.ui.components.LocalTitleZoom
+import studio.gooofy.arclight.ui.components.PUSH_MS
+import studio.gooofy.arclight.ui.components.PUSH_PARALLAX
+import studio.gooofy.arclight.ui.components.PushEasing
+import studio.gooofy.arclight.ui.components.PushSpec
 import studio.gooofy.arclight.ui.components.TitleZoom
 import studio.gooofy.arclight.ui.components.WithoutGlitches
 import studio.gooofy.arclight.ui.components.ZoomMove
 import studio.gooofy.arclight.ui.components.ZoomOrigin
 
-private const val PUSH_MS = 350
-private const val PARALLAX = 0.3f
 private const val ZOOM_MS = 320
 private const val ZOOM_FADE = 0.25f
 private const val MIN_ZOOM = 0.05f
 private val PageRadius = 28.dp
-private val pushEasing = CubicBezierEasing(0.2f, 0.9f, 0.3f, 1f)
-private val pushSpec = tween<IntOffset>(PUSH_MS, easing = pushEasing)
 private val swipeSpec = tween<IntOffset>(PUSH_MS, easing = LinearEasing)
 
 typealias NavScope = AnimatedContentTransitionScope<NavBackStackEntry>
@@ -59,24 +58,24 @@ class NavTransitions(
     private val isInstant: NavScope.() -> Boolean,
 ) {
     val enter: NavScope.() -> EnterTransition = {
-        if (staysPut() || zooms(targetState, pushEasing)) EnterTransition.None else slideInHorizontally(pushSpec) { it }
+        if (staysPut() || zooms(targetState, PushEasing)) EnterTransition.None else slideInHorizontally(PushSpec) { it }
     }
     val exit: NavScope.() -> ExitTransition = {
         when {
             isInstant() -> ExitTransition.None
             zoomOrigin(targetState) != null -> ExitTransition.KeepUntilTransitionsFinished
-            else -> slideOutHorizontally(pushSpec) { -(it * PARALLAX).toInt() }
+            else -> slideOutHorizontally(PushSpec) { -(it * PUSH_PARALLAX).toInt() }
         }
     }
-    val popEnter: NavScope.() -> EnterTransition = { uncover(pushSpec) }
-    val popExit: NavScope.() -> ExitTransition = { leave(pushEasing, pushSpec) }
+    val popEnter: NavScope.() -> EnterTransition = { uncover(PushSpec) }
+    val popExit: NavScope.() -> ExitTransition = { leave(PushEasing, PushSpec) }
     val swipeEnter: NavScope.(Int) -> EnterTransition = { edge -> uncover(swipeSpec, direction(edge)) }
     val swipeExit: NavScope.(Int) -> ExitTransition = { edge -> leave(LinearEasing, swipeSpec, direction(edge)) }
 
     private fun NavScope.staysPut(): Boolean = isInstant().also { if (it) titleZoom?.move = null }
 
     private fun NavScope.uncover(spec: FiniteAnimationSpec<IntOffset>, direction: Int = 1): EnterTransition =
-        if (staysPut() || zoomOrigin(initialState) != null) EnterTransition.None else slideInHorizontally(spec) { -(it * PARALLAX * direction).toInt() }
+        if (staysPut() || zoomOrigin(initialState) != null) EnterTransition.None else slideInHorizontally(spec) { -(it * PUSH_PARALLAX * direction).toInt() }
 
     private fun NavScope.leave(easing: Easing, spec: FiniteAnimationSpec<IntOffset>, direction: Int = 1): ExitTransition =
         if (staysPut() || zooms(initialState, easing)) ExitTransition.None else slideOutHorizontally(spec) { it * direction }

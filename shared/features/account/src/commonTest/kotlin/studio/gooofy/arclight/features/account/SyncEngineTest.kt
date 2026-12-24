@@ -16,11 +16,13 @@ import studio.gooofy.arclight.features.account.data.DefaultSyncEngine
 import studio.gooofy.arclight.features.account.data.StoredSyncChoices
 import studio.gooofy.arclight.core.model.SyncGroup
 import studio.gooofy.arclight.features.account.domain.AccountError
+import studio.gooofy.arclight.features.account.domain.AccountException
 import studio.gooofy.arclight.features.account.domain.AccountNumber
 import studio.gooofy.arclight.features.account.domain.SwitchAnswer
 import studio.gooofy.arclight.features.account.domain.SyncProgress
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
@@ -455,5 +457,44 @@ class SyncEngineTest {
 
         assertFalse(engine.asksAboutSwitch.value)
         assertEquals(setOf("old"), servers.values.keys)
+    }
+
+    private fun TestScope.engineWithServers(pro: ProAccess = ProAccess.Unlocked) =
+        DefaultSyncEngine(accounts, pro, backend, FakeAccountCrypto(mutableListOf()), listOf(servers), choices, edits, preferences, backgroundScope) { clock }
+            .also { it.start() }
+
+    @Test
+    fun fetchingServersBringsTheAccountsServers() = runTest {
+        remoteServer("new")
+        val engine = engineWithServers()
+        signIn()
+
+        assertTrue(engine.fetchServers())
+        assertEquals(setOf("new"), servers.values.keys)
+    }
+
+    @Test
+    fun fetchingServersFromAnEmptyAccountFindsNone() = runTest {
+        val engine = engineWithServers()
+        signIn()
+
+        assertFalse(engine.fetchServers())
+    }
+
+    @Test
+    fun fetchingServersSaysWhenTheAccountIsNotPaidFor() = runTest {
+        backend.paidUntil = null
+        val engine = engineWithServers()
+        signIn()
+
+        assertEquals(AccountError.NeedsPro, assertFailsWith<AccountException> { engine.fetchServers() }.error)
+    }
+
+    @Test
+    fun fetchingServersGivesUpWhenSyncNeverStarts() = runTest {
+        val engine = engineWithServers(ProAccess.Locked)
+        signIn()
+
+        assertEquals(AccountError.Unknown, assertFailsWith<AccountException> { engine.fetchServers() }.error)
     }
 }

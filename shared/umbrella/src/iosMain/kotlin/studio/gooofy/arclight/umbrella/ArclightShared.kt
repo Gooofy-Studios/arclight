@@ -20,6 +20,7 @@ import studio.gooofy.arclight.core.storage.UserDefaultsStore
 import studio.gooofy.arclight.features.account.data.AccountServer
 import studio.gooofy.arclight.features.account.domain.SyncEngine
 import studio.gooofy.arclight.features.account.presentation.AccountViewModel
+import studio.gooofy.arclight.features.account.presentation.WelcomeViewModel
 import studio.gooofy.arclight.features.cast.data.CastReceiverHost
 import studio.gooofy.arclight.features.cast.data.IosNearbyNetwork
 import studio.gooofy.arclight.features.cast.presentation.CastDevicesViewModel
@@ -115,6 +116,8 @@ object ArclightShared {
     fun proViewModel(): ProViewModel = koin.get()
 
     fun accountViewModel(): AccountViewModel = koin.get()
+
+    fun welcomeViewModel(): WelcomeViewModel = koin.get()
 
     fun traktViewModel(): TraktViewModel = koin.get()
 

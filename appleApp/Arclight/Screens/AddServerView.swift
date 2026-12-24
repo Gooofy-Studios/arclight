@@ -2,12 +2,12 @@ import Shared
 import SwiftUI
 
 struct AddServerView: View {
-    let isOnboarding: Bool
+    let onClose: () -> Void
     let onFinished: () -> Void
 
     var body: some View {
         WithViewModel(make: { ViewModelStore(ArclightShared.shared.addServerViewModel(), state: \.state) }) { store in
-            AddServerSteps(store: store, isOnboarding: isOnboarding, onFinished: onFinished)
+            AddServerSteps(store: store, onClose: onClose, onFinished: onFinished)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { DenBackground() }
@@ -18,7 +18,7 @@ private typealias AddServerStore = ViewModelStore<AddServerViewModel, AddServerS
 
 private struct AddServerSteps: View {
     let store: AddServerStore
-    let isOnboarding: Bool
+    let onClose: () -> Void
     let onFinished: () -> Void
 
     var body: some View {
@@ -28,7 +28,7 @@ private struct AddServerSteps: View {
             } else if let kind = store.state.kind {
                 ConnectForm(store: store, kind: kind)
             } else {
-                SourcePicker(store: store, onClose: isOnboarding ? nil : onFinished)
+                SourcePicker(store: store, onClose: onClose)
             }
         }
         .task {
@@ -41,15 +41,13 @@ private struct AddServerSteps: View {
 
 private struct SourcePicker: View {
     let store: AddServerStore
-    let onClose: (() -> Void)?
+    let onClose: () -> Void
     @Environment(\.theme) private var theme
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.l) {
-                if let onClose {
-                    CircleButton(icon: .x, label: "Close", action: onClose)
-                }
+                CircleButton(icon: .x, label: "Close", action: onClose)
                 VStack(alignment: .leading, spacing: Space.xs) {
                     Text(AddServerCopy.shared.TITLE).textStyle(.largeTitle)
                     Text(AddServerCopy.shared.MESSAGE).textStyle(.body).foregroundStyle(theme.colors.muted)

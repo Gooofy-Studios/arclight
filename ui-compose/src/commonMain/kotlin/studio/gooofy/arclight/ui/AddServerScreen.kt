@@ -62,7 +62,7 @@ internal val FormMaxWidth = 520.dp
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun AddServerScreen(viewModel: AddServerViewModel, onServerAdded: () -> Unit, onBack: (() -> Unit)?, onCopy: (String) -> Unit, contentPadding: PaddingValues) {
+fun AddServerScreen(viewModel: AddServerViewModel, onServerAdded: () -> Unit, onBack: () -> Unit, onCopy: (String) -> Unit, contentPadding: PaddingValues) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { if (it == AddServerEffect.ServerAdded) onServerAdded() }
@@ -89,9 +89,9 @@ internal fun FormColumn(contentPadding: PaddingValues, spacing: Dp, content: @Co
 }
 
 @Composable
-private fun SourcePicker(state: AddServerState, onAction: (AddServerAction) -> Unit, onBack: (() -> Unit)?, contentPadding: PaddingValues) {
+private fun SourcePicker(state: AddServerState, onAction: (AddServerAction) -> Unit, onBack: () -> Unit, contentPadding: PaddingValues) {
     FormColumn(contentPadding, ArclightSpace.l) {
-        onBack?.let { CircleButton(ArclightIcons.ArrowBack, "Back", it) }
+        CircleButton(ArclightIcons.ArrowBack, "Back", onBack)
         Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
             Text(AddServerCopy.TITLE, style = ArclightTheme.typography.largeTitle)
             Text(AddServerCopy.MESSAGE, style = ArclightTheme.typography.body, color = ArclightTheme.colors.muted)

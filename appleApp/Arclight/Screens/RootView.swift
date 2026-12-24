@@ -26,7 +26,8 @@ struct RootView: View {
     @State private var settingsPath: [Route] = []
     @State private var settingsPage = Route.servers
     @State private var player: Route?
-    @State private var addServer: AddServerSheet?
+    @State private var showsWelcome = false
+    @State private var addsServer = false
     @State private var showsPaywall = false
     @State private var homeRefreshes = 0
     @State private var searchRequests = 0
@@ -58,7 +59,7 @@ struct RootView: View {
                     tintsPage: appearance.state.tintsHome,
                     profile: profiles.state.active,
                     onProfiles: openProfiles,
-                    onNeedsServer: { if profiles.state.isMainActive { addServer = .onboarding } }
+                    onNeedsServer: { if profiles.state.isMainActive { showsWelcome = true } }
                 )
             }
             stack(.library, path: $libraryPath) {
@@ -91,28 +92,17 @@ struct RootView: View {
         .environment(\.searchRequests, searchRequests)
         .environment(\.blursBackdrops, appearance.state.blursBackdrops)
         .overlay { CastSignInOverlay() }
-        .sheet(item: $addServer) { sheet in
-            AddServerView(isOnboarding: sheet == .onboarding) { addServer = nil }
-                .interactiveDismissDisabled(sheet == .onboarding)
+        .fullScreenCover(isPresented: $showsWelcome) {
+            WelcomeView(pro: pro) { showsWelcome = false }
         }
-        .sheet(isPresented: $showsPaywall) {
-            if layout.tier >= .medium, layout.isLandscape {
-                paywall
-                    .frame(
-                        idealWidth: tabletPaywallWidth,
-                        maxWidth: .infinity,
-                        idealHeight: min(layout.size.height - Space.xxl * 2, tabletPaywallMaxHeight),
-                        maxHeight: .infinity
-                    )
-                    .presentationSizing(.fitted)
-            } else {
-                paywall
-            }
+        .sheet(isPresented: $addsServer) {
+            AddServerView(onClose: { addsServer = false }, onFinished: { addsServer = false })
         }
+        .paywallSheet(isPresented: $showsPaywall, pro: pro)
         .fullScreenCover(item: $player) { route in
             destination(route)
         }
-        .fullScreenCover(isPresented: Binding(get: { profiles.state.showsPicker }, set: { _ in })) {
+        .fullScreenCover(isPresented: Binding(get: { profiles.state.showsPicker && !showsWelcome }, set: { _ in })) {
             ProfilePickerView(profiles: profiles)
         }
         .onChange(of: profiles.state.active?.id) { resetNavigation() }
@@ -120,16 +110,12 @@ struct RootView: View {
         .environment(\.openPaywall, OpenPaywallAction { showsPaywall = true })
     }
 
-    private var paywall: some View {
-        PaywallView(pro: pro) { showsPaywall = false }
-    }
-
     private var zoomNamespace: Namespace.ID? {
         appearance.state.zoomsIntoTitles ? titleZoom : nil
     }
 
     private var isCovered: Bool {
-        player != nil || addServer != nil || showsPaywall || profiles.state.showsPicker
+        player != nil || showsWelcome || addsServer || showsPaywall || profiles.state.showsPicker
     }
 
     private func isAvailable(_ shortcut: AppShortcut) -> Bool {
@@ -257,7 +243,7 @@ struct RootView: View {
         case .player(let sourceId, let itemId, let start):
             DarkThemed { PlayerView(sourceId: sourceId, itemId: itemId, start: start) }.id(route)
         case .servers:
-            ServersView(onAddServer: { addServer = .adding })
+            ServersView(onAddServer: { addsServer = true })
         case .server(let sourceId):
             ServerView(sourceId: sourceId)
         case .playbackSettings:
@@ -304,10 +290,4 @@ private extension View {
     func shown(_ isShown: Bool) -> some View {
         opacity(isShown ? 1 : 0).animation(nil, value: isShown).allowsHitTesting(isShown)
     }
-}
-
-enum AddServerSheet: Identifiable {
-    case onboarding, adding
-
-    var id: Self { self }
 }

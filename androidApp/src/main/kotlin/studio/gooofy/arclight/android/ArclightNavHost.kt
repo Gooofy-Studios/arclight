@@ -103,6 +103,7 @@ import studio.gooofy.arclight.ui.AccountScreen
 import studio.gooofy.arclight.features.trakt.presentation.TraktViewModel
 import studio.gooofy.arclight.ui.AddHomeRowScreen
 import studio.gooofy.arclight.ui.AddServerScreen
+import studio.gooofy.arclight.ui.WelcomeScreen
 import studio.gooofy.arclight.ui.AppearanceScreen
 import studio.gooofy.arclight.ui.AudioLanguageScreen
 import studio.gooofy.arclight.ui.BrowseScreen
@@ -181,7 +182,8 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 @Serializable private data object PlaybackTestRoute
 @Serializable private data object LicensesRoute
 @Serializable private data class LicenseRoute(val name: String)
-@Serializable private data class AddServerRoute(val isOnboarding: Boolean)
+@Serializable private data object WelcomeRoute
+@Serializable private data object AddServerRoute
 @Serializable private data object PaywallRoute
 @Serializable private data object AccountRoute
 @Serializable private data object ProfilePickerRoute
@@ -372,13 +374,13 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
                             }
                             screen<PaywallRoute> { PaywallDestination(navController, pro, layout) }
                             settingsPages(navController, navController, appearance, pro, profiles, layout)
-                            screen<AddServerRoute> { entry ->
-                                val route = entry.toRoute<AddServerRoute>()
+                            screen<WelcomeRoute> { WelcomeDestination(navController, pro, layout) }
+                            screen<AddServerRoute> {
                                 val context = LocalContext.current
                                 AddServerScreen(
                                     koinViewModel(),
-                                    onServerAdded = { navController.popBackStack() },
-                                    onBack = if (route.isOnboarding) null else ({ navController.popBackStack() }),
+                                    onServerAdded = { navController.finishAddingServer() },
+                                    onBack = { navController.popBackStack() },
                                     onCopy = { context.copyToClipboard(it) },
                                     contentPadding = layout.contentPadding(),
                                 )
@@ -581,7 +583,7 @@ private fun HomeDestination(navController: NavController, appearance: Appearance
     val profilesState by profiles.state.collectAsStateWithLifecycle()
     var hasResumed by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(state.hasServers) {
-        if (!state.hasServers && profilesState.isMainActive) navController.navigate(AddServerRoute(isOnboarding = true))
+        if (!state.hasServers && profilesState.isMainActive) navController.navigate(WelcomeRoute) { launchSingleTop = true }
     }
     LifecycleResumeEffect(Unit) {
         if (hasResumed) viewModel.onAction(HomeAction.Refresh)
@@ -805,7 +807,7 @@ private fun ServersDestination(navController: NavController, shell: NavControlle
         koinViewModel(),
         syncsServers = account.syncsServers,
         onBack = { navController.popBackStack() },
-        onAdd = { shell.navigate(AddServerRoute(isOnboarding = false)) },
+        onAdd = { shell.navigate(AddServerRoute) },
         onOpenServer = { navController.navigate(ServerRoute(it)) },
         contentPadding = layout.contentPadding(),
     )
@@ -840,6 +842,26 @@ private fun PaywallDestination(navController: NavController, pro: ProViewModel, 
         onEnterAccount = { navController.navigate(AccountRoute) }.takeIf { account.isAvailable && account.account == null },
         contentPadding = layout.contentPadding(),
     )
+}
+
+@Composable
+private fun WelcomeDestination(navController: NavController, pro: ProViewModel, layout: ShellLayout) {
+    val activity = LocalActivity.current
+    val proState by pro.state.collectAsStateWithLifecycle()
+    WelcomeScreen(
+        koinViewModel(),
+        koinViewModel(),
+        isPro = proState.isPro,
+        onAddServer = { navController.navigate(AddServerRoute) },
+        onOpenPaywall = { navController.navigate(PaywallRoute) },
+        onFinished = { navController.popBackStack<WelcomeRoute>(inclusive = true) },
+        onExit = { activity?.finish() },
+        contentPadding = layout.contentPadding(),
+    )
+}
+
+private fun NavController.finishAddingServer() {
+    if (!popBackStack<WelcomeRoute>(inclusive = true)) popBackStack()
 }
 
 @Composable
@@ -959,7 +981,7 @@ private fun NavDestination.tab(): ShellTab? = when {
 }
 
 private fun NavDestination.coversApp(): Boolean =
-    hasRoute<PlayerRoute>() || hasRoute<TrailerRoute>() || hasRoute<ProfilePickerRoute>() || hasRoute<PinRoute>() || hasRoute<AddServerRoute>() || hasRoute<PaywallRoute>()
+    hasRoute<PlayerRoute>() || hasRoute<TrailerRoute>() || hasRoute<ProfilePickerRoute>() || hasRoute<PinRoute>() || hasRoute<WelcomeRoute>() || hasRoute<AddServerRoute>() || hasRoute<PaywallRoute>()
 
 private val ShellTab.route: Any
     get() = when (this) {

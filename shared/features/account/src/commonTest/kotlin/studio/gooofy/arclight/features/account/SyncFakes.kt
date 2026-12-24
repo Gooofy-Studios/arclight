@@ -4,6 +4,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import studio.gooofy.arclight.features.account.domain.AccountError
+import studio.gooofy.arclight.features.account.domain.AccountException
 import studio.gooofy.arclight.features.account.domain.Exported
 import studio.gooofy.arclight.features.account.domain.SwitchAnswer
 import studio.gooofy.arclight.features.account.domain.SyncBackend
@@ -32,7 +34,7 @@ class FakeSyncBackend(private val clock: () -> Long) : SyncBackend {
 
     override suspend fun renewAccess(): Long {
         renewals++
-        return paidUntil ?: error("payment required")
+        return paidUntil ?: throw AccountException(AccountError.NeedsPro)
     }
 
     override fun changes(accountId: String): Flow<Unit> = changes
@@ -70,13 +72,16 @@ class FakeCollection(override val name: String = "settings", private val group: 
     }
 }
 
-object IdleSyncEngine : SyncEngine {
+open class FakeSyncEngine : SyncEngine {
     override val progress: StateFlow<SyncProgress?> = MutableStateFlow(null)
     override val asksAboutSwitch: StateFlow<Boolean> = MutableStateFlow(false)
     override fun answerSwitch(answer: SwitchAnswer) = Unit
+    override suspend fun fetchServers(): Boolean = false
     override suspend fun removeFromDevice() = Unit
     override fun start() = Unit
     override fun resume() = Unit
     override fun pause() = Unit
     override suspend fun sync() = Unit
 }
+
+object IdleSyncEngine : FakeSyncEngine()

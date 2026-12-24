@@ -22,6 +22,7 @@ import studio.gooofy.arclight.features.account.domain.AccountRepository
 import studio.gooofy.arclight.features.account.domain.SyncChoices
 import studio.gooofy.arclight.features.account.domain.SyncEngine
 import studio.gooofy.arclight.features.account.presentation.AccountViewModel
+import studio.gooofy.arclight.features.account.presentation.WelcomeViewModel
 
 fun accountFeatureModule(server: AccountServer?) = module {
     if (server != null) single { supabaseClient(server, get()) }
@@ -47,4 +48,5 @@ fun accountFeatureModule(server: AccountServer?) = module {
         )
     } bind AccountSync::class
     viewModelOf(::AccountViewModel)
+    viewModelOf(::WelcomeViewModel)
 }

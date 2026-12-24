@@ -13,6 +13,39 @@ extension EnvironmentValues {
     @Entry var openPaywall = OpenPaywallAction {}
 }
 
+extension View {
+    func paywallSheet(isPresented: Binding<Bool>, pro: ProStore) -> some View {
+        modifier(PaywallSheet(isPresented: isPresented, pro: pro))
+    }
+}
+
+private struct PaywallSheet: ViewModifier {
+    @Binding var isPresented: Bool
+    let pro: ProStore
+    @Environment(\.windowLayout) private var layout
+
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: $isPresented) {
+            if layout.tier >= .medium, layout.isLandscape {
+                paywall
+                    .frame(
+                        idealWidth: tabletPaywallWidth,
+                        maxWidth: .infinity,
+                        idealHeight: min(layout.size.height - Space.xxl * 2, tabletPaywallMaxHeight),
+                        maxHeight: .infinity
+                    )
+                    .presentationSizing(.fitted)
+            } else {
+                paywall
+            }
+        }
+    }
+
+    private var paywall: some View {
+        PaywallView(pro: pro) { isPresented = false }
+    }
+}
+
 struct PaywallView: View {
     let pro: ProStore
     let onClose: () -> Void
@@ -192,8 +225,8 @@ private struct PaywallContent: View {
     }
 }
 
-let tabletPaywallWidth: CGFloat = 860
-let tabletPaywallMaxHeight: CGFloat = 600
+private let tabletPaywallWidth: CGFloat = 860
+private let tabletPaywallMaxHeight: CGFloat = 600
 
 private struct FeatureList: View {
     @Environment(\.theme) private var theme

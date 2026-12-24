@@ -92,22 +92,22 @@ class SupabaseAccountBackend(private val client: SupabaseClient) : AccountBacken
         client.auth.clearSession()
     }
 
-    private suspend fun <T> mapErrors(block: suspend () -> T): T = try {
-        block()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: AccountException) {
-        throw e
-    } catch (e: AuthRestException) {
-        throw AccountException(if (e.errorCode == AuthErrorCode.InvalidCredentials) AccountError.NotFound else AccountError.Unknown, e)
-    } catch (e: IOException) {
-        throw AccountException(AccountError.Network, e)
-    } catch (e: Exception) {
-        throw AccountException(AccountError.Unknown, e)
-    }
-
     private companion object {
         const val CREATE_ACCOUNT = "create-account"
         const val DELETE_ACCOUNT = "delete-account"
     }
+}
+
+internal suspend fun <T> mapErrors(block: suspend () -> T): T = try {
+    block()
+} catch (e: CancellationException) {
+    throw e
+} catch (e: AccountException) {
+    throw e
+} catch (e: AuthRestException) {
+    throw AccountException(if (e.errorCode == AuthErrorCode.InvalidCredentials) AccountError.NotFound else AccountError.Unknown, e)
+} catch (e: IOException) {
+    throw AccountException(AccountError.Network, e)
+} catch (e: Exception) {
+    throw AccountException(AccountError.Unknown, e)
 }

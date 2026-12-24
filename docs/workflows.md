@@ -8,8 +8,11 @@ The main things people do in Arclight, step by step, and what happens behind eac
 
 ![First launch](diagrams/first-launch.svg)
 
-- No account prompt on first launch. An account number is offered later, when it's useful (syncing
-  a second device).
+- The welcome screen offers two ways in: add a server, or sign in with an account number from another
+  device. It doesn't ask anyone to create an account. That's offered later, in Settings.
+- After signing in, the app waits until the first synced server connects, then opens Home. If none
+  does, it says why (no Pro, no servers, servers not answering or no internet) and offers Add a server.
+- The welcome screen can't be skipped, because the app has nothing to show without a server.
 - On the web, "Search the local network" is skipped: browsers can't do local discovery. The web app
   goes straight to adding a server by address or signing in to Plex.
 - Discovery runs for a few seconds and keeps listening while the screen is open.

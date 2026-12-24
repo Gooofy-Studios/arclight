@@ -12,6 +12,12 @@ interface SyncEngine : AccountSync {
     val asksAboutSwitch: StateFlow<Boolean>
     fun answerSwitch(answer: SwitchAnswer)
 
+    /**
+     * Brings over the account's servers right after signing in. Returns false if the account has none.
+     * Servers that don't answer are left for a later try. Throws [AccountException] if the account can't be read.
+     */
+    suspend fun fetchServers(): Boolean
+
     /** Removes servers, profiles and Trakt sign-ins after signing out. The account keeps its copies. */
     suspend fun removeFromDevice()
     fun start()
