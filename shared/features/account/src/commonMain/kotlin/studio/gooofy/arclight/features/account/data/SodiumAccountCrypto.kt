@@ -49,7 +49,7 @@ class SodiumAccountCrypto : AccountCrypto {
         const val CONTEXT = "arclacct"
         const val KEY_BYTES = 32
         const val EMAIL_HASH_BYTES = 16
-        const val EMAIL_DOMAIN = "@accounts.arclight.app"
+        const val EMAIL_DOMAIN = "@accounts.gooofystudios.com"
         const val OPS_LIMIT = 3UL
         const val MEM_LIMIT = 64 * 1024 * 1024
         const val LOGIN_KEY_ID = 1u

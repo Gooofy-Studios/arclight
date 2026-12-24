@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const EMAIL = /^[0-9a-f]{32}@accounts\.arclight\.app$/;
+const EMAIL = /^[0-9a-f]{32}@accounts\.gooofystudios\.com$/;
 const LOGIN_KEY = /^[0-9a-f]{64}$/;
 const ACCOUNTS_PER_ADDRESS_PER_HOUR = 5;
 

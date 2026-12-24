@@ -35,7 +35,7 @@ and memory-hard, so guessing numbers is impractical even with a leaked database)
 | **Vault key** | Nowhere. Kept in Keychain / Keystore / platform secure storage | Encrypting server passwords and tokens before they sync |
 
 Supabase Auth handles sessions with a synthetic identity: the email field is
-`<hash of login key>@accounts.arclight.app` (never mailed to) and the password is the login key.
+`<hash of login key>@accounts.gooofystudios.com` (never mailed to) and the password is the login key.
 That way we use Auth's normal sessions, refresh tokens and rate limits instead of minting our own
 JWTs. The account is created by an Edge Function so the client never needs admin rights.
 
