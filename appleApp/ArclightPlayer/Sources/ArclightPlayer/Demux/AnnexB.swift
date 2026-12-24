@@ -20,10 +20,10 @@ enum AnnexB {
     }
 
     static func configurationRecord(codecID: AVCodecID, from accessUnits: [Data]) -> Data? {
-        let nalUnits = accessUnits.flatMap { nalUnits([UInt8]($0)) }
+        let units = accessUnits.flatMap { nalUnits([UInt8]($0)) }
         switch codecID {
-        case AV_CODEC_ID_H264: return record(parameterSets(nalUnits, types: [7, 8], type: { Int($0 & 0x1F) }), atom: "avcC", make: makeH264Format)
-        case AV_CODEC_ID_HEVC: return record(hevcParameterSets(nalUnits), atom: "hvcC", make: makeHEVCFormat)
+        case AV_CODEC_ID_H264: return record(parameterSets(units, types: [7, 8], type: { Int($0 & 0x1F) }), atom: "avcC", make: makeH264Format)
+        case AV_CODEC_ID_HEVC: return record(hevcParameterSets(units), atom: "hvcC", make: makeHEVCFormat)
         default: return nil
         }
     }
