@@ -72,10 +72,23 @@ class DefaultSyncEngine(
                 }
         }
         scope.launch { rejoinTurnedOnGroups() }
+        scope.launch { signOutIfDeleted() }
     }
 
     override fun resume() {
-        scope.launch { sync() }
+        scope.launch {
+            signOutIfDeleted()
+            sync()
+        }
+    }
+
+    private suspend fun signOutIfDeleted() {
+        try {
+            accounts.signOutIfDeleted()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
     }
 
     override suspend fun sync() {

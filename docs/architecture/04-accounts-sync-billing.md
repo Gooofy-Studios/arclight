@@ -60,6 +60,9 @@ People can delete their account in Account and sync, or on
 number stays in the browser there too. Both call the `delete-account` Edge Function, which deletes
 the user and everything they synced. Servers and settings already on their devices stay.
 
+Other devices notice when the app opens or comes back to the foreground, and sign themselves out. Each
+one first tries the account number again, so a lost session or a bad connection never signs anyone out.
+
 Deleting an account doesn't cancel a subscription, so both places say so and link to the store.
 
 ## Device linking (TV sign-in)
@@ -223,7 +226,11 @@ server keys are `<profile>/<server>` for every profile but the main one.
 - Apple Family Sharing is enabled on App Store products. Web purchases cover one account.
 - If you bought Pro in a store before creating an account, signing in (`logIn(uuid)`) links that
   purchase.
-- Restore Purchases is available on every store platform and works anonymously within that store.
+- Restore Purchases is available on every store platform and works anonymously within that store. It
+  doesn't sign anyone in, and it moves the purchase away from the account that had it.
+- Signing in moves it back: when the account has no Pro, the app checks the store account on that device
+  and links any purchase it finds. This only happens on sign-in, so two accounts on one store account
+  don't keep taking the purchase from each other.
 
 Products, prices and the free vs Pro split are in [Pricing](../product/04-pricing.md).
 

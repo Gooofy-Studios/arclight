@@ -3,6 +3,7 @@ package studio.gooofy.arclight.features.account.domain
 interface AccountBackend {
     suspend fun create(keys: AccountKeys, customerId: String?): CreateResult
     suspend fun signIn(keys: AccountKeys): String
+    suspend fun isSessionValid(): Boolean
     suspend fun signOut()
     suspend fun delete()
 }

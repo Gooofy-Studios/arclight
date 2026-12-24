@@ -13,8 +13,10 @@ object PaywallCopy {
         "Settings, profiles and home screen in sync",
         "Encrypted, so only you can read it",
         "Just a code, with no email or password",
+        "Supports the developer",
     )
     const val ENTER_ACCOUNT = "Enter account number"
+    const val ACCOUNT_HINT = "If you have an account, enter your number instead of restoring, so Pro stays with it."
     const val RESTORE = "Restore purchases"
     const val RETRY = "Try again"
     const val RENEWAL_NOTE = "Subscriptions renew automatically until you cancel them in your store account."

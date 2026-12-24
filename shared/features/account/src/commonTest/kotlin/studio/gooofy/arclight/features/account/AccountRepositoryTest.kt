@@ -18,12 +18,14 @@ class AccountRepositoryTest {
     private val backend = FakeAccountBackend()
     private val store = InMemorySecureStore()
     private val linked = mutableListOf<String?>()
+    private var newSignIns = 0
     private val numbers = mutableListOf("1111222233334444", "5555666677778888")
 
     private val link = object : AccountLink {
         override val customerId = "customer"
-        override fun accountChanged(userId: String?) {
+        override fun accountChanged(userId: String?, isNewSignIn: Boolean) {
             linked += userId
+            if (isNewSignIn) newSignIns++
         }
     }
 
@@ -55,6 +57,7 @@ class AccountRepositoryTest {
 
         assertEquals(created, repository().account.value)
         assertEquals(listOf<String?>("user-1", "user-1"), linked)
+        assertEquals(1, newSignIns)
     }
 
     @Test
@@ -112,6 +115,40 @@ class AccountRepositoryTest {
         repository.delete()
 
         assertNull(repository.account.value)
+    }
+
+    @Test
+    fun anAccountDeletedElsewhereSignsThisDeviceOut() = runTest {
+        val repository = repository()
+        repository.create()
+        backend.accounts.clear()
+
+        repository.signOutIfDeleted()
+
+        assertNull(repository.account.value)
+        assertEquals(listOf("user-1", null), linked)
+    }
+
+    @Test
+    fun aLostSessionAloneDoesNotSignOut() = runTest {
+        val repository = repository()
+        val account = repository.create()
+        backend.sessionValid = false
+
+        repository.signOutIfDeleted()
+
+        assertEquals(account, repository.account.value)
+    }
+
+    @Test
+    fun beingOfflineDoesNotSignOut() = runTest {
+        val repository = repository()
+        val account = repository.create()
+        backend.error = AccountError.Network
+
+        assertFailsWith<AccountException> { repository.signOutIfDeleted() }
+
+        assertEquals(account, repository.account.value)
     }
 
     @Test

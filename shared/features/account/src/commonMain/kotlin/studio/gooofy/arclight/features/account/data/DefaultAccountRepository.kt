@@ -26,7 +26,7 @@ class DefaultAccountRepository(
     override val account: StateFlow<Account?> = _account.asStateFlow()
 
     init {
-        _account.value?.let { link.accountChanged(it.userId) }
+        _account.value?.let { link.accountChanged(it.userId, isNewSignIn = false) }
     }
 
     override suspend fun create(): Account {
@@ -50,6 +50,13 @@ class DefaultAccountRepository(
     override suspend fun signOut() {
         backend?.signOut()
         forget()
+    }
+
+    override suspend fun signOutIfDeleted() {
+        val account = _account.value ?: return
+        val backend = backend ?: return
+        if (backend.isSessionValid() || signsIn(backend, account.number)) return
+        if (_account.value == account) signOut()
     }
 
     override suspend fun delete() {
@@ -76,7 +83,7 @@ class DefaultAccountRepository(
 
     private fun update(account: Account?) {
         _account.value = account
-        link.accountChanged(account?.userId)
+        link.accountChanged(account?.userId, isNewSignIn = account != null)
     }
 
     private fun requireBackend() = backend ?: throw AccountException(AccountError.Unavailable)

@@ -92,13 +92,16 @@ private struct PaywallContent: View {
             .background(alignment: .topLeading) {
                 RadialGradient(colors: [theme.colors.accent.opacity(0.3), .clear], center: .topLeading, startRadius: 0, endRadius: 420)
             }
-            VStack(spacing: 0) {
-                closeButton
-                purchase.padding(.top, Space.l)
+            ScrollView {
+                VStack(spacing: 0) {
+                    closeButton
+                    purchase.padding(.top, Space.l)
+                }
+                .padding(.horizontal, 36)
+                .padding(.top, 40)
+                .padding(.bottom, 34)
             }
-            .padding(.horizontal, 36)
-            .padding(.top, 40)
-            .padding(.bottom, 34)
+            .scrollBounceBehavior(.basedOnSize)
         }
         .frame(maxHeight: .infinity, alignment: .top)
     }
@@ -167,6 +170,12 @@ private struct PaywallContent: View {
             }
             .textStyle(.secondary)
             .buttonStyle(.plain)
+            if offersAccount {
+                Text(PaywallCopy.shared.ACCOUNT_HINT)
+                    .textStyle(.caption)
+                    .foregroundStyle(theme.colors.muted)
+                    .multilineTextAlignment(.center)
+            }
             Text(PaywallCopy.shared.RENEWAL_NOTE)
                 .textStyle(.caption)
                 .foregroundStyle(theme.colors.muted)

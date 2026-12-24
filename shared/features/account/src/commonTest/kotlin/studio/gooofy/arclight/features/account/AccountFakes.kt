@@ -24,6 +24,7 @@ class FakeAccountBackend : AccountBackend {
     var deleteError: AccountError? = null
     var customerId: String? = null
     var signedOut = false
+    var sessionValid = true
     private var signedInEmail: String? = null
 
     override suspend fun create(keys: AccountKeys, customerId: String?): CreateResult {
@@ -38,6 +39,11 @@ class FakeAccountBackend : AccountBackend {
         error?.let { throw AccountException(it) }
         signedInEmail = keys.email
         return accounts[keys.email] ?: throw AccountException(AccountError.NotFound)
+    }
+
+    override suspend fun isSessionValid(): Boolean {
+        error?.let { throw AccountException(it) }
+        return sessionValid && signedInEmail in accounts
     }
 
     override suspend fun signOut() {

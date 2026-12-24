@@ -15,10 +15,12 @@ import studio.gooofy.arclight.features.account.data.DefaultAccountRepository
 import studio.gooofy.arclight.features.account.data.DefaultSyncEngine
 import studio.gooofy.arclight.features.account.data.StoredSyncChoices
 import studio.gooofy.arclight.features.account.domain.SyncGroup
+import studio.gooofy.arclight.features.account.domain.AccountError
 import studio.gooofy.arclight.features.account.domain.AccountNumber
 import studio.gooofy.arclight.features.account.domain.SyncProgress
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -233,6 +235,24 @@ class SyncEngineTest {
         settle()
 
         assertEquals(1, backend.rows.size)
+    }
+
+    @Test
+    fun resumingSignsOutOfAnAccountDeletedElsewhere() = runTest {
+        val engine = engine()
+        signIn()
+        settle()
+        accountBackend.error = AccountError.Network
+        engine.resume()
+        settle()
+        assertNotNull(accounts.account.value)
+
+        accountBackend.error = null
+        accountBackend.accounts.clear()
+        engine.resume()
+        settle()
+
+        assertNull(accounts.account.value)
     }
 
     private companion object {

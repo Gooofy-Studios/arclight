@@ -69,6 +69,17 @@ class SupabaseAccountBackend(private val client: SupabaseClient) : AccountBacken
         client.auth.currentUserOrNull()?.id ?: throw AccountException(AccountError.Unknown)
     }
 
+    override suspend fun isSessionValid(): Boolean = mapErrors {
+        client.auth.awaitInitialization()
+        if (client.auth.currentSessionOrNull() == null) return@mapErrors false
+        try {
+            client.auth.retrieveUserForCurrentSession()
+            true
+        } catch (_: RestException) {
+            false
+        }
+    }
+
     override suspend fun signOut() {
         runCatching { client.auth.signOut() }.onFailure { if (it is CancellationException) throw it }
     }

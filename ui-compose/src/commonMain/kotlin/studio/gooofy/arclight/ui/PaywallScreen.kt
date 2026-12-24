@@ -274,9 +274,15 @@ private fun PaywallActions(state: PaywallState, onEnterAccount: (() -> Unit)?, o
             onEnterAccount?.let { LinkText(PaywallCopy.ENTER_ACCOUNT, colors.accent, FontWeight.SemiBold, onClick = it) }
             LinkText(PaywallCopy.RESTORE, colors.muted, enabled = !state.isBusy) { onAction(PaywallAction.Restore) }
         }
-        Text(PaywallCopy.RENEWAL_NOTE, style = ArclightTheme.typography.caption, color = colors.muted, textAlign = TextAlign.Center)
+        if (onEnterAccount != null) FinePrint(PaywallCopy.ACCOUNT_HINT)
+        FinePrint(PaywallCopy.RENEWAL_NOTE)
         LegalLinks()
     }
+}
+
+@Composable
+private fun FinePrint(text: String) {
+    Text(text, style = ArclightTheme.typography.caption, color = ArclightTheme.colors.muted, textAlign = TextAlign.Center)
 }
 
 @Composable

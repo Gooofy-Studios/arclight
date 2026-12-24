@@ -58,10 +58,18 @@ class ProRepositoryTest {
     fun theStoreFollowsTheAccount() {
         val repository = DefaultProRepository(billing, store)
 
-        repository.accountChanged("user-1")
+        repository.accountChanged("user-1", isNewSignIn = false)
         assertEquals("user-1", billing.userId)
+        assertFalse(billing.broughtPurchase)
 
-        repository.accountChanged(null)
+        repository.accountChanged(null, isNewSignIn = false)
         assertNull(billing.userId)
+    }
+
+    @Test
+    fun signingInBringsThePurchaseToTheAccount() {
+        DefaultProRepository(billing, store).accountChanged("user-1", isNewSignIn = true)
+
+        assertTrue(billing.broughtPurchase)
     }
 }

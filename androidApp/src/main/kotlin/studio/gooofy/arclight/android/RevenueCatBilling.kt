@@ -78,8 +78,14 @@ class RevenueCatBilling private constructor(application: Application) : StoreBil
         )
     }
 
-    override fun logIn(userId: String) {
-        Purchases.sharedInstance.logInWith(userId, onError = {}, onSuccess = { _, _ -> })
+    override fun logIn(userId: String, bringsPurchase: Boolean) {
+        Purchases.sharedInstance.logInWith(
+            userId,
+            onError = {},
+            onSuccess = { info, _ ->
+                if (bringsPurchase && info.entitlements[ENTITLEMENT]?.isActive != true) Purchases.sharedInstance.syncPurchases()
+            },
+        )
     }
 
     override fun logOut() {

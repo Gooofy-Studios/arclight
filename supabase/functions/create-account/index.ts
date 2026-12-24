@@ -5,7 +5,7 @@ import { findPaidAccess } from "../_shared/revenuecat.ts";
 const EMAIL = /^[0-9a-f]{32}@accounts\.gooofystudios\.com$/;
 const LOGIN_KEY = /^[0-9a-f]{64}$/;
 const CUSTOMER = /^(\$RCAnonymousID:[0-9a-f]{32}|[0-9a-f-]{36})$/;
-const ACCOUNTS_PER_ADDRESS_PER_HOUR = 5;
+const ACCOUNTS_PER_ADDRESS_PER_HOUR = 10;
 
 Deno.serve(async (request) => {
   if (request.method !== "POST") return reply(405, "method_not_allowed");

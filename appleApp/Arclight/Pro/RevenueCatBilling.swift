@@ -2,10 +2,10 @@ import Foundation
 import RevenueCat
 import Shared
 
-private let entitlement = "arclight_pro"
+nonisolated private let entitlement = "arclight_pro"
 
 final class RevenueCatBilling: NSObject, StoreBilling {
-    var customerId: String { Purchases.shared.appUserID }
+    nonisolated var customerId: String { Purchases.shared.appUserID }
 
     static func make() -> RevenueCatBilling? {
         guard let key = Bundle.main.object(forInfoDictionaryKey: "RevenueCatAPIKey") as? String, !key.isEmpty else { return nil }
@@ -65,11 +65,15 @@ final class RevenueCatBilling: NSObject, StoreBilling {
         }
     }
 
-    func logIn(userId: String) {
-        Task { _ = try? await Purchases.shared.logIn(userId) }
+    nonisolated func logIn(userId: String, bringsPurchase: Bool) {
+        Task {
+            guard let info = try? await Purchases.shared.logIn(userId).customerInfo else { return }
+            guard bringsPurchase, info.entitlements[entitlement]?.isActive != true else { return }
+            _ = try? await Purchases.shared.syncPurchases()
+        }
     }
 
-    func logOut() {
+    nonisolated func logOut() {
         guard !Purchases.shared.isAnonymous else { return }
         Task { _ = try? await Purchases.shared.logOut() }
     }

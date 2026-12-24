@@ -20,6 +20,7 @@ class FakeStoreBilling : StoreBilling {
     var restoreResult: RestoreResult = RestoreResult.Restored(ProStatus.Inactive)
     val purchased = mutableListOf<PlanPeriod>()
     var userId: String? = null
+    var broughtPurchase = false
     override val customerId: String get() = userId ?: "anonymous"
     private var onStatusChanged: (ProStatus) -> Unit = {}
 
@@ -38,8 +39,9 @@ class FakeStoreBilling : StoreBilling {
 
     override fun restore(onResult: (RestoreResult) -> Unit) = onResult(restoreResult)
 
-    override fun logIn(userId: String) {
+    override fun logIn(userId: String, bringsPurchase: Boolean) {
         this.userId = userId
+        broughtPurchase = bringsPurchase
     }
 
     override fun logOut() {

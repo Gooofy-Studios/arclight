@@ -35,8 +35,8 @@ class DefaultProRepository(
 
     override val customerId: String? get() = billing?.customerId
 
-    override fun accountChanged(userId: String?) {
-        if (userId != null) billing?.logIn(userId) else billing?.logOut()
+    override fun accountChanged(userId: String?, isNewSignIn: Boolean) {
+        if (userId != null) billing?.logIn(userId, bringsPurchase = isNewSignIn) else billing?.logOut()
     }
 
     override suspend fun plans(): PlansResult {

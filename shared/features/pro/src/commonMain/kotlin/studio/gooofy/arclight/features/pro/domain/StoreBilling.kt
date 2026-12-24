@@ -7,7 +7,7 @@ interface StoreBilling {
     fun loadPlans(onResult: (PlansResult) -> Unit)
     fun purchase(period: PlanPeriod, onResult: (PurchaseResult) -> Unit)
     fun restore(onResult: (RestoreResult) -> Unit)
-    fun logIn(userId: String)
+    fun logIn(userId: String, bringsPurchase: Boolean)
     fun logOut()
 }
 
