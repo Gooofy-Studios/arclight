@@ -37,7 +37,7 @@ class DefaultAccountRepository(
     override suspend fun signIn(number: AccountNumber): Account {
         val keys = crypto.deriveKeys(number)
         val userId = requireBackend().signIn(keys)
-        store.putString(NUMBER_KEY, number.digits)
+        store.putString(NUMBER_KEY, number.code)
         store.putString(USER_ID_KEY, userId)
         store.putString(VAULT_KEY, keys.vaultKey)
         return Account(userId, number).also(::update)

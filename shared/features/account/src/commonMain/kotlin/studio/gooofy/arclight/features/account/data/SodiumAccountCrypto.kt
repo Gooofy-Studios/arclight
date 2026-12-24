@@ -20,12 +20,12 @@ import studio.gooofy.arclight.features.account.domain.SyncCipher
 class SodiumAccountCrypto : AccountCrypto {
     override suspend fun randomNumber(): AccountNumber {
         ensureInitialized()
-        return AccountNumber.random { LibsodiumRandom.uniform(10u).toInt() }
+        return AccountNumber.random { LibsodiumRandom.uniform(AccountNumber.ALPHABET.length.toUInt()).toInt() }
     }
 
     override suspend fun deriveKeys(number: AccountNumber): AccountKeys = withContext(Dispatchers.IO) {
         ensureInitialized()
-        val master = PasswordHash.pwhash(KEY_BYTES, number.digits, SALT, OPS_LIMIT, MEM_LIMIT, crypto_pwhash_argon2id_ALG_ARGON2ID13)
+        val master = PasswordHash.pwhash(KEY_BYTES, number.code, SALT, OPS_LIMIT, MEM_LIMIT, crypto_pwhash_argon2id_ALG_ARGON2ID13)
         val loginKey = Kdf.deriveFromKey(LOGIN_KEY_ID, KEY_BYTES, CONTEXT, master)
         val vaultKey = Kdf.deriveFromKey(VAULT_KEY_ID, KEY_BYTES, CONTEXT, master)
         AccountKeys(

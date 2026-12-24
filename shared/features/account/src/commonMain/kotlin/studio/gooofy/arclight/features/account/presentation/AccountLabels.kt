@@ -8,10 +8,10 @@ import kotlin.math.roundToInt
 
 object AccountCopy {
     const val TITLE = "Account and sync"
-    const val SIGNED_OUT_SUMMARY = "An account lets Pro, your servers and your settings follow you to your other devices. It's just a number: no email, no password."
+    const val SIGNED_OUT_SUMMARY = "An account lets Pro, your servers and your settings follow you to your other devices. It's just a code: no email, no password."
     const val CREATE = "Create account number"
     const val SIGN_IN_HEADER = "Already have one?"
-    const val ENTRY_PLACEHOLDER = "1234 5678 9012 3456"
+    const val ENTRY_PLACEHOLDER = "7KQM 2XTD 9HRB 4VNP"
     const val SIGN_IN = "Sign in"
     const val NUMBER_HEADER = "Your account number"
     const val SHOW = "Show"
@@ -72,7 +72,7 @@ val AccountState.settingsValue: String
 
 val AccountError.text: String
     get() = when (this) {
-        AccountError.NotFound -> "There's no account with that number. Check the digits and try again."
+        AccountError.NotFound -> "There's no account with that number. Check it and try again."
         AccountError.TooManyAttempts -> "Too many new accounts from this network. Try again in an hour."
         AccountError.Network -> "Couldn't connect. Check your internet connection and try again."
         AccountError.Unavailable -> "Accounts aren't available in this version of the app."

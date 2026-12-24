@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
@@ -113,7 +114,7 @@ private fun SignedOutAccount(state: AccountState, onAction: (AccountAction) -> U
             label = AccountCopy.SIGN_IN_HEADER,
             modifier = Modifier.padding(top = ArclightSpace.s),
             placeholder = AccountCopy.ENTRY_PLACEHOLDER,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii),
         )
         BusyButton(AccountCopy.SIGN_IN, state, AccountActivity.SigningIn, ButtonStyle.Secondary, enabled = state.canSignIn) {
             onAction(AccountAction.SignIn)
@@ -238,7 +239,7 @@ private fun AccountNumberCard(number: String, header: String? = null, buttons: @
 
 @Composable
 private fun CopyNumberButton(number: AccountNumber, onCopy: (String) -> Unit) {
-    ArclightButton(AccountCopy.COPY, onClick = { onCopy(number.digits) }, style = ButtonStyle.Secondary, isCompact = true)
+    ArclightButton(AccountCopy.COPY, onClick = { onCopy(number.code) }, style = ButtonStyle.Secondary, isCompact = true)
 }
 
 @Composable

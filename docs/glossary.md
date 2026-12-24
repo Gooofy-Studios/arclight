@@ -36,7 +36,7 @@
 | **SKIE**                    | Touchlab tool that makes Kotlin APIs idiomatic in Swift                                                  |
 | **Entitlement**             | RevenueCat's name for an unlocked feature set (`pro`)                                                    |
 | **Vault key**               | Key that encrypts synced credentials. Derived from the account number on the device, never sent anywhere |
-| **Account number**          | Random 16-digit number that is the whole Arclight account. No email or password                          |
+| **Account number**          | Random 16-character code that is the whole Arclight account. No email or password                       |
 | **Argon2id**                | Slow, memory-hard key derivation function. Turns the account number into the login key and vault key     |
 | **Login key**               | Derived from the account number; proves account ownership to Supabase Auth, which stores only a hash     |
 | **Supabase**                | Hosted Postgres with Auth, auto-generated REST API (PostgREST), Realtime and Edge Functions              |

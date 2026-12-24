@@ -50,7 +50,9 @@ private struct SignedOutAccount: View {
                 text: Binding(get: { store.state.entry }, set: { store.viewModel.onAction(action: AccountActionEntryChanged(text: $0)) }),
                 placeholder: AccountCopy.shared.ENTRY_PLACEHOLDER
             )
-            .keyboardType(.numberPad)
+            .keyboardType(.asciiCapable)
+            .textInputAutocapitalization(.characters)
+            .autocorrectionDisabled()
             .padding(.top, Space.s)
             BusyButton(title: AccountCopy.shared.SIGN_IN, store: store, activity: .signingIn, kind: .secondary) {
                 store.viewModel.onAction(action: AccountActionSignIn.shared)
@@ -172,7 +174,7 @@ private struct CopyNumberButton: View {
     let number: AccountNumber
 
     var body: some View {
-        Button(AccountCopy.shared.COPY) { UIPasteboard.general.string = number.digits }
+        Button(AccountCopy.shared.COPY) { UIPasteboard.general.string = number.code }
             .buttonStyle(ArclightButtonStyle(kind: .secondary, isCompact: true))
     }
 }

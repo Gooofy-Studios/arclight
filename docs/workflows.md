@@ -63,7 +63,7 @@ play → remux → transcode), and the HUD records why.
 
 ## Account and sync
 
-An account is a 16-digit number. No email, no password.
+An account is a 16-character code. No email, no password.
 See [accounts, sync & billing](architecture/04-accounts-sync-billing.md#account-numbers) for how
 the number turns into keys.
 

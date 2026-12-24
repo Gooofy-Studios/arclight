@@ -10,7 +10,9 @@ Apple. We don't collect anything that identifies you.
 
 ## Account numbers
 
-An account is a random 16-digit number, shown as `1234 5678 9012 3456`. That number is the whole
+An account is a random 16-character code, shown as `7KQM 2XTD 9HRB 4VNP`. It uses Crockford base32
+(digits and capital letters without I, L, O and U), so each code carries 80 bits. Lowercase works too,
+and I, L and O are read as 1, 1 and 0. Older all-digit numbers still sign in. That code is the whole
 account: anyone who has it can sign in, and nobody without it can.
 
 - **Creating one** is one tap: Settings → Account → Create account number. The app shows the number
@@ -62,8 +64,8 @@ Deleting an account doesn't cancel a subscription, so both places say so and lin
 
 ## Device linking (TV sign-in)
 
-TVs can take the number directly (16 digits is easy with a remote's number pad), but the nicer path
-is a QR code. The TV shows a QR code and a short code; a signed-in phone, computer or the web page
+TVs can take the code directly with the on-screen keyboard, but the nicer path is a QR code. The TV
+shows a QR code and a short code; a signed-in phone, computer or the web page
 sends the account number over, encrypted so only that TV can read it.
 
 ![TV device link](../diagrams/tv-device-link.svg)

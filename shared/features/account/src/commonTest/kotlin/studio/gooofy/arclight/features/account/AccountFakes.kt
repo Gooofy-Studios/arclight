@@ -13,7 +13,7 @@ class FakeAccountCrypto(private val numbers: MutableList<String>) : AccountCrypt
     override suspend fun randomNumber(): AccountNumber = AccountNumber.parse(numbers.removeFirst())!!
 
     override suspend fun deriveKeys(number: AccountNumber) =
-        AccountKeys(email = "${number.digits}@test", loginKey = "login-${number.digits}", vaultKey = "vault-${number.digits}")
+        AccountKeys(email = "${number.code}@test", loginKey = "login-${number.code}", vaultKey = "vault-${number.code}")
 
     override suspend fun syncCipher(vaultKey: String): SyncCipher = FakeSyncCipher(vaultKey)
 }

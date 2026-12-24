@@ -38,7 +38,7 @@ class AccountRepositoryTest {
 
         val account = repository().create()
 
-        assertEquals("5555666677778888", account.number.digits)
+        assertEquals("5555666677778888", account.number.code)
     }
 
     @Test
@@ -115,8 +115,22 @@ class AccountRepositoryTest {
 
     @Test
     fun numbersAcceptSpacesAndDashesOnly() {
-        assertEquals("1234567812345678", AccountNumber.parse("1234-5678 1234 5678")?.digits)
+        assertEquals("1234567812345678", AccountNumber.parse("1234-5678 1234 5678")?.code)
         assertNull(AccountNumber.parse("1234 5678 1234 567"))
-        assertNull(AccountNumber.parse("1234 5678 1234 567a"))
+        assertNull(AccountNumber.parse("1234 5678 1234 567_"))
+    }
+
+    @Test
+    fun codesAreCaseInsensitiveAndReadLookalikes() {
+        assertEquals("7KQM2XTD9HRB4VNP", AccountNumber.parse("7kqm 2xtd 9hrb 4vnp")?.code)
+        assertEquals("1100ABCDEFGHJKMN", AccountNumber.parse("ilOo abcd efgh jkmn")?.code)
+        assertNull(AccountNumber.parse("UUUU UUUU UUUU UUUU"))
+    }
+
+    @Test
+    fun randomCodesUseTheWholeAlphabet() {
+        val indexes = (0 until AccountNumber.LENGTH).iterator()
+        assertEquals("0123456789ABCDEF", AccountNumber.random { indexes.next() }.code)
+        assertEquals("ZZZZ ZZZZ ZZZZ ZZZZ", AccountNumber.random { AccountNumber.ALPHABET.lastIndex }.formatted)
     }
 }
