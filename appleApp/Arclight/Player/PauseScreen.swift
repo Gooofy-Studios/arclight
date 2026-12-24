@@ -17,7 +17,7 @@ struct PauseScreen: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .bottom) {
-                Color.black.opacity(0.7).allowsHitTesting(false)
+                Color.black.opacity(0.85).allowsHitTesting(false)
                 PauseClockFace(watched: watched, remaining: max(duration - position, 0) / speed, isCompact: proxy.size.height < 500)
                     .padding(.bottom, 70)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

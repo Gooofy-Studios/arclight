@@ -36,7 +36,7 @@ import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 import kotlin.math.roundToInt
 
-private val Dim = Color.Black.copy(alpha = 0.7f)
+private val Dim = Color.Black.copy(alpha = 0.85f)
 private val LogoHeight = 64.dp
 private val LogoWidth = 360.dp
 private val PlaySize = 64.dp
