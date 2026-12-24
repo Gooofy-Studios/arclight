@@ -34,7 +34,7 @@ class SyncEngineTest {
     private val choices = StoredSyncChoices(InMemoryPreferenceStore())
 
     private fun TestScope.engine(pro: ProAccess = ProAccess.Unlocked) =
-        DefaultSyncEngine(accounts, pro, backend, FakeAccountCrypto(mutableListOf()), listOf(settings), choices, edits, preferences, backgroundScope)
+        DefaultSyncEngine(accounts, pro, backend, FakeAccountCrypto(mutableListOf()), listOf(settings), choices, edits, preferences, backgroundScope) { clock }
             .also { it.start() }
 
     private fun TestScope.settle() {
@@ -200,6 +200,39 @@ class SyncEngineTest {
 
         assertEquals(1, backend.rows.size)
         assertNull(settings.values["subtitles"])
+    }
+
+    @Test
+    fun accessIsRenewedOnlyWhenItRunsOut() = runTest {
+        backend.paidUntil = clock + 1_000
+        val engine = engine()
+        signIn()
+        settle()
+        engine.resume()
+        settle()
+        assertEquals(1, backend.renewals)
+
+        clock += 1_000
+        engine.resume()
+        settle()
+
+        assertEquals(2, backend.renewals)
+    }
+
+    @Test
+    fun changesWaitWhileTheServerSaysPaymentIsNeeded() = runTest {
+        backend.paidUntil = null
+        settings.values["theme"] = "storm"
+        val engine = engine()
+        signIn()
+        settle()
+        assertTrue(backend.rows.isEmpty())
+
+        backend.paidUntil = Long.MAX_VALUE
+        engine.resume()
+        settle()
+
+        assertEquals(1, backend.rows.size)
     }
 
     private companion object {

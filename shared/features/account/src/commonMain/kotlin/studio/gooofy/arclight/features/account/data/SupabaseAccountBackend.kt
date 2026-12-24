@@ -43,16 +43,18 @@ fun supabaseClient(server: AccountServer, store: SecureStore): SupabaseClient = 
 
 class SupabaseAccountBackend(private val client: SupabaseClient) : AccountBackend {
 
-    override suspend fun create(keys: AccountKeys): CreateResult = mapErrors {
+    override suspend fun create(keys: AccountKeys, customerId: String?): CreateResult = mapErrors {
         try {
             client.functions(CREATE_ACCOUNT) {
                 contentType(ContentType.Application.Json)
-                setBody(buildJsonObject { put("email", keys.email); put("password", keys.loginKey) }.toString())
+                setBody(buildJsonObject { put("email", keys.email); put("password", keys.loginKey); put("customer", customerId) }.toString())
             }
             CreateResult.Created
         } catch (e: RestException) {
             when (e.statusCode) {
                 HttpStatusCode.Conflict.value -> CreateResult.AlreadyExists
+                HttpStatusCode.PaymentRequired.value -> throw AccountException(AccountError.NeedsPro, e)
+                HttpStatusCode.Forbidden.value -> throw AccountException(AccountError.PurchaseInUse, e)
                 HttpStatusCode.TooManyRequests.value -> throw AccountException(AccountError.TooManyAttempts, e)
                 else -> throw e
             }

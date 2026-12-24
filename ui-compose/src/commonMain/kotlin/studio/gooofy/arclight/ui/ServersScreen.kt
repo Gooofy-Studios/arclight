@@ -50,13 +50,13 @@ fun ServersScreen(
     unifiedViewModel: UnifiedLibraryViewModel,
     syncsServers: Boolean,
     onBack: () -> Unit,
-    onAdd: (serverCount: Int) -> Unit,
+    onAdd: () -> Unit,
     onOpenServer: (sourceId: String) -> Unit,
     contentPadding: PaddingValues,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val unified by unifiedViewModel.state.collectAsStateWithLifecycle()
-    SettingsPage(ServersCopy.TITLE, onBack, contentPadding, action = TitleAction(ServersCopy.ADD) { onAdd(state.servers.size) }) {
+    SettingsPage(ServersCopy.TITLE, onBack, contentPadding, action = TitleAction(ServersCopy.ADD, onAdd)) {
         if (state.servers.isNotEmpty()) {
             SettingsGroup(footer = ServersCopy.SYNCED_NOTE.takeIf { syncsServers }) {
                 state.servers.forEachIndexed { index, server ->

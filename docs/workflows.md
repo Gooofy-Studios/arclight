@@ -8,8 +8,8 @@ The main things people do in Arclight, step by step, and what happens behind eac
 
 ![First launch](diagrams/first-launch.svg)
 
-- No account prompt on first launch. An account number is offered later, when it's useful (adding a
-  second device, using Pro on another platform).
+- No account prompt on first launch. An account number is offered later, when it's useful (syncing
+  a second device).
 - On the web, "Search the local network" is skipped: browsers can't do local discovery. The web app
   goes straight to adding a server by address or signing in to Plex.
 - Discovery runs for a few seconds and keeps listening while the screen is open.
@@ -69,7 +69,8 @@ the number turns into keys.
 
 ### Creating an account or signing in
 
-Same flow on phones, tablets, computers and the web.
+Same flow on phones, tablets, computers and the web. Creating an account needs Pro, which the Edge
+Function checks with RevenueCat first. Signing in doesn't.
 
 ![Create account or sign in](diagrams/create-account-or-sign-in.svg)
 

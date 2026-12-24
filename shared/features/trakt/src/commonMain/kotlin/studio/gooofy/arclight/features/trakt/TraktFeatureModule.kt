@@ -35,7 +35,7 @@ fun traktFeatureModule(clientId: String, showsOnlineRatings: Scope.() -> Flow<Bo
     singleOf(::TraktLists) bind TitleLists::class
     single<OnlineRatings> { TraktRatings(get(), get(), showsOnlineRatings()) }
     singleOf(::TraktSync)
-    single { DefaultTraktEngine(get(), get(), get(), get(), get(), get()) } binds arrayOf(TraktEngine::class, WatchHistory::class)
+    single { DefaultTraktEngine(get(), get(), get(), get(), get()) } binds arrayOf(TraktEngine::class, WatchHistory::class)
     single<TraktSignIn> { DefaultTraktSignIn(get(), get(), get(), get(), get()) }
     viewModelOf(::TraktViewModel)
 }

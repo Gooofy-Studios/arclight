@@ -5,6 +5,8 @@ import Shared
 private let entitlement = "arclight_pro"
 
 final class RevenueCatBilling: NSObject, StoreBilling {
+    var customerId: String { Purchases.shared.appUserID }
+
     static func make() -> RevenueCatBilling? {
         guard let key = Bundle.main.object(forInfoDictionaryKey: "RevenueCatAPIKey") as? String, !key.isEmpty else { return nil }
         Purchases.configure(withAPIKey: key)

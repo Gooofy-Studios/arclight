@@ -36,6 +36,7 @@ import studio.gooofy.arclight.features.account.domain.SyncEngine
 import studio.gooofy.arclight.features.account.domain.SyncProgress
 import studio.gooofy.arclight.features.account.domain.SyncRow
 import studio.gooofy.arclight.features.account.domain.SyncUpload
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 class DefaultSyncEngine(
@@ -48,6 +49,7 @@ class DefaultSyncEngine(
     private val edits: PendingEdits,
     private val store: PreferenceStore,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) : SyncEngine {
     private val mutex = Mutex()
     private var active: Account? = null
@@ -83,6 +85,7 @@ class DefaultSyncEngine(
         mutex.withLock {
             try {
                 _progress.value = SyncProgress(done = 0, total = 0)
+                renewAccess(backend)
                 val cipher = crypto.syncCipher(vaultKey)
                 pull(backend, cipher)
                 push(backend, cipher, account)
@@ -98,6 +101,7 @@ class DefaultSyncEngine(
     private fun prepare(account: Account) {
         if (store.getString(ACCOUNT_KEY) == account.userId) return
         store.putString(ACCOUNT_KEY, account.userId)
+        store.putString(ACCESS_KEY, "")
         catchUp(collections)
     }
 
@@ -119,6 +123,11 @@ class DefaultSyncEngine(
 
     private fun enabled(name: String): SyncCollection? =
         collections.firstOrNull { it.name == name }?.takeIf { it.group in choices.enabled.value }
+
+    private suspend fun renewAccess(backend: SyncBackend) {
+        val paidUntil = store.getString(ACCESS_KEY)?.toLongOrNull() ?: 0
+        if (now() >= paidUntil) store.putString(ACCESS_KEY, backend.renewAccess().toString())
+    }
 
     private suspend fun pull(backend: SyncBackend, cipher: SyncCipher) {
         collections.forEach { it.retry() }
@@ -170,6 +179,7 @@ class DefaultSyncEngine(
 
     private companion object {
         const val ACCOUNT_KEY = "sync_account"
+        const val ACCESS_KEY = "sync_paid_until"
         const val CURSOR_KEY = "sync_cursor"
         const val PUSH_DELAY_MS = 1_000L
         val json = Json { ignoreUnknownKeys = true }

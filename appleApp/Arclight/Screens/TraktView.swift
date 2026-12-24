@@ -5,15 +5,14 @@ import SwiftUI
 typealias TraktStore = ViewModelStore<TraktViewModel, TraktState>
 
 struct TraktView: View {
-    let pro: ProStore
 
     var body: some View {
         WithViewModel(make: { ViewModelStore(ArclightShared.shared.traktViewModel(), state: \.state) }) { store in
             SettingsPage(title: TraktCopy.shared.TITLE) {
                 if store.state.isConnected {
-                    ConnectedTrakt(store: store, pro: pro)
+                    ConnectedTrakt(store: store)
                 } else {
-                    DisconnectedTrakt(store: store, pro: pro)
+                    DisconnectedTrakt(store: store)
                 }
                 TraktDetails(isConnected: store.state.isConnected)
             }
@@ -24,13 +23,12 @@ struct TraktView: View {
 
 private struct DisconnectedTrakt: View {
     let store: TraktStore
-    let pro: ProStore
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.l) {
             TraktMessage(text: store.state.isAvailable ? TraktCopy.shared.SUMMARY : TraktCopy.shared.UNAVAILABLE)
             if store.state.isAvailable {
-                ConnectButton(title: TraktCopy.shared.CONNECT, store: store, pro: pro)
+                ConnectButton(title: TraktCopy.shared.CONNECT, store: store)
             }
         }
     }
@@ -38,16 +36,15 @@ private struct DisconnectedTrakt: View {
 
 private struct ConnectedTrakt: View {
     let store: TraktStore
-    let pro: ProStore
 
     var body: some View {
         if store.state.needsReconnect {
-            ConnectButton(title: TraktCopy.shared.RECONNECT, store: store, pro: pro)
+            ConnectButton(title: TraktCopy.shared.RECONNECT, store: store)
         }
         SettingsGroup(header: TraktCopy.shared.ACCOUNT_HEADER) {
             ListRow(
                 title: store.state.username ?? "",
-                subtitle: store.state.statusLabel(isPro: pro.state.isPro),
+                subtitle: store.state.statusLabel(),
                 showsChevron: false,
                 leading: { IconTile(icon: .trakt) },
                 trailing: { EmptyView() }
@@ -55,13 +52,12 @@ private struct ConnectedTrakt: View {
             ListDivider()
             DisconnectRow(store: store)
         }
-        TraktSync(store: store, isPro: pro.state.isPro)
+        TraktSync(store: store)
     }
 }
 
 private struct TraktSync: View {
     let store: TraktStore
-    let isPro: Bool
 
     private var options: TraktOptions { store.state.options }
 
@@ -75,7 +71,7 @@ private struct TraktSync: View {
             }
             toggle(TraktCopy.shared.RECEIVES, TraktCopy.shared.RECEIVES_DETAIL, isOn: options.receivesPlays) { TraktActionSetReceivesPlays(isOn: $0) }
             ListDivider()
-            SyncNowRow(isEnabled: isPro && store.state.canSyncNow) { store.viewModel.onAction(action: TraktActionSyncNow.shared) }
+            SyncNowRow(isEnabled: store.state.canSyncNow) { store.viewModel.onAction(action: TraktActionSyncNow.shared) }
         }
     }
 
@@ -110,8 +106,6 @@ private struct SyncNowRow: View {
 private struct ConnectButton: View {
     let title: String
     let store: TraktStore
-    let pro: ProStore
-    @Environment(\.openPaywall) private var openPaywall
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.l) {
@@ -125,7 +119,6 @@ private struct ConnectButton: View {
     }
 
     private func connect() {
-        guard pro.state.isPro else { return openPaywall() }
         store.viewModel.onAction(action: TraktActionConnect.shared)
     }
 }

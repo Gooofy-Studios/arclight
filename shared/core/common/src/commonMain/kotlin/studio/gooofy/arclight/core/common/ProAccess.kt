@@ -3,12 +3,8 @@ package studio.gooofy.arclight.core.common
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
-enum class ProFeature { AutoSkip, MoreSources, CustomHome, Profiles }
-
 interface ProAccess {
     val isPro: Flow<Boolean>
-
-    fun allows(feature: ProFeature): Boolean
 
     companion object {
         val Unlocked: ProAccess = FixedProAccess(true)
@@ -16,8 +12,6 @@ interface ProAccess {
     }
 }
 
-private class FixedProAccess(private val pro: Boolean) : ProAccess {
+private class FixedProAccess(pro: Boolean) : ProAccess {
     override val isPro: Flow<Boolean> = flowOf(pro)
-
-    override fun allows(feature: ProFeature): Boolean = pro
 }

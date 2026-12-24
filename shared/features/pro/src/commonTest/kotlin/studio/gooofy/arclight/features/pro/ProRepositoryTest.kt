@@ -1,6 +1,7 @@
 package studio.gooofy.arclight.features.pro
 
-import studio.gooofy.arclight.core.common.ProFeature
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
 import studio.gooofy.arclight.core.testing.InMemoryPreferenceStore
 import studio.gooofy.arclight.features.pro.data.DefaultProRepository
 import studio.gooofy.arclight.features.pro.domain.PlanPeriod
@@ -19,28 +20,28 @@ class ProRepositoryTest {
     private val active = ProStatus(isActive = true, isLifetime = false)
 
     @Test
-    fun proFeaturesFollowTheStore() {
+    fun proFollowsTheStore() = runTest {
         val repository = DefaultProRepository(billing, store)
-        assertFalse(repository.allows(ProFeature.AutoSkip))
+        assertFalse(repository.isPro.first())
 
         billing.report(active)
 
-        assertTrue(repository.allows(ProFeature.AutoSkip))
+        assertTrue(repository.isPro.first())
     }
 
     @Test
-    fun everythingIsUnlockedWithoutAStore() {
+    fun proIsUnlockedWithoutAStore() = runTest {
         val repository = DefaultProRepository(billing = null, store)
 
-        assertTrue(repository.allows(ProFeature.MoreSources))
+        assertTrue(repository.isPro.first())
     }
 
     @Test
-    fun theLastKnownStatusIsUsedAtLaunch() {
+    fun theLastKnownStatusIsUsedAtLaunch() = runTest {
         DefaultProRepository(billing, store)
         billing.report(active)
 
-        assertTrue(DefaultProRepository(FakeStoreBilling(), store).allows(ProFeature.MoreSources))
+        assertTrue(DefaultProRepository(FakeStoreBilling(), store).isPro.first())
     }
 
     @Test
@@ -62,14 +63,5 @@ class ProRepositoryTest {
 
         repository.accountChanged(null)
         assertNull(billing.userId)
-    }
-
-    @Test
-    fun theFirstServerIsFreeAndMoreNeedPro() {
-        val free = ProState(isAvailable = true, status = ProStatus.Inactive)
-
-        assertTrue(free.canAddServer(serverCount = 0))
-        assertFalse(free.canAddServer(serverCount = 1))
-        assertTrue(free.copy(status = active).canAddServer(serverCount = 3))
     }
 }

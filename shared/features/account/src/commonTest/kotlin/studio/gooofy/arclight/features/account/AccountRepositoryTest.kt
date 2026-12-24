@@ -20,8 +20,15 @@ class AccountRepositoryTest {
     private val linked = mutableListOf<String?>()
     private val numbers = mutableListOf("1111222233334444", "5555666677778888")
 
+    private val link = object : AccountLink {
+        override val customerId = "customer"
+        override fun accountChanged(userId: String?) {
+            linked += userId
+        }
+    }
+
     private fun repository(backend: FakeAccountBackend? = this.backend) =
-        DefaultAccountRepository(backend, FakeAccountCrypto(numbers), store, AccountLink { linked += it })
+        DefaultAccountRepository(backend, FakeAccountCrypto(numbers), store, link)
 
     @Test
     fun creatingSignsInAndLinksTheStore() = runTest {
@@ -30,6 +37,7 @@ class AccountRepositoryTest {
         assertEquals("1111 2222 3333 4444", account.number.formatted)
         assertEquals(listOf<String?>("user-1"), linked)
         assertEquals("vault-1111222233334444", store.getString("account_vault_key"))
+        assertEquals("customer", backend.customerId)
     }
 
     @Test
@@ -46,6 +54,7 @@ class AccountRepositoryTest {
         val created = repository().create()
 
         assertEquals(created, repository().account.value)
+        assertEquals(listOf<String?>("user-1", "user-1"), linked)
     }
 
     @Test

@@ -12,7 +12,9 @@ android {
         applicationId = "com.gooofystudios.arclight"
     }
     sourceSets.getByName("main").assets.srcDirs(rootProject.file("design/fonts"), rootProject.file("design/licenses"))
-    val services = Properties().apply { rootProject.file("Services.xcconfig").reader().use(::load) }
+    val services = Properties().apply {
+        listOf("Services.xcconfig", "Services.local.xcconfig").map(rootProject::file).filter { it.exists() }.forEach { file -> file.reader().use(::load) }
+    }
     fun VariantDimension.service(field: String, key: String) = buildConfigField("String", field, "\"${services.getProperty(key)}\"")
     defaultConfig.service("SENTRY_DSN", "SENTRY_ANDROID_DSN")
     buildTypes {

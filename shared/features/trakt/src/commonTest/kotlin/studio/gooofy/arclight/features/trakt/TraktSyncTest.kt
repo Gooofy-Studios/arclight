@@ -5,7 +5,6 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import studio.gooofy.arclight.core.common.AppError
-import studio.gooofy.arclight.core.common.ProAccess
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
@@ -28,8 +27,8 @@ class TraktSyncTest {
     private val trakt = TraktHarness()
     private val server = SourceId("server")
 
-    private fun TestScope.engine(pro: ProAccess = ProAccess.Unlocked, harness: TraktHarness = trakt) = with(harness) {
-        DefaultTraktEngine(pro, accounts, states, sync, sources.sessionStore, lists, backgroundScope) { clock }.also { it.start() }
+    private fun TestScope.engine(harness: TraktHarness = trakt) = with(harness) {
+        DefaultTraktEngine(accounts, states, sync, sources.sessionStore, lists, backgroundScope) { clock }.also { it.start() }
     }
 
     private fun TestScope.settle() {
@@ -310,15 +309,11 @@ class TraktSyncTest {
     }
 
     @Test
-    fun nothingIsSentWithoutProOrFromAnotherProfile() = runTest {
+    fun nothingIsSentFromAnotherProfile() = runTest {
         val film = trakt.movie("film")
         titles(film)
         trakt.connect()
         trakt.accounts.markMerged("main", "server")
-        engine(ProAccess.Locked).also { settle() }.finished(film)
-        settle()
-        assertEquals(emptyList(), trakt.api.sent)
-
         trakt.sources.profiles.save(Profile("kid", "Kid"))
         val engine = engine()
         trakt.sources.activeProfile.select("kid")

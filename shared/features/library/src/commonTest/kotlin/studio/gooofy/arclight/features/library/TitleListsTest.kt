@@ -4,7 +4,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.TestScope
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.AppException
-import studio.gooofy.arclight.core.common.ProAccess
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
@@ -147,7 +146,7 @@ class TitleListsTest {
 
     private fun TestScope.home(): HomeViewModel {
         layout.save(listOf(HomeRowSetting(watchlist)))
-        return HomeViewModel(repository, layout, ProAccess.Unlocked, unified.titles, unified.settings, lists = lists).also { testScheduler.advanceUntilIdle() }
+        return HomeViewModel(repository, layout, unified.titles, unified.settings, lists = lists).also { testScheduler.advanceUntilIdle() }
     }
 
     private fun HomeViewModel.section() = state.value.sections.filterIsInstance<HomeSection.Items>().first { it.row == watchlist }

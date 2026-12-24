@@ -3,11 +3,10 @@ import SwiftUI
 
 struct HomeLayoutView: View {
     let appearance: AppearanceStore
-    let pro: ProStore
 
     var body: some View {
         WithViewModel(make: { ViewModelStore(ArclightShared.shared.homeLayoutViewModel(), state: \.state) }) { store in
-            HomeLayoutList(store: store, appearance: appearance, pro: pro)
+            HomeLayoutList(store: store, appearance: appearance)
         }
         .denScreen()
     }
@@ -16,11 +15,9 @@ struct HomeLayoutView: View {
 private struct HomeLayoutList: View {
     let store: ViewModelStore<HomeLayoutViewModel, HomeLayoutState>
     let appearance: AppearanceStore
-    let pro: ProStore
     @State private var dragging: String?
     @Environment(\.theme) private var theme
     @Environment(\.windowLayout) private var layout
-    @Environment(\.openPaywall) private var openPaywall
 
     private var rows: [HomeLayoutRow] { store.state.rows }
 
@@ -59,16 +56,7 @@ private struct HomeLayoutList: View {
                     isOn: appearanceBinding(\.showsOnlineRatings) { AppearanceActionShowOnlineRatings(shows: $0) }
                 )
             }
-            if pro.state.isPro {
-                rowEditor
-            } else {
-                ListCard {
-                    Button(action: openPaywall.callAsFunction) {
-                        ListRow("Edit rows", icon: .layout, subtitle: "Reorder, hide or add rows")
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
+            rowEditor
         }
         .animation(.snappy, value: rows.map(\.id))
     }

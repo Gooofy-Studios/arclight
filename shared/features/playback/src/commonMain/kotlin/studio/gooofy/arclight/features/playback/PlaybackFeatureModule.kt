@@ -31,7 +31,7 @@ val playbackFeatureModule = module {
     single { PlaybackReporter(get(), libraryChanges = get()) }
     singleOf(::Diagnostics)
     viewModel { params ->
-        PlayerViewModel(params.get(), params.get(), params.get(), params.get(), params.get(), get(), get(), get(), get(), get(), get(), get(), get(), get())
+        PlayerViewModel(params.get(), params.get(), params.get(), params.get(), params.get(), get(), get(), get(), get(), get(), get(), get(), get())
     }
     viewModelOf(::PlaybackSettingsViewModel)
     viewModel { params -> MediaInfoViewModel(params.get(), params.get(), params.getOrNull(), params.get(), get(), get(), get()) }

@@ -5,8 +5,10 @@ import Shared
 enum CrashReports {
     static var areOn: Bool { ArclightShared.shared.crashReportConsent().isGiven }
 
+    private nonisolated static var dsn: String { Bundle.main.object(forInfoDictionaryKey: "SentryDSN") as? String ?? "" }
+
     static func start() {
-        guard areOn else { return }
+        guard areOn, !dsn.isEmpty else { return }
         SentrySDK.start(configureOptions: reportCrashesOnly)
     }
 
@@ -16,7 +18,7 @@ enum CrashReports {
     }
 
     private nonisolated static func reportCrashesOnly(_ options: Options) {
-        options.dsn = "https://\(Bundle.main.object(forInfoDictionaryKey: "SentryDSN") as? String ?? "")"
+        options.dsn = "https://\(dsn)"
         #if DEBUG
         options.environment = "debug"
         #else

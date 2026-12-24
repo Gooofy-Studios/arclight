@@ -444,20 +444,17 @@ private fun NavGraphBuilder.settingsPages(
     screen<AppearanceRoute> { AppearanceScreen(appearance, onBack = { nav.popBackStack() }, layout.contentPadding()) }
     screen<MotionSettingsRoute> { MotionSettingsScreen(appearance, onBack = { nav.popBackStack() }, layout.contentPadding()) }
     screen<HomeLayoutRoute> {
-        val proState by pro.state.collectAsStateWithLifecycle()
         HomeLayoutScreen(
             koinViewModel(),
             appearance,
-            isPro = proState.isPro,
             onBack = { nav.popBackStack() },
             onAddRow = { nav.navigate(AddHomeRowRoute) },
-            onOpenPaywall = { shell.navigate(PaywallRoute) },
             contentPadding = layout.contentPadding(),
         )
     }
     screen<AddHomeRowRoute> { AddHomeRowScreen(koinViewModel(), onFinished = { nav.popBackStack() }, layout.contentPadding()) }
     screen<AudioLanguageRoute> { AudioLanguageScreen(koinViewModel(), onBack = { nav.popBackStack() }, layout.contentPadding()) }
-    screen<ServersRoute> { ServersDestination(nav, shell, pro, layout) }
+    screen<ServersRoute> { ServersDestination(nav, shell, layout) }
     screen<ServerRoute> { entry ->
         ServerScreen(koinViewModel(), koinViewModel { parametersOf(entry.toRoute<ServerRoute>().sourceId) }, onBack = { nav.popBackStack() }, layout.contentPadding())
     }
@@ -469,14 +466,12 @@ private fun NavGraphBuilder.settingsPages(
             onBack = { nav.popBackStack() },
             onOpenAudioLanguage = { nav.navigate(AudioLanguageRoute) },
             onOpenPlayerSettings = { nav.navigate(PlayerSettingsRoute) },
-            onOpenPaywall = { shell.navigate(PaywallRoute) },
             contentPadding = layout.contentPadding(),
         )
     }
     screen<SubtitleSettingsRoute> { SubtitleSettingsScreen(koinViewModel(), onBack = { nav.popBackStack() }, layout.contentPadding()) }
     screen<TraktRoute> {
-        val proState by pro.state.collectAsStateWithLifecycle()
-        TraktDestination(proState.isPro, onOpenPaywall = { shell.navigate(PaywallRoute) }, onBack = { nav.popBackStack() }, layout.contentPadding())
+        TraktDestination(onBack = { nav.popBackStack() }, layout.contentPadding())
     }
     screen<AboutRoute> { AboutDestination(nav, layout) }
     screen<WhatsNewRoute> { WhatsNewScreen(onBack = { nav.popBackStack() }, layout.contentPadding()) }
@@ -595,7 +590,7 @@ private fun HomeDestination(navController: NavController, appearance: Appearance
         showsWordmark = true,
         profile = profilesState.active,
         onProfiles = {
-            if (profilesState.hasProfiles) profiles.onAction(ProfilesAction.ShowPicker) else navController.navigate(SettingsLink.Profiles.route(proState.isPro))
+            if (profilesState.hasProfiles) profiles.onAction(ProfilesAction.ShowPicker) else navController.navigate(ManageProfilesRoute)
         },
         onEditHome = { navController.navigate(HomeLayoutRoute) },
         onSeeAll = { navController.seeAll(it) },
@@ -771,28 +766,27 @@ private fun SettingsMenu(
         trakt = trakt,
         profile = profilesState.active,
         profileCount = profilesState.tiles.size,
-        onOpen = { link -> onOpen(link, link.route(proState.isPro)) },
+        onOpen = { link -> onOpen(link, link.route) },
         contentPadding = contentPadding,
         selected = selected,
     )
 }
 
-private fun SettingsLink.route(isPro: Boolean): Any = when (this) {
+private val SettingsLink.route: Any get() = when (this) {
     SettingsLink.Servers -> ServersRoute
     SettingsLink.Playback -> PlaybackSettingsRoute
     SettingsLink.Subtitles -> SubtitleSettingsRoute
     SettingsLink.HomeScreen -> HomeLayoutRoute
     SettingsLink.Appearance -> AppearanceRoute
     SettingsLink.Motion -> MotionSettingsRoute
-    SettingsLink.Profiles -> if (isPro) ManageProfilesRoute else PaywallRoute
+    SettingsLink.Profiles -> ManageProfilesRoute
     SettingsLink.Account -> AccountRoute
     SettingsLink.Trakt -> TraktRoute
     SettingsLink.About -> AboutRoute
 }
 
 @Composable
-private fun ServersDestination(navController: NavController, shell: NavController, pro: ProViewModel, layout: ShellLayout) {
-    val proState by pro.state.collectAsStateWithLifecycle()
+private fun ServersDestination(navController: NavController, shell: NavController, layout: ShellLayout) {
     val accountViewModel: AccountViewModel = koinViewModel()
     val account by accountViewModel.state.collectAsStateWithLifecycle()
     ServersScreen(
@@ -800,7 +794,7 @@ private fun ServersDestination(navController: NavController, shell: NavControlle
         koinViewModel(),
         syncsServers = account.syncsServers,
         onBack = { navController.popBackStack() },
-        onAdd = { count -> shell.navigate(if (proState.canAddServer(count)) AddServerRoute(isOnboarding = false) else PaywallRoute) },
+        onAdd = { shell.navigate(AddServerRoute(isOnboarding = false)) },
         onOpenServer = { navController.navigate(ServerRoute(it)) },
         contentPadding = layout.contentPadding(),
     )

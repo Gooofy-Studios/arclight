@@ -1,7 +1,6 @@
 package studio.gooofy.arclight.features.library
 
 import studio.gooofy.arclight.core.player.OnlineRatings
-import studio.gooofy.arclight.core.common.ProAccess
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.testing.InMemoryPreferenceStore
@@ -70,7 +69,7 @@ class UnifiedLibraryScreensTest {
         sources.connector.continueWatching[home.sourceId] = listOf(movie("a", home.sourceId).copy(userData = testItem(positionSeconds = 60.0).userData))
         sources.connector.continueWatching[office.sourceId] = listOf(movie("b", office.sourceId).copy(userData = testItem(positionSeconds = 600.0).userData))
 
-        val viewModel = HomeViewModel(repository, DefaultHomeLayoutRepository(InMemoryPreferenceStore()), ProAccess.Unlocked, unified.titles, unified.settings)
+        val viewModel = HomeViewModel(repository, DefaultHomeLayoutRepository(InMemoryPreferenceStore()), unified.titles, unified.settings)
         testScheduler.advanceUntilIdle()
 
         val row = viewModel.state.value.sections.filterIsInstance<HomeSection.ContinueWatching>().single().items
@@ -83,7 +82,7 @@ class UnifiedLibraryScreensTest {
     fun turningMergingOffReloadsHomeWithEveryCopy() = runViewModelTest {
         sources.connector.continueWatching[home.sourceId] = listOf(movie("a", home.sourceId))
         sources.connector.continueWatching[office.sourceId] = listOf(movie("b", office.sourceId))
-        val viewModel = HomeViewModel(repository, DefaultHomeLayoutRepository(InMemoryPreferenceStore()), ProAccess.Unlocked, unified.titles, unified.settings)
+        val viewModel = HomeViewModel(repository, DefaultHomeLayoutRepository(InMemoryPreferenceStore()), unified.titles, unified.settings)
         testScheduler.advanceUntilIdle()
 
         unified.settings.setMergesTitles(false)

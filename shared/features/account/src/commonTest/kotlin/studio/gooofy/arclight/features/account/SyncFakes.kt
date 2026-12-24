@@ -22,7 +22,14 @@ class FakeSyncCipher(private val vaultKey: String) : SyncCipher {
 }
 
 class FakeSyncBackend(private val clock: () -> Long) : SyncBackend {
+    var paidUntil: Long? = Long.MAX_VALUE
+    var renewals = 0
     val rows = linkedMapOf<Pair<String, String>, SyncRow>()
+
+    override suspend fun renewAccess(): Long {
+        renewals++
+        return paidUntil ?: error("payment required")
+    }
 
     override suspend fun pull(since: String?): List<SyncRow> =
         rows.values.filter { since == null || Instant.parse(it.updatedAt) > Instant.parse(since) }.sortedBy { Instant.parse(it.updatedAt) }

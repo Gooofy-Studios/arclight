@@ -25,11 +25,15 @@ class DefaultAccountRepository(
     override val isAvailable: Boolean = backend != null
     override val account: StateFlow<Account?> = _account.asStateFlow()
 
+    init {
+        _account.value?.let { link.accountChanged(it.userId) }
+    }
+
     override suspend fun create(): Account {
         val backend = requireBackend()
         repeat(CREATE_ATTEMPTS) {
             val number = crypto.randomNumber()
-            if (backend.create(crypto.deriveKeys(number)) == CreateResult.Created) return signIn(number)
+            if (backend.create(crypto.deriveKeys(number), link.customerId) == CreateResult.Created) return signIn(number)
         }
         throw AccountException(AccountError.Unknown)
     }

@@ -2,7 +2,6 @@ package studio.gooofy.arclight.ui
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -10,7 +9,6 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import studio.gooofy.arclight.features.playback.domain.SkipMode
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsAction
-import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsEffect
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsViewModel
 import studio.gooofy.arclight.features.playback.presentation.label
 import studio.gooofy.arclight.ui.components.ListDivider
@@ -31,7 +29,6 @@ fun PlaybackSettingsScreen(
     onBack: () -> Unit,
     onOpenAudioLanguage: () -> Unit,
     onOpenPlayerSettings: () -> Unit,
-    onOpenPaywall: () -> Unit,
     contentPadding: PaddingValues,
 ) {
     val audioLanguage by playback.audioLanguage.collectAsStateWithLifecycle()
@@ -43,9 +40,6 @@ fun PlaybackSettingsScreen(
     val episodes by playback.episodes.collectAsStateWithLifecycle()
     var picksWatchedAt by remember { mutableStateOf(false) }
     val act = playback::onAction
-    LaunchedEffect(playback) {
-        playback.effects.collect { if (it == PlaybackSettingsEffect.ShowPaywall) onOpenPaywall() }
-    }
     SettingsPage("Playback", onBack, contentPadding) {
         SettingsGroup(header = "Language") {
             ListRow("Audio", value = audioLanguage.label, onClick = onOpenAudioLanguage)

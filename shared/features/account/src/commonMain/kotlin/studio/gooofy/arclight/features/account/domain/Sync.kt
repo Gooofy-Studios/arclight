@@ -24,6 +24,8 @@ data class SyncRow(val collection: String, val itemKey: String, val payload: Str
 data class SyncUpload(val collection: String, val itemKey: String, val payload: String, val deleted: Boolean)
 
 interface SyncBackend {
+    /** Asks the server to check the purchase again. Returns when the next check is due, in epoch milliseconds. */
+    suspend fun renewAccess(): Long
     suspend fun pull(since: String?): List<SyncRow>
     suspend fun push(accountId: String, uploads: List<SyncUpload>)
 }

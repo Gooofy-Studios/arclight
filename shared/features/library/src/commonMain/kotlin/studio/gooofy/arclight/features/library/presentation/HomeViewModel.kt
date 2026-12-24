@@ -24,7 +24,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.AppException
-import studio.gooofy.arclight.core.common.ProAccess
 import studio.gooofy.arclight.core.model.Library
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.SourceId
@@ -119,7 +118,6 @@ sealed interface HomeAction {
 class HomeViewModel(
     private val repository: LibraryRepository,
     private val layout: HomeLayoutRepository,
-    private val pro: ProAccess,
     private val titles: UnifiedTitles,
     private val unified: UnifiedLibraryRepository,
     private val readiness: HomeReadiness = HomeReadiness(),
@@ -140,8 +138,8 @@ class HomeViewModel(
     init {
         viewModelScope.launch {
             val mergesTitles = unified.settings.map { it.mergesTitles }.distinctUntilChanged()
-            combine(repository.sessions, layout.saved, pro.isPro.distinctUntilChanged(), mergesTitles, layout.server) { sessions, saved, isPro, merges, server ->
-                HomeInput(sessions, saved.takeIf { isPro }, merges, server)
+            combine(repository.sessions, layout.saved, mergesTitles, layout.server) { sessions, saved, merges, server ->
+                HomeInput(sessions, saved, merges, server)
             }.collectLatest {
                 if (input.sessions.isNotEmpty() && it.mergesTitles != input.mergesTitles) delay(SETTING_SETTLE)
                 input = it

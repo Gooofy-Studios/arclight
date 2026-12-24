@@ -2,14 +2,10 @@ package studio.gooofy.arclight.features.playback.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
-import studio.gooofy.arclight.core.common.ProAccess
 import studio.gooofy.arclight.features.playback.domain.AudioLanguage
 import studio.gooofy.arclight.features.playback.domain.AudioLanguageSetting
 import studio.gooofy.arclight.features.playback.domain.FrameGuide
@@ -38,8 +34,8 @@ val AudioLanguageSetting.deviceOptionLabel: String
 
 data class EpisodeSettings(val introSkip: SkipMode, val creditsSkip: SkipMode, val playsNextEpisode: Boolean)
 
-private fun PlaybackPreferences.episodeSettings(pro: ProAccess) =
-    EpisodeSettings(introSkip.value.allowedBy(pro), creditsSkip.value.allowedBy(pro), playsNextEpisode.value)
+private fun PlaybackPreferences.episodeSettings() =
+    EpisodeSettings(introSkip.value, creditsSkip.value, playsNextEpisode.value)
 
 sealed interface PlaybackSettingsAction {
     data class SelectAudioLanguage(val language: AudioLanguage?) : PlaybackSettingsAction
@@ -57,22 +53,15 @@ sealed interface PlaybackSettingsAction {
     data class SelectPreviewBackground(val background: PreviewBackground) : PlaybackSettingsAction
 }
 
-sealed interface PlaybackSettingsEffect {
-    data object ShowPaywall : PlaybackSettingsEffect
-}
-
-class PlaybackSettingsViewModel(private val preferences: PlaybackPreferences, private val pro: ProAccess) : ViewModel() {
-    private val _effects = Channel<PlaybackSettingsEffect>(Channel.BUFFERED)
-
-    val effects: Flow<PlaybackSettingsEffect> = _effects.receiveAsFlow()
+class PlaybackSettingsViewModel(private val preferences: PlaybackPreferences) : ViewModel() {
     val audioLanguage: StateFlow<AudioLanguageSetting> = preferences.audioLanguage
     val languages: List<AudioLanguage> = AudioLanguage.all
     val watchedThreshold: StateFlow<WatchedThreshold> = preferences.watchedThreshold
     val watchedThresholds: List<WatchedThreshold> = WatchedThreshold.options
     val skipModes: List<SkipMode> = SkipMode.entries
     val episodes: StateFlow<EpisodeSettings> =
-        combine(preferences.introSkip, preferences.creditsSkip, preferences.playsNextEpisode, pro.isPro) { _, _, _, _ -> preferences.episodeSettings(pro) }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, preferences.episodeSettings(pro))
+        combine(preferences.introSkip, preferences.creditsSkip, preferences.playsNextEpisode) { _, _, _ -> preferences.episodeSettings() }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, preferences.episodeSettings())
     val subtitleStyle: StateFlow<SubtitleStyle> = preferences.subtitleStyle
     val prefersHdr10: StateFlow<Boolean> = preferences.prefersHdr10
     val downloadsWholeVideo: StateFlow<Boolean> = preferences.downloadsWholeVideo
@@ -92,8 +81,8 @@ class PlaybackSettingsViewModel(private val preferences: PlaybackPreferences, pr
         when (action) {
             is PlaybackSettingsAction.SelectAudioLanguage -> preferences.setAudioLanguage(action.language)
             is PlaybackSettingsAction.SelectWatchedThreshold -> preferences.setWatchedThreshold(action.threshold)
-            is PlaybackSettingsAction.SelectIntroSkip -> selectSkip(action.mode, preferences::setIntroSkip)
-            is PlaybackSettingsAction.SelectCreditsSkip -> selectSkip(action.mode, preferences::setCreditsSkip)
+            is PlaybackSettingsAction.SelectIntroSkip -> preferences.setIntroSkip(action.mode)
+            is PlaybackSettingsAction.SelectCreditsSkip -> preferences.setCreditsSkip(action.mode)
             is PlaybackSettingsAction.SetPlaysNextEpisode -> preferences.setPlaysNextEpisode(action.enabled)
             is PlaybackSettingsAction.SelectSubtitleStyle -> preferences.setSubtitleStyle(action.style)
             is PlaybackSettingsAction.SetPrefersHdr10 -> preferences.setPrefersHdr10(action.enabled)
@@ -109,9 +98,5 @@ class PlaybackSettingsViewModel(private val preferences: PlaybackPreferences, pr
     private fun toggleFrameGuide(guide: FrameGuide) {
         val shown = preferences.frameGuides.value
         preferences.setFrameGuides(if (guide in shown) shown - guide else shown + guide)
-    }
-
-    private fun selectSkip(mode: SkipMode, save: (SkipMode) -> Unit) {
-        if (mode.allowedBy(pro) == mode) save(mode) else _effects.trySend(PlaybackSettingsEffect.ShowPaywall)
     }
 }

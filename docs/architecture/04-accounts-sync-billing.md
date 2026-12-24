@@ -1,7 +1,7 @@
 # Accounts, sync and billing
 
-You never need an account to watch anything. Every playback and library feature works anonymously.
-An account is what lets your setup follow you: sync between devices, and Pro that works whether you
+You never need an account to watch anything. Every feature except sync is free and works anonymously.
+An account is what lets your setup follow you between devices, and creating one needs Pro, whether you
 bought it on an iPhone, a Google TV or our website. And if a media server already stores something,
 it stays there.
 
@@ -15,7 +15,7 @@ An account is a random 16-character code, shown as `7KQM 2XTD 9HRB 4VNP`. It use
 and I, L and O are read as 1, 1 and 0. Older all-digit numbers still sign in. That code is the whole
 account: anyone who has it can sign in, and nobody without it can.
 
-- **Creating one** is one tap: Settings → Account → Create account number. The app shows the number
+- **Creating one** is one tap once you have Pro: Settings → Account → Create account number. The app shows the number
   and asks you to save it (copy, save to a password manager, or show it as a QR code to photograph).
 - **Signing in** on another device means entering the number, or scanning a QR code from a device
   that's already signed in.
@@ -48,7 +48,7 @@ numbers, each guess costing a full Argon2id run.
 
 | State     | Supabase       | RevenueCat app user ID  | What works                                                               |
 |-----------|----------------|-------------------------|--------------------------------------------------------------------------|
-| Anonymous | none           | RevenueCat anonymous ID | Everything local; Pro bought on this store works on this store's devices |
+| Anonymous | none           | RevenueCat anonymous ID | Every feature except sync |
 | Signed in | Account (UUID) | Supabase user UUID      | Sync, Pro on every platform, web checkout                                |
 
 RevenueCat gets the Supabase UUID, never the account number.
@@ -77,7 +77,7 @@ the ciphertext goes to us.
 
 ## What syncs
 
-Sync is a Pro feature. Without Pro, changes are still recorded on the device, so they go up as soon
+Sync needs Pro. Without it, changes are still recorded on the device, so they go up as soon
 as Pro is active.
 
 | Data                           | Synced | Notes                                                                                   |
@@ -111,6 +111,20 @@ Supabase sees how many items an account has and when they change, nothing else: 
 addresses, usernames, passwords, setting names or values. A signed-in device can only ever read and
 write its own account's rows, and anonymous requests are refused.
 
+### Who can sync
+
+The source is public and so is the Supabase key in the app, so the server decides who has paid.
+
+- `create-account` gets the app's RevenueCat customer ID and asks RevenueCat whether it has Pro. If not,
+  no account is created. One purchase can belong to only one account.
+- `private.account_access` holds how long each account is paid for. Row-level security on `sync_items`
+  refuses reads and writes after that date. Only our functions can change it.
+- Access is granted for up to 30 days at a time, or until the plan ends if that's sooner. When it runs
+  out, the app calls `renew-access`, which asks RevenueCat again. A refund therefore ends sync within 30
+  days, and there's no webhook to miss.
+- Purchases from RevenueCat's Test Store count only on the dev project.
+- An account can hold 5,000 items of up to 100,000 characters each.
+
 ### How sync works
 
 Local storage stays the source of truth. Supabase is a mailbox between devices.
@@ -137,7 +151,7 @@ more machinery than problem. Realtime (live updates while two devices are open) 
 ## Trakt
 
 `features/trakt` keeps watch history the same on Trakt and the profile's servers, and turns the
-watchlist and personal lists into Home rows. It's a Pro feature.
+watchlist and personal lists into Home rows. It's free, and only syncing the sign-in to other devices needs Pro.
 
 - Sign-in opens a browser sheet and uses PKCE, so the apps hold a client ID and no secret. Trakt
   returns to `gooofystudios.com/arclight/trakt`, which opens the app through associated domains and
@@ -169,7 +183,7 @@ watchlist and personal lists into Home rows. It's a Pro feature.
 
 ## Profiles
 
-Profiles are Pro. Without Pro the app uses the main profile and keeps the others saved.
+Profiles are free. Syncing them to other devices needs Pro.
 
 - A profile signs in to each server as its own server user, so watch history stays on the server.
   The main profile uses the sign-ins added in Settings. A server a profile isn't linked to is hidden
@@ -202,7 +216,7 @@ server keys are `<profile>/<server>` for every profile but the main one.
 
 - **Paddle** is the merchant of record: it charges the card, handles VAT and US sales tax, and
   issues receipts. We don't register for tax anywhere.
-- RevenueCat tracks Paddle purchases next to store purchases, so `pro` is one entitlement whatever
+- RevenueCat tracks Paddle purchases next to store purchases, so `arclight_pro` is one entitlement whatever
   the source.
 - Web checkout needs an account (the purchase has to attach to something), so the checkout page asks
   for your account number or creates one.
@@ -219,7 +233,9 @@ Products, prices and the free vs Pro split are in [Pricing](../product/04-pricin
 supabase/
 ├── migrations/          SQL schema, RLS policies, updated_at triggers
 ├── functions/
-│   ├── create-account/  Creates the Auth user from a login key (never sees the number)
+│   ├── create-account/  Checks Pro, then creates the Auth user from a login key (never sees the number)
+│   ├── renew-access/    Checks Pro again when an account's paid time runs out
+│   ├── delete-account/  Deletes the user and everything they synced
 │   ├── link-create/     TV link request
 │   └── link-approve/    Stores the encrypted payload for the TV
 └── tests/               RLS and function tests against a local Supabase (CI)

@@ -4,7 +4,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import studio.gooofy.arclight.core.common.ProAccess
 import studio.gooofy.arclight.core.model.MarkerKind
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.features.playback.domain.PlaybackPreferences
@@ -31,7 +30,6 @@ internal const val STILL_WATCHING_AFTER = 3
 internal class PlayerPrompts(
     private val scope: CoroutineScope,
     private val preferences: PlaybackPreferences,
-    private val pro: ProAccess,
     private val show: (PlayerPrompt?) -> Unit,
     private val command: (PlayerCommand) -> Unit,
     private val playNext: (MediaItem) -> Unit,
@@ -100,13 +98,13 @@ internal class PlayerPrompts(
         when {
             item == null -> window.creditsEndSeconds?.let { offerSkip(MarkerKind.Credits, window.creditsStartSeconds ?: it, it, preferences.creditsSkip.value) } ?: update(null)
             isUpNextDismissed -> update(null)
-            window.hasCredits && creditsMode() == SkipMode.Auto -> autoplay(item)
+            window.hasCredits && preferences.creditsSkip.value == SkipMode.Auto -> autoplay(item)
             prompt !is PlayerPrompt.UpNext -> startCountdown(item)
         }
     }
 
     private fun offerSkip(kind: MarkerKind, startSeconds: Double, targetSeconds: Double, mode: SkipMode) {
-        when (mode.allowedBy(pro)) {
+        when (mode) {
             SkipMode.Ask -> update(PlayerPrompt.Skip(kind, startSeconds, targetSeconds))
             SkipMode.Auto -> autoSkip(kind, targetSeconds)
             SkipMode.Off -> update(null)
@@ -117,8 +115,6 @@ internal class PlayerPrompts(
         update(null)
         if (autoSkipped.add(kind)) command(PlayerCommand.Seek(targetSeconds))
     }
-
-    private fun creditsMode(): SkipMode = preferences.creditsSkip.value.allowedBy(pro)
 
     private fun startCountdown(item: MediaItem) {
         update(PlayerPrompt.UpNext(item, UP_NEXT_SECONDS))

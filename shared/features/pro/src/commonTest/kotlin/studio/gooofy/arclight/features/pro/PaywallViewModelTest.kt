@@ -2,7 +2,6 @@ package studio.gooofy.arclight.features.pro
 
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
-import studio.gooofy.arclight.core.common.ProFeature
 import studio.gooofy.arclight.core.testing.InMemoryPreferenceStore
 import studio.gooofy.arclight.core.testing.runViewModelTest
 import studio.gooofy.arclight.features.pro.data.DefaultProRepository
@@ -34,8 +33,8 @@ class PaywallViewModelTest {
         assertEquals(listOf(PlanPeriod.Monthly, PlanPeriod.Yearly, PlanPeriod.Lifetime), state.plans.map { it.period })
         assertEquals(PlanPeriod.Yearly, state.selected)
         assertEquals("Start free trial", state.buttonLabel)
-        assertEquals("14 days free, then $14.99 a year", state.selectedPlan?.detail)
-        assertEquals("Save 37%", state.saveLabel(state.plans.first { it.period == PlanPeriod.Yearly }))
+        assertEquals("7 days free, then $7.99 a year", state.selectedPlan?.detail)
+        assertEquals("Save 32%", state.saveLabel(state.plans.first { it.period == PlanPeriod.Yearly }))
         assertNull(state.saveLabel(state.plans.first { it.period == PlanPeriod.Monthly }))
     }
 
@@ -44,13 +43,13 @@ class PaywallViewModelTest {
         val paywall = paywall()
 
         paywall.onAction(PaywallAction.Select(PlanPeriod.Lifetime))
-        assertEquals("Buy for $59.99", paywall.state.value.buttonLabel)
+        assertEquals("Buy for $24.99", paywall.state.value.buttonLabel)
         paywall.onAction(PaywallAction.Purchase)
         testScheduler.advanceUntilIdle()
 
         assertEquals(listOf(PlanPeriod.Lifetime), billing.purchased)
         assertEquals(PaywallEffect.Unlocked, paywall.effects.first())
-        assertTrue(repository.allows(ProFeature.AutoSkip))
+        assertTrue(repository.isPro.first())
     }
 
     @Test

@@ -9,6 +9,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   shared-and-android:
     runs-on: ubuntu-latest
@@ -23,6 +26,10 @@ jobs:
         run: androidApp/ffmpeg/scripts/fetch-binaries.sh
         env:
           GH_TOKEN: ${{ github.token }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test supabase/tests/entitlement.test.ts
       - run: ./gradlew checkTheme testAndroidHostTest :androidApp:assembleDebug
 
   ios:

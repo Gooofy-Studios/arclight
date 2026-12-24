@@ -7,13 +7,12 @@ import studio.gooofy.arclight.features.pro.domain.StorePlan
 
 object PaywallCopy {
     const val TITLE = "Arclight Pro"
-    const val SUBTITLE = "Picture and sound quality are always free. Pro adds room for more."
+    const val SUBTITLE = "Everything in Arclight is free. Pro adds an account that syncs your devices."
     val features = listOf(
-        "Unlimited servers",
-        "Profiles, PINs and kid profiles",
-        "Sync your setup across every device",
-        "Skip intros and credits automatically",
-        "Custom home screen and Trakt",
+        "Your servers and sign-ins on every device",
+        "Settings, profiles and home screen in sync",
+        "Encrypted, so only you can read it",
+        "Just a code, with no email or password",
     )
     const val ENTER_ACCOUNT = "Enter account number"
     const val RESTORE = "Restore purchases"

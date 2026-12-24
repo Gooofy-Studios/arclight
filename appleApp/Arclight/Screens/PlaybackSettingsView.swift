@@ -163,8 +163,6 @@ private struct LanguageRow: View {
 }
 
 private struct EpisodeSettingsGroup: View {
-    @Environment(\.openPaywall) private var openPaywall
-
     var body: some View {
         WithViewModel(make: { ViewModelStore(ArclightShared.shared.playbackSettingsViewModel(), state: \.episodes) }) { store in
             SettingsGroup(header: "Episodes") {
@@ -176,11 +174,6 @@ private struct EpisodeSettingsGroup: View {
                     get: { store.state.playsNextEpisode },
                     set: { store.viewModel.onAction(action: PlaybackSettingsActionSetPlaysNextEpisode(enabled: $0)) }
                 ))
-            }
-            .task {
-                for await effect in store.viewModel.effects where effect is PlaybackSettingsEffectShowPaywall {
-                    openPaywall()
-                }
             }
         }
     }

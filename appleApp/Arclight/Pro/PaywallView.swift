@@ -32,6 +32,7 @@ struct PaywallView: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Route.self) { _ in AccountView(pro: pro) }
         }
+        .environment(\.openPaywall, OpenPaywallAction { path = [] })
         .onChange(of: pro.state.status.isActive) { _, isActive in
             if isActive { onClose() }
         }

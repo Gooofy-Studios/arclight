@@ -3,6 +3,7 @@
 .kotlin/
 build/
 local.properties
+Services.local.xcconfig
 *.iml
 .DS_Store
 xcuserdata/

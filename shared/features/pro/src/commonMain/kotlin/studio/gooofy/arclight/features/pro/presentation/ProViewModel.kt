@@ -11,8 +11,6 @@ import studio.gooofy.arclight.features.pro.domain.ProStatus
 
 data class ProState(val isAvailable: Boolean, val status: ProStatus) {
     val isPro: Boolean get() = !isAvailable || status.isActive
-
-    fun canAddServer(serverCount: Int): Boolean = serverCount == 0 || isPro
 }
 
 class ProViewModel(private val repository: ProRepository) : ViewModel() {

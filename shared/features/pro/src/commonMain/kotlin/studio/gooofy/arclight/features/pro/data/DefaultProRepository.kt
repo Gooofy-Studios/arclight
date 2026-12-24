@@ -8,7 +8,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.suspendCancellableCoroutine
 import studio.gooofy.arclight.core.common.AccountLink
 import studio.gooofy.arclight.core.common.ProAccess
-import studio.gooofy.arclight.core.common.ProFeature
 import studio.gooofy.arclight.core.storage.PreferenceStore
 import studio.gooofy.arclight.features.pro.domain.PlanPeriod
 import studio.gooofy.arclight.features.pro.domain.PlansResult
@@ -28,13 +27,13 @@ class DefaultProRepository(
 
     override val isAvailable: Boolean = billing != null
     override val status: StateFlow<ProStatus> = _status.asStateFlow()
-    override val isPro: Flow<Boolean> = status.map { isUnlocked(it) }
+    override val isPro: Flow<Boolean> = status.map { !isAvailable || it.isActive }
 
     init {
         billing?.start(::update)
     }
 
-    override fun allows(feature: ProFeature): Boolean = isUnlocked(_status.value)
+    override val customerId: String? get() = billing?.customerId
 
     override fun accountChanged(userId: String?) {
         if (userId != null) billing?.logIn(userId) else billing?.logOut()
@@ -54,8 +53,6 @@ class DefaultProRepository(
         val billing = billing ?: return RestoreResult.Failed(StoreError.Unavailable)
         return awaitResult<RestoreResult> { billing.restore(it) }.also { if (it is RestoreResult.Restored) update(it.status) }
     }
-
-    private fun isUnlocked(status: ProStatus) = !isAvailable || status.isActive
 
     private fun update(status: ProStatus) {
         store.putString(ACTIVE_KEY, status.isActive.toString())

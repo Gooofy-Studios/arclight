@@ -10,7 +10,7 @@ import studio.gooofy.arclight.umbrella.crashReportConsent
 
 object CrashReports {
     fun start(context: Context) {
-        if (areOn(context)) SentryAndroid.init(context) { it.reportCrashesOnly() }
+        if (BuildConfig.SENTRY_DSN.isNotEmpty() && areOn(context)) SentryAndroid.init(context) { it.reportCrashesOnly() }
     }
 
     fun turn(context: Context, on: Boolean) {

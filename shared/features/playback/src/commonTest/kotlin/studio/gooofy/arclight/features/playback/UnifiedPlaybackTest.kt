@@ -3,7 +3,6 @@ package studio.gooofy.arclight.features.playback
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
-import studio.gooofy.arclight.core.common.ProAccess
 import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.MediaItem
@@ -191,7 +190,7 @@ class UnifiedPlaybackTest {
         val preferences = DefaultPlaybackPreferences(InMemoryPreferenceStore(), ClientInfo("Arclight", "1", "Test", "en"))
         return PlayerViewModel(
             home.sourceId, ItemId("item"), start, appleCapabilities, false, repository, planner,
-            PlaybackReporter(repository, backgroundScope), preferences, ProAccess.Unlocked, copyFinder = copies,
+            PlaybackReporter(repository, backgroundScope), preferences, copyFinder = copies,
         ).also { testScheduler.advanceUntilIdle() }
     }
 

@@ -8,7 +8,7 @@ import kotlin.math.roundToInt
 
 object AccountCopy {
     const val TITLE = "Account and sync"
-    const val SIGNED_OUT_SUMMARY = "An account lets Pro, your servers and your settings follow you to your other devices. It's just a code: no email, no password."
+    const val SIGNED_OUT_SUMMARY = "An account keeps your servers and settings the same on all your devices. Creating one needs Arclight Pro. It's just a code: no email, no password."
     const val CREATE = "Create account number"
     const val SIGN_IN_HEADER = "Already have one?"
     const val ENTRY_PLACEHOLDER = "7KQM 2XTD 9HRB 4VNP"
@@ -74,6 +74,8 @@ val AccountError.text: String
     get() = when (this) {
         AccountError.NotFound -> "There's no account with that number. Check it and try again."
         AccountError.TooManyAttempts -> "Too many new accounts from this network. Try again in an hour."
+        AccountError.NeedsPro -> "Creating an account needs Arclight Pro. If you already have it, use Restore purchases and try again."
+        AccountError.PurchaseInUse -> "This purchase already has an account. Sign in with its number."
         AccountError.Network -> "Couldn't connect. Check your internet connection and try again."
         AccountError.Unavailable -> "Accounts aren't available in this version of the app."
         AccountError.Unknown -> "Something went wrong. Try again in a moment."

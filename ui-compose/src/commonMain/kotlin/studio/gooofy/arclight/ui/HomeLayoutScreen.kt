@@ -73,21 +73,13 @@ private val PosterMenuInset = ArclightSpace.l + 20.dp + ArclightSpace.s + Positi
 fun HomeLayoutScreen(
     viewModel: HomeLayoutViewModel,
     appearance: AppearanceViewModel,
-    isPro: Boolean,
     onBack: () -> Unit,
     onAddRow: () -> Unit,
-    onOpenPaywall: () -> Unit,
     contentPadding: PaddingValues,
 ) {
     SettingsPage("Home screen", onBack, contentPadding) {
         HomeToggles(appearance)
-        if (isPro) {
-            RowEditor(viewModel, onAddRow)
-        } else {
-            ListCard {
-                ListRow("Edit rows", subtitle = "Reorder, hide or add rows", icon = ArclightIcons.Layout, onClick = onOpenPaywall)
-            }
-        }
+        RowEditor(viewModel, onAddRow)
     }
 }
 

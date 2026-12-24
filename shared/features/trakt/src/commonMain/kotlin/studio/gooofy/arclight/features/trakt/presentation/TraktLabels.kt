@@ -45,8 +45,7 @@ val TraktState.settingsValue: String?
         else -> "Connected"
     }
 
-fun TraktState.statusLabel(isPro: Boolean): String = when {
-    !isPro -> "Paused. Trakt needs Arclight Pro."
+fun TraktState.statusLabel(): String = when {
     needsReconnect || status == TraktStatus.SignedOut -> "Sign in again to keep updating"
     status == TraktStatus.Syncing -> "Updating"
     status == TraktStatus.Offline -> waitingLabel("Can't reach Trakt right now")

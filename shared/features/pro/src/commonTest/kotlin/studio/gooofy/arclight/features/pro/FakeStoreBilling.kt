@@ -11,15 +11,16 @@ import studio.gooofy.arclight.features.pro.domain.StorePlan
 class FakeStoreBilling : StoreBilling {
     var plans: PlansResult = PlansResult.Loaded(
         listOf(
-            StorePlan(PlanPeriod.Monthly, "$1.99", 1.99, null, trialDays = 0),
-            StorePlan(PlanPeriod.Lifetime, "$59.99", 59.99, null, trialDays = 0),
-            StorePlan(PlanPeriod.Yearly, "$14.99", 14.99, "$1.25", trialDays = 14),
+            StorePlan(PlanPeriod.Monthly, "$0.99", 0.99, null, trialDays = 0),
+            StorePlan(PlanPeriod.Lifetime, "$24.99", 24.99, null, trialDays = 0),
+            StorePlan(PlanPeriod.Yearly, "$7.99", 7.99, "$0.67", trialDays = 7),
         ),
     )
     var purchaseResult: PurchaseResult = PurchaseResult.Purchased(ProStatus(isActive = true, isLifetime = false))
     var restoreResult: RestoreResult = RestoreResult.Restored(ProStatus.Inactive)
     val purchased = mutableListOf<PlanPeriod>()
     var userId: String? = null
+    override val customerId: String get() = userId ?: "anonymous"
     private var onStatusChanged: (ProStatus) -> Unit = {}
 
     fun report(status: ProStatus) = onStatusChanged(status)

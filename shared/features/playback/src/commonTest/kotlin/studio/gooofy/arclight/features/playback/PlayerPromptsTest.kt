@@ -2,7 +2,6 @@ package studio.gooofy.arclight.features.playback
 
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
-import studio.gooofy.arclight.core.common.ProAccess
 import studio.gooofy.arclight.core.model.Chapter
 import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.model.ItemId
@@ -44,7 +43,6 @@ class PlayerPromptsTest {
     private val store = InMemoryPreferenceStore()
     private val client = ClientInfo("Arclight", "1", "Test", "en")
     private val preferences = DefaultPlaybackPreferences(store, client)
-    private var pro = ProAccess.Unlocked
 
     @Test
     fun offersToSkipTheIntro() = runViewModelTest {
@@ -88,18 +86,6 @@ class PlayerPromptsTest {
 
         assertEquals(listOf(PlayerCommand.Seek(90.0)), commands)
         assertNull(viewModel.ready().prompt)
-    }
-
-    @Test
-    fun automaticSkipAsksWithoutPro() = runViewModelTest {
-        preferences.setIntroSkip(SkipMode.Auto)
-        pro = ProAccess.Locked
-        sources.connector.item = episode("item")
-        val viewModel = playerViewModel()
-
-        viewModel.onAction(PlayerAction.Progressed(61.0, isPlaying = true))
-
-        assertEquals(PlayerPrompt.Skip(MarkerKind.Intro, 60.0, 90.0), viewModel.ready().prompt)
     }
 
     @Test
@@ -346,7 +332,7 @@ class PlayerPromptsTest {
     private fun TestScope.playerViewModel(start: PlaybackStart = PlaybackStart()): PlayerViewModel {
         val repository = DefaultPlaybackRepository(sources.access, sources.serverNetwork)
         val reporter = PlaybackReporter(repository, backgroundScope)
-        return PlayerViewModel(session.sourceId, ItemId("item"), start, appleCapabilities, false, repository, PlaybackPlanner(), reporter, preferences, pro)
+        return PlayerViewModel(session.sourceId, ItemId("item"), start, appleCapabilities, false, repository, PlaybackPlanner(), reporter, preferences)
             .also { testScheduler.advanceUntilIdle() }
     }
 

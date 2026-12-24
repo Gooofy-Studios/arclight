@@ -90,7 +90,7 @@ fun AccountScreen(
         if (account != null) {
             SignedInAccount(state, pro, account.number, viewModel::onAction, onCopy, onOpenPaywall)
         } else if (state.isAvailable) {
-            SignedOutAccount(state, viewModel::onAction)
+            SignedOutAccount(state, pro, viewModel::onAction, onOpenPaywall)
         }
         state.error?.let { AccountMessage(it.text, isError = true) }
         ProStatusGroup(pro, onOpenPaywall, onManageSubscription) {
@@ -104,10 +104,12 @@ fun AccountScreen(
 }
 
 @Composable
-private fun SignedOutAccount(state: AccountState, onAction: (AccountAction) -> Unit) {
+private fun SignedOutAccount(state: AccountState, pro: ProState, onAction: (AccountAction) -> Unit, onOpenPaywall: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.l)) {
         AccountMessage(AccountCopy.SIGNED_OUT_SUMMARY)
-        BusyButton(AccountCopy.CREATE, state, AccountActivity.Creating, ButtonStyle.Primary) { onAction(AccountAction.Create) }
+        BusyButton(AccountCopy.CREATE, state, AccountActivity.Creating, ButtonStyle.Primary) {
+            if (pro.isPro) onAction(AccountAction.Create) else onOpenPaywall()
+        }
         ArclightTextField(
             value = state.entry,
             onValueChange = { onAction(AccountAction.EntryChanged(it)) },

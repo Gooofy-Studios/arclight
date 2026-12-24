@@ -8,14 +8,12 @@ private func makeHomeStore() -> HomeStore {
 }
 
 struct ServersView: View {
-    let pro: ProStore
     let onAddServer: () -> Void
-    @Environment(\.openPaywall) private var openPaywall
 
     var body: some View {
         WithViewModel(make: makeHomeStore) { home in
             WithViewModel(make: { ViewModelStore(ArclightShared.shared.accountViewModel(), state: \.state) }) { account in
-                SettingsPage(title: ServersCopy.shared.TITLE, action: TitleAction(label: ServersCopy.shared.ADD) { add(serverCount: home.state.servers.count) }) {
+                SettingsPage(title: ServersCopy.shared.TITLE, action: TitleAction(label: ServersCopy.shared.ADD, run: onAddServer)) {
                     if !home.state.servers.isEmpty {
                         SettingsGroup(footer: account.state.syncsServers ? ServersCopy.shared.SYNCED_NOTE : nil) {
                             ForEach(Array(home.state.servers.enumerated()), id: \.element.sourceIdValue) { index, server in
@@ -28,10 +26,6 @@ struct ServersView: View {
                 }
             }
         }
-    }
-
-    private func add(serverCount: Int) {
-        if pro.state.canAddServer(serverCount: Int32(serverCount)) { onAddServer() } else { openPaywall() }
     }
 }
 

@@ -41,5 +41,6 @@ launch.
 | Backend               | Supabase (Auth, Postgres with RLS, Realtime, Edge Functions). One project per environment                                                                                                       |
 | Sync                  | Own small sync over Supabase REST + Realtime, SQLDelight as local truth. No iCloud                                                                                                              |
 | Billing               | RevenueCat across App Store, Google Play and Paddle web checkout (merchant of record)                                                                                                           |
-| Pricing               | Freemium; quality always free. Pro $1.99/mo, $14.99/yr, $59.99 lifetime                                                                                                                         |
+| Pricing               | Every feature is free. Pro adds an account and sync: $0.99/mo, $7.99/yr, $24.99 lifetime                                                                                                                         |
+| License               | Source-available: noncommercial use only, no AI training. See [LICENSE](../LICENSE.md) |
 | Repo                  | Monorepo `Gooofy-Studios/arclight`                                                                                                                                                              |

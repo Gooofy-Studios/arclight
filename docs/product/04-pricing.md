@@ -1,39 +1,40 @@
 # Pricing
 
-Freemium, with one firm rule: picture and sound quality are free. Correct Dolby Vision and Atmos are
-Arclight's main feature, so the free version has to have them. Paywalling them would make the free
-tier behave like the apps Arclight is meant to replace.
-
-Pro is for people with more going on: more sources, more people in the house, more devices, plus
-some conveniences.
+Every feature in the app is free, including Dolby Vision, Atmos, unlimited servers, profiles and Trakt.
+The one thing we charge for is an account, because it's the only part that costs us money to run: it
+keeps your setup on our server and syncs it between your devices.
 
 ## Free vs Pro
 
-| Area                                                               | Free                                                                                                              | Pro                        |
-|--------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|----------------------------|
-| Sources                                                            | One server or one share                                                                                           | Unlimited                  |
-| Playback quality                                                   | Full: Dolby Vision (incl. P7 conversion), HDR10/HDR10+/HLG, Atmos and lossless passthrough, display mode matching | Same                       |
-| Diagnostics HUD                                                    | ✅                                                                                                                 | ✅                          |
-| Browsing, search, resume, subtitles, next episode                  | ✅                                                                                                                 | ✅                          |
-| Skip intro / credits                                               | Manual button                                                                                                     | Automatic                  |
-| Unified library (merge across sources, best-version pick)          |                                                                                                                   | ✅                          |
-| Arclight account sync (sources, settings, file-source watch state) |                                                                                                                   | ✅                          |
-| Pro across every platform                                          |                                                                                                                   | ✅ (with an account number) |
-| Profiles, PINs, parental controls                                  |                                                                                                                   | ✅                          |
-| Customizable home screen                                           |                                                                                                                   | ✅                          |
-| Trakt                                                              |                                                                                                                   | ✅                          |
-| Later: Live TV, SyncPlay, downloads                                |                                                                                                                   | ✅                          |
+| Area                                                             | Free | Pro |
+|------------------------------------------------------------------|------|-----|
+| Playback in full quality, diagnostics, subtitles, casting        | ✅    | ✅   |
+| Unlimited servers and the unified library                        | ✅    | ✅   |
+| Automatic skip for intros and credits                            | ✅    | ✅   |
+| Profiles, PINs and kid profiles                                  | ✅    | ✅   |
+| Customizable home screen                                         | ✅    | ✅   |
+| Trakt                                                            | ✅    | ✅   |
+| Later: Live TV, SyncPlay, downloads                              | ✅    | ✅   |
+| Account number                                                   |      | ✅   |
+| Sync between devices (servers, sign-ins, settings, profiles)     |      | ✅   |
 
-Creating an account number is free and links any purchase to it. Sync and cross-platform Pro are
-what the Pro entitlement adds.
+You need Pro to create an account. Signing in to an existing one is always possible, so nobody loses
+access to their number or the option to delete it. When Pro ends, sync stops, but what was synced stays
+on the server and everything on the device keeps working.
+
+The server checks this, not only the app. See
+[who can sync](../architecture/04-accounts-sync-billing.md#who-can-sync).
 
 ## Prices (USD)
 
 | Plan     | Price  | Notes                                                  |
 |----------|--------|--------------------------------------------------------|
-| Monthly  | $1.99  |                                                        |
-| Yearly   | $14.99 | 7-day free trial (introductory offer)                  |
-| Lifetime | $59.99 | One-time; covers every platform with an account number |
+| Monthly  | $0.99  |                                                        |
+| Yearly   | $7.99  | 7-day free trial (introductory offer)                  |
+| Lifetime | $24.99 | One-time; covers every platform with an account number |
+
+Supabase's paid plan is $25 a month and includes 100,000 monthly users. After a 15% store fee, about 45
+yearly plans pay for it.
 
 Other storefronts use the App Store / Play price tier closest to these. The web checkout charges the
 same prices, so nobody feels cheated for buying in the app.
@@ -45,14 +46,13 @@ same prices, so nobody feels cheated for buying in the app.
 | Infuse Pro | $1.99       | $16.99       | $99.99        | Apple only                                                            |
 | VidHub VIP | ~$1.49–1.99 | ~$9.99–12.99 | ~$19.99–31.99 | Apple + Android via account binding; some lifetime tiers per platform |
 
-All products map to the single RevenueCat entitlement **`pro`**.
+All products map to the single RevenueCat entitlement **`arclight_pro`**.
 See [accounts, sync & billing](../architecture/04-accounts-sync-billing.md#billing).
 
 ## Paywall rules
 
 - Never interrupt playback with a paywall.
-- Show the paywall only when someone reaches for a Pro feature (adding a second source, creating a
-  profile, enabling sync), plus once in onboarding after the first successful playback.
+- Show the paywall only when someone creates an account, turns on sync or opens Pro in Settings.
 - Every paywall has an **Already have Pro? Enter your account number** link, plus **Restore
   Purchases** where there's a store.
 - The "Buy on the web" option only appears in storefronts where the store's current rules allow

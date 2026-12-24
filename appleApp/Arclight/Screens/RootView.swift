@@ -172,7 +172,7 @@ struct RootView: View {
 
     private func openProfiles() {
         if profiles.state.hasProfiles { return profiles.viewModel.onAction(action: ProfilesActionShowPicker.shared) }
-        if pro.state.isPro { homePath.append(.profile(.manage)) } else { showsPaywall = true }
+        homePath.append(.profile(.manage))
     }
 
     private func playCasts() async {
@@ -252,7 +252,7 @@ struct RootView: View {
         case .player(let sourceId, let itemId, let start):
             DarkThemed { PlayerView(sourceId: sourceId, itemId: itemId, start: start) }.id(route)
         case .servers:
-            ServersView(pro: pro, onAddServer: { addServer = .adding })
+            ServersView(onAddServer: { addServer = .adding })
         case .server(let sourceId):
             ServerView(sourceId: sourceId)
         case .playbackSettings:
@@ -260,7 +260,7 @@ struct RootView: View {
         case .subtitleSettings:
             SubtitleSettingsView()
         case .trakt:
-            TraktView(pro: pro)
+            TraktView()
         case .about:
             AboutView()
         case .whatsNew:
@@ -278,7 +278,7 @@ struct RootView: View {
         case .motionSettings:
             MotionSettingsView(appearance: appearance)
         case .homeLayout:
-            HomeLayoutView(appearance: appearance, pro: pro)
+            HomeLayoutView(appearance: appearance)
         case .addHomeRow:
             AddHomeRowView()
         case .account:

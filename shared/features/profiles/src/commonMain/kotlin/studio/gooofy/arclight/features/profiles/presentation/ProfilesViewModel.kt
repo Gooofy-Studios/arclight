@@ -11,17 +11,15 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import studio.gooofy.arclight.core.common.ProAccess
 import studio.gooofy.arclight.core.model.MAIN_PROFILE_ID
 import studio.gooofy.arclight.features.profiles.domain.ProfileRepository
 
 data class ProfilesState(
     val tiles: List<ProfileTile> = emptyList(),
     val active: ProfileTile? = null,
-    val isPro: Boolean = false,
     val showsPicker: Boolean = false,
 ) {
-    val hasProfiles: Boolean get() = isPro && tiles.size > 1
+    val hasProfiles: Boolean get() = tiles.size > 1
     val isKid: Boolean get() = hasProfiles && active?.isKid == true
     val canManage: Boolean get() = !isKid
     val isMainActive: Boolean get() = active == null || active.id == MAIN_PROFILE_ID
@@ -37,7 +35,7 @@ sealed interface ProfilesEffect {
     data class AskPin(val id: String) : ProfilesEffect
 }
 
-class ProfilesViewModel(private val repository: ProfileRepository, private val pro: ProAccess) : ViewModel() {
+class ProfilesViewModel(private val repository: ProfileRepository) : ViewModel() {
     private val _state = MutableStateFlow(ProfilesState())
     private val _effects = Channel<ProfilesEffect>(Channel.BUFFERED)
     private val wantsPicker = MutableStateFlow(true)
@@ -47,11 +45,10 @@ class ProfilesViewModel(private val repository: ProfileRepository, private val p
 
     init {
         viewModelScope.launch {
-            combine(repository.profiles, repository.activeId, pro.isPro, wantsPicker) { profiles, activeId, isPro, wantsPicker ->
-                if (!isPro && activeId != MAIN_PROFILE_ID) repository.select(MAIN_PROFILE_ID)
+            combine(repository.profiles, repository.activeId, wantsPicker) { profiles, activeId, wantsPicker ->
                 if (profiles.size < 2) this@ProfilesViewModel.wantsPicker.value = false
                 val tiles = profiles.map { it.tile }
-                val state = ProfilesState(tiles, tiles.firstOrNull { it.id == activeId }, isPro)
+                val state = ProfilesState(tiles, tiles.firstOrNull { it.id == activeId })
                 state.copy(showsPicker = wantsPicker && state.hasProfiles)
             }.collect { _state.value = it }
         }

@@ -2,7 +2,6 @@ package studio.gooofy.arclight.features.playback
 
 import kotlinx.coroutines.test.TestScope
 import studio.gooofy.arclight.core.common.AppError
-import studio.gooofy.arclight.core.common.ProAccess
 import studio.gooofy.arclight.core.model.MarkerKind
 import studio.gooofy.arclight.core.model.MediaMarker
 import studio.gooofy.arclight.core.model.ItemId
@@ -63,7 +62,7 @@ internal fun TestScope.playerViewModel(
     val repository = DefaultPlaybackRepository(sources.access, sources.serverNetwork)
     val reporter = PlaybackReporter(repository, backgroundScope)
     val sourceId = sources.sessionStore.sessions.value.first().sourceId
-    return PlayerViewModel(sourceId, ItemId("item"), start, appleCapabilities, isOnMobileData, repository, PlaybackPlanner(), reporter, preferences, ProAccess.Unlocked, casting, remote, history = history)
+    return PlayerViewModel(sourceId, ItemId("item"), start, appleCapabilities, isOnMobileData, repository, PlaybackPlanner(), reporter, preferences, casting, remote, history = history)
         .also { testScheduler.advanceUntilIdle() }
 }
 

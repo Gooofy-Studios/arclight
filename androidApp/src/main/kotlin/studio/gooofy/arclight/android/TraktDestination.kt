@@ -18,7 +18,7 @@ import studio.gooofy.arclight.features.trakt.presentation.TraktViewModel
 import studio.gooofy.arclight.ui.TraktScreen
 
 @Composable
-internal fun TraktDestination(isPro: Boolean, onOpenPaywall: () -> Unit, onBack: () -> Unit, contentPadding: PaddingValues) {
+internal fun TraktDestination(onBack: () -> Unit, contentPadding: PaddingValues) {
     val viewModel: TraktViewModel = koinViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -35,8 +35,7 @@ internal fun TraktDestination(isPro: Boolean, onOpenPaywall: () -> Unit, onBack:
     }
     TraktScreen(
         state,
-        isPro,
-        onConnect = { if (isPro) viewModel.onAction(TraktAction.Connect) else onOpenPaywall() },
+        onConnect = { viewModel.onAction(TraktAction.Connect) },
         onAction = viewModel::onAction,
         onBack = onBack,
         contentPadding = contentPadding,

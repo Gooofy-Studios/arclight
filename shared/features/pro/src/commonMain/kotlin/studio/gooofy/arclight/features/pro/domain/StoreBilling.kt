@@ -1,6 +1,8 @@
 package studio.gooofy.arclight.features.pro.domain
 
 interface StoreBilling {
+    val customerId: String
+
     fun start(onStatusChanged: (ProStatus) -> Unit)
     fun loadPlans(onResult: (PlansResult) -> Unit)
     fun purchase(period: PlanPeriod, onResult: (PurchaseResult) -> Unit)

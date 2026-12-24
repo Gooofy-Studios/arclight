@@ -6,7 +6,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import studio.gooofy.arclight.core.common.AppError
-import studio.gooofy.arclight.core.common.ProAccess
 import studio.gooofy.arclight.core.model.ItemFilters
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.VideoRange
@@ -125,7 +124,7 @@ class HomeViewModelTest {
     fun everyServerIsListedBeforeItAnswers() = runViewModelTest {
         val repository = DefaultLibraryRepository(sources.access, sources.sessionStore)
 
-        val viewModel = Unified(repository).run { HomeViewModel(repository, layout, pro, titles, settings) }
+        val viewModel = Unified(repository).run { HomeViewModel(repository, layout, titles, settings) }
 
         assertEquals(listOf("Living room" to true, "Office" to true), viewModel.state.value.servers.map { it.name to it.isConnecting })
         viewModel.clear()
@@ -271,7 +270,7 @@ class HomeViewModelTest {
     fun theHomeIsReadyOnceItsFirstLoadFinishes() = runViewModelTest {
         val repository = DefaultLibraryRepository(sources.access, sources.sessionStore)
         val readiness = HomeReadiness()
-        val viewModel = Unified(repository).run { HomeViewModel(repository, layout, pro, titles, settings, readiness) }
+        val viewModel = Unified(repository).run { HomeViewModel(repository, layout, titles, settings, readiness) }
         assertFalse(readiness.isReady.value)
 
         testScheduler.advanceUntilIdle()
@@ -283,7 +282,7 @@ class HomeViewModelTest {
     @Test
     fun libraryChangesReloadTheHome() = runViewModelTest {
         val repository = DefaultLibraryRepository(sources.access, sources.sessionStore)
-        val viewModel = Unified(repository).run { HomeViewModel(repository, layout, pro, titles, settings) }.also { testScheduler.advanceUntilIdle() }
+        val viewModel = Unified(repository).run { HomeViewModel(repository, layout, titles, settings) }.also { testScheduler.advanceUntilIdle() }
         sources.connector.continueWatching[living.sourceId] = listOf(testItem("resume", positionSeconds = 30.0))
 
         repository.setPlayed(living.sourceId, ItemId("other"), played = true)
@@ -297,7 +296,7 @@ class HomeViewModelTest {
     fun playingATitleReloadsTheHome() = runViewModelTest {
         val changes = LibraryChanges()
         val repository = DefaultLibraryRepository(sources.access, sources.sessionStore, changes)
-        val viewModel = Unified(repository).run { HomeViewModel(repository, layout, pro, titles, settings) }.also { testScheduler.advanceUntilIdle() }
+        val viewModel = Unified(repository).run { HomeViewModel(repository, layout, titles, settings) }.also { testScheduler.advanceUntilIdle() }
         sources.connector.continueWatching[living.sourceId] = listOf(testItem("played", positionSeconds = 30.0))
 
         changes.changed(ItemId("played"))
@@ -337,18 +336,6 @@ class HomeViewModelTest {
         val viewModel = homeViewModel()
 
         assertEquals(listOf(HomeSection.Items::class), viewModel.state.value.sections.map { it::class })
-        viewModel.clear()
-    }
-
-    @Test
-    fun withoutProTheDefaultLayoutIsShown() = runViewModelTest {
-        sources.connector.continueWatching[living.sourceId] = listOf(testItem("resume"))
-        layout.save(listOf(HomeRowSetting(HomeRow.ContinueWatching, shown = false)))
-        pro = ProAccess.Locked
-
-        val viewModel = homeViewModel()
-
-        assertEquals(listOf("resume"), viewModel.state.value.continueWatching.map { it.id.value })
         viewModel.clear()
     }
 
@@ -394,7 +381,6 @@ class HomeViewModelTest {
     }
 
     private val layout = DefaultHomeLayoutRepository(InMemoryPreferenceStore())
-    private var pro = ProAccess.Unlocked
 
     @Test
     fun picksUnwatchedTitlesFromEveryServerWithWhatToPlay() = runViewModelTest {
@@ -504,7 +490,7 @@ class HomeViewModelTest {
     }
 
     private fun TestScope.homeViewModel() =
-        DefaultLibraryRepository(sources.access, sources.sessionStore).let { Unified(it).run { HomeViewModel(it, layout, pro, titles, settings) } }.also { testScheduler.advanceUntilIdle() }
+        DefaultLibraryRepository(sources.access, sources.sessionStore).let { Unified(it).run { HomeViewModel(it, layout, titles, settings) } }.also { testScheduler.advanceUntilIdle() }
 }
 
 private val HomeState.continueWatching: List<MediaItem>

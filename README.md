@@ -13,6 +13,7 @@ plan, the architecture and the decisions behind them are in [docs](docs/README.m
 | `appleApp/Arclight`       | SwiftUI app for iPhone and iPad                                              |
 | `appleApp/ArclightPlayer` | Swift package with the FFmpeg + AVFoundation Dolby Vision player             |
 | `build-logic/`            | Gradle convention plugins                                                    |
+| `supabase/`               | Database, access rules and functions for accounts and sync                   |
 | `spikes/`                 | Throwaway experiments, kept for reference                                    |
 
 ## What works so far
@@ -21,9 +22,6 @@ Add an Emby, Jellyfin or Plex server, browse its libraries and folders, and play
 iPad, playback goes through our own player, so Dolby Vision (including converted P7) and Atmos
 work the way the [DV spike](spikes/dv-spike/README.md) proved. On Android, Media3 plays the file
 directly from the server.
-
-Not done yet: resume and watch-state reporting, server-side transcoding, subtitles, search, the
-design, and a secure credential store on Android.
 
 ## Building
 
@@ -54,3 +52,16 @@ That downloads FFmpeg and libdovi from the GitHub release named in
 new version, bump `binaries.version` and run the "Player binaries" workflow on GitHub.
 
 FFmpeg is built LGPL-only and linked dynamically, so the App Store build complies with the LGPL.
+
+### Your own keys
+
+The app builds and plays without any keys. Accounts, purchases, Trakt and crash reports stay off until
+you add your own. Create `Services.local.xcconfig` in the root folder and set the values you need from
+`Services.xcconfig`. Git ignores the file.
+
+## License
+
+Arclight is source-available, not open source: you can read, build, change and share it for
+noncommercial purposes. Commercial use and AI training aren't allowed. The full terms are in
+[LICENSE.md](LICENSE.md). To help out, read [CONTRIBUTING.md](CONTRIBUTING.md), and report security
+problems as described in [SECURITY.md](SECURITY.md).

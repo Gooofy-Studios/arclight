@@ -34,14 +34,13 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 @Composable
 fun TraktScreen(
     state: TraktState,
-    isPro: Boolean,
     onConnect: () -> Unit,
     onAction: (TraktAction) -> Unit,
     onBack: () -> Unit,
     contentPadding: PaddingValues,
 ) {
     SettingsPage(TraktCopy.TITLE, onBack, contentPadding) {
-        if (state.isConnected) ConnectedTrakt(state, isPro, onConnect, onAction) else DisconnectedTrakt(state, onConnect)
+        if (state.isConnected) ConnectedTrakt(state, onConnect, onAction) else DisconnectedTrakt(state, onConnect)
         TraktDetails(state.isConnected)
     }
 }
@@ -55,18 +54,18 @@ private fun DisconnectedTrakt(state: TraktState, onConnect: () -> Unit) {
 }
 
 @Composable
-private fun ConnectedTrakt(state: TraktState, isPro: Boolean, onConnect: () -> Unit, onAction: (TraktAction) -> Unit) {
+private fun ConnectedTrakt(state: TraktState, onConnect: () -> Unit, onAction: (TraktAction) -> Unit) {
     if (state.needsReconnect) ConnectButton(TraktCopy.RECONNECT, state, onConnect)
     SettingsGroup(header = TraktCopy.ACCOUNT_HEADER) {
-        ListRow(state.username.orEmpty(), subtitle = state.statusLabel(isPro), icon = ArclightIcons.Trakt, showsChevron = false)
+        ListRow(state.username.orEmpty(), subtitle = state.statusLabel(), icon = ArclightIcons.Trakt, showsChevron = false)
         ListDivider()
         DisconnectRow { onAction(TraktAction.Disconnect) }
     }
-    TraktSync(state, isPro, onAction)
+    TraktSync(state, onAction)
 }
 
 @Composable
-private fun TraktSync(state: TraktState, isPro: Boolean, onAction: (TraktAction) -> Unit) {
+private fun TraktSync(state: TraktState, onAction: (TraktAction) -> Unit) {
     val options = state.options
     SettingsGroup(header = TraktCopy.SYNC_HEADER, footer = TraktCopy.SYNC_NOTE) {
         ToggleRow(TraktCopy.SENDS, options.sendsPlays, { onAction(TraktAction.SetSendsPlays(it)) }, TraktCopy.SENDS_DETAIL)
@@ -77,7 +76,7 @@ private fun TraktSync(state: TraktState, isPro: Boolean, onAction: (TraktAction)
         }
         ToggleRow(TraktCopy.RECEIVES, options.receivesPlays, { onAction(TraktAction.SetReceivesPlays(it)) }, TraktCopy.RECEIVES_DETAIL)
         ListDivider()
-        SyncNowRow(isEnabled = isPro && state.canSyncNow) { onAction(TraktAction.SyncNow) }
+        SyncNowRow(isEnabled = state.canSyncNow) { onAction(TraktAction.SyncNow) }
     }
 }
 

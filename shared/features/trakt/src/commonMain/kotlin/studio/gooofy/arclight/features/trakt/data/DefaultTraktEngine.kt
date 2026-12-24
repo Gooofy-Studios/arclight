@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import studio.gooofy.arclight.core.common.ProAccess
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.player.WatchHistory
@@ -37,7 +36,6 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 class DefaultTraktEngine(
-    private val pro: ProAccess,
     private val accounts: TraktAccounts,
     private val states: TraktStateStore,
     private val sync: TraktSync,
@@ -58,7 +56,7 @@ class DefaultTraktEngine(
 
     override fun start() {
         scope.launch {
-            combine(accounts.active, pro.isPro) { active, isPro -> active.takeIf { isPro } }
+            accounts.active
                 .distinctUntilChanged { old, new -> old?.key == new?.key }
                 .collectLatest { connected ->
                     active = connected

@@ -39,6 +39,8 @@ private const val MICROS = 1_000_000.0
 class RevenueCatBilling private constructor(application: Application) : StoreBilling {
     private val activities = CurrentActivity().also(application::registerActivityLifecycleCallbacks)
 
+    override val customerId: String get() = Purchases.sharedInstance.appUserID
+
     override fun start(onStatusChanged: (ProStatus) -> Unit) {
         Purchases.sharedInstance.updatedCustomerInfoListener = { it.proStatus(onStatusChanged) }
         Purchases.sharedInstance.getCustomerInfoWith(onError = {}, onSuccess = { it.proStatus(onStatusChanged) })

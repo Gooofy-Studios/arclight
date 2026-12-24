@@ -22,10 +22,12 @@ class FakeAccountBackend : AccountBackend {
     val accounts = mutableMapOf<String, String>()
     var error: AccountError? = null
     var deleteError: AccountError? = null
+    var customerId: String? = null
     var signedOut = false
     private var signedInEmail: String? = null
 
-    override suspend fun create(keys: AccountKeys): CreateResult {
+    override suspend fun create(keys: AccountKeys, customerId: String?): CreateResult {
+        this.customerId = customerId
         error?.let { throw AccountException(it) }
         if (keys.email in accounts) return CreateResult.AlreadyExists
         accounts[keys.email] = "user-${accounts.size + 1}"

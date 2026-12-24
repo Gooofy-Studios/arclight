@@ -1,14 +1,10 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { admin, signedInUser } from "../_shared/admin.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type",
 };
-
-const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
-  auth: { persistSession: false, autoRefreshToken: false },
-});
 
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
@@ -21,13 +17,6 @@ Deno.serve(async (request) => {
   if (error) return reply(500, "delete_failed");
   return reply(200, "deleted");
 });
-
-async function signedInUser(request: Request): Promise<string | null> {
-  const token = request.headers.get("authorization")?.replace(/^Bearer /i, "");
-  if (!token) return null;
-  const { data } = await admin.auth.getUser(token);
-  return data.user?.id ?? null;
-}
 
 function reply(status: number, result: string) {
   return Response.json({ result }, { status, headers: CORS });

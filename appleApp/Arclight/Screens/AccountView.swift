@@ -18,7 +18,7 @@ struct AccountView: View {
                     if let account = store.state.account {
                         SignedInAccount(store: store, pro: pro, number: account.number)
                     } else if store.state.isAvailable {
-                        SignedOutAccount(store: store)
+                        SignedOutAccount(store: store, pro: pro)
                     }
                     if let error = store.state.error {
                         AccountMessage(text: error.text, isError: true)
@@ -38,12 +38,14 @@ struct AccountView: View {
 
 private struct SignedOutAccount: View {
     let store: AccountStore
+    let pro: ProStore
+    @Environment(\.openPaywall) private var openPaywall
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.l) {
             AccountMessage(text: AccountCopy.shared.SIGNED_OUT_SUMMARY)
             BusyButton(title: AccountCopy.shared.CREATE, store: store, activity: .creating, kind: .primary) {
-                store.viewModel.onAction(action: AccountActionCreate.shared)
+                if pro.state.isPro { store.viewModel.onAction(action: AccountActionCreate.shared) } else { openPaywall() }
             }
             ArclightTextField(
                 label: AccountCopy.shared.SIGN_IN_HEADER,

@@ -4,8 +4,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
-import studio.gooofy.arclight.core.common.ProAccess
-import studio.gooofy.arclight.core.common.ProFeature
 import studio.gooofy.arclight.core.model.ContentRating
 import studio.gooofy.arclight.core.model.MAIN_PROFILE_ID
 import studio.gooofy.arclight.core.model.Profile
@@ -38,7 +36,6 @@ class ProfilesTest {
         connector.passwords["ahmed"] = "secret"
     }
     private val repository = DefaultProfileRepository(sources.profiles, sources.sessionStore, sources.activeProfile, sources.connectors, sources.secrets) { id, pin -> "$id:$pin" }
-    private val pro = TestPro(true)
 
     @Test
     fun thePickerShowsAtLaunchOnceThereAreProfiles() = runViewModelTest {
@@ -63,20 +60,6 @@ class ProfilesTest {
 
         assertFalse(viewModel.state.value.showsPicker)
         assertTrue(viewModel.state.value.hasProfiles)
-        viewModel.clear()
-    }
-
-    @Test
-    fun withoutProTheMainProfileIsUsed() = runViewModelTest {
-        sources.profiles.save(Profile("sam", "Sam"))
-        sources.activeProfile.select("sam")
-        pro.isPro.value = false
-
-        val viewModel = profiles()
-
-        assertEquals(MAIN_PROFILE_ID, sources.profiles.active.id)
-        assertFalse(viewModel.state.value.showsPicker)
-        assertEquals(2, sources.profiles.profiles.value.size)
         viewModel.clear()
     }
 
@@ -177,16 +160,10 @@ class ProfilesTest {
         edit.clear()
     }
 
-    private fun TestScope.profiles() = ProfilesViewModel(repository, pro).also { testScheduler.advanceUntilIdle() }
+    private fun TestScope.profiles() = ProfilesViewModel(repository).also { testScheduler.advanceUntilIdle() }
 
     private fun TestScope.enter(pin: PinViewModel, digits: String) {
         digits.forEach { pin.onAction(PinAction.Digit(it.digitToInt())) }
         testScheduler.advanceUntilIdle()
-    }
-
-    private class TestPro(pro: Boolean) : ProAccess {
-        override val isPro = MutableStateFlow(pro)
-
-        override fun allows(feature: ProFeature): Boolean = isPro.value
     }
 }

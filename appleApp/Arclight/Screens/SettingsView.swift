@@ -25,7 +25,6 @@ private struct SettingsList: View {
     let appearance: AppearanceStore
     let pro: ProStore
     let profiles: ProfilesStore
-    @Environment(\.openPaywall) private var openPaywall
 
     var body: some View {
         ScrollView {
@@ -46,7 +45,7 @@ private struct SettingsList: View {
                     NavigationRow(route: .motionSettings, title: "Motion and effects", icon: .sparkle)
                 }
                 ListCard {
-                    proRow(route: .profile(.manage), title: "Profiles", icon: .users)
+                    NavigationRow(route: .profile(.manage), title: "Profiles", icon: .users)
                     ListDivider()
                     NavigationRow(route: .account, title: AccountCopy.shared.TITLE, icon: .key, value: account.isAvailable ? account.settingsValue : nil)
                     ListDivider()
@@ -65,20 +64,8 @@ private struct SettingsList: View {
     }
 
     private var profileCard: some View {
-        gated(route: .profile(.manage)) {
+        SettingsLink(route: .profile(.manage)) {
             ProfileCard(profile: profiles.state.active, summary: pro.state.summary(profileCount: Int32(profiles.state.tiles.count)))
-        }
-    }
-
-    @ViewBuilder private func proRow(route: Route, title: String, icon: ArclightIcon) -> some View {
-        gated(route: route) { ListRow(title, icon: icon) }
-    }
-
-    @ViewBuilder private func gated<Label: View>(route: Route, @ViewBuilder label: @escaping () -> Label) -> some View {
-        if pro.state.isPro {
-            SettingsLink(route: route, label: label)
-        } else {
-            Button(action: openPaywall.callAsFunction, label: label).buttonStyle(.plain)
         }
     }
 }

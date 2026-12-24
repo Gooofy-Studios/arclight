@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.AppException
-import studio.gooofy.arclight.core.common.ProAccess
 import studio.gooofy.arclight.core.model.Chapter
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.PlaybackReport
@@ -170,7 +169,6 @@ class PlayerViewModel(
     private val planner: PlaybackPlanner,
     private val reporter: PlaybackReporter,
     private val preferences: PlaybackPreferences,
-    pro: ProAccess,
     private val casting: DeviceCasting = DeviceCasting.None,
     private val remote: CastRemote = CastRemote.None,
     private val copyFinder: TitleCopyFinder = TitleCopyFinder.None,
@@ -178,7 +176,7 @@ class PlayerViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow<PlayerState>(PlayerState.Preparing)
     private val _commands = MutableSharedFlow<PlayerCommand>(extraBufferCapacity = COMMAND_BUFFER)
-    private val prompts = PlayerPrompts(viewModelScope, preferences, pro, ::showPrompt, { _commands.tryEmit(it) }, ::playItem)
+    private val prompts = PlayerPrompts(viewModelScope, preferences, ::showPrompt, { _commands.tryEmit(it) }, ::playItem)
     private var neighboursLoad: Job? = null
     private var trickplayLoad: Job? = null
     private var playSessionId = newPlaySessionId()
