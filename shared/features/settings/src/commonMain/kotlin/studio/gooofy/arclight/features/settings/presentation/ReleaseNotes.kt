@@ -7,6 +7,17 @@ data class ReleaseChange(val title: String, val detail: String)
 object ReleaseNotes {
     val releases = listOf(
         Release(
+            "0.9.8",
+            listOf(
+                ReleaseChange("New welcome screen", "Sign in with your account number the first time you open Arclight, and your servers are brought over before Home opens."),
+                ReleaseChange("Live sync", "Changes reach your other devices right away. Sync now, in Settings, Account and sync, is there if something looks out of date."),
+                ReleaseChange("More sync switches", "Choose separately whether your home screen, appearance, playback and subtitle settings sync."),
+                ReleaseChange("Subtitles that remember", "Your subtitle choice is kept for each movie or show. You can also pick a subtitle language in Settings, and whether it's always on or only when the audio is in another language."),
+                ReleaseChange("Switching accounts", "When you sign out or switch accounts, you choose what happens to the servers on that device."),
+                ReleaseChange("Fixes", "Servers added on one device now show up on the others, standby starts while the player is locked, and episode pictures on iPad are no longer cut in half."),
+            ),
+        ),
+        Release(
             "0.9.7",
             listOf(
                 ReleaseChange("Free for everyone", "Unlimited servers, profiles, the home screen editor, automatic skip and Trakt no longer need Pro."),
