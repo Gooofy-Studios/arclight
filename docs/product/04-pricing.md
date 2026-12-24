@@ -30,7 +30,7 @@ The server checks this, not only the app. See
 | Plan     | Price  | Notes                                                  |
 |----------|--------|--------------------------------------------------------|
 | Monthly  | $0.99  |                                                        |
-| Yearly   | $7.99  | 7-day free trial (introductory offer)                  |
+| Yearly   | $7.99  |                                                        |
 | Lifetime | $24.99 | One-time; covers every platform with an account number |
 
 Supabase's paid plan is $25 a month and includes 100,000 monthly users. After a 15% store fee, about 45
