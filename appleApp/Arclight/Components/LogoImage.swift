@@ -32,7 +32,9 @@ struct LogoImage: View {
 
     private func load() async {
         guard let logo = await ImageStore.shared.image(url, maxPixelSize: logoPixelSize) else { return }
-        image = await LogoContrastStore.readable(logo, url: url, on: backgroundColor)
+        let readable = await LogoContrastStore.readable(logo, url: url, on: backgroundColor)
+        guard !Task.isCancelled else { return }
+        image = readable
     }
 
     private var titleText: some View {
