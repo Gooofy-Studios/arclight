@@ -85,7 +85,7 @@ private val PosterMinWidth = 104.dp
 private val CollectionMinWidth = 150.dp
 private val TabletCollectionMinWidth = 200.dp
 private val EpisodeMinWidth = 340.dp
-private val LoadingTop = 157.dp
+internal val LoadingTop = 157.dp
 
 @Composable
 fun BrowseScreen(

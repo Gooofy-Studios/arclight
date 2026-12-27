@@ -20,7 +20,6 @@ import studio.gooofy.arclight.ui.components.BackBarScreen
 import studio.gooofy.arclight.ui.components.EmptyState
 import studio.gooofy.arclight.ui.components.ErrorCard
 import studio.gooofy.arclight.ui.components.LargeTitle
-import studio.gooofy.arclight.ui.components.LoadingPosters
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.TabletGridSpacing
 import studio.gooofy.arclight.ui.components.TabletRowSpacing
@@ -55,7 +54,7 @@ fun TitleListScreen(
 private fun LazyGridScope.titles(state: TitleListState, showsMediaBadges: Boolean, onOpenItem: (MediaItem) -> Unit) {
     val error = state.error
     when {
-        state.isLoading -> fullWidth { LoadingPosters() }
+        state.isLoading -> fullWidth { LibraryLoading(Modifier.padding(top = LoadingTop)) }
         error != null -> fullWidth { ErrorCard(error.userMessage, Modifier.padding(horizontal = ArclightSpace.xl)) }
         state.isEmpty -> fullWidth { EmptyState(state.emptyTitle, state.emptyMessage) }
         else -> items(state.items, key = { "${it.sourceId.value}/${it.id.value}" }) { item ->

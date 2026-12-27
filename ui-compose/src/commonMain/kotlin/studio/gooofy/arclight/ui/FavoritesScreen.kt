@@ -19,7 +19,6 @@ import studio.gooofy.arclight.ui.components.BackBarScreen
 import studio.gooofy.arclight.ui.components.EmptyState
 import studio.gooofy.arclight.ui.components.ErrorCard
 import studio.gooofy.arclight.ui.components.LargeTitle
-import studio.gooofy.arclight.ui.components.LoadingPosters
 import studio.gooofy.arclight.ui.components.SectionHeader
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 
@@ -44,7 +43,7 @@ private fun LazyListScope.favorites(state: FavoritesState, showsMediaBadges: Boo
     val error = state.error
     when {
         state.isLoading -> item {
-            LoadingPosters()
+            LibraryLoading(Modifier.padding(top = LoadingTop))
         }
         error != null -> item {
             ErrorCard(error.userMessage, Modifier.padding(horizontal = ArclightSpace.xl))

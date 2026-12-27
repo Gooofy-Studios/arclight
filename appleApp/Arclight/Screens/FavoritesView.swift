@@ -35,7 +35,7 @@ private struct FavoritesContent: View {
 
     @ViewBuilder private var content: some View {
         if state.isLoading {
-            LoadingPosters()
+            LibraryLoading().padding(.top, LibraryLoading.pageTop)
         } else if let error = state.error {
             ErrorCard(message: error.userMessage).padding(.horizontal, Space.xl)
         } else if state.isEmpty {

@@ -61,7 +61,7 @@ struct BrowseContent: View {
             .padding(.horizontal, gridInset)
             .padding(.top, layout.isTablet ? Space.m : Space.xs)
             if state.isAwaitingItems {
-                LibraryLoading().padding(.top, 120)
+                LibraryLoading().padding(.top, LibraryLoading.pageTop)
             }
             if isEmpty {
                 emptyView

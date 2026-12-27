@@ -163,6 +163,8 @@ private struct FetchingServers: View {
 }
 
 struct LibraryLoading: View {
+    static let pageTop: CGFloat = 120
+
     var body: some View {
         LoadingNotice(title: HomeCopy.shared.LOADING_TITLE, message: HomeCopy.shared.LOADING_MESSAGE)
             .padding(.horizontal, Space.xl)
