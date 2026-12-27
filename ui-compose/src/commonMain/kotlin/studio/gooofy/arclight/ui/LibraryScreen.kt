@@ -37,7 +37,6 @@ import studio.gooofy.arclight.features.library.presentation.LibraryTabViewModel
 import studio.gooofy.arclight.features.library.presentation.emptyState
 import studio.gooofy.arclight.ui.components.CircleButton
 import studio.gooofy.arclight.ui.components.LargeTitle
-import studio.gooofy.arclight.ui.components.LoadingPosters
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.WindowTier
 import studio.gooofy.arclight.ui.components.PickerOption
@@ -81,7 +80,7 @@ fun LibraryScreen(
         val pages = state.pages
         if (pages.isEmpty()) {
             if (state.isLoading) {
-                LoadingPosters(Modifier.padding(top = ArclightSpace.l))
+                LibraryLoading(Modifier.fillMaxSize().padding(bottom = contentPadding.calculateBottomPadding()))
             }
         } else {
             AnimatedContent(

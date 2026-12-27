@@ -85,6 +85,7 @@ private val PosterMinWidth = 104.dp
 private val CollectionMinWidth = 150.dp
 private val TabletCollectionMinWidth = 200.dp
 private val EpisodeMinWidth = 340.dp
+private val LoadingTop = 157.dp
 
 @Composable
 fun BrowseScreen(
@@ -156,6 +157,9 @@ fun BrowseGrid(
         }
         if (state.showsMoreFooter) {
             item(span = { GridItemSpan(maxLineSpan) }, key = LOADING_MORE_KEY) { LoadingMore(state.loadedCount, onAction) }
+        }
+        if (state.isAwaitingItems) {
+            item(span = { GridItemSpan(maxLineSpan) }) { LibraryLoading(Modifier.padding(top = LoadingTop)) }
         }
         if (state.isEmpty) {
             item(span = { GridItemSpan(maxLineSpan) }) { EmptyBrowse(state, emptyState) { isNamingCollection = true } }

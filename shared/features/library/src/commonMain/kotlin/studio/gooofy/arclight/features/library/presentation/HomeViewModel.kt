@@ -91,26 +91,44 @@ data class HomeState(
     val hasServers: Boolean = true,
     val isBackOnAir: Boolean = false,
     val isRetrying: Boolean = false,
+    val dismissedOutages: Set<SourceId> = emptySet(),
 ) {
     fun carouselPicks(resumes: Boolean): List<HomePick> = if (resumes) resumePicks.ifEmpty { picks } else picks
 
-    val isOffTheAir: Boolean
-        get() = unreachableNotice != null && sections.isEmpty() && picks.isEmpty() && (!isLoading || isRetrying)
+    val isOffTheAir: Boolean get() = offTheAirNotice != null
 
-    val unreachableNotice: String?
-        get() {
-            val failed = servers.filter { it.error != null }
-            return when (failed.size) {
-                0 -> null
-                1 -> "Can't reach ${failed.single().name}"
-                else -> "Can't reach ${failed.size} servers"
-            }
-        }
+    val offTheAirNotice: String?
+        get() = shownServers.unreachable.notice.takeIf { sections.isEmpty() && picks.isEmpty() && (areShownServersUnreachable || !isLoading || isRetrying) }
+
+    val isAwaitingRows: Boolean get() = isLoading && sections.isEmpty() && !isOffTheAir
+
+    val unreachableNotice: String? get() = servers.unreachable.notice
+
+    val toastNotice: String?
+        get() = unreachableNotice.takeUnless { isOffTheAir || isRetrying || dismissedOutages.containsAll(unreachableSources) }
+
+    val outageNotice: String? get() = shownServers.unreachable.notice.takeIf { toastNotice == null && !isOffTheAir && !isRetrying }
+
+    internal val areShownServersUnreachable: Boolean get() = shownServers.isNotEmpty() && shownServers.all { it.error != null }
+    internal val unreachableSources: Set<SourceId> get() = servers.unreachable.map { it.sourceId }.toSet()
+
+    private val shownServers: List<ServerSection>
+        get() = serverMenu?.chosen?.let { id -> servers.filter { it.sourceId.value == id } } ?: servers
 }
+
+private val List<ServerSection>.unreachable: List<ServerSection> get() = filter { it.error != null }
+
+private val List<ServerSection>.notice: String?
+    get() = when (size) {
+        0 -> null
+        1 -> "Can't reach ${single().name}"
+        else -> "Can't reach $size servers"
+    }
 
 sealed interface HomeAction {
     data object Refresh : HomeAction
     data object Retry : HomeAction
+    data object DismissNotice : HomeAction
     data class RemoveServer(val sourceId: SourceId) : HomeAction
     data class ChooseServer(val sourceId: String?) : HomeAction
 }
@@ -125,7 +143,7 @@ class HomeViewModel(
     private val listed: ListedTitles = ListedTitles(repository, lists, titles),
     private val history: WatchHistory = WatchHistory.None,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(HomeState(servers = repository.sessions.value.map(::connecting)))
+    private val _state = MutableStateFlow(repository.sessions.value.map(::connecting).let { HomeState(servers = it, isLoading = it.isNotEmpty()) })
     private var input = HomeInput(emptyList(), null, mergesTitles = true, server = null)
     private var loaded: List<HomeSection> = emptyList()
     private val homes = mutableMapOf<SourceId, ServerHome>()
@@ -148,12 +166,14 @@ class HomeViewModel(
         }
         viewModelScope.launch { layout.hidden.collect { publish(loaded) } }
         viewModelScope.launch { merge(repository.changes.map {}, lists.changes, history.imports).collect { reload() } }
+        viewModelScope.launch { state.map { it.toastNotice }.distinctUntilChanged().collectLatest(::dismissNoticeLater) }
     }
 
     fun onAction(action: HomeAction) {
         when (action) {
             HomeAction.Refresh -> reload()
             HomeAction.Retry -> retry()
+            HomeAction.DismissNotice -> dismissNotice()
             is HomeAction.RemoveServer -> repository.removeServer(action.sourceId)
             is HomeAction.ChooseServer -> layout.chooseServer(action.sourceId)
         }
@@ -177,7 +197,7 @@ class HomeViewModel(
                 serverMenu = HomeServerMenu.of(input.sessions, input.chosenServer),
             )
         }
-        dropMissingServers(input.sessions)
+        dropMissingServers(input)
         pickOnce(input.shownSessions)
         val rows = HomeRowLoader(this, repository, titles, listed)
         answers(input).onEach(::showServer).collectLatest { showRows(input, rows) }
@@ -193,6 +213,7 @@ class HomeViewModel(
         val wasUnreachable = _state.value.unreachableNotice != null
         homes[home.section.sourceId] = home
         _state.update { state -> state.copy(servers = state.servers.map { if (it.sourceId == home.section.sourceId) home.section else it }) }
+        if (home.section.error == null) _state.update { it.copy(dismissedOutages = it.dismissedOutages - home.section.sourceId) }
         if (wasUnreachable && _state.value.unreachableNotice == null) announceBackOnAir()
     }
 
@@ -207,16 +228,17 @@ class HomeViewModel(
         if (_state.value.sections.isNotEmpty()) readiness.markReady()
     }
 
-    private fun dropMissingServers(sessions: List<SourceSession>) {
-        val sources = sessions.map { it.sourceId }.toSet()
-        homes.keys.retainAll(sources)
+    private fun dropMissingServers(input: HomeInput) {
+        homes.keys.retainAll(input.sessions.map { it.sourceId }.toSet())
+        val kept = if (_state.value.areShownServersUnreachable) input.shownSessions else input.sessions
+        val sources = kept.map { it.sourceId }.toSet()
         publish(loaded.map { section -> section.withItems(section.items.filter { it.sourceId in sources }) })
         _state.update { state -> state.copy(picks = state.picks.from(sources), resumePicks = state.resumePicks.from(sources)) }
     }
 
     private fun retry() {
         if (_state.value.isRetrying) return
-        _state.update { it.copy(isRetrying = true) }
+        _state.update { it.copy(isRetrying = true, dismissedOutages = emptySet()) }
         viewModelScope.launch {
             coroutineScope {
                 launch { delay(RETRY_SHOWN_AT_LEAST) }
@@ -225,6 +247,16 @@ class HomeViewModel(
             }
             _state.update { it.copy(isRetrying = false) }
         }
+    }
+
+    private suspend fun dismissNoticeLater(notice: String?) {
+        if (notice == null) return
+        delay(NOTICE_SHOWN)
+        dismissNotice()
+    }
+
+    private fun dismissNotice() {
+        _state.update { it.copy(dismissedOutages = it.unreachableSources) }
     }
 
     private fun announceBackOnAir() {
@@ -240,6 +272,7 @@ class HomeViewModel(
         val hasPicks = _state.value.picks.isNotEmpty() || picksJob?.isActive == true
         if (sources == picksSources && hasPicks) return
         picksSources = sources
+        picksJob?.cancel()
         picksJob = viewModelScope.launch { loadPicks(sources) }
     }
 
@@ -317,6 +350,7 @@ class HomeViewModel(
 
     private companion object {
         val BACK_ON_AIR_SHOWN = 3.seconds
+        val NOTICE_SHOWN = 6.seconds
         val SETTING_SETTLE = 400.milliseconds
         val RETRY_SHOWN_AT_LEAST = 1.seconds
         val PICKS_WAIT = 1500.milliseconds

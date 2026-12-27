@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -107,7 +108,7 @@ fun OffTheAirCard(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    StatePanel(modifier) {
+    StatePanel(modifier.fillMaxWidth().wrapContentWidth()) {
         Text(title, style = ArclightTheme.typography.title, color = ArclightTheme.colors.text)
         Text(notice, style = ArclightTheme.typography.caption, color = ArclightTheme.colors.muted, textAlign = TextAlign.Center)
         Box(Modifier.padding(top = ArclightSpace.xs).height(ArclightControl.iconButton), contentAlignment = Alignment.Center) {

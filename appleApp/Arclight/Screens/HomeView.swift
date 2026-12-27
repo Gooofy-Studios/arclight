@@ -36,6 +36,7 @@ private struct HomeContent: View {
     @Environment(\.homeRefreshes) private var homeRefreshes
 
     private static var pageSpace: String { "homePage" }
+    private static var loadingShare: CGFloat { 0.7 }
 
     private var inset: CGFloat { isWide ? 40 : Space.xl }
     private var splash: SplashHandoff { .shared }
@@ -55,24 +56,32 @@ private struct HomeContent: View {
                     } else {
                         VStack(alignment: .leading, spacing: Space.l) {
                             header(restingTop: restingTop)
-                            greeting
+                            if !state.isAwaitingRows { greeting }
                         }
                         .padding(.horizontal, inset)
                     }
-                    if state.isOffTheAir {
+                    if let notice = state.offTheAirNotice {
                         OffTheAirCard(
                             title: HomeCopy.shared.OFF_THE_AIR,
-                            notice: state.unreachableNotice ?? "",
+                            notice: notice,
                             retryLabel: HomeCopy.shared.TRY_AGAIN,
                             tuningLabel: HomeCopy.shared.TUNING_IN,
-                            isTuning: state.isRetrying
-                        ) { store.viewModel.onAction(action: HomeActionRetry.shared) }
-                            .padding(.horizontal, inset)
+                            isTuning: state.isRetrying,
+                            onRetry: retry
+                        )
+                        .padding(.horizontal, inset)
+                    }
+                    if state.isAwaitingRows {
+                        if showsCarousel {
+                            LoadingPosters()
+                        } else {
+                            LibraryLoading().frame(minHeight: proxy.size.height * Self.loadingShare)
+                        }
                     }
                     ForEach(Array(state.sections.enumerated()), id: \.offset) { index, section in
                         sectionView(section).rowArrival(index)
                     }
-                    editHomeButton.padding(.horizontal, inset - Space.xxs)
+                    if !state.isAwaitingRows { editHomeButton.padding(.horizontal, inset - Space.xxs) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, showsCarousel ? 0 : Space.xs)
@@ -87,8 +96,13 @@ private struct HomeContent: View {
         .background { if showsCarousel, tintsPage { PageTint(tint: tint) } }
         .overlay(alignment: .bottom) {
             if let toast = toastText {
-                Toast(text: toast, actionLabel: toastNotice != nil ? HomeCopy.shared.TRY_AGAIN : nil, action: refresh)
-                    .padding(.bottom, Space.xs)
+                Toast(
+                    text: toast,
+                    actionLabel: state.toastNotice != nil ? HomeCopy.shared.TRY_AGAIN : nil,
+                    action: retry,
+                    onDismiss: { store.viewModel.onAction(action: HomeActionDismissNotice.shared) }
+                )
+                .padding(.bottom, Space.xs)
             }
         }
         .animation(.snappy, value: toastText)
@@ -110,7 +124,9 @@ private struct HomeContent: View {
                 }
             Spacer()
             if let menu = state.serverMenu {
-                HomeServerButton(menu: menu) { store.viewModel.onAction(action: HomeActionChooseServer(sourceId: $0)) }
+                HomeServerButton(menu: menu, outage: state.outageNotice, onRetry: retry) { store.viewModel.onAction(action: HomeActionChooseServer(sourceId: $0)) }
+            } else if let notice = state.outageNotice {
+                HomeOutageButton(notice: notice, onRetry: retry)
             }
             avatar
         }
@@ -143,12 +159,12 @@ private struct HomeContent: View {
         .buttonStyle(.plain)
     }
 
-    private var toastNotice: String? {
-        state.isOffTheAir ? nil : state.unreachableNotice
+    private var toastText: String? {
+        state.toastNotice ?? (state.isBackOnAir ? HomeCopy.shared.BACK_ON_AIR : nil)
     }
 
-    private var toastText: String? {
-        toastNotice ?? (state.isBackOnAir ? HomeCopy.shared.BACK_ON_AIR : nil)
+    private func retry() {
+        store.viewModel.onAction(action: HomeActionRetry.shared)
     }
 
     private func refresh() {
@@ -158,7 +174,7 @@ private struct HomeContent: View {
     private var greeting: some View {
         VStack(alignment: .leading, spacing: 7) {
             TypedGreeting(text: HomeGreeting.shared.forHour(hour: Int32(Calendar.current.component(.hour, from: .now))))
-            if let summary {
+            if !state.isOffTheAir, let summary {
                 Text(summary).textStyle(.body).foregroundStyle(theme.colors.muted)
             }
         }

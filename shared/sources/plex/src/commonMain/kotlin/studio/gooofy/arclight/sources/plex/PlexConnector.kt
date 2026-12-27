@@ -47,7 +47,6 @@ import studio.gooofy.arclight.core.model.isRelayAddress
 import studio.gooofy.arclight.core.model.VersionId
 import studio.gooofy.arclight.core.model.WatchState
 import studio.gooofy.arclight.core.network.LocalProbes
-import studio.gooofy.arclight.core.network.PROBE_TIMEOUT
 import studio.gooofy.arclight.core.network.probeWithin
 import studio.gooofy.arclight.core.network.safeCall
 import kotlin.time.Instant
@@ -105,8 +104,8 @@ class PlexConnector(private val http: HttpClient, client: ClientInfo, private va
         return account.server(token, session.deviceId, session.serverId).run { localAddresses + remoteAddresses + relayAddresses }
     }
 
-    override suspend fun probe(baseUrl: String): ServerProbe? =
-        probeWithin(if (isRelayAddress(baseUrl)) RELAY_TIMEOUT else PROBE_TIMEOUT) { http.identify(baseUrl) }
+    override suspend fun probe(baseUrl: String, timeoutMillis: Long): ServerProbe? =
+        probeWithin(if (isRelayAddress(baseUrl)) RELAY_TIMEOUT else timeoutMillis) { http.identify(baseUrl) }
 
     override suspend fun probeOnLocalNetwork(baseUrl: String, certificateHost: String): ServerProbe? =
         localProbes.probe(certificateHost) { it.identify(baseUrl) }

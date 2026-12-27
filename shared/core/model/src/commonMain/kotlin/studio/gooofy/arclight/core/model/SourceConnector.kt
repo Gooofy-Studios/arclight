@@ -5,11 +5,14 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlin.time.Instant
 
+const val PROBE_TIMEOUT = 2_000L
+const val NEW_SERVER_PROBE_TIMEOUT = 8_000L
+
 interface SourceConnector {
     val kind: SourceKind
 
     suspend fun authenticate(request: AuthRequest): SourceSession
-    suspend fun probe(baseUrl: String): ServerProbe?
+    suspend fun probe(baseUrl: String, timeoutMillis: Long = PROBE_TIMEOUT): ServerProbe?
     suspend fun publicUsers(baseUrl: String): List<ServerUser>
     suspend fun users(session: SourceSession): List<ServerUser> = publicUsers(session.baseUrl)
     suspend fun signIn(session: SourceSession, username: String, password: String, deviceId: String): SourceSession =
@@ -57,7 +60,7 @@ class SourceConnectors(connectors: List<SourceConnector>) {
         byKind[kind] ?: error("No connector registered for $kind")
 
     suspend fun identify(baseUrl: String): IdentifiedServer? = coroutineScope {
-        byKind.values.map { connector -> async { connector.probe(baseUrl)?.let { IdentifiedServer(connector.kind, it.serverId) } } }
+        byKind.values.map { connector -> async { connector.probe(baseUrl, NEW_SERVER_PROBE_TIMEOUT)?.let { IdentifiedServer(connector.kind, it.serverId) } } }
             .awaitAll()
             .firstNotNullOfOrNull { it }
     }

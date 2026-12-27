@@ -114,6 +114,17 @@ class AddServerViewModelTest {
     }
 
     @Test
+    fun autoWaitsForASlowHttpsServer() = runViewModelTest {
+        sources.connector.probes["https://slow.example.net"] = ServerProbe("id", emptyList())
+        sources.connector.probes["http://slow.example.net"] = ServerProbe("id", emptyList())
+        sources.connector.probeDelays["https://slow.example.net"] = 5_000
+
+        signInTo(host = "slow.example.net")
+
+        assertEquals("https://slow.example.net", sources.connector.authRequests.single().baseUrl)
+    }
+
+    @Test
     fun autoFallsBackToHttp() = runViewModelTest {
         signInTo(host = "192.168.1.20:8096")
 

@@ -50,6 +50,7 @@ import studio.gooofy.arclight.features.account.presentation.fix
 import studio.gooofy.arclight.features.account.presentation.message
 import studio.gooofy.arclight.features.account.presentation.text
 import studio.gooofy.arclight.features.account.presentation.title
+import studio.gooofy.arclight.features.library.presentation.HomeCopy
 import studio.gooofy.arclight.ui.components.AppTile
 import studio.gooofy.arclight.ui.components.ArclightButton
 import studio.gooofy.arclight.ui.components.ButtonStyle
@@ -153,8 +154,20 @@ private fun WelcomeSignIn(account: AccountState, onAction: (AccountAction) -> Un
 @Composable
 private fun FetchingServers(contentPadding: PaddingValues) {
     WelcomePage(contentPadding) {
+        LoadingNotice(WelcomeCopy.FETCHING_TITLE, WelcomeCopy.FETCHING_MESSAGE)
+    }
+}
+
+@Composable
+internal fun LibraryLoading(modifier: Modifier = Modifier) {
+    LoadingNotice(HomeCopy.LOADING_TITLE, HomeCopy.LOADING_MESSAGE, modifier.fillMaxWidth().padding(horizontal = ArclightSpace.xl))
+}
+
+@Composable
+internal fun LoadingNotice(title: String, message: String, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         LoadingDial()
-        WelcomeHeading(WelcomeCopy.FETCHING_TITLE, WelcomeCopy.FETCHING_MESSAGE)
+        WelcomeHeading(title, message)
     }
 }
 

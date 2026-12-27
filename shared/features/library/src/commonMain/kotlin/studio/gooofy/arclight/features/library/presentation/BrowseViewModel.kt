@@ -49,6 +49,7 @@ data class BrowseState(
     val isSortOpen: Boolean = false,
 ) {
     val sortOptions: List<SortOption> get() = sortOptions(sort)
+    val isAwaitingItems: Boolean get() = isLoading && items.isEmpty()
     val canLoadMore: Boolean get() = !isLoading && hasMorePages
     val showsMoreFooter: Boolean get() = items.isNotEmpty() && hasMorePages
     private val hasMorePages: Boolean get() = error == null && totalCount?.let { loadedCount < it } ?: true

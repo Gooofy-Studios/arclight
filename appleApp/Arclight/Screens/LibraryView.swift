@@ -46,9 +46,10 @@ private struct LibraryContent: View {
             }
             if state.segments.isEmpty {
                 if state.isLoading {
-                    LoadingPosters().padding(.top, Space.l)
+                    LibraryLoading().frame(maxHeight: .infinity)
+                } else {
+                    Spacer()
                 }
-                Spacer()
             } else if state.isMoreSelected {
                 segmentPage(Int(state.selected)).fadesUnderSegments().transition(.move(edge: .trailing))
             } else {

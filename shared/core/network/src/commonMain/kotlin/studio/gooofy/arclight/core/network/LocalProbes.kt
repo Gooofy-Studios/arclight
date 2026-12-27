@@ -15,7 +15,7 @@ class LocalProbes {
     }
 }
 
-suspend fun <T> probeWithin(timeoutMillis: Long = PROBE_TIMEOUT, request: suspend () -> T?): T? = try {
+suspend fun <T> probeWithin(timeoutMillis: Long, request: suspend () -> T?): T? = try {
     withTimeoutOrNull(timeoutMillis) { request() }
 } catch (e: CancellationException) {
     throw e
@@ -23,5 +23,4 @@ suspend fun <T> probeWithin(timeoutMillis: Long = PROBE_TIMEOUT, request: suspen
     null
 }
 
-const val PROBE_TIMEOUT = 2_000L
 private const val LOCAL_PROBE_TIMEOUT = 700L

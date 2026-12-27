@@ -8,6 +8,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -22,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -41,10 +43,12 @@ fun Toast(
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: () -> Unit = {},
+    onDismiss: () -> Unit = {},
 ) {
     val colors = ArclightTheme.colors
     Row(
         modifier
+            .pointerInput(onDismiss) { detectVerticalDragGestures { _, amount -> if (amount > 0) onDismiss() } }
             .padding(horizontal = ArclightSpace.l)
             .glow(CircleShape, colors.accent.copy(alpha = GLOW_ALPHA), blur = 24.dp)
             .clip(CircleShape)

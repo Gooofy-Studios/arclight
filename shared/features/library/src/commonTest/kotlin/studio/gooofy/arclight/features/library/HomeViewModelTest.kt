@@ -252,6 +252,113 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun theToastLeavesOnItsOwnAndStaysAwayUntilTheOutageChanges() = runViewModelTest {
+        sources.connector.continueWatching[living.sourceId] = listOf(testItem("resume", sourceId = living.sourceId))
+        sources.connector.failingSources[office.sourceId] = AppError.Unreachable
+        val viewModel = homeViewModel(settles = false)
+        testScheduler.advanceTimeBy(1_000)
+        assertEquals("Can't reach Office", viewModel.state.value.toastNotice)
+        assertEquals(null, viewModel.state.value.outageNotice)
+
+        testScheduler.advanceUntilIdle()
+        assertEquals(null, viewModel.state.value.toastNotice)
+        assertEquals("Can't reach Office", viewModel.state.value.outageNotice)
+
+        viewModel.onAction(HomeAction.ChooseServer(living.sourceId.value))
+        testScheduler.advanceUntilIdle()
+        assertEquals(null, viewModel.state.value.outageNotice)
+        viewModel.onAction(HomeAction.ChooseServer(null))
+        testScheduler.advanceUntilIdle()
+
+        viewModel.onAction(HomeAction.Refresh)
+        testScheduler.advanceTimeBy(1_000)
+        assertEquals(null, viewModel.state.value.toastNotice)
+
+        sources.connector.failingSources.remove(office.sourceId)
+        viewModel.onAction(HomeAction.Refresh)
+        testScheduler.advanceUntilIdle()
+        assertEquals(null, viewModel.state.value.outageNotice)
+        sources.connector.failingSources[office.sourceId] = AppError.Unreachable
+        viewModel.onAction(HomeAction.Refresh)
+        testScheduler.advanceTimeBy(1_000)
+        assertEquals("Can't reach Office", viewModel.state.value.toastNotice)
+
+        viewModel.onAction(HomeAction.DismissNotice)
+        assertEquals(null, viewModel.state.value.toastNotice)
+        viewModel.clear()
+    }
+
+    @Test
+    fun tryingAgainFromTheToastBringsItBackWhenTheServerIsStillOut() = runViewModelTest {
+        sources.connector.continueWatching[living.sourceId] = listOf(testItem("resume", sourceId = living.sourceId))
+        sources.connector.failingSources[office.sourceId] = AppError.Unreachable
+        val viewModel = homeViewModel()
+
+        viewModel.onAction(HomeAction.Retry)
+        testScheduler.runCurrent()
+        assertEquals(null, viewModel.state.value.toastNotice)
+
+        testScheduler.advanceTimeBy(2_000)
+        assertEquals("Can't reach Office", viewModel.state.value.toastNotice)
+        viewModel.clear()
+    }
+
+    @Test
+    fun choosingAnOfflineServerGoesOffTheAirWhileOthersAreStillLoading() = runViewModelTest {
+        sources.connector.continueWatching[living.sourceId] = listOf(testItem("resume", sourceId = living.sourceId))
+        sources.connector.unwatchedPicks[living.sourceId] = listOf(testItem("pick", sourceId = living.sourceId))
+        sources.connector.failingSources[office.sourceId] = AppError.Unreachable
+        val viewModel = homeViewModel()
+        assertFalse(viewModel.state.value.isOffTheAir)
+        sources.connector.answersAfter[living.sourceId] = Job()
+
+        viewModel.onAction(HomeAction.ChooseServer(office.sourceId.value))
+        testScheduler.advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertTrue(state.isLoading)
+        assertEquals("Can't reach Office", state.offTheAirNotice)
+        assertEquals(null, state.toastNotice)
+        viewModel.clear()
+    }
+
+    @Test
+    fun aNewServerShowsLoadingUntilItsRowsArrive() = runViewModelTest {
+        sources.sessionStore.remove(office.sourceId)
+        val answer = Job()
+        sources.connector.answersAfter[living.sourceId] = answer
+        sources.connector.continueWatching[living.sourceId] = listOf(testItem("resume", sourceId = living.sourceId))
+        val viewModel = homeViewModel()
+        assertTrue(viewModel.state.value.isAwaitingRows)
+
+        answer.complete()
+        testScheduler.advanceUntilIdle()
+        assertFalse(viewModel.state.value.isAwaitingRows)
+        viewModel.clear()
+    }
+
+    @Test
+    fun theFirstServerFromAnAccountShowsLoadingUntilItsRowsArrive() = runViewModelTest {
+        sources.sessionStore.remove(living.sourceId)
+        sources.sessionStore.remove(office.sourceId)
+        val answer = Job()
+        sources.connector.answersAfter[living.sourceId] = answer
+        sources.connector.continueWatching[living.sourceId] = listOf(testItem("resume", sourceId = living.sourceId))
+        val viewModel = homeViewModel()
+        assertFalse(viewModel.state.value.hasServers)
+
+        sources.sessionStore.save(living)
+        testScheduler.advanceUntilIdle()
+        assertTrue(viewModel.state.value.isAwaitingRows)
+
+        answer.complete()
+        testScheduler.advanceUntilIdle()
+        assertTrue(viewModel.state.value.sections.isNotEmpty())
+        assertFalse(viewModel.state.value.isAwaitingRows)
+        viewModel.clear()
+    }
+
+    @Test
     fun aServerComingBackIsAnnouncedBriefly() = runViewModelTest {
         sources.connector.failingSources[office.sourceId] = AppError.Unreachable
         val viewModel = homeViewModel()
@@ -489,8 +596,8 @@ class HomeViewModelTest {
         viewModel.clear()
     }
 
-    private fun TestScope.homeViewModel() =
-        DefaultLibraryRepository(sources.access, sources.sessionStore).let { Unified(it).run { HomeViewModel(it, layout, titles, settings) } }.also { testScheduler.advanceUntilIdle() }
+    private fun TestScope.homeViewModel(settles: Boolean = true) =
+        DefaultLibraryRepository(sources.access, sources.sessionStore).let { Unified(it).run { HomeViewModel(it, layout, titles, settings) } }.also { if (settles) testScheduler.advanceUntilIdle() }
 }
 
 private val HomeState.continueWatching: List<MediaItem>

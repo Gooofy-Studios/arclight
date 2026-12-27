@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -60,7 +59,6 @@ import studio.gooofy.arclight.features.library.presentation.HomeAction
 import studio.gooofy.arclight.features.library.presentation.HomeCopy
 import studio.gooofy.arclight.features.library.presentation.HomeSection
 import studio.gooofy.arclight.features.library.presentation.HomeSeeAll
-import studio.gooofy.arclight.features.library.presentation.HomeServerMenu
 import studio.gooofy.arclight.features.library.presentation.HomeState
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
 import studio.gooofy.arclight.features.library.presentation.episodeLabel
@@ -76,6 +74,7 @@ import studio.gooofy.arclight.ui.components.Filament
 import studio.gooofy.arclight.ui.components.GlowingCaret
 import studio.gooofy.arclight.ui.components.ListCard
 import studio.gooofy.arclight.ui.components.ListRow
+import studio.gooofy.arclight.ui.components.LoadingPosters
 import studio.gooofy.arclight.ui.components.LocalReducesMotion
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.OffTheAirCard
@@ -106,6 +105,7 @@ private const val HERO_SPAN = 2
 private val ResumeSpacing = 14.dp
 private const val RESUME_COLUMNS = 2
 private const val BENTO_COLUMNS = 2
+private const val LOADING_SHARE = 0.7f
 private val PosterMinWidth = 120.dp
 private val StatusBarFadeDistance = 80.dp
 
@@ -139,7 +139,7 @@ fun HomeScreen(
             if (SplashHandoff.isShowing && listState.isAtTop) SplashHandoff.landing = it.boundsInWindow()
         }
         val header = @Composable {
-            HomeHeader(showsWordmark, wordmarkSpot, profile, onProfiles, state.serverMenu) { viewModel.onAction(HomeAction.ChooseServer(it)) }
+            HomeHeader(showsWordmark, wordmarkSpot, profile, onProfiles, state, viewModel::onAction)
         }
         LazyColumn(Modifier.fillMaxSize().shadesStatusBar(contentPadding.calculateTopPadding()) { listState.leavingTop(fadeDistance) }, listState, contentPadding = if (showsCarousel) contentPadding.withTop(0.dp) else contentPadding) {
             if (showsCarousel) {
@@ -147,14 +147,14 @@ fun HomeScreen(
                     HomeCarousel(picks, contentPadding.calculateTopPadding(), tint, onPlayItem, onOpenItem, header)
                 }
             } else {
-                if (showsWordmark || profile != null || state.serverMenu != null) item { header() }
-                item { Greeting(greeting, state.servers.size) }
+                if (showsWordmark || profile != null || state.serverMenu != null || state.outageNotice != null) item { header() }
+                if (!state.isAwaitingRows) item { Greeting(greeting, serverCount = if (state.isOffTheAir) 0 else state.servers.size) }
             }
-            if (state.isOffTheAir) {
+            state.offTheAirNotice?.let { notice ->
                 item {
                     OffTheAirCard(
                         HomeCopy.OFF_THE_AIR,
-                        state.unreachableNotice.orEmpty(),
+                        notice,
                         HomeCopy.TRY_AGAIN,
                         HomeCopy.TUNING_IN,
                         state.isRetrying,
@@ -162,6 +162,9 @@ fun HomeScreen(
                         modifier = Modifier.padding(horizontal = ArclightSpace.l, vertical = ArclightSpace.xl),
                     )
                 }
+            }
+            if (state.isAwaitingRows) {
+                item { if (showsCarousel) LoadingPosters(Modifier.padding(top = ArclightSpace.xxl)) else LibraryLoading(Modifier.fillParentMaxHeight(LOADING_SHARE)) }
             }
             itemsIndexed(state.sections) { index, section ->
                 Box(Modifier.rowArrival(reveal, index)) {
@@ -171,9 +174,9 @@ fun HomeScreen(
                     }
                 }
             }
-            item { EditHomeButton(onEditHome) }
+            if (!state.isAwaitingRows) item { EditHomeButton(onEditHome) }
         }
-        HomeToast(state, Modifier.align(Alignment.BottomCenter).padding(contentPadding)) { viewModel.onAction(HomeAction.Refresh) }
+        HomeToast(state, Modifier.align(Alignment.BottomCenter).padding(contentPadding), viewModel::onAction)
     }
 }
 
@@ -192,11 +195,17 @@ private fun EditHomeButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun HomeHeader(showsWordmark: Boolean, wordmarkSpot: Modifier, profile: ProfileTile?, onProfiles: () -> Unit, serverMenu: HomeServerMenu?, onChooseServer: (String?) -> Unit) {
+private fun HomeHeader(showsWordmark: Boolean, wordmarkSpot: Modifier, profile: ProfileTile?, onProfiles: () -> Unit, state: HomeState, onAction: (HomeAction) -> Unit) {
     HeaderRow {
         if (showsWordmark) Wordmark(wordmarkSpot.alpha(if (SplashHandoff.isShowing && !LocalReducesMotion.current) 0f else 1f))
-        Spacer(Modifier.weight(1f))
-        serverMenu?.let { HomeServerButton(it, onChooseServer) }
+        Box(Modifier.weight(1f), Alignment.CenterEnd) {
+            val menu = state.serverMenu
+            val outage = state.outageNotice
+            when {
+                menu != null -> HomeServerButton(menu, outage, onRetry = { onAction(HomeAction.Retry) }) { onAction(HomeAction.ChooseServer(it)) }
+                outage != null -> HomeOutageButton(outage) { onAction(HomeAction.Retry) }
+            }
+        }
         profile?.let { ProfileButton(it, onProfiles) }
     }
 }
@@ -370,13 +379,18 @@ private fun ItemsRow(row: HomeSection.Items, showsMediaBadges: Boolean, onOpenIt
 }
 
 @Composable
-private fun HomeToast(state: HomeState, modifier: Modifier, onRetry: () -> Unit) {
-    val notice = state.unreachableNotice?.takeUnless { state.isOffTheAir }
+private fun HomeToast(state: HomeState, modifier: Modifier, onAction: (HomeAction) -> Unit) {
+    val notice = state.toastNotice
     val text = notice ?: HomeCopy.BACK_ON_AIR.takeIf { state.isBackOnAir }
     AnimatedVisibility(text != null, modifier, enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it }) {
         var shown by remember { mutableStateOf(text.orEmpty()) }
         text?.let { shown = it }
-        Toast(shown, actionLabel = HomeCopy.TRY_AGAIN.takeIf { notice != null }, onAction = onRetry)
+        Toast(
+            shown,
+            actionLabel = HomeCopy.TRY_AGAIN.takeIf { notice != null },
+            onAction = { onAction(HomeAction.Retry) },
+            onDismiss = { onAction(HomeAction.DismissNotice) },
+        )
     }
 }
 

@@ -30,6 +30,9 @@ struct LoadingPosters: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, Space.l)
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement()
+        .accessibilityLabel("Loading")
     }
 }
 

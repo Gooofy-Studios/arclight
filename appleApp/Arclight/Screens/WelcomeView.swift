@@ -155,10 +155,28 @@ private struct WelcomeSignIn: View {
 private struct FetchingServers: View {
     var body: some View {
         WelcomePage {
-            LoadingDial()
-            WelcomeHeading(title: WelcomeCopy.shared.FETCHING_TITLE, message: WelcomeCopy.shared.FETCHING_MESSAGE)
+            LoadingNotice(title: WelcomeCopy.shared.FETCHING_TITLE, message: WelcomeCopy.shared.FETCHING_MESSAGE)
         } actions: {
             EmptyView()
+        }
+    }
+}
+
+struct LibraryLoading: View {
+    var body: some View {
+        LoadingNotice(title: HomeCopy.shared.LOADING_TITLE, message: HomeCopy.shared.LOADING_MESSAGE)
+            .padding(.horizontal, Space.xl)
+    }
+}
+
+struct LoadingNotice: View {
+    let title: String
+    let message: String
+
+    var body: some View {
+        VStack(spacing: 0) {
+            LoadingDial()
+            WelcomeHeading(title: title, message: message)
         }
     }
 }

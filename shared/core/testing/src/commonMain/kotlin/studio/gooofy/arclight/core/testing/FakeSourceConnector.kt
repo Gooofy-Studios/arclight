@@ -2,6 +2,7 @@ package studio.gooofy.arclight.core.testing
 
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.AppException
 import studio.gooofy.arclight.core.model.AuthRequest
@@ -68,6 +69,7 @@ class FakeSourceConnector(override val kind: SourceKind = SourceKind.Emby) : Sou
     val playlists = mutableMapOf<ItemId, List<MediaItem>>()
 
     val probes = mutableMapOf<String, ServerProbe>()
+    val probeDelays = mutableMapOf<String, Long>()
     var probeCount = 0
     val localProbes = mutableMapOf<String, ServerProbe>()
     var localProbesHang = false
@@ -107,10 +109,12 @@ class FakeSourceConnector(override val kind: SourceKind = SourceKind.Emby) : Sou
 
     override suspend fun currentAddresses(session: SourceSession): List<String> = currentAddresses
 
-    override suspend fun probe(baseUrl: String): ServerProbe? {
+    override suspend fun probe(baseUrl: String, timeoutMillis: Long): ServerProbe? {
         probeCount++
         probesAfter[baseUrl]?.join()
-        return probes[baseUrl]
+        val answersAfter = probeDelays[baseUrl] ?: 0
+        delay(minOf(answersAfter, timeoutMillis))
+        return probes[baseUrl].takeIf { answersAfter < timeoutMillis }
     }
 
     override suspend fun libraries(session: SourceSession) = answer(session) {

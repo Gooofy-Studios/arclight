@@ -1,5 +1,8 @@
 package studio.gooofy.arclight.features.sources.data
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.coroutineScope
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.AppException
 import studio.gooofy.arclight.core.model.AccountLinking
@@ -7,6 +10,7 @@ import studio.gooofy.arclight.core.model.AuthRequest
 import studio.gooofy.arclight.core.model.DiscoveredServer
 import studio.gooofy.arclight.core.model.LinkCode
 import studio.gooofy.arclight.core.model.LinkedServer
+import studio.gooofy.arclight.core.model.NEW_SERVER_PROBE_TIMEOUT
 import studio.gooofy.arclight.core.model.ServerDiscovery
 import studio.gooofy.arclight.core.model.ServerUser
 import studio.gooofy.arclight.core.model.SourceConnectors
@@ -51,12 +55,9 @@ internal class DefaultServerRepository(
         return discovery.discover().filterNot { !allowsOtherUsersOfAddedServers && it.serverId in added }
     }
 
-    override suspend fun locate(candidates: List<String>, expected: SourceKind): LocatedServer {
-        candidates.forEach { address ->
-            connectors.identify(address)?.let { return LocatedServer(it.kind, address, it.serverId) }
-        }
-        return LocatedServer(expected, candidates.last())
-    }
+    override suspend fun locate(candidates: List<String>, expected: SourceKind): LocatedServer =
+        candidates.firstAnswer { address -> connectors.identify(address)?.let { LocatedServer(it.kind, address, it.serverId) } }
+            ?: LocatedServer(expected, candidates.last())
 
     override suspend fun publicUsers(server: LocatedServer): List<ServerUser> = connectors[server.kind].publicUsers(server.baseUrl)
 
@@ -95,7 +96,7 @@ internal class DefaultServerRepository(
 
     override suspend fun addAddress(id: SourceId, candidates: List<String>): SourceSession {
         val current = sessionStore.session(id)
-        val address = candidates.firstOrNull { answersAsServer(current, it) } ?: throw AppException(AppError.Unreachable)
+        val address = candidates.firstAnswer { it.takeIf { answersAsServer(current, it) } } ?: throw AppException(AppError.Unreachable)
         sessionStore.allSessions
             .filter { it.serverKey == current.serverKey && address !in it.addresses }
             .forEach { sessionStore.save(it.copy(addresses = it.addresses + address)) }
@@ -103,9 +104,15 @@ internal class DefaultServerRepository(
     }
 
     private suspend fun answersAsServer(session: SourceSession, address: String): Boolean {
-        val probe = connectors[session.kind].probe(address) ?: return false
+        val probe = connectors[session.kind].probe(address, NEW_SERVER_PROBE_TIMEOUT) ?: return false
         return session.serverId == null || probe.serverId == session.serverId
     }
+}
+
+private suspend fun <T : Any> List<String>.firstAnswer(ask: suspend (String) -> T?): T? = coroutineScope {
+    map { address -> async { ask(address) } }
+        .firstNotNullOfOrNull { it.await() }
+        .also { coroutineContext.cancelChildren() }
 }
 
 private val SourceSession.serverKey: String

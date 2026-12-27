@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -19,6 +20,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import studio.gooofy.arclight.ui.PosterWidth
@@ -40,7 +43,7 @@ fun ArtworkPlaceholder(modifier: Modifier = Modifier) {
 
 @Composable
 fun LoadingPosters(modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().padding(horizontal = ArclightSpace.l), horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
+    Row(modifier.fillMaxWidth().padding(horizontal = ArclightSpace.l).wrapContentWidth(Alignment.Start, unbounded = true).semantics { contentDescription = "Loading" }, horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
         repeat(LOADING_POSTERS) { LoadingPoster() }
     }
 }

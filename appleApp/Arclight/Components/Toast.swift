@@ -33,6 +33,7 @@ struct Toast: View {
     let text: String
     var actionLabel: String?
     var action: () -> Void = {}
+    var onDismiss: (() -> Void)?
     @Environment(\.theme) private var theme
 
     var body: some View {
@@ -55,6 +56,7 @@ struct Toast: View {
         .overlay(Capsule().stroke(theme.colors.accentBright.opacity(0.27)))
         .shadow(color: theme.colors.accent.opacity(0.2), radius: 24)
         .padding(.horizontal, Space.l)
+        .gesture(DragGesture().onEnded { if $0.translation.height > 0 { onDismiss?() } }, isEnabled: onDismiss != nil)
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 }

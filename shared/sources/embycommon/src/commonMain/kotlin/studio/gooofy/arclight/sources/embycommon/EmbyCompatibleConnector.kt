@@ -92,7 +92,7 @@ abstract class EmbyCompatibleConnector(
         )
     }
 
-    override suspend fun probe(baseUrl: String): ServerProbe? = probeWithin { http.identify(baseUrl) }
+    override suspend fun probe(baseUrl: String, timeoutMillis: Long): ServerProbe? = probeWithin(timeoutMillis) { http.identify(baseUrl) }
 
     private suspend fun HttpClient.identify(baseUrl: String): ServerProbe? =
         get("${normalizeBaseUrl(baseUrl)}/System/Info/Public").body<SystemInfoDto>().toProbe()
