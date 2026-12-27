@@ -7,6 +7,15 @@ data class ReleaseChange(val title: String, val detail: String)
 object ReleaseNotes {
     val releases = listOf(
         Release(
+            "1.0",
+            listOf(
+                ReleaseChange("Arclight is out", "The first public version, for iPhone, iPad and Android phones and tablets."),
+                ReleaseChange("Clearer server problems", "When a server can't be reached, the message goes away on its own and a red icon stays on Home. Tap it to try again."),
+                ReleaseChange("Loading screens", "Home, your library, favorites and lists now show when they're still loading."),
+                ReleaseChange("Fixes", "Servers that take longer to answer over https can be added, and black title logos show up on dark backgrounds on iPhone and iPad."),
+            ),
+        ),
+        Release(
             "0.9.8",
             listOf(
                 ReleaseChange("New welcome screen", "Sign in with your account number the first time you open Arclight, and your servers are brought over before Home opens."),

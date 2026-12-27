@@ -2,7 +2,7 @@ package studio.gooofy.arclight.features.trakt.data
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.transform
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.player.OnlineRatings
@@ -19,17 +19,26 @@ class TraktRatings(
     private val known = mutableMapOf<RatedTitle, TitleRatings>()
 
     override fun ratings(item: MediaItem, series: MediaItem?): Flow<TitleRatings> =
-        isOn.distinctUntilChanged().map { on -> if (on) lookUp(item, series) else TitleRatings() }
+        isOn.distinctUntilChanged().transform { on ->
+            val title = ratedTitle(item, series)
+            when {
+                !on || !app.isAvailable -> emit(TitleRatings())
+                title != null -> {
+                    emit(known[title] ?: TitleRatings(isLoading = true))
+                    emit(lookUp(title))
+                }
+                else -> emit(TitleRatings(isLoading = item.awaitsSeries(series)))
+            }
+        }.distinctUntilChanged()
 
-    private suspend fun lookUp(item: MediaItem, series: MediaItem?): TitleRatings {
-        val title = ratedTitle(item, series)
-        if (title == null || !app.isAvailable) return TitleRatings()
-        return known[title] ?: try {
-            api.ratings(title).also { known[title] = it }
-        } catch (_: TraktException) {
-            TitleRatings()
-        }
+    private suspend fun lookUp(title: RatedTitle): TitleRatings = known[title] ?: try {
+        api.ratings(title).also { known[title] = it }
+    } catch (_: TraktException) {
+        TitleRatings()
     }
+
+    private fun MediaItem.awaitsSeries(series: MediaItem?): Boolean =
+        type == MediaItemType.Episode && series == null && details.seriesId != null
 
     private fun ratedTitle(item: MediaItem, series: MediaItem?): RatedTitle? = when (item.type) {
         MediaItemType.Movie -> item.imdbId?.let(RatedTitle::Movie)

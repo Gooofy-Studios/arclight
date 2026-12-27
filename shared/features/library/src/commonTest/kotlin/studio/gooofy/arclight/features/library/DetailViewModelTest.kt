@@ -252,6 +252,20 @@ class DetailViewModelTest {
         assertFalse(viewModel.state.value.isCriticFresh)
     }
 
+    @Test
+    fun imdbHoldsItsPlaceWhileRatingsLoad() = runViewModelTest {
+        val online = MutableStateFlow(TitleRatings(isLoading = true))
+        sources.connector.item = testItem(details = MediaDetails(communityRating = 7.9, criticRating = 40))
+        val viewModel = detailViewModel(ratings = FixedRatings(online))
+
+        assertEquals(listOf("0.0", null, "40%", null), viewModel.state.value.ratingLabels)
+
+        online.value = TitleRatings()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf(null, "7.9", "40%", null), viewModel.state.value.ratingLabels)
+    }
+
     private val DetailState.ratingLabels get() = listOf(imdbRatingLabel, serverRatingLabel, criticScoreLabel, audienceScoreLabel)
 
     private class FixedRatings(private val ratings: Flow<TitleRatings>) : OnlineRatings {

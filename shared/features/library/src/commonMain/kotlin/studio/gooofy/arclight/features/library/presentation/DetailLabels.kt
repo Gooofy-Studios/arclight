@@ -45,9 +45,9 @@ val MediaItem.detailFacts: List<String>
         return opening + listOfNotNull(details.officialRating)
     }
 
-val DetailState.imdbRatingLabel: String? get() = ratings.imdb?.tenthsLabel
+val DetailState.imdbRatingLabel: String? get() = (ratings.imdb ?: 0.0.takeIf { ratings.isLoading })?.tenthsLabel
 
-val DetailState.serverRatingLabel: String? get() = item?.communityRatingLabel.takeIf { ratings.imdb == null }
+val DetailState.serverRatingLabel: String? get() = item?.communityRatingLabel.takeIf { imdbRatingLabel == null }
 
 val DetailState.criticScoreLabel: String? get() = criticScore?.let { "$it%" }
 

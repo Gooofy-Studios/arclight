@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import studio.gooofy.arclight.core.model.ItemId
+import studio.gooofy.arclight.core.model.MediaDetails
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.player.TitleRatings
@@ -44,13 +46,13 @@ class TraktRatingsTest {
     @Test
     fun switchingOffClearsShownRatings() = runTest {
         val seen = mutableListOf<TitleRatings>()
-        val watching = launch { ratings().ratings(movie, null).take(2).toList(seen) }
+        val watching = launch { ratings().ratings(movie, null).take(3).toList(seen) }
         testScheduler.runCurrent()
 
         isOn.value = false
         watching.join()
 
-        assertEquals(listOf(rated, TitleRatings()), seen)
+        assertEquals(listOf(TitleRatings(isLoading = true), rated, TitleRatings()), seen)
     }
 
     @Test
@@ -74,6 +76,13 @@ class TraktRatingsTest {
     }
 
     @Test
+    fun anEpisodeWaitsForItsShow() = runTest {
+        val episode = testItem("e14", type = MediaItemType.Episode, details = MediaDetails(seriesId = ItemId("show")))
+
+        assertEquals(TitleRatings(isLoading = true), ratings().ratings(episode, null).first())
+    }
+
+    @Test
     fun titlesWithoutAnImdbIdAreNotLookedUp() = runTest {
         assertEquals(TitleRatings(), ratings().of(testItem(type = MediaItemType.Movie, providerIds = mapOf("tmdb" to "1"))))
         assertEquals(TitleRatings(), ratings().of(title(MediaItemType.Collection)))
@@ -83,7 +92,7 @@ class TraktRatingsTest {
 
     private fun ratings(clientId: String = "client") = TraktRatings(api, TraktApp(clientId, "Arclight/1"), isOn)
 
-    private suspend fun TraktRatings.of(item: MediaItem, series: MediaItem? = null) = ratings(item, series).first()
+    private suspend fun TraktRatings.of(item: MediaItem, series: MediaItem? = null) = ratings(item, series).first { !it.isLoading }
 
     private fun title(type: MediaItemType): MediaItem = testItem(type = type, providerIds = mapOf("imdb" to "tt1"))
 }

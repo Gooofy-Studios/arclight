@@ -219,6 +219,7 @@ class DetailViewModel(
         val series = try {
             repository.item(sourceId, seriesId)
         } catch (_: AppException) {
+            _state.update { it.copy(ratings = it.ratings.copy(isLoading = false)) }
             return
         }
         _state.update { it.copy(series = series) }
