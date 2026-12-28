@@ -338,8 +338,8 @@ class HomeViewModel(
         val mergesTitles: Boolean,
         private val server: String?,
     ) {
-        val chosenServer: String? get() = server?.takeIf { id -> sessions.size > 1 && sessions.any { it.sourceId.value == id } }
-        val shownSessions: List<SourceSession> get() = chosenServer?.let { id -> sessions.filter { it.sourceId.value == id } } ?: sessions
+        val chosenServer: String? get() = sessions.chosenServer(server)
+        val shownSessions: List<SourceSession> get() = sessions.shown(server)
     }
 
     private data class ServerHome(

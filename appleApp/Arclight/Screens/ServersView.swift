@@ -42,6 +42,11 @@ private struct UnifiedLibraryGroup: View {
                     get: { store.state.picksBestVersion },
                     set: { store.viewModel.onAction(action: UnifiedLibraryActionSetPicksBestVersion(picks: $0)) }
                 ))
+                ListDivider()
+                ToggleRow(title: ServersCopy.shared.SEPARATE_LIBRARIES, subtitle: ServersCopy.shared.SEPARATE_LIBRARIES_NOTE, icon: .lib, isOn: Binding(
+                    get: { store.state.separatesLibraries },
+                    set: { store.viewModel.onAction(action: UnifiedLibraryActionSetSeparatesLibraries(separates: $0)) }
+                ))
             }
         }
     }

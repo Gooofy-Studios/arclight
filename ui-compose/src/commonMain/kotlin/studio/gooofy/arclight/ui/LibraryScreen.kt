@@ -26,18 +26,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.features.library.domain.LibrarySegment
+import studio.gooofy.arclight.features.library.domain.RowPoster
 import studio.gooofy.arclight.features.library.presentation.BrowseViewModel
+import studio.gooofy.arclight.features.library.presentation.HomeServerMenu
 import studio.gooofy.arclight.features.library.presentation.LibraryTabAction
 import studio.gooofy.arclight.features.library.presentation.LibraryTabState
 import studio.gooofy.arclight.features.library.presentation.LibraryTabViewModel
 import studio.gooofy.arclight.features.library.presentation.emptyState
+import studio.gooofy.arclight.features.library.presentation.label
 import studio.gooofy.arclight.ui.components.CircleButton
 import studio.gooofy.arclight.ui.components.LargeTitle
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
+import studio.gooofy.arclight.ui.components.MenuOption
+import studio.gooofy.arclight.ui.components.OptionMenu
 import studio.gooofy.arclight.ui.components.WindowTier
 import studio.gooofy.arclight.ui.components.PickerOption
 import studio.gooofy.arclight.ui.components.PickerSheet
@@ -45,6 +51,7 @@ import studio.gooofy.arclight.ui.components.SegmentedControl
 import studio.gooofy.arclight.ui.components.fadesTopEdge
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
+import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 private const val MORE = -1
 
@@ -68,11 +75,13 @@ fun LibraryScreen(
         Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.l), modifier = Modifier.padding(horizontal = window.cardInset)) {
             Row(
                 Modifier.padding(end = window.titleInset),
-                horizontalArrangement = Arrangement.spacedBy(ArclightSpace.l),
+                horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 LargeTitle("Library", Modifier.weight(1f), inset = window.titleInset)
                 if (segmentsInHeader && showsSegments) Segments(state, pagerPosition.takeUnless { state.isMoreSelected }, select, fillsWidth = false)
+                state.serverMenu?.let { menu -> ServerMenu(menu, showsName = window.isTablet) { viewModel.onAction(LibraryTabAction.ChooseServer(it)) } }
+                if (state.segment != null) PosterMenu(state) { viewModel.onAction(LibraryTabAction.SetPoster(it)) }
                 if (state.hasFavorites) CircleButton(ArclightIcons.Heart, "Favorites", onOpenFavorites)
             }
             if (!segmentsInHeader && showsSegments) Segments(state, pagerPosition.takeUnless { state.isMoreSelected }, select)
@@ -92,6 +101,26 @@ fun LibraryScreen(
                 SegmentPager(shown, shown.pages, browseViewModel, showsMediaBadges, onOpenItem, contentPadding, pagerPosition, select)
             }
         }
+    }
+}
+
+@Composable
+private fun ServerMenu(menu: HomeServerMenu, showsName: Boolean, onChoose: (String?) -> Unit) {
+    if (showsName) return HomeServerButton(menu, onChoose = onChoose)
+    val options = menu.options.map { MenuOption(it.sourceId, it.name) }
+    CircleMenu(ArclightIcons.Server, "Server: ${menu.label}", options, menu.chosen, isActive = menu.chosen != null, onChoose)
+}
+
+@Composable
+private fun PosterMenu(state: LibraryTabState, onSelect: (RowPoster) -> Unit) {
+    val options = state.posterOptions.map { MenuOption(it, it.label) }
+    CircleMenu(ArclightIcons.Layout, "Posters: ${state.poster.label}", options, state.poster, isActive = state.poster != RowPoster.Auto, onSelect)
+}
+
+@Composable
+private fun <T> CircleMenu(icon: ImageVector, description: String, options: List<MenuOption<T>>, selection: T, isActive: Boolean, onSelect: (T) -> Unit) {
+    OptionMenu(options, selection, onSelect) { open ->
+        CircleButton(icon, description, open, tint = if (isActive) ArclightTheme.colors.accent else ArclightTheme.colors.text)
     }
 }
 
@@ -129,7 +158,7 @@ private fun SegmentPager(
         val segment = pages.getOrNull(page)?.let(state.segments::getOrNull) ?: return@HorizontalPager
         val browse = browseViewModel(segment)
         val browseState by browse.state.collectAsStateWithLifecycle()
-        BrowseGrid(browseState, browse::onAction, showsMediaBadges, onOpenItem, gridPadding, emptyState = segment.emptyState) {}
+        BrowseGrid(browseState, browse::onAction, showsMediaBadges, onOpenItem, gridPadding, emptyState = segment.emptyState, poster = state.poster(segment)) {}
     }
 }
 

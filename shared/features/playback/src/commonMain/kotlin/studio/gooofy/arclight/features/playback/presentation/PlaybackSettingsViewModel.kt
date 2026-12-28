@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import studio.gooofy.arclight.features.playback.domain.AudioLanguage
 import studio.gooofy.arclight.features.playback.domain.AudioLanguageSetting
+import studio.gooofy.arclight.features.playback.domain.BufferSize
 import studio.gooofy.arclight.features.playback.domain.FrameGuide
 import studio.gooofy.arclight.features.playback.domain.PlaybackPreferences
 import studio.gooofy.arclight.features.playback.domain.PlayerControlSettings
@@ -24,6 +25,13 @@ import studio.gooofy.arclight.features.playback.domain.WatchedThreshold
 
 val WatchedThreshold.label: String
     get() = "$percent%"
+
+val BufferSize.label: String
+    get() = when (minutes) {
+        null -> "Whole video"
+        1 -> "1 minute"
+        else -> "$minutes minutes"
+    }
 
 val SkipMode.label: String
     get() = name
@@ -66,7 +74,7 @@ sealed interface PlaybackSettingsAction {
     data class SelectSubtitleStyle(val style: SubtitleStyle) : PlaybackSettingsAction
     data class SelectSubtitleLanguage(val setting: SubtitleLanguageSetting) : PlaybackSettingsAction
     data class SetPrefersHdr10(val enabled: Boolean) : PlaybackSettingsAction
-    data class SetDownloadsWholeVideo(val enabled: Boolean) : PlaybackSettingsAction
+    data class SelectBufferSize(val size: BufferSize) : PlaybackSettingsAction
     data class SetWarnsAwayFromServer(val enabled: Boolean) : PlaybackSettingsAction
     data class SetPlaysTrailersInApp(val enabled: Boolean) : PlaybackSettingsAction
     data class UpdateControls(val controls: PlayerControlSettings) : PlaybackSettingsAction
@@ -87,7 +95,8 @@ class PlaybackSettingsViewModel(private val preferences: PlaybackPreferences) : 
     val subtitleLanguage: StateFlow<SubtitleLanguageSetting> = preferences.subtitleLanguage
     val subtitleTimings: List<SubtitleTiming> = SubtitleTiming.entries
     val prefersHdr10: StateFlow<Boolean> = preferences.prefersHdr10
-    val downloadsWholeVideo: StateFlow<Boolean> = preferences.downloadsWholeVideo
+    val bufferSize: StateFlow<BufferSize> = preferences.bufferSize
+    val bufferSizes: List<BufferSize> = BufferSize.options
     val warnsAwayFromServer: StateFlow<Boolean> = preferences.warnsAwayFromServer
     val playsTrailersInApp: StateFlow<Boolean> = preferences.playsTrailersInApp
     val controls: StateFlow<PlayerControlSettings> = preferences.controls
@@ -110,7 +119,7 @@ class PlaybackSettingsViewModel(private val preferences: PlaybackPreferences) : 
             is PlaybackSettingsAction.SelectSubtitleStyle -> preferences.setSubtitleStyle(action.style)
             is PlaybackSettingsAction.SelectSubtitleLanguage -> preferences.setSubtitleLanguage(action.setting)
             is PlaybackSettingsAction.SetPrefersHdr10 -> preferences.setPrefersHdr10(action.enabled)
-            is PlaybackSettingsAction.SetDownloadsWholeVideo -> preferences.setDownloadsWholeVideo(action.enabled)
+            is PlaybackSettingsAction.SelectBufferSize -> preferences.setBufferSize(action.size)
             is PlaybackSettingsAction.SetWarnsAwayFromServer -> preferences.setWarnsAwayFromServer(action.enabled)
             is PlaybackSettingsAction.SetPlaysTrailersInApp -> preferences.setPlaysTrailersInApp(action.enabled)
             is PlaybackSettingsAction.UpdateControls -> preferences.setControls(action.controls)

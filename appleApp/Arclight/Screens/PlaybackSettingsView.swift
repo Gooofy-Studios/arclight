@@ -23,7 +23,7 @@ struct PlaybackSettingsView: View {
                     WatchedThresholdRow()
                 }
                 SettingsGroup {
-                    DownloadsWholeVideoRow()
+                    BufferSizeRow()
                     ListDivider()
                     WarnsAwayFromServerRow()
                     ListDivider()
@@ -148,14 +148,26 @@ private struct PrefersHdr10Row: View {
     }
 }
 
-private struct DownloadsWholeVideoRow: View {
+private struct BufferSizeRow: View {
+    @State private var isPicking = false
+
     var body: some View {
-        PlaybackToggleRow(
-            title: "Preload whole video",
-            detail: "Makes skipping instant on your home network. Cleared when you close the player.",
-            state: \.downloadsWholeVideo,
-            action: { PlaybackSettingsActionSetDownloadsWholeVideo(enabled: $0) }
-        )
+        WithViewModel(make: { ViewModelStore(ArclightShared.shared.playbackSettingsViewModel(), state: \.bufferSize) }) { store in
+            Button { isPicking = true } label: {
+                ListRow(title: "Buffer", subtitle: "How much of a video loads ahead", value: store.state.label, leading: { EmptyView() }, trailing: { EmptyView() })
+            }
+            .buttonStyle(.plain)
+            .bottomSheet(isPresented: $isPicking) {
+                let sizes = store.viewModel.bufferSizes
+                PickerSheet(
+                    title: "Buffer",
+                    options: sizes.map { PickerOption(title: $0.label, isSelected: $0 == store.state) }
+                ) { index in
+                    store.viewModel.onAction(action: PlaybackSettingsActionSelectBufferSize(size: sizes[index]))
+                    isPicking = false
+                }
+            }
+        }
     }
 }
 

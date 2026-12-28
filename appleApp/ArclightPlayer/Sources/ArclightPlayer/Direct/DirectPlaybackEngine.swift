@@ -208,6 +208,7 @@ public final class DirectPlaybackEngine: PlaybackEngine {
                                 clock: { [synchronizer] in synchronizer.currentTime() })
             feedLoop = loop
             loop.start()
+            currentTime = time.seconds
             isPlaying = true
             startClock(at: time)
         } catch {

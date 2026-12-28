@@ -19,8 +19,9 @@ import java.util.concurrent.atomic.AtomicInteger
 private const val MINIMUM_FREE_BYTES = 2L shl 30
 private const val REQUEST_BYTES = 32L shl 20
 private const val FRAGMENT_BYTES = 2L shl 20
+private const val SECONDS_KEPT_BEHIND = 60
 
-class PlaybackDownload(context: Context, private val url: String, upstream: DataSource.Factory) {
+class PlaybackDownload(context: Context, private val url: String, upstream: DataSource.Factory, private val bufferSeconds: Int?) {
     private val root = File(context.cacheDir, "playback")
     private val directory = File(root, UUID.randomUUID().toString())
     private val database = StandaloneDatabaseProvider(context)
@@ -51,12 +52,12 @@ class PlaybackDownload(context: Context, private val url: String, upstream: Data
             .setFlags(CacheDataSource.FLAG_BLOCK_ON_CACHE or CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
     }
 
-    fun resume() {
-        if (isDownloading || isLowOnSpace) return
+    fun resume(duration: Double) {
+        if (isDownloading || isLowOnSpace || duration <= 0) return
         isDownloading = true
         val current = generation.get()
         executor.execute {
-            download(current)
+            if (bufferSeconds == null) downloadWhole(current) else downloadWindow(current, bufferSeconds, duration)
             isDownloading = false
         }
     }
@@ -75,7 +76,26 @@ class PlaybackDownload(context: Context, private val url: String, upstream: Data
         executor.shutdown()
     }
 
-    private fun download(current: Int) {
+    private fun downloadWindow(current: Int, seconds: Int, duration: Double) {
+        val length = length ?: return
+        val bytesPerSecond = length / duration
+        while (!isLowOnSpace && generation.get() == current) {
+            val end = (playerPosition + seconds * bytesPerSecond).toLong().roundedUpToFragment().coerceAtMost(length)
+            removeOutside((playerPosition - SECONDS_KEPT_BEHIND * bytesPerSecond).toLong()..end)
+            val request = nextRequest(playerPosition, end) ?: return
+            if (!write(request, current)) return
+        }
+    }
+
+    private fun Long.roundedUpToFragment(): Long = (this + FRAGMENT_BYTES - 1) / FRAGMENT_BYTES * FRAGMENT_BYTES
+
+    private fun removeOutside(kept: LongRange) {
+        cache.getCachedSpans(url)
+            .filter { it.position + it.length <= kept.first || it.position >= kept.last }
+            .forEach(cache::removeSpan)
+    }
+
+    private fun downloadWhole(current: Int) {
         val length = length ?: return
         while (!isLowOnSpace && generation.get() == current) {
             val request = nextRequest(playerPosition, length) ?: nextRequest(0, length) ?: return
@@ -83,10 +103,10 @@ class PlaybackDownload(context: Context, private val url: String, upstream: Data
         }
     }
 
-    private fun nextRequest(from: Long, length: Long): DataSpec? {
-        val start = downloadedEnd(from, length)
-        if (start >= length) return null
-        val missing = -cache.getCachedLength(url, start, length - start)
+    private fun nextRequest(from: Long, end: Long): DataSpec? {
+        val start = downloadedEnd(from, end)
+        if (start >= end) return null
+        val missing = -cache.getCachedLength(url, start, end - start)
         return DataSpec.Builder()
             .setUri(url)
             .setPosition(start)

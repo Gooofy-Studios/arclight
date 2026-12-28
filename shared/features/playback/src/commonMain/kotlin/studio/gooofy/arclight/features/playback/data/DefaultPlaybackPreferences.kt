@@ -13,6 +13,7 @@ import studio.gooofy.arclight.features.playback.domain.FrameGuide
 import studio.gooofy.arclight.core.storage.PreferenceStore
 import studio.gooofy.arclight.features.playback.domain.AudioLanguage
 import studio.gooofy.arclight.features.playback.domain.AudioLanguageSetting
+import studio.gooofy.arclight.features.playback.domain.BufferSize
 import studio.gooofy.arclight.features.playback.domain.HoldSpeed
 import studio.gooofy.arclight.features.playback.domain.PlaybackPreferences
 import studio.gooofy.arclight.features.playback.domain.PlayerControlSettings
@@ -49,8 +50,8 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
     override val subtitleLanguage: StateFlow<SubtitleLanguageSetting> = _subtitleLanguage.asStateFlow()
     private val _prefersHdr10 = MutableStateFlow(storedPrefersHdr10())
     override val prefersHdr10: StateFlow<Boolean> = _prefersHdr10.asStateFlow()
-    private val _downloadsWholeVideo = MutableStateFlow(storedDownloadsWholeVideo())
-    override val downloadsWholeVideo: StateFlow<Boolean> = _downloadsWholeVideo.asStateFlow()
+    private val _bufferSize = MutableStateFlow(storedBufferSize())
+    override val bufferSize: StateFlow<BufferSize> = _bufferSize.asStateFlow()
     private val _warnsAwayFromServer = MutableStateFlow(storedWarnsAwayFromServer())
     override val warnsAwayFromServer: StateFlow<Boolean> = _warnsAwayFromServer.asStateFlow()
     private val _playsTrailersInApp = MutableStateFlow(storedFlag(TRAILERS_IN_APP_KEY))
@@ -108,9 +109,9 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         _prefersHdr10.value = enabled
     }
 
-    override fun setDownloadsWholeVideo(enabled: Boolean) {
-        store.putString(DOWNLOADS_WHOLE_VIDEO_KEY, enabled.toString())
-        _downloadsWholeVideo.value = enabled
+    override fun setBufferSize(size: BufferSize) {
+        store.putString(BUFFER_SIZE_KEY, size.minutes.toString())
+        _bufferSize.value = size
     }
 
     override fun setWarnsAwayFromServer(enabled: Boolean) {
@@ -196,7 +197,7 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         _playsNextEpisode.value = storedPlaysNextEpisode()
         _subtitleStyle.value = storedSubtitleStyle()
         _prefersHdr10.value = storedPrefersHdr10()
-        _downloadsWholeVideo.value = storedDownloadsWholeVideo()
+        _bufferSize.value = storedBufferSize()
         _warnsAwayFromServer.value = storedWarnsAwayFromServer()
         _playsTrailersInApp.value = storedFlag(TRAILERS_IN_APP_KEY)
         _controls.value = storedControls()
@@ -234,7 +235,8 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
 
     private fun storedPrefersHdr10() = store.getString(PREFERS_HDR10_KEY) == true.toString()
 
-    private fun storedDownloadsWholeVideo() = store.getString(DOWNLOADS_WHOLE_VIDEO_KEY) != false.toString()
+    private fun storedBufferSize() =
+        BufferSize.options.firstOrNull { it.minutes.toString() == store.getString(BUFFER_SIZE_KEY) } ?: BufferSize.Default
 
     private fun storedWarnsAwayFromServer() = store.getString(WARNS_AWAY_KEY) != false.toString()
 
@@ -282,7 +284,7 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         private const val SUBTITLE_TIMING_KEY = "playback_subtitle_timing"
         private const val REMEMBERED_SUBTITLES_KEY = "playback_remembered_subtitles"
         private const val PREFERS_HDR10_KEY = "playback_prefers_hdr10"
-        private const val DOWNLOADS_WHOLE_VIDEO_KEY = "playback_downloads_whole_video"
+        private const val BUFFER_SIZE_KEY = "playback_buffer_size"
         private const val WARNS_AWAY_KEY = "playback_warns_away_from_server"
         private const val TRAILERS_IN_APP_KEY = "playback_trailers_in_app"
         private const val EPISODE_BUTTONS_KEY = "playback_controls_episode_buttons"

@@ -48,7 +48,7 @@ fun RowPoster.isLandscape(items: List<MediaItem>): Boolean = when (this) {
     RowPoster.Landscape -> true
 }
 
-private val PORTRAIT_TYPES = setOf(MediaItemType.Movie, MediaItemType.Series, MediaItemType.Season, MediaItemType.Collection)
+private val PORTRAIT_TYPES = setOf(MediaItemType.Movie, MediaItemType.Series, MediaItemType.Season, MediaItemType.Collection, MediaItemType.Playlist)
 
 interface HomeLayoutRepository {
     val saved: StateFlow<List<HomeRowSetting>?>

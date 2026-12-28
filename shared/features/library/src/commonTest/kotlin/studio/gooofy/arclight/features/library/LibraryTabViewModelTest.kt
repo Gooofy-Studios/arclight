@@ -11,7 +11,11 @@ import studio.gooofy.arclight.core.testing.clear
 import studio.gooofy.arclight.core.testing.runViewModelTest
 import studio.gooofy.arclight.core.testing.testLibrary
 import studio.gooofy.arclight.core.testing.testSession
+import studio.gooofy.arclight.core.testing.InMemoryPreferenceStore
+import studio.gooofy.arclight.features.library.data.DefaultHomeLayoutRepository
 import studio.gooofy.arclight.features.library.data.DefaultLibraryRepository
+import studio.gooofy.arclight.features.library.data.DefaultUnifiedLibraryRepository
+import studio.gooofy.arclight.features.library.domain.RowPoster
 import studio.gooofy.arclight.features.library.presentation.LibraryTabAction
 import studio.gooofy.arclight.features.library.presentation.LibraryTabViewModel
 import kotlin.test.Test
@@ -22,6 +26,9 @@ import kotlin.test.assertTrue
 class LibraryTabViewModelTest {
     private val living = testSession("living", "Living room")
     private val office = testSession("office", "Office")
+    private val store = InMemoryPreferenceStore()
+    private val layout = DefaultHomeLayoutRepository(store)
+    private val unified = DefaultUnifiedLibraryRepository(store)
     private val sources = TestSources(living, office).apply {
         connector.libraries[living.sourceId] = listOf(
             testLibrary(living.sourceId, "Movies"),
@@ -148,7 +155,7 @@ class LibraryTabViewModelTest {
         sources.connector.failingSources[living.sourceId] = AppError.Unreachable
         sources.connector.failingSources[office.sourceId] = AppError.Unreachable
         val repository = DefaultLibraryRepository(sources.access, sources.sessionStore)
-        val viewModel = LibraryTabViewModel(repository).also { testScheduler.advanceUntilIdle() }
+        val viewModel = LibraryTabViewModel(repository, layout, unified).also { testScheduler.advanceUntilIdle() }
         assertTrue(viewModel.state.value.segments.isEmpty())
 
         sources.connector.failingSources.clear()
@@ -159,6 +166,56 @@ class LibraryTabViewModelTest {
         viewModel.clear()
     }
 
+    @Test
+    fun separateLibrariesEachGetTheirOwnSegment() = runViewModelTest {
+        sources.connector.libraries[office.sourceId] = listOf(
+            testLibrary(office.sourceId, "Movies"),
+            testLibrary(office.sourceId, "TV").copy(type = LibraryType.Shows),
+        )
+        val viewModel = libraryTab()
+
+        unified.setSeparatesLibraries(true)
+        testScheduler.advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertEquals(
+            listOf("Movies (Living room)", "TV", "Collections", "Shorts", "Kids", "Movies (Office)", "Playlists"),
+            state.segments.map { it.title },
+        )
+        assertEquals(listOf(living.sourceId), state.segments.first().target.sources.map { it.sourceId })
+        assertEquals(listOf("Movies (Living room)", "TV"), state.pinned.map { it.segment.title })
+        viewModel.clear()
+    }
+
+    @Test
+    fun aChosenServerShowsOnlyItsLibrariesAndIsSharedWithHome() = runViewModelTest {
+        val viewModel = libraryTab()
+
+        viewModel.onAction(LibraryTabAction.ChooseServer(office.sourceId.value))
+        testScheduler.advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertEquals(listOf("Movies", "Shows", "Collections"), state.segments.map { it.title })
+        assertEquals(listOf(office.sourceId), state.segments.first().target.sources.map { it.sourceId })
+        assertEquals("Office", state.serverMenu?.label)
+        assertEquals(office.sourceId.value, layout.server.value)
+        viewModel.clear()
+    }
+
+    @Test
+    fun posterShapeIsRememberedPerCategory() = runViewModelTest {
+        val viewModel = libraryTab()
+
+        viewModel.onAction(LibraryTabAction.SetPoster(RowPoster.Landscape))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(RowPoster.Landscape, viewModel.state.value.poster)
+        viewModel.onAction(LibraryTabAction.Select(1))
+        assertEquals(RowPoster.Auto, viewModel.state.value.poster)
+        assertEquals(mapOf("Movies" to RowPoster.Landscape), DefaultUnifiedLibraryRepository(store).settings.value.posters)
+        viewModel.clear()
+    }
+
     private fun TestScope.libraryTab(sources: TestSources = this@LibraryTabViewModelTest.sources) =
-        LibraryTabViewModel(DefaultLibraryRepository(sources.access, sources.sessionStore)).also { testScheduler.advanceUntilIdle() }
+        LibraryTabViewModel(DefaultLibraryRepository(sources.access, sources.sessionStore), layout, unified).also { testScheduler.advanceUntilIdle() }
 }

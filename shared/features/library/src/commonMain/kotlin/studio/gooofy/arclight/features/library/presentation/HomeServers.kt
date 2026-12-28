@@ -17,3 +17,9 @@ data class HomeServerMenu(val options: List<HomeServerOption>, val chosen: Strin
         }
     }
 }
+
+internal fun List<SourceSession>.chosenServer(server: String?): String? =
+    server?.takeIf { id -> size > 1 && any { it.sourceId.value == id } }
+
+internal fun List<SourceSession>.shown(server: String?): List<SourceSession> =
+    chosenServer(server)?.let { id -> filter { it.sourceId.value == id } } ?: this

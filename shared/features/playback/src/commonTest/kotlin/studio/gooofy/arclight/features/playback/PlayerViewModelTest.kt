@@ -27,6 +27,7 @@ import studio.gooofy.arclight.features.playback.data.DefaultPlaybackRepository
 import studio.gooofy.arclight.features.cast.domain.CastRemote
 import studio.gooofy.arclight.features.cast.domain.DeviceCasting
 import studio.gooofy.arclight.features.playback.domain.AudioLanguage
+import studio.gooofy.arclight.features.playback.domain.BufferSize
 import studio.gooofy.arclight.features.playback.domain.CastProtocol
 import studio.gooofy.arclight.features.playback.domain.CastReceiver
 import studio.gooofy.arclight.features.playback.domain.PlaybackPlanner
@@ -58,12 +59,13 @@ internal fun TestScope.playerViewModel(
     casting: DeviceCasting = DeviceCasting.None,
     remote: CastRemote = CastRemote.None,
     history: WatchHistory = WatchHistory.None,
+    settles: Boolean = true,
 ): PlayerViewModel {
     val repository = DefaultPlaybackRepository(sources.access, sources.serverNetwork)
     val reporter = PlaybackReporter(repository, backgroundScope)
     val sourceId = sources.sessionStore.sessions.value.first().sourceId
     return PlayerViewModel(sourceId, ItemId("item"), start, appleCapabilities, isOnMobileData, repository, PlaybackPlanner(), reporter, preferences, casting, remote, history = history)
-        .also { testScheduler.advanceUntilIdle() }
+        .also { if (settles) testScheduler.advanceUntilIdle() }
 }
 
 internal fun PlayerViewModel.ready() = assertIs<PlayerState.Ready>(state.value)
@@ -467,33 +469,59 @@ class PlayerViewModelTest {
 
     @Test
     fun onTheServersNetworkTheWholeVideoDownloads() = runViewModelTest {
+        preferences.setBufferSize(BufferSize.WholeVideo)
+
         val ready = playerViewModel().ready()
 
-        assertTrue(ready.downloadsWholeVideo)
+        assertEquals(BufferSize.WholeVideo, ready.bufferSize)
         assertFalse(ready.isAwayFromServer)
     }
 
     @Test
     fun awayFromTheServerAsksBeforePlaying() = runViewModelTest {
+        preferences.setBufferSize(BufferSize.WholeVideo)
         leaveTheServersNetwork()
 
         val viewModel = playerViewModel()
         assertIs<PlayerState.AwayFromServer>(viewModel.state.value)
 
         viewModel.onAction(PlayerAction.PlayAwayFromServer(remindsAgain = true))
-        assertFalse(viewModel.ready().downloadsWholeVideo)
+        assertEquals(BufferSize.Default, viewModel.ready().bufferSize)
         assertTrue(preferences.warnsAwayFromServer.value)
     }
 
     @Test
-    fun awayWithoutRemindersPlaysWithABufferOnly() = runViewModelTest {
+    fun decliningRemindersTurnsTheWarningOff() = runViewModelTest {
         leaveTheServersNetwork()
+
         playerViewModel().onAction(PlayerAction.PlayAwayFromServer(remindsAgain = false))
 
-        val ready = playerViewModel().ready()
-
         assertFalse(preferences.warnsAwayFromServer.value)
-        assertFalse(ready.downloadsWholeVideo)
+    }
+
+    @Test
+    fun withoutTheWarningPlaybackStartsBeforeTheNetworkCheckEnds() = runViewModelTest {
+        leaveTheServersNetwork()
+        preferences.setWarnsAwayFromServer(false)
+        sources.connector.localProbesHang = true
+
+        val viewModel = playerViewModel(sources, preferences, settles = false)
+        testScheduler.runCurrent()
+        assertFalse(viewModel.ready().isAwayFromServer)
+
+        testScheduler.advanceUntilIdle()
+        assertTrue(viewModel.ready().isAwayFromServer)
+    }
+
+    @Test
+    fun mobileDataNeverLoadsTheWholeVideo() = runViewModelTest {
+        preferences.setBufferSize(BufferSize.WholeVideo)
+        preferences.setWarnsAwayFromServer(false)
+
+        val ready = playerViewModel(isOnMobileData = true).ready()
+
+        assertEquals(BufferSize.Default, ready.bufferSize)
+        assertTrue(ready.isAwayFromServer)
     }
 
     @Test
@@ -505,7 +533,7 @@ class PlayerViewModelTest {
     fun anUnknownServerPlaysWithoutAsking() = runViewModelTest {
         sources.localSubnet = LocalSubnet("10.0.0.7", 24)
 
-        assertTrue(playerViewModel().ready().downloadsWholeVideo)
+        assertFalse(playerViewModel().ready().isAwayFromServer)
     }
 
     @Test

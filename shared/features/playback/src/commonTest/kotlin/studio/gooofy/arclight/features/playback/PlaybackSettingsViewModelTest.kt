@@ -4,6 +4,7 @@ import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.testing.InMemoryPreferenceStore
 import studio.gooofy.arclight.core.testing.runViewModelTest
 import studio.gooofy.arclight.features.playback.data.DefaultPlaybackPreferences
+import studio.gooofy.arclight.features.playback.domain.BufferSize
 import studio.gooofy.arclight.features.playback.domain.FrameGuide
 import studio.gooofy.arclight.features.playback.domain.PlayerControlSettings
 import studio.gooofy.arclight.features.playback.domain.PreviewBackground
@@ -31,13 +32,13 @@ class PlaybackSettingsViewModelTest {
     }
 
     @Test
-    fun downloadsTheWholeVideoUntilTurnedOff() = runViewModelTest {
+    fun buffersTwoMinutesUntilAnotherSizeIsChosen() = runViewModelTest {
         val settings = PlaybackSettingsViewModel(preferences)
-        assertEquals(true, settings.downloadsWholeVideo.value)
+        assertEquals(BufferSize(2), settings.bufferSize.value)
 
-        settings.onAction(PlaybackSettingsAction.SetDownloadsWholeVideo(false))
+        settings.onAction(PlaybackSettingsAction.SelectBufferSize(BufferSize.WholeVideo))
 
-        assertEquals(false, preferences.downloadsWholeVideo.value)
+        assertEquals(BufferSize.WholeVideo, DefaultPlaybackPreferences(store, client).bufferSize.value)
     }
 
     @Test

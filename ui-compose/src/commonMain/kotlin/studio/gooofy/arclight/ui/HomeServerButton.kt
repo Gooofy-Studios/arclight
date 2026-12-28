@@ -37,7 +37,7 @@ internal fun HomeOutageButton(notice: String, onRetry: () -> Unit) {
 }
 
 @Composable
-internal fun HomeServerButton(menu: HomeServerMenu, outage: String?, onRetry: () -> Unit, onChoose: (String?) -> Unit) {
+internal fun HomeServerButton(menu: HomeServerMenu, outage: String? = null, onRetry: () -> Unit = {}, onChoose: (String?) -> Unit) {
     OptionMenu(
         menu.options.map { MenuOption(it.sourceId, it.name) },
         menu.chosen,

@@ -134,6 +134,7 @@ public final class ConvertedPlaybackEngine: PlaybackEngine {
     private func itemReady(_ item: AVPlayerItem, startAt seconds: Double) {
         guard duration == 0 else { return }
         duration = item.duration.seconds.isFinite ? item.duration.seconds : 0
+        currentTime = seconds
         player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600)) { [weak self] _ in
             Task { @MainActor in self?.player.play() }
         }

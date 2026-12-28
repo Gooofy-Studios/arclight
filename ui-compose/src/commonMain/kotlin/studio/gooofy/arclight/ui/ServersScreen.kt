@@ -92,6 +92,14 @@ private fun UnifiedLibraryGroup(settings: UnifiedLibrary, onAction: (UnifiedLibr
             subtitle = ServersCopy.BEST_VERSION_NOTE,
             icon = ArclightIcons.Sparkle,
         )
+        ListDivider()
+        ToggleRow(
+            ServersCopy.SEPARATE_LIBRARIES,
+            settings.separatesLibraries,
+            { onAction(UnifiedLibraryAction.SetSeparatesLibraries(it)) },
+            subtitle = ServersCopy.SEPARATE_LIBRARIES_NOTE,
+            icon = ArclightIcons.Lib,
+        )
     }
 }
 

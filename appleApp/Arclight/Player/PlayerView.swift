@@ -50,7 +50,7 @@ struct PlayerView: View {
                 chapters: ready.chapters,
                 trickplay: ready.trickplay,
                 controls: ready.controls,
-                downloadsWholeVideo: ready.downloadsWholeVideo,
+                bufferSize: ready.bufferSize,
                 networkLabel: ready.networkLabel,
                 castingLabel: ready.castingLabel,
                 castingTo: ready.castingTo,
@@ -112,7 +112,7 @@ private struct StreamRouter: View {
                 if context.stream.isTranscoded {
                     ConvertedPlayerView(url: url, context: context, viewState: viewState)
                 } else {
-                    DirectPlayerView(input: MediaInput(url: url, headers: context.stream.endpoint.headers, downloadsWholeFile: context.downloadsWholeVideo), context: context, viewState: viewState)
+                    DirectPlayerView(input: MediaInput(url: url, headers: context.stream.endpoint.headers, bufferSeconds: context.bufferSize.seconds?.doubleValue), context: context, viewState: viewState)
                 }
             }
             .id(context.castingLabel == nil ? context.stream.endpoint.url : Self.castingIdentity)

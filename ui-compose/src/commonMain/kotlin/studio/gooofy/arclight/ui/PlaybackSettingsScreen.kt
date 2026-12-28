@@ -21,6 +21,7 @@ import studio.gooofy.arclight.ui.components.SettingsPage
 import studio.gooofy.arclight.ui.components.ToggleRow
 
 private const val WATCHED_AT_TITLE = "Mark as watched at"
+private const val BUFFER_TITLE = "Buffer"
 
 @Composable
 fun PlaybackSettingsScreen(
@@ -35,11 +36,12 @@ fun PlaybackSettingsScreen(
     val audioLanguage by playback.audioLanguage.collectAsStateWithLifecycle()
     val watchedThreshold by playback.watchedThreshold.collectAsStateWithLifecycle()
     val prefersHdr10 by playback.prefersHdr10.collectAsStateWithLifecycle()
-    val downloadsWholeVideo by playback.downloadsWholeVideo.collectAsStateWithLifecycle()
+    val bufferSize by playback.bufferSize.collectAsStateWithLifecycle()
     val warnsAwayFromServer by playback.warnsAwayFromServer.collectAsStateWithLifecycle()
     val playsTrailersInApp by playback.playsTrailersInApp.collectAsStateWithLifecycle()
     val episodes by playback.episodes.collectAsStateWithLifecycle()
     var picksWatchedAt by remember { mutableStateOf(false) }
+    var picksBuffer by remember { mutableStateOf(false) }
     val act = playback::onAction
     SettingsPage("Playback", onBack, contentPadding) {
         SettingsGroup(header = "Language") {
@@ -76,12 +78,7 @@ fun PlaybackSettingsScreen(
             ListRow(WATCHED_AT_TITLE, value = watchedThreshold.label, onClick = { picksWatchedAt = true })
         }
         SettingsGroup {
-            ToggleRow(
-                "Preload whole video",
-                downloadsWholeVideo,
-                { act(PlaybackSettingsAction.SetDownloadsWholeVideo(it)) },
-                subtitle = "Makes skipping instant on your home network. Cleared when you close the player.",
-            )
+            ListRow(BUFFER_TITLE, subtitle = "How much of a video loads ahead", value = bufferSize.label, onClick = { picksBuffer = true })
             ListDivider()
             ToggleRow(
                 "Warn when away from your server",
@@ -107,6 +104,17 @@ fun PlaybackSettingsScreen(
         ) { index ->
             act(PlaybackSettingsAction.SelectWatchedThreshold(thresholds[index]))
             picksWatchedAt = false
+        }
+    }
+    if (picksBuffer) {
+        val sizes = playback.bufferSizes
+        PickerSheet(
+            BUFFER_TITLE,
+            sizes.map { PickerOption(it.label, isSelected = it == bufferSize) },
+            onDismiss = { picksBuffer = false },
+        ) { index ->
+            act(PlaybackSettingsAction.SelectBufferSize(sizes[index]))
+            picksBuffer = false
         }
     }
 }

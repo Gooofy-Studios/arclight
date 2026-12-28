@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -57,6 +58,7 @@ import studio.gooofy.arclight.features.playback.domain.SubtitleStyle
 import studio.gooofy.arclight.features.playback.domain.SyncOffsets
 import studio.gooofy.arclight.features.playback.domain.SyncTarget
 import studio.gooofy.arclight.features.playback.domain.Trickplay
+import studio.gooofy.arclight.features.playback.domain.BufferSize
 import studio.gooofy.arclight.features.playback.domain.castQuality
 import studio.gooofy.arclight.features.playback.domain.forReceiver
 import studio.gooofy.arclight.features.playback.domain.conversion
@@ -78,7 +80,7 @@ sealed interface PlayerState {
         val subtitleStyle: SubtitleStyle = SubtitleStyle(),
         val sync: SyncOffsets = SyncOffsets(),
         val controls: PlayerControlSettings = PlayerControlSettings(),
-        val downloadsWholeVideo: Boolean = true,
+        val bufferSize: BufferSize = BufferSize.Default,
         val isAwayFromServer: Boolean = false,
         val previousItem: MediaItem? = null,
         val nextItem: MediaItem? = null,
@@ -183,6 +185,7 @@ class PlayerViewModel(
     private val prompts = PlayerPrompts(viewModelScope, preferences, ::showPrompt, { _commands.tryEmit(it) }, ::playItem)
     private var neighboursLoad: Job? = null
     private var trickplayLoad: Job? = null
+    private var networkCheck: Job? = null
     private var playSessionId = newPlaySessionId()
     private var tracker: ProgressTracker? = null
     private var positionSeconds = 0.0
@@ -278,7 +281,7 @@ class PlayerViewModel(
 
     private suspend fun bestCopy(all: List<MediaItem>): MediaItem? {
         if (all.size < 2) return null
-        val atHome = if (isOnMobileData) emptySet() else withTimeoutOrNull(COPY_WAIT) { all.map { it.sourceId }.distinct().filter { isOnServerNetwork(it) }.toSet() }.orEmpty()
+        val atHome = if (isOnMobileData || !checksNetworkFirst) emptySet() else withTimeoutOrNull(COPY_WAIT) { all.map { it.sourceId }.distinct().filter { isOnServerNetwork(it) }.toSet() }.orEmpty()
         return planner.bestCopy(all, activeCapabilities) { it.sourceId in atHome }
     }
 
@@ -310,18 +313,30 @@ class PlayerViewModel(
         val quality = qualityFor(plan, plan.qualities.first(), plan.audioStreamIndex)
         val stream = stream(plan, quality, positionSeconds, plan.audioStreamIndex, plan.subtitleStreamIndex)
         val sync = (_state.value as? PlayerState.Ready)?.sync?.forNewFile() ?: SyncOffsets()
-        val isAway = isAwayFromServer()
+        val isAway = if (checksNetworkFirst) isAwayFromServer() else isOnMobileData
+        if (!checksNetworkFirst) checkNetworkWhilePlaying(plan)
         return PlayerState.Ready(
             plan,
             stream,
             subtitleStyle = preferences.subtitleStyle.value,
             sync = sync,
             controls = preferences.controls.value,
-            downloadsWholeVideo = preferences.downloadsWholeVideo.value && !isAway,
+            bufferSize = preferences.bufferSize.value.allowedWhen(isAway),
             isAwayFromServer = isAway,
             canCast = !start.isCast,
             castingTo = receiver?.name,
         )
+    }
+
+    private val checksNetworkFirst: Boolean get() = preferences.warnsAwayFromServer.value
+
+    private fun checkNetworkWhilePlaying(plan: PlaybackPlan) {
+        networkCheck?.cancel()
+        networkCheck = viewModelScope.launch {
+            val isAway = isAwayFromServer()
+            _state.first { (it as? PlayerState.Ready)?.plan === plan }
+            _state.update { ready -> (ready as? PlayerState.Ready)?.takeIf { it.plan === plan }?.copy(isAwayFromServer = isAway) ?: ready }
+        }
     }
 
     private suspend fun isAwayFromServer(): Boolean = try {

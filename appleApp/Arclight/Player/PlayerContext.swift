@@ -14,7 +14,7 @@ struct PlayerContext {
     let chapters: [Chapter]
     let trickplay: Trickplay?
     let controls: PlayerControlSettings
-    let downloadsWholeVideo: Bool
+    let bufferSize: BufferSize
     let networkLabel: String
     let castingLabel: String?
     let castingTo: String?

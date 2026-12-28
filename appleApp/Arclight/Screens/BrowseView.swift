@@ -28,6 +28,7 @@ struct BrowseView: View {
 struct BrowseContent: View {
     let store: BrowseStore
     let showsMediaBadges: Bool
+    var poster = RowPoster.portrait
     var emptyState: SegmentEmptyState?
     @State private var isNamingCollection = false
     @Environment(\.theme) private var theme
@@ -37,6 +38,7 @@ struct BrowseContent: View {
     private var gridInset: CGFloat { layout.isTablet ? tabletInset : Space.l }
     private var items: [MediaItem] { state.items }
     private var isEpisodeList: Bool { !items.isEmpty && items.allSatisfy { $0.type == .episode } }
+    private var isLandscape: Bool { poster.isLandscape(items: items) }
     private var isCollectionList: Bool { !items.isEmpty && items.allSatisfy { $0.isCollection } }
 
     var body: some View {
@@ -106,14 +108,14 @@ struct BrowseContent: View {
     }
 
     private var minimumColumnWidth: CGFloat {
-        if isEpisodeList { 340 } else if isCollectionList { layout.isTablet ? 200 : 150 } else { layout.isTablet ? 150 : 104 }
+        if isEpisodeList { 340 } else if isLandscape { layout.isTablet ? landscapeCardWidth : 150 } else if isCollectionList { layout.isTablet ? 200 : 150 } else { layout.isTablet ? 150 : 104 }
     }
 
     @ViewBuilder private func cell(_ item: MediaItem) -> some View {
         if isEpisodeList {
             EpisodeRow(item: item)
         } else {
-            ItemPosterCard(item: item, showsMediaBadges: showsMediaBadges)
+            ItemPosterCard(item: item, showsMediaBadges: showsMediaBadges, isLandscape: isLandscape)
         }
     }
 
@@ -131,14 +133,16 @@ struct BrowseContent: View {
 struct ItemPosterCard: View {
     let item: MediaItem
     let showsMediaBadges: Bool
+    var isLandscape = false
 
     var body: some View {
         PosterCard(
             title: item.title,
             isCollection: item.isCollection,
-            imageUrl: item.posterUrl,
+            imageUrl: isLandscape ? item.landscapeArtUrl : item.posterUrl,
             collageUrls: item.collageUrls,
             subtitle: item.year.map { "\($0)" },
+            aspectRatio: isLandscape ? wideRatio : posterRatio,
             badge: showsMediaBadges ? item.qualityBadge : nil,
             isWatched: item.userData.played
         )

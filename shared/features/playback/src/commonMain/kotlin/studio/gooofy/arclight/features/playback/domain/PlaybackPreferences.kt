@@ -27,7 +27,7 @@ interface PlaybackPreferences {
 
     val controls: StateFlow<PlayerControlSettings>
 
-    val downloadsWholeVideo: StateFlow<Boolean>
+    val bufferSize: StateFlow<BufferSize>
 
     val warnsAwayFromServer: StateFlow<Boolean>
 
@@ -46,7 +46,7 @@ interface PlaybackPreferences {
     fun setSubtitleLanguage(setting: SubtitleLanguageSetting)
     fun setPrefersHdr10(enabled: Boolean)
     fun setControls(controls: PlayerControlSettings)
-    fun setDownloadsWholeVideo(enabled: Boolean)
+    fun setBufferSize(size: BufferSize)
     fun setWarnsAwayFromServer(enabled: Boolean)
     fun setPlaysTrailersInApp(enabled: Boolean)
     fun setFrameGuides(guides: Set<FrameGuide>)

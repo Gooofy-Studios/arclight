@@ -15,8 +15,8 @@ struct HomeOutageButton: View {
 
 struct HomeServerButton: View {
     let menu: HomeServerMenu
-    let outage: String?
-    let onRetry: () -> Void
+    var outage: String?
+    var onRetry: () -> Void = {}
     let onChoose: (String?) -> Void
     @Environment(\.theme) private var theme
 

@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.roundToIntRect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
+import studio.gooofy.arclight.features.library.domain.RowPoster
+import studio.gooofy.arclight.features.library.domain.isLandscape
 import studio.gooofy.arclight.features.library.presentation.BrowseAction
 import studio.gooofy.arclight.features.library.presentation.BrowseState
 import studio.gooofy.arclight.features.library.presentation.BrowseViewModel
@@ -55,6 +57,7 @@ import studio.gooofy.arclight.features.library.presentation.SegmentEmptyState
 import studio.gooofy.arclight.features.library.presentation.directionLabel
 import studio.gooofy.arclight.features.library.presentation.isCollection
 import studio.gooofy.arclight.features.library.presentation.label
+import studio.gooofy.arclight.features.library.presentation.landscapeArtUrl
 import studio.gooofy.arclight.features.library.presentation.qualityBadge
 import studio.gooofy.arclight.ui.components.BackBarScreen
 import studio.gooofy.arclight.ui.components.ArclightButton
@@ -75,7 +78,9 @@ import studio.gooofy.arclight.ui.components.TabletRowSpacing
 import studio.gooofy.arclight.ui.components.WindowLayout
 import studio.gooofy.arclight.ui.components.PickerOption
 import studio.gooofy.arclight.ui.components.PickerSheet
+import studio.gooofy.arclight.ui.components.POSTER_RATIO
 import studio.gooofy.arclight.ui.components.PosterCard
+import studio.gooofy.arclight.ui.components.WIDE_RATIO
 import studio.gooofy.arclight.ui.components.withHorizontal
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
@@ -83,6 +88,7 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 private val PosterMinWidth = 104.dp
 private val CollectionMinWidth = 150.dp
+private val LandscapeMinWidth = 150.dp
 private val TabletCollectionMinWidth = 200.dp
 private val EpisodeMinWidth = 340.dp
 internal val LoadingTop = 157.dp
@@ -119,18 +125,20 @@ fun BrowseGrid(
     onOpenItem: (MediaItem) -> Unit,
     contentPadding: PaddingValues,
     emptyState: SegmentEmptyState? = null,
+    poster: RowPoster = RowPoster.Portrait,
     header: LazyGridScope.() -> Unit,
 ) {
     var isNamingCollection by remember { mutableStateOf(false) }
     var sortAnchor by remember { mutableStateOf<IntRect?>(null) }
     var filterAnchor by remember { mutableStateOf<IntRect?>(null) }
     val isEpisodeList = state.items.isNotEmpty() && state.items.all { it.type == MediaItemType.Episode }
+    val isLandscape = poster.isLandscape(state.items)
     val gridState = rememberLazyGridState()
     OnTabReselected { gridState.animateScrollToItem(0) }
     val window = LocalWindowLayout.current
     val isPosterGrid = !isEpisodeList && !state.items.isCollectionList()
     LazyVerticalGrid(
-        columns = gridColumns(window, state.items, isEpisodeList),
+        columns = gridColumns(window, state.items, isEpisodeList, isLandscape),
         modifier = Modifier.fillMaxSize(),
         state = gridState,
         contentPadding = contentPadding.withHorizontal(window.cardInset),
@@ -153,7 +161,7 @@ fun BrowseGrid(
             }
         }
         items(state.items, key = { item -> "${item.sourceId.value}/${item.id.value}" }) { item ->
-            BrowseCell(item, isEpisodeList, showsMediaBadges) { onOpenItem(item) }
+            BrowseCell(item, isEpisodeList, showsMediaBadges, isLandscape) { onOpenItem(item) }
         }
         if (state.showsMoreFooter) {
             item(span = { GridItemSpan(maxLineSpan) }, key = LOADING_MORE_KEY) { LoadingMore(state.loadedCount, onAction) }
@@ -217,8 +225,10 @@ private fun NewCollectionSheet(onDismiss: () -> Unit, onCreate: (String) -> Unit
 
 private val TabletPosterMinWidth = 150.dp
 
-internal fun gridColumns(window: WindowLayout, items: List<MediaItem>, isEpisodeList: Boolean): GridCells = when {
+internal fun gridColumns(window: WindowLayout, items: List<MediaItem>, isEpisodeList: Boolean, isLandscape: Boolean = false): GridCells = when {
     isEpisodeList -> GridCells.Adaptive(EpisodeMinWidth)
+    isLandscape && window.isTablet -> GridCells.Fixed(window.fitColumns(LandscapePosterWidth, TabletGridSpacing))
+    isLandscape -> GridCells.Adaptive(LandscapeMinWidth)
     items.isCollectionList() -> GridCells.Adaptive(if (window.isTablet) TabletCollectionMinWidth else CollectionMinWidth)
     window.isTablet -> GridCells.Fixed(window.fitColumns(TabletPosterMinWidth, TabletGridSpacing))
     else -> GridCells.Adaptive(PosterMinWidth)
@@ -227,15 +237,16 @@ internal fun gridColumns(window: WindowLayout, items: List<MediaItem>, isEpisode
 private fun List<MediaItem>.isCollectionList() = isNotEmpty() && all { it.isCollection }
 
 @Composable
-internal fun BrowseCell(item: MediaItem, isEpisodeList: Boolean, showsMediaBadges: Boolean, onClick: () -> Unit) {
+internal fun BrowseCell(item: MediaItem, isEpisodeList: Boolean, showsMediaBadges: Boolean, isLandscape: Boolean = false, onClick: () -> Unit) {
     if (isEpisodeList) {
         EpisodeRow(item, onClick = onClick)
     } else {
         PosterCard(
             title = item.title,
-            imageUrl = item.posterUrl,
+            imageUrl = if (isLandscape) item.landscapeArtUrl else item.posterUrl,
             onClick = onClick,
             subtitle = item.year?.toString(),
+            aspectRatio = if (isLandscape) WIDE_RATIO else POSTER_RATIO,
             badge = item.qualityBadge.takeIf { showsMediaBadges },
             isWatched = item.userData.played,
             collageUrls = item.collageUrls,

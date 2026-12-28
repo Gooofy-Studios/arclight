@@ -56,18 +56,29 @@ struct CircleButton: View {
     var container: Color?
     var tint: Color?
     let action: () -> Void
-    @Environment(\.theme) private var theme
 
     var body: some View {
         Button(action: action) {
-            IconImage(icon, size: size * 0.45)
-                .foregroundStyle(tint ?? theme.colors.text)
-                .frame(width: size, height: size)
-                .background(container ?? theme.colors.glass, in: Circle())
-                .overlay(Circle().stroke(theme.colors.line))
-                .pointerHighlight(Circle())
+            CircleIcon(icon: icon, size: size, container: container, tint: tint)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+    }
+}
+
+struct CircleIcon: View {
+    let icon: ArclightIcon
+    var size: CGFloat = Control.iconButton
+    var container: Color?
+    var tint: Color?
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        IconImage(icon, size: size * 0.45)
+            .foregroundStyle(tint ?? theme.colors.text)
+            .frame(width: size, height: size)
+            .background(container ?? theme.colors.glass, in: Circle())
+            .overlay(Circle().stroke(theme.colors.line))
+            .pointerHighlight(Circle())
     }
 }

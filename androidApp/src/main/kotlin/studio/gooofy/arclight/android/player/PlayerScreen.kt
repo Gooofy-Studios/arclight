@@ -169,7 +169,7 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
         isCasting -> PlaybackOutput.GoogleCast
         else -> PlaybackOutput.Local
     }
-    val engine = rememberPlaybackEngine(ready.plan, ready.stream, ready.downloadsWholeVideo, output) { onAction(PlayerAction.ControlDevice(it)) }
+    val engine = rememberPlaybackEngine(ready.plan, ready.stream, ready.bufferSize, output) { onAction(PlayerAction.ControlDevice(it)) }
     val close = {
         if (!isCasting) engine.pause()
         onBack()

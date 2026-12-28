@@ -1,10 +1,8 @@
 import Foundation
 
 final class HTTPByteSource: ByteSource {
-    private static let blockSize: Int64 = 2 << 20
+    static let blockSize: Int64 = 2 << 20
     private static let parallelFetches = 4
-    private static let blocksAhead: Int64 = 32
-    private static let blocksBehind: Int64 = 8
     private static let blocksAheadWhileOpening: Int64 = 1
     private static let minimumFreeBytes: Int64 = 2 << 30
     private static let retryDelay: TimeInterval = 5
@@ -14,7 +12,6 @@ final class HTTPByteSource: ByteSource {
     private let url: URL
     private let headers: [String: String]
     private let session: URLSession
-    private let keepsWholeFile: Bool
     private let file: PlaybackFile?
     private let lock = NSCondition()
     private var blocks: [Int64: StoredBlock] = [:]
@@ -22,15 +19,15 @@ final class HTTPByteSource: ByteSource {
     private var readIndex: Int64 = 0
     private var failure: Error?
     private var isLowOnSpace = false
+    private var chosenWindow: BufferWindow? = .small
     private var isOpening = true
     private var backgroundResumesAt = Date.distantPast
     private var bytesReceived: Int64 = 0
     private var firstRequestAt: Date?
 
-    init(url: URL, headers: [String: String], keepsWholeFile: Bool) throws {
+    init(url: URL, headers: [String: String]) throws {
         self.url = url
         self.headers = headers
-        self.keepsWholeFile = keepsWholeFile
         let configuration = URLSessionConfiguration.default
         configuration.timeoutIntervalForRequest = 30
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
@@ -79,12 +76,16 @@ final class HTTPByteSource: ByteSource {
         }
     }
 
-    private var keepsWindowOnly: Bool { !keepsWholeFile || isLowOnSpace }
+    private var window: BufferWindow? {
+        guard isLowOnSpace else { return chosenWindow }
+        return chosenWindow?.limited(to: .small) ?? .small
+    }
 
-    func startDownloadingAhead() {
+    func startDownloadingAhead(_ window: BufferWindow?) {
         lock.lock()
         defer { lock.unlock() }
         isOpening = false
+        chosenWindow = window
         fillDownloads()
     }
 
@@ -95,7 +96,7 @@ final class HTTPByteSource: ByteSource {
         defer { lock.unlock() }
         readIndex = index
         if blocks[index] == nil, inFlight[index] == nil { startFetch(index) }
-        if keepsWindowOnly { evictOutsideWindow() }
+        evictOutsideWindow()
         fillDownloads()
         while true {
             if let block = blocks[index] { return block }
@@ -115,9 +116,9 @@ final class HTTPByteSource: ByteSource {
     }
 
     private func nextBlockToFetch() -> Int64? {
-        let ahead = isOpening ? Self.blocksAheadWhileOpening : keepsWindowOnly ? Self.blocksAhead : blockCount
+        let ahead = isOpening ? Self.blocksAheadWhileOpening : window?.blocksAhead ?? blockCount
         if let next = firstMissing(in: readIndex..<min(readIndex + ahead + 1, blockCount)) { return next }
-        return keepsWindowOnly || isOpening ? nil : firstMissing(in: 0..<readIndex)
+        return window != nil || isOpening ? nil : firstMissing(in: 0..<readIndex)
     }
 
     private func firstMissing(in range: Range<Int64>) -> Int64? {
@@ -148,7 +149,7 @@ final class HTTPByteSource: ByteSource {
             blocks[index] = stored.block
             bytesReceived += Int64(data?.count ?? 0)
             isLowOnSpace = isLowOnSpace || stored.isLowOnSpace
-            if keepsWindowOnly { evictOutsideWindow() }
+            evictOutsideWindow()
         } else if index == readIndex {
             failure = error.map(ByteSourceError.transport) ?? ByteSourceError.http(status: status)
         } else {
@@ -168,8 +169,9 @@ final class HTTPByteSource: ByteSource {
     }
 
     private func evictOutsideWindow() {
-        let window = (readIndex - Self.blocksBehind)...(readIndex + Self.blocksAhead)
-        for (index, block) in blocks where !window.contains(index) {
+        guard let window else { return }
+        let kept = (readIndex - window.blocksBehind)...(readIndex + window.blocksAhead)
+        for (index, block) in blocks where !kept.contains(index) {
             blocks[index] = nil
             if case .disk = block { file?.discard(at: index * Self.blockSize, length: blockLength(index)) }
         }

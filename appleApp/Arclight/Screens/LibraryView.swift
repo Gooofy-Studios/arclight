@@ -31,11 +31,13 @@ private struct LibraryContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.l) {
             HStack(spacing: Space.s) {
-                LargeTitle(text: "Library")
-                Spacer()
+                LargeTitle(text: "Library").fixedSize()
+                Spacer(minLength: 0)
                 if segmentsInHeader, state.segments.count > 1 {
                     segments.fixedSize()
                 }
+                if let menu = state.serverMenu { serverMenu(menu) }
+                if state.segment != nil { posterMenu }
                 if state.hasFavorites {
                     CircleButton(icon: .heart, label: "Favorites") { navigate(.favorites) }
                 }
@@ -73,6 +75,29 @@ private struct LibraryContent: View {
         }
     }
 
+    @ViewBuilder private func serverMenu(_ menu: HomeServerMenu) -> some View {
+        let choose = { store.viewModel.onAction(action: LibraryTabActionChooseServer(sourceId: $0)) }
+        if layout.isTablet {
+            HomeServerButton(menu: menu, onChoose: choose)
+        } else {
+            CircleMenu(icon: .server, label: "Server: \(menu.label)", isActive: menu.chosen != nil) {
+                ForEach(menu.options, id: \.self) { option in
+                    CheckedMenuButton(title: option.name, isSelected: option.sourceId == menu.chosen) { choose(option.sourceId) }
+                }
+            }
+        }
+    }
+
+    private var posterMenu: some View {
+        CircleMenu(icon: .layout, label: "Posters: \(state.poster.label)", isActive: state.poster != .auto) {
+            ForEach(state.posterOptions, id: \.self) { poster in
+                CheckedMenuButton(title: poster.label, isSelected: poster == state.poster) {
+                    store.viewModel.onAction(action: LibraryTabActionSetPoster(poster: poster))
+                }
+            }
+        }
+    }
+
     private var pager: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
@@ -102,7 +127,7 @@ private struct LibraryContent: View {
         if state.segments.indices.contains(index) {
             let segment = state.segments[index]
             ScrollView {
-                SegmentContent(segment: segment, showsMediaBadges: showsMediaBadges)
+                SegmentContent(segment: segment, poster: state.poster(segment: segment), showsMediaBadges: showsMediaBadges)
                     .padding(.top, segmentsFade)
                     .padding(.bottom, Space.xl)
             }
@@ -156,11 +181,12 @@ private struct LibraryContent: View {
 
 private struct SegmentContent: View {
     let segment: LibrarySegment
+    let poster: RowPoster
     let showsMediaBadges: Bool
 
     var body: some View {
         WithViewModel(make: { BrowseStore(ArclightShared.shared.browseViewModel(target: segment.target), state: \.state) }) { store in
-            BrowseContent(store: store, showsMediaBadges: showsMediaBadges, emptyState: segment.emptyState)
+            BrowseContent(store: store, showsMediaBadges: showsMediaBadges, poster: poster, emptyState: segment.emptyState)
                 .filterSheet(store)
         }
         .id(segment.target)

@@ -41,6 +41,7 @@ import kotlinx.coroutines.delay
 import java.util.concurrent.atomic.AtomicLong
 import studio.gooofy.arclight.core.model.StreamType
 import studio.gooofy.arclight.core.player.PlaybackPlan
+import studio.gooofy.arclight.features.playback.domain.BufferSize
 import studio.gooofy.arclight.features.playback.domain.SyncOffsets
 import studio.gooofy.arclight.core.player.PlaybackStream
 import studio.gooofy.arclight.core.player.VideoPath
@@ -61,12 +62,12 @@ enum class PlaybackOutput { Local, GoogleCast, Device }
 fun rememberPlaybackEngine(
     plan: PlaybackPlan,
     stream: PlaybackStream,
-    downloadsWholeVideo: Boolean,
+    bufferSize: BufferSize,
     output: PlaybackOutput,
     onDeviceControl: (DeviceControl) -> Unit,
 ): PlaybackEngine {
     val context = LocalContext.current
-    val engine = remember(stream.endpoint.url, output) { PlaybackEngine(context, plan, stream, downloadsWholeVideo, output, onDeviceControl) }
+    val engine = remember(stream.endpoint.url, output) { PlaybackEngine(context, plan, stream, bufferSize, output, onDeviceControl) }
     DisposableEffect(engine) { onDispose(engine::close) }
     LaunchedEffect(engine) { engine.observeTime() }
     return engine
@@ -77,7 +78,7 @@ class PlaybackEngine(
     context: Context,
     private val plan: PlaybackPlan,
     private val stream: PlaybackStream,
-    downloadsWholeVideo: Boolean,
+    bufferSize: BufferSize,
     private val output: PlaybackOutput,
     onDeviceControl: (DeviceControl) -> Unit,
 ) {
@@ -90,7 +91,7 @@ class PlaybackEngine(
     private val transfer = TransferCounter()
     private var lastTransferredBytes = 0L
     private val network = DefaultHttpDataSource.Factory().setDefaultRequestProperties(stream.endpoint.headers).setTransferListener(transfer)
-    private val download = if (downloadsWholeVideo && !stream.isTranscoded && isLocal) PlaybackDownload(context, stream.endpoint.url, network) else null
+    private val download = if (!stream.isTranscoded && isLocal) PlaybackDownload(context, stream.endpoint.url, network, bufferSize.seconds) else null
     private val selectsTracks = !stream.isTranscoded && isLocal
 
     val player: Player = when (output) {
@@ -207,7 +208,7 @@ class PlaybackEngine(
     private val hasPosition: Boolean get() = output != PlaybackOutput.GoogleCast || player.playbackState != Player.STATE_IDLE
 
     private fun resumeDownload() {
-        if (player.totalBufferedDuration >= DOWNLOAD_HEAD_START.inWholeMilliseconds) download?.resume()
+        if (player.totalBufferedDuration >= DOWNLOAD_HEAD_START.inWholeMilliseconds) download?.resume(duration)
     }
 
     private fun downloadedTime(): Double = (download?.downloadedFraction() ?: 0.0) * duration
