@@ -87,6 +87,12 @@ class JellyfinConnector(http: HttpClient, client: ClientInfo) : EmbyCompatibleCo
 
     private val MediaItem.ratedId: ItemId get() = details.seriesId ?: id
 
+    // Jellyfin doesn't store backdrops in a fixed order, so the new one is only sure to show without the old one.
+    override suspend fun showNewBackdrop(session: SourceSession, id: ItemId, oldTags: List<String>, tags: List<String>) {
+        val replaced = tags.indexOf(oldTags.first())
+        if (tags.size > oldTags.size && replaced >= 0) deleteBackdrop(session, id, replaced)
+    }
+
     override suspend fun trickplayImages(session: SourceSession, item: MediaItem, version: MediaVersion): TrickplayImages? = safeCall {
         val info = trickplayInfo(session, item, version) ?: return@safeCall null
         val layout = info.toLayout()

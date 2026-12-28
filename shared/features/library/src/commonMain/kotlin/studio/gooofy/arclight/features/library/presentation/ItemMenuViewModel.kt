@@ -3,15 +3,24 @@ package studio.gooofy.arclight.features.library.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import studio.gooofy.arclight.core.common.AppException
+import studio.gooofy.arclight.core.model.ArtworkKind
+import studio.gooofy.arclight.core.model.ArtworkOption
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
+import studio.gooofy.arclight.core.model.SourceId
+import studio.gooofy.arclight.core.model.allCopies
+import studio.gooofy.arclight.core.model.withCopies
 import studio.gooofy.arclight.features.library.domain.HiddenItem
 import studio.gooofy.arclight.core.player.TitleCopyFinder
 import studio.gooofy.arclight.core.player.WatchHistory
@@ -20,9 +29,9 @@ import studio.gooofy.arclight.features.library.domain.HomeRow
 import studio.gooofy.arclight.features.library.domain.LibraryRepository
 import kotlin.time.Duration.Companion.seconds
 
-enum class ItemMenuEntry { Play, MarkWatched, MarkUnwatched, AddToCollection, AddToFavorites, RemoveFromFavorites, ShowDetails, RemoveFromRow }
+enum class ItemMenuEntry { Play, MarkWatched, MarkUnwatched, AddToCollection, AddToFavorites, RemoveFromFavorites, ChangeArtwork, ShowDetails, RemoveFromRow }
 
-data class ItemMenu(val item: MediaItem, val row: HomeRow? = null) {
+data class ItemMenu(val item: MediaItem, val row: HomeRow? = null, val canChangeArtwork: Boolean = false) {
     val entries: List<ItemMenuEntry>
         get() = listOfNotNull(
             ItemMenuEntry.Play.takeIf { item.isPlayable },
@@ -30,6 +39,7 @@ data class ItemMenu(val item: MediaItem, val row: HomeRow? = null) {
             ItemMenuEntry.MarkUnwatched.takeIf { item.type in WATCHABLE && item.userData.played },
             ItemMenuEntry.AddToCollection.takeIf { item.type == MediaItemType.Movie },
             (if (item.userData.isFavorite) ItemMenuEntry.RemoveFromFavorites else ItemMenuEntry.AddToFavorites).takeIf { item.canBeFavorite },
+            ItemMenuEntry.ChangeArtwork.takeIf { canChangeArtwork && item.hasArtworkOptions },
             ItemMenuEntry.ShowDetails.takeIf { item.type in WATCHABLE },
             ItemMenuEntry.RemoveFromRow.takeIf { row?.isCustom == true },
         )
@@ -41,6 +51,7 @@ data class ItemMenu(val item: MediaItem, val row: HomeRow? = null) {
         ItemMenuEntry.AddToCollection -> "Add to collection"
         ItemMenuEntry.AddToFavorites -> "Add to favorites"
         ItemMenuEntry.RemoveFromFavorites -> "Remove from favorites"
+        ItemMenuEntry.ChangeArtwork -> "Change artwork"
         ItemMenuEntry.ShowDetails -> "Show details"
         ItemMenuEntry.RemoveFromRow -> "Remove from ${row?.title.orEmpty()}"
     }
@@ -65,13 +76,28 @@ data class WatchPrompt(val item: MediaItem, val played: Boolean, val others: Lis
     val oneLabel: String get() = "Just this one"
 }
 
-data class ItemMenuState(val picker: CollectionPicker? = null, val notice: ItemNotice? = null, val watchPrompt: WatchPrompt? = null)
+data class ItemMenuState(
+    val picker: CollectionPicker? = null,
+    val artworkPicker: ArtworkPicker? = null,
+    val notice: ItemNotice? = null,
+    val watchPrompt: WatchPrompt? = null,
+    private val artworkEditors: Set<SourceId> = emptySet(),
+) {
+    fun menu(item: MediaItem, row: HomeRow?) = ItemMenu(item, row, canChangeArtwork = item.allCopies.any { it.sourceId in artworkEditors })
+
+    internal fun withArtworkEditor(sourceId: SourceId) = copy(artworkEditors = artworkEditors + sourceId)
+}
 
 sealed interface ItemMenuAction {
     data class Select(val menu: ItemMenu, val entry: ItemMenuEntry) : ItemMenuAction
     data class PickCollection(val collection: MediaItem) : ItemMenuAction
     data class CreateCollection(val name: String) : ItemMenuAction
     data object ClosePicker : ItemMenuAction
+    data class SelectArtworkKind(val kind: ArtworkKind) : ItemMenuAction
+    data class SelectArtwork(val option: ArtworkOption) : ItemMenuAction
+    data class ToggleArtworkServer(val sourceId: SourceId) : ItemMenuAction
+    data object ApplyArtwork : ItemMenuAction
+    data object CloseArtworkPicker : ItemMenuAction
     data class AnswerWatchPrompt(val includeOthers: Boolean) : ItemMenuAction
     data object DismissWatchPrompt : ItemMenuAction
     data object Undo : ItemMenuAction
@@ -87,8 +113,13 @@ class ItemMenuViewModel(
     private val _state = MutableStateFlow(ItemMenuState())
     private var undo: (suspend () -> Unit)? = null
     private var noticeTimer: Job? = null
+    private var artworkLoad: Job? = null
 
     val state: StateFlow<ItemMenuState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch { followArtworkEditors() }
+    }
 
     fun onAction(action: ItemMenuAction) {
         when (action) {
@@ -96,10 +127,23 @@ class ItemMenuViewModel(
             is ItemMenuAction.PickCollection -> addToCollection(action.collection)
             is ItemMenuAction.CreateCollection -> createCollection(action.name.trim())
             ItemMenuAction.ClosePicker -> _state.update { it.copy(picker = null) }
+            is ItemMenuAction.SelectArtworkKind -> loadArtwork(action.kind)
+            is ItemMenuAction.SelectArtwork -> updateArtworkPicker { if (it.isSaving) it else it.copy(selected = action.option, error = null) }
+            is ItemMenuAction.ToggleArtworkServer -> updateArtworkPicker { if (it.isSaving) it else it.toggled(action.sourceId) }
+            ItemMenuAction.ApplyArtwork -> applyArtwork()
+            ItemMenuAction.CloseArtworkPicker -> _state.update { it.copy(artworkPicker = null) }
             is ItemMenuAction.AnswerWatchPrompt -> answerWatchPrompt(action.includeOthers)
             ItemMenuAction.DismissWatchPrompt -> _state.update { it.copy(watchPrompt = null) }
             ItemMenuAction.Undo -> undoLast()
             ItemMenuAction.DismissNotice -> dismissNotice()
+        }
+    }
+
+    private suspend fun followArtworkEditors() = merge(repository.sessions, repository.reconnected).collectLatest {
+        coroutineScope {
+            repository.sessions.value.forEach { session ->
+                launch { if (repository.canChangeArtwork(session.sourceId)) _state.update { it.withArtworkEditor(session.sourceId) } }
+            }
         }
     }
 
@@ -109,6 +153,7 @@ class ItemMenuViewModel(
             ItemMenuEntry.MarkWatched, ItemMenuEntry.MarkUnwatched -> setPlayed(item, entry == ItemMenuEntry.MarkWatched)
             ItemMenuEntry.AddToFavorites, ItemMenuEntry.RemoveFromFavorites -> setFavorite(item, entry == ItemMenuEntry.AddToFavorites)
             ItemMenuEntry.AddToCollection -> openPicker(item)
+            ItemMenuEntry.ChangeArtwork -> openArtworkPicker(item)
             ItemMenuEntry.RemoveFromRow -> menu.row?.let { hide(HiddenItem(it, item.sourceId.value, item.id.value), it) }
             ItemMenuEntry.Play, ItemMenuEntry.ShowDetails -> Unit
         }
@@ -244,6 +289,61 @@ class ItemMenuViewModel(
         }
     }
 
+    private fun openArtworkPicker(item: MediaItem) {
+        viewModelScope.launch {
+            val opened = ArtworkPicker(item, artworkServers(item.allCopies))
+            _state.update { it.copy(artworkPicker = opened) }
+            val all = item.withCopies(withTimeoutOrNull(COPY_WAIT) { copies.copiesOf(item) } ?: item.copies).allCopies
+            val servers = artworkServers(all)
+            updateArtworkPicker { if (it.item == item) it.copy(servers = servers, copies = all) else it }
+            _state.value.artworkPicker?.let { loadArtwork(it.kind) }
+        }
+    }
+
+    private suspend fun artworkServers(copies: List<MediaItem>): List<ArtworkServer> =
+        copies.map { it.sourceId }.distinct().filter { repository.canChangeArtwork(it) }.map { sourceId ->
+            ArtworkServer(sourceId, repository.sessions.value.firstOrNull { it.sourceId == sourceId }?.name.orEmpty())
+        }
+
+    private fun loadArtwork(kind: ArtworkKind) {
+        val picker = _state.value.artworkPicker?.takeUnless { it.isSaving } ?: return
+        artworkLoad?.cancel()
+        updateArtworkPicker { it.copy(kind = kind, options = null, selected = null, error = null) }
+        val copy = picker.copies.firstOrNull { copy -> picker.servers.any { it.sourceId == copy.sourceId } } ?: return
+        artworkLoad = viewModelScope.launch {
+            try {
+                val options = repository.artworkOptions(copy.sourceId, copy.id, kind)
+                updateArtworkPicker { it.copy(options = options) }
+            } catch (e: AppException) {
+                updateArtworkPicker { it.copy(error = e.error.userMessage) }
+            }
+        }
+    }
+
+    private fun applyArtwork() {
+        val picker = _state.value.artworkPicker?.takeIf { it.canApply } ?: return
+        val option = picker.selected ?: return
+        val saving = picker.copy(isSaving = true, error = null)
+        updateArtworkPicker { saving }
+        viewModelScope.launch {
+            try {
+                val failed = repository.setArtwork(picker.copies, picker.targets, picker.kind, option)
+                undo = null
+                _state.update { state -> state.copy(artworkPicker = state.artworkPicker.takeUnless { it == saving }) }
+                show(ItemNotice(picker.changedNotice(failed)))
+            } catch (e: AppException) {
+                if (_state.value.artworkPicker == saving) {
+                    updateArtworkPicker { it.copy(isSaving = false, error = e.error.userMessage) }
+                } else {
+                    show(ItemNotice(e.error.userMessage))
+                }
+            }
+        }
+    }
+
+    private fun updateArtworkPicker(change: (ArtworkPicker) -> ArtworkPicker) =
+        _state.update { it.copy(artworkPicker = it.artworkPicker?.let(change)) }
+
     private fun undoLast() {
         val revert = undo ?: return
         undo = null
@@ -273,6 +373,7 @@ class ItemMenuViewModel(
 
     private companion object {
         val NOTICE_DURATION = 4.seconds
+        val COPY_WAIT = 3.seconds
     }
 }
 

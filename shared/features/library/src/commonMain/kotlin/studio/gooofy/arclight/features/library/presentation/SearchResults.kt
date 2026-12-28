@@ -1,5 +1,6 @@
 package studio.gooofy.arclight.features.library.presentation
 
+import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.Library
 import studio.gooofy.arclight.core.model.LibraryType
 import studio.gooofy.arclight.core.model.MediaItem
@@ -54,6 +55,12 @@ internal class SearchIndex {
 
     fun update(sourceId: SourceId, items: List<MediaItem>) {
         if (sourceId in sources && items.isNotEmpty()) titles[sourceId] = items
+    }
+
+    fun find(itemId: ItemId): List<MediaItem> = titles.values.flatten().filter { it.id == itemId }
+
+    fun replace(item: MediaItem) {
+        titles[item.sourceId] = titles[item.sourceId].orEmpty().map { if (it.isSameAs(item)) item else it }
     }
 
     fun updateLibraries(sourceId: SourceId, all: List<Library>) {

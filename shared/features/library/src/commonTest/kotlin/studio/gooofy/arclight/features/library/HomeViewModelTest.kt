@@ -10,6 +10,8 @@ import studio.gooofy.arclight.core.model.ItemFilters
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.VideoRange
 import studio.gooofy.arclight.core.player.LibraryChanges
+import studio.gooofy.arclight.core.model.Suggestion
+import studio.gooofy.arclight.core.model.SuggestionReason
 import studio.gooofy.arclight.core.testing.InMemoryPreferenceStore
 import studio.gooofy.arclight.features.library.data.DefaultHomeLayoutRepository
 import studio.gooofy.arclight.features.library.domain.HomeReadiness
@@ -501,6 +503,24 @@ class HomeViewModelTest {
 
         val targets = viewModel.state.value.picks.associate { it.item.id.value to it.playTarget?.id?.value }
         assertEquals(mapOf("film" to "film", "show" to "show-e1"), targets)
+        viewModel.clear()
+    }
+
+    @Test
+    fun changedArtworkShowsOnTheSamePick() = runViewModelTest {
+        val suggestion = Suggestion(SuggestionReason.Watched, "Fjord")
+        val film = testItem("film", sourceId = living.sourceId).copy(suggestion = suggestion)
+        sources.connector.unwatchedPicks[living.sourceId] = listOf(film)
+        val changes = LibraryChanges()
+        val repository = DefaultLibraryRepository(sources.access, sources.sessionStore, changes)
+        val viewModel = Unified(repository).run { HomeViewModel(repository, layout, titles, settings) }.also { testScheduler.advanceUntilIdle() }
+        sources.connector.items[film.id] = film.copy(backdropUrl = "new", suggestion = null)
+
+        changes.changed(film.id)
+        testScheduler.advanceUntilIdle()
+
+        val pick = viewModel.state.value.picks.single().item
+        assertEquals("new" to suggestion, pick.backdropUrl to pick.suggestion)
         viewModel.clear()
     }
 

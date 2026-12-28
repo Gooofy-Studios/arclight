@@ -21,6 +21,24 @@ internal data class AuthenticationResultDto(
 internal data class UserDto(
     @SerialName("Id") val id: String,
     @SerialName("Name") val name: String,
+    @SerialName("Policy") val policy: UserPolicyDto? = null,
+)
+
+@Serializable
+internal data class UserPolicyDto(
+    @SerialName("IsAdministrator") val isAdministrator: Boolean = false,
+)
+
+@Serializable
+internal data class RemoteImagesDto(
+    @SerialName("Images") val images: List<RemoteImageDto> = emptyList(),
+)
+
+@Serializable
+internal data class RemoteImageDto(
+    @SerialName("Url") val url: String? = null,
+    @SerialName("ThumbnailUrl") val thumbnailUrl: String? = null,
+    @SerialName("ProviderName") val providerName: String? = null,
 )
 
 @Serializable

@@ -50,6 +50,9 @@ interface SourceConnector {
     suspend fun setFavorite(session: SourceSession, id: ItemId, favorite: Boolean)
     suspend fun addToCollection(session: SourceSession, collectionId: ItemId, id: ItemId)
     suspend fun createCollection(session: SourceSession, name: String, id: ItemId?)
+    suspend fun canChangeArtwork(session: SourceSession): Boolean = false
+    suspend fun artworkOptions(session: SourceSession, id: ItemId, kind: ArtworkKind): List<ArtworkOption> = emptyList()
+    suspend fun setArtwork(session: SourceSession, id: ItemId, kind: ArtworkKind, option: ArtworkOption) = Unit
     suspend fun probeOnLocalNetwork(baseUrl: String, certificateHost: String): ServerProbe?
 }
 

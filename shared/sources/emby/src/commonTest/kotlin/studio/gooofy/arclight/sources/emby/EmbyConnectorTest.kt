@@ -8,6 +8,7 @@ import io.ktor.client.engine.mock.respondError
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.http.Url
@@ -16,6 +17,8 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import studio.gooofy.arclight.core.model.ArtworkKind
+import studio.gooofy.arclight.core.model.ArtworkOption
 import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.model.ContentRating
 import studio.gooofy.arclight.core.model.Conversion
@@ -243,6 +246,15 @@ class EmbyConnectorTest {
         details = MediaDetails(seriesId = ItemId("show")),
     )
 
+    @Test
+    fun aNewBackdropMovesInFrontOfTheOldOnes() = runTest {
+        connector().setArtwork(session, ItemId("backdrops"), ArtworkKind.Backdrop, ArtworkOption("https://art.example/new.jpg", "", "Fanart"))
+
+        val changes = requests.filter { it.method != HttpMethod.Get }.map { it.url }
+        assertEquals(listOf("/Items/backdrops/RemoteImages/Download", "/Items/backdrops/Images/Backdrop/2/Index"), changes.map { it.encodedPath })
+        assertEquals("0", changes.last().parameters["NewIndex"])
+    }
+
     private suspend fun probe(address: String) = withContext(Dispatchers.Default) { connector().probe(address) }
 
     private fun connector() = EmbyConnector(
@@ -260,6 +272,10 @@ class EmbyConnectorTest {
         request.url.encodedPath.endsWith("oversized/index.bif") -> respond(ByteArray(33 shl 20))
         request.url.encodedPath.endsWith("Playlists/list/Items") -> json(
             """{"Items":[{"Id":"e4","Type":"Episode","IndexNumber":4},{"Id":"avengers","Type":"Movie"}],"TotalRecordCount":2}""",
+        )
+        request.method == HttpMethod.Post && "/Items/backdrops/" in request.url.encodedPath -> respond("", HttpStatusCode.NoContent)
+        request.url.encodedPath.endsWith("user/Items/backdrops") -> json(
+            """{"Id":"backdrops","Type":"Movie","BackdropImageTags":[${if (requests.any { it.method == HttpMethod.Post }) "\"a\",\"b\",\"new\"" else "\"a\",\"b\""}]}""",
         )
         "/PlayedItems/" in request.url.encodedPath -> json("{}")
         request.url.encodedPath.endsWith("/Views") -> json(

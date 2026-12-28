@@ -1,6 +1,7 @@
 package studio.gooofy.arclight.sources.embycommon
 
 import studio.gooofy.arclight.core.model.CalendarDate
+import studio.gooofy.arclight.core.model.ArtworkOption
 import studio.gooofy.arclight.core.model.Chapter
 import studio.gooofy.arclight.core.model.DvProfile
 import studio.gooofy.arclight.core.model.ExtraKind
@@ -203,6 +204,12 @@ private fun wideImageUrl(session: SourceSession, itemId: String, kind: String, t
 
 private fun backdropUrl(session: SourceSession, itemId: String, tag: String?): String? =
     imageUrl(session, itemId, "Backdrop", tag, "maxWidth=2560")
+
+internal fun RemoteImageDto.toArtworkOption(): ArtworkOption? =
+    url?.let { ArtworkOption(it, previewUrl = thumbnailUrl ?: it.replace(TMDB_ORIGINAL, TMDB_PREVIEW), providerName = providerName) }
+
+private const val TMDB_ORIGINAL = "image.tmdb.org/t/p/original/"
+private const val TMDB_PREVIEW = "image.tmdb.org/t/p/w500/"
 
 private fun imageUrl(session: SourceSession, itemId: String, kind: String, tag: String?, size: String): String? =
     tag?.let { "${session.baseUrl}/Items/$itemId/Images/$kind?tag=$it&$size&quality=90" }

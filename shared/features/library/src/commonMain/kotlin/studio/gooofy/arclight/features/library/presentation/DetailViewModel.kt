@@ -49,6 +49,7 @@ data class DetailState(
     val similar: List<MediaItem> = emptyList(),
     val series: MediaItem? = null,
     val ratings: TitleRatings = TitleRatings(),
+    val canChangeArtwork: Boolean = false,
 ) {
     val trailer: MediaItem? get() = extras.firstOrNull { it.details.extraKind == ExtraKind.Trailer }
     val extrasRow: List<MediaItem> get() = extras - setOfNotNull(trailer)
@@ -56,8 +57,10 @@ data class DetailState(
     val remoteTrailerVideoId: String? get() = remoteTrailerUrl?.let(::youTubeVideoId)
 
     val moreEntries: List<DetailMoreEntry>
-        get() = listOfNotNull(DetailMoreEntry.AddToCollection.takeIf { item?.type == MediaItemType.Movie }) +
-            (listOfNotNull(series) + collections).map(DetailMoreEntry::Open)
+        get() = listOfNotNull(
+            DetailMoreEntry.AddToCollection.takeIf { item?.type == MediaItemType.Movie },
+            DetailMoreEntry.ChangeArtwork.takeIf { canChangeArtwork && item?.hasArtworkOptions == true },
+        ) + (listOfNotNull(series) + collections).map(DetailMoreEntry::Open)
 
     val episodes: List<MediaItem> get() = seasonItems - seasonExtras.toSet()
     val episodesError: AppError? get() = error.takeIf { item?.type == MediaItemType.Series && seasonItems.isEmpty() }
@@ -91,6 +94,10 @@ sealed interface DetailMoreEntry {
 
     data object AddToCollection : DetailMoreEntry {
         override val label = "Add to collection"
+    }
+
+    data object ChangeArtwork : DetailMoreEntry {
+        override val label = "Change artwork"
     }
 
     data class Open(val item: MediaItem) : DetailMoreEntry {
@@ -133,6 +140,7 @@ class DetailViewModel(
             }
         }
         viewModelScope.launch { followRatings() }
+        viewModelScope.launch { offerArtworkChange(sourceId) }
     }
 
     fun onAction(action: DetailAction) {
@@ -176,7 +184,12 @@ class DetailViewModel(
     private suspend fun loadCopies(primary: MediaItem): MediaItem {
         val item = primary.withCopies(copies.copiesOf(primary))
         _state.update { it.copy(item = item, tracks = keptChoices(item, it.tracks)) }
+        item.copies.forEach { offerArtworkChange(it.sourceId) }
         return item
+    }
+
+    private suspend fun offerArtworkChange(sourceId: SourceId) {
+        if (repository.canChangeArtwork(sourceId)) _state.update { it.copy(canChangeArtwork = true) }
     }
 
     private suspend fun loadSeries(primary: MediaItem, withCopies: Deferred<MediaItem>) = coroutineScope {

@@ -6,6 +6,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.TestScope
 import studio.gooofy.arclight.core.common.AppError
+import studio.gooofy.arclight.core.model.ArtworkKind
+import studio.gooofy.arclight.core.model.ArtworkOption
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.MediaDetails
 import studio.gooofy.arclight.core.model.MediaItem
@@ -205,7 +207,82 @@ class ItemMenuViewModelTest {
         viewModel.clear()
     }
 
-    private fun TestScope.itemMenu() = DefaultLibraryRepository(sources.access, sources.sessionStore).let { ItemMenuViewModel(it, layout, Unified(it).finder) }
+    @Test
+    fun onlyAdministratorsAreOfferedArtworkChanges() = runViewModelTest {
+        val asGuest = itemMenu()
+        assertTrue(ItemMenuEntry.ChangeArtwork !in asGuest.state.value.menu(movie, row = null).entries)
+        asGuest.clear()
+
+        sources.connector.artworkEditors += session.sourceId
+        val asAdministrator = itemMenu()
+
+        assertTrue(ItemMenuEntry.ChangeArtwork in asAdministrator.state.value.menu(movie, row = null).entries)
+        assertTrue(ItemMenuEntry.ChangeArtwork !in asAdministrator.state.value.menu(testItem("e", type = MediaItemType.Episode), row = null).entries)
+        asAdministrator.clear()
+    }
+
+    @Test
+    fun pickedArtworkIsAppliedOnlyOnceConfirmed() = runViewModelTest {
+        val viewModel = artworkPicker()
+        viewModel.onAction(ItemMenuAction.SelectArtworkKind(ArtworkKind.Logo))
+        testScheduler.runCurrent()
+        viewModel.onAction(ItemMenuAction.SelectArtwork(logo))
+        testScheduler.runCurrent()
+        assertEquals(emptyList(), sources.connector.artworkChanges)
+
+        viewModel.onAction(ItemMenuAction.ApplyArtwork)
+        testScheduler.runCurrent()
+
+        assertEquals(listOf(Triple(movie.id, ArtworkKind.Logo, logo)), sources.connector.artworkChanges)
+        assertNull(viewModel.state.value.artworkPicker)
+        assertEquals(ItemNotice("Logo changed"), viewModel.state.value.notice)
+        viewModel.clear()
+    }
+
+    @Test
+    fun switchingTheKindClearsThePick() = runViewModelTest {
+        val viewModel = artworkPicker()
+        viewModel.onAction(ItemMenuAction.SelectArtwork(poster))
+
+        viewModel.onAction(ItemMenuAction.SelectArtworkKind(ArtworkKind.Backdrop))
+        testScheduler.runCurrent()
+        viewModel.onAction(ItemMenuAction.ApplyArtwork)
+        testScheduler.runCurrent()
+
+        assertEquals(emptyList(), viewModel.state.value.artworkPicker?.options)
+        assertEquals(emptyList(), sources.connector.artworkChanges)
+        viewModel.clear()
+    }
+
+    @Test
+    fun aFailedChangeKeepsThePickerAndThePick() = runViewModelTest {
+        val viewModel = artworkPicker()
+        viewModel.onAction(ItemMenuAction.SelectArtwork(poster))
+        sources.connector.failure = AppError.Unreachable
+
+        viewModel.onAction(ItemMenuAction.ApplyArtwork)
+        testScheduler.runCurrent()
+
+        val picker = viewModel.state.value.artworkPicker!!
+        assertEquals(poster, picker.selected)
+        assertEquals(AppError.Unreachable.userMessage, picker.error)
+        assertTrue(!picker.isSaving)
+        viewModel.clear()
+    }
+
+    private val poster = ArtworkOption("poster", "poster-small", "TMDB")
+    private val logo = ArtworkOption("logo", "logo-small", "TMDB")
+
+    private fun TestScope.artworkPicker(): ItemMenuViewModel {
+        sources.connector.artworkEditors += session.sourceId
+        sources.connector.artworkOptions = mapOf(ArtworkKind.Poster to listOf(poster), ArtworkKind.Logo to listOf(logo))
+        return itemMenu().also {
+            it.onAction(ItemMenuAction.Select(ItemMenu(movie), ItemMenuEntry.ChangeArtwork))
+            testScheduler.runCurrent()
+        }
+    }
+
+    private fun TestScope.itemMenu() = DefaultLibraryRepository(sources.access, sources.sessionStore).let { ItemMenuViewModel(it, layout, Unified(it).finder) }.also { testScheduler.runCurrent() }
 
     @Test
     fun titlesThatCantBeFavoritesDontOfferIt() {

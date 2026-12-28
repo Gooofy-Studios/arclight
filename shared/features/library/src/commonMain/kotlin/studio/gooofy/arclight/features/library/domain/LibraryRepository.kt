@@ -2,6 +2,8 @@ package studio.gooofy.arclight.features.library.domain
 
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import studio.gooofy.arclight.core.model.ArtworkKind
+import studio.gooofy.arclight.core.model.ArtworkOption
 import studio.gooofy.arclight.core.model.ItemFilters
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.ItemPage
@@ -47,6 +49,9 @@ interface LibraryRepository {
     suspend fun favorites(sourceId: SourceId): List<MediaItem>
     suspend fun addToCollection(sourceId: SourceId, collectionId: ItemId, itemId: ItemId)
     suspend fun createCollection(sourceId: SourceId, name: String, itemId: ItemId?)
+    suspend fun canChangeArtwork(sourceId: SourceId): Boolean
+    suspend fun artworkOptions(sourceId: SourceId, itemId: ItemId, kind: ArtworkKind): List<ArtworkOption>
+    suspend fun setArtwork(copies: List<MediaItem>, targets: Set<SourceId>, kind: ArtworkKind, option: ArtworkOption): Set<SourceId>
     suspend fun continueWatching(sourceId: SourceId): List<MediaItem>
     suspend fun nextUp(sourceId: SourceId, limit: Int): List<MediaItem>
     suspend fun recentlyAdded(sourceId: SourceId, parentId: ItemId): List<MediaItem>

@@ -22,6 +22,8 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.io.readByteArray
 import studio.gooofy.arclight.core.common.AppException
+import studio.gooofy.arclight.core.model.ArtworkKind
+import studio.gooofy.arclight.core.model.ArtworkOption
 import studio.gooofy.arclight.core.model.AuthRequest
 import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.model.ItemFilters
@@ -431,6 +433,52 @@ abstract class EmbyCompatibleConnector(
             }
         }
     }
+
+    override suspend fun canChangeArtwork(session: SourceSession): Boolean = safeCall {
+        get<UserDto>(session, "Users/${session.userId}").policy?.isAdministrator == true
+    }
+
+    override suspend fun artworkOptions(session: SourceSession, id: ItemId, kind: ArtworkKind): List<ArtworkOption> = safeCall {
+        get<RemoteImagesDto>(session, "Items/${id.value}/RemoteImages") { parameter("Type", kind.imageType) }
+            .images.mapNotNull { it.toArtworkOption() }
+    }
+
+    override suspend fun setArtwork(session: SourceSession, id: ItemId, kind: ArtworkKind, option: ArtworkOption) {
+        safeCall {
+            val oldBackdrops = if (kind == ArtworkKind.Backdrop) backdropTags(session, id) else emptyList()
+            http.post("${session.baseUrl}/Items/${id.value}/RemoteImages/Download") {
+                authorize(session.deviceId, session.accessToken)
+                parameter("Type", kind.imageType)
+                parameter("ImageUrl", option.url)
+                parameter("ProviderName", option.providerName)
+            }
+            if (oldBackdrops.isNotEmpty()) showNewBackdrop(session, id, oldBackdrops, backdropTags(session, id))
+        }
+    }
+
+    protected open suspend fun showNewBackdrop(session: SourceSession, id: ItemId, oldTags: List<String>, tags: List<String>) {
+        if (tags.size <= oldTags.size) return
+        http.post("${backdropUrl(session, id, tags.lastIndex)}/Index") {
+            authorize(session.deviceId, session.accessToken)
+            parameter("NewIndex", 0)
+        }
+    }
+
+    protected suspend fun deleteBackdrop(session: SourceSession, id: ItemId, index: Int) {
+        http.delete(backdropUrl(session, id, index)) { authorize(session.deviceId, session.accessToken) }
+    }
+
+    private fun backdropUrl(session: SourceSession, id: ItemId, index: Int) = "${session.baseUrl}/Items/${id.value}/Images/Backdrop/$index"
+
+    private suspend fun backdropTags(session: SourceSession, id: ItemId): List<String> =
+        get<BaseItemDto>(session, routes.item(session.userId, id.value)).backdropImageTags
+
+    private val ArtworkKind.imageType: String
+        get() = when (this) {
+            ArtworkKind.Poster -> "Primary"
+            ArtworkKind.Backdrop -> "Backdrop"
+            ArtworkKind.Logo -> "Logo"
+        }
 
     private suspend fun toggle(session: SourceSession, path: String, isOn: Boolean, configure: HttpRequestBuilder.() -> Unit = {}) {
         safeCall {

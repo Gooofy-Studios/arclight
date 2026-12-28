@@ -14,11 +14,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.AppException
+import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.Person
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceSession
+import studio.gooofy.arclight.core.model.withCopies
 import studio.gooofy.arclight.features.library.domain.LibraryRepository
 import studio.gooofy.arclight.features.library.domain.SearchHistory
 import studio.gooofy.arclight.features.library.domain.UnifiedTitles
@@ -52,6 +54,10 @@ data class SearchState(
 
     val noMatchesMessage: String
         get() = "Nothing called \"${searchedQuery.orEmpty()}\" on ${serverNames.joinedWithOr()}. Check the spelling, or try an actor or director."
+
+    internal fun showing(fresh: MediaItem) = copy(titles = titles.showing(fresh), bestMatch = bestMatch?.let { it.copy(hit = listOf(it.hit).showing(fresh).single()) })
+
+    private fun List<SearchHit>.showing(fresh: MediaItem) = map { if (it.item.isSameAs(fresh)) it.copy(item = fresh.withCopies(it.item.copies)) else it }
 
     private fun shownTitles(type: MediaItemType): List<SearchHit> =
         titles.filter { hit -> hit.item.type == type && allows(type) && shownBestMatch?.hit?.item?.isSameAs(hit.item) != true }
@@ -96,6 +102,7 @@ class SearchViewModel(
                 sessions.forEach { loadIndex(it.sourceId) }
             }
         }
+        viewModelScope.launch { repository.changes.collect(::refreshTitle) }
     }
 
     fun onAction(action: SearchAction) {
@@ -129,6 +136,15 @@ class SearchViewModel(
                 refreshLocalResults()
             } catch (_: AppException) {
             }
+        }
+    }
+
+    private suspend fun refreshTitle(id: ItemId) = index.find(id).forEach { stale ->
+        try {
+            val fresh = repository.item(stale.sourceId, id)
+            index.replace(fresh)
+            _state.update { it.showing(fresh) }
+        } catch (_: AppException) {
         }
     }
 

@@ -513,6 +513,7 @@ private struct MoreSheet: View {
     private func option(_ entry: DetailMoreEntry) -> PickerOption {
         switch onEnum(of: entry) {
         case .addToCollection: PickerOption(title: entry.label, icon: .plus, isSelected: false)
+        case .changeArtwork: PickerOption(title: entry.label, icon: .pencil, isSelected: false)
         case .open: PickerOption(title: entry.label, icon: .lib, isSelected: false)
         }
     }
@@ -521,6 +522,8 @@ private struct MoreSheet: View {
         switch onEnum(of: entry) {
         case .addToCollection:
             if let item = state.item { send.select(.addToCollection, for: item) }
+        case .changeArtwork:
+            if let item = state.item { send.select(.changeArtwork, for: item) }
         case .open(let open):
             navigate(Route(opening: open.item))
         }

@@ -8,12 +8,15 @@ import io.ktor.client.engine.mock.respondError
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import studio.gooofy.arclight.core.model.ArtworkKind
+import studio.gooofy.arclight.core.model.ArtworkOption
 import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.model.ContentRating
 import studio.gooofy.arclight.core.model.ItemFilters
@@ -32,6 +35,7 @@ import studio.gooofy.arclight.core.network.networkJson
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -150,6 +154,42 @@ class JellyfinConnectorTest {
 
     private suspend fun probe(address: String) = withContext(Dispatchers.Default) { connector().probe(address) }
 
+    @Test
+    fun onlyAdministratorsCanChangeArtwork() = runTest {
+        assertTrue(connector().canChangeArtwork(session))
+        assertFalse(connector().canChangeArtwork(session.copy(userId = "guest")))
+    }
+
+    @Test
+    fun artworkOptionsShowSmallPreviews() = runTest {
+        val options = connector().artworkOptions(session, ItemId("film"), ArtworkKind.Poster)
+
+        assertEquals("Primary", requests.single().url.parameters["Type"])
+        assertEquals(
+            listOf(
+                ArtworkOption("https://image.tmdb.org/t/p/original/a.jpg", "https://image.tmdb.org/t/p/w500/a.jpg", "TheMovieDb"),
+                ArtworkOption("https://art.example/b.jpg", "https://art.example/b-small.jpg", "Fanart"),
+            ),
+            options,
+        )
+    }
+
+    @Test
+    fun aNewBackdropReplacesTheOneOnShow() = runTest {
+        connector().setArtwork(session, ItemId("film"), ArtworkKind.Backdrop, ArtworkOption("https://art.example/new.jpg", "", "Fanart"))
+
+        val changes = requests.filter { it.method != HttpMethod.Get }
+        assertEquals(listOf(HttpMethod.Post to "/Items/film/RemoteImages/Download", HttpMethod.Delete to "/Items/film/Images/Backdrop/1"), changes.map { it.method to it.url.encodedPath })
+        assertEquals("https://art.example/new.jpg", changes.first().url.parameters["ImageUrl"])
+    }
+
+    @Test
+    fun aNewPosterOnlyReplacesTheOldOne() = runTest {
+        connector().setArtwork(session, ItemId("film"), ArtworkKind.Poster, ArtworkOption("https://art.example/new.jpg", "", null))
+
+        assertEquals("Primary", requests.single().url.parameters["Type"])
+    }
+
     private fun connector() = JellyfinConnector(
         HttpClient(MockEngine { request -> requests += request; respondTo(request) }) {
             expectSuccess = true
@@ -162,7 +202,11 @@ class JellyfinConnectorTest {
         "/System/Info/Public" ->
             if (request.url.host == "jelly.local") json("""{"Id":"jelly-id","ProductName":"Jellyfin Server"}""") else json("""{"Id":"emby-id"}""")
         "/UserViews" -> json("""{"Items":[]}""")
-        "/Items/film" -> json(FILM)
+        "/Items/film" -> json(if (requests.any { it.method == HttpMethod.Post }) FILM.replace(BACKDROPS, """["new","a","b"]""") else FILM)
+        "/Users/user" -> json("""{"Id":"user","Name":"Admin","Policy":{"IsAdministrator":true}}""")
+        "/Users/guest" -> json("""{"Id":"guest","Name":"Guest","Policy":{"IsAdministrator":false}}""")
+        "/Items/film/RemoteImages" -> json(REMOTE_IMAGES)
+        "/Items/film/RemoteImages/Download", "/Items/film/Images/Backdrop/1" -> respond("", HttpStatusCode.NoContent)
         "/MediaSegments/film" -> if (hasSegments) json(SEGMENTS) else respondError(HttpStatusCode.NotFound)
         "/Items" -> json(if (request.url.parameters["Ids"] == null) TITLES else """{"Items":[{"Id":"kids-show","Type":"Series"}],"TotalRecordCount":1}""")
         "/Shows/NextUp" -> json(NEXT_UP)
@@ -181,7 +225,10 @@ class JellyfinConnectorTest {
     private val session = SourceSession(SourceId("s"), SourceKind.Jellyfin, "Jellyfin", "http://jelly.local", "user", "token", "device")
 
     private companion object {
-        const val FILM = """{"Id":"film","Type":"Movie","MediaSources":[{"Id":"v","Container":"mkv"}],"Trickplay":{"v":{
+        const val BACKDROPS = """["a","b"]"""
+        const val REMOTE_IMAGES = """{"Images":[{"Url":"https://image.tmdb.org/t/p/original/a.jpg","ProviderName":"TheMovieDb"},
+            {"Url":"https://art.example/b.jpg","ThumbnailUrl":"https://art.example/b-small.jpg","ProviderName":"Fanart"},{"ProviderName":"Broken"}]}"""
+        const val FILM = """{"Id":"film","Type":"Movie","BackdropImageTags":["a","b"],"MediaSources":[{"Id":"v","Container":"mkv"}],"Trickplay":{"v":{
             "640":{"Width":640,"Height":360,"TileWidth":10,"TileHeight":10,"ThumbnailCount":150,"Interval":10000},
             "320":{"Width":320,"Height":180,"TileWidth":10,"TileHeight":10,"ThumbnailCount":150,"Interval":10000}}}}"""
         const val SEGMENTS = """{"Items":[{"Type":"Intro","StartTicks":600000000,"EndTicks":900000000},

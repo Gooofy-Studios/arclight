@@ -25,6 +25,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.AppException
 import studio.gooofy.arclight.core.model.Library
+import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.SourceKind
@@ -166,6 +167,7 @@ class HomeViewModel(
         }
         viewModelScope.launch { layout.hidden.collect { publish(loaded) } }
         viewModelScope.launch { merge(repository.changes.map {}, lists.changes, history.imports).collect { reload() } }
+        viewModelScope.launch { repository.changes.collect(::refreshPick) }
         viewModelScope.launch { state.map { it.toastNotice }.distinctUntilChanged().collectLatest(::dismissNoticeLater) }
     }
 
@@ -289,6 +291,16 @@ class HomeViewModel(
         _state.update { it.copy(picks = items.map { item -> HomePick(item, item.takeIf { it.isPlayable }) }) }
         val picks = coroutineScope { items.map { async { HomePick(it, playTargetOrNull(it)) } }.awaitAll() }
         _state.update { it.copy(picks = picks) }
+    }
+
+    private suspend fun refreshPick(id: ItemId) {
+        val stale = _state.value.picks.firstOrNull { it.item.id == id }?.item ?: return
+        val fresh = try {
+            repository.item(stale.sourceId, id).copy(suggestion = stale.suggestion, copies = stale.copies)
+        } catch (_: AppException) {
+            return
+        }
+        _state.update { state -> state.copy(picks = state.picks.map { if (it.item.id == id && it.item.sourceId == stale.sourceId) it.copy(item = fresh) else it }) }
     }
 
     private suspend fun playTargetOrNull(item: MediaItem): MediaItem? = try {

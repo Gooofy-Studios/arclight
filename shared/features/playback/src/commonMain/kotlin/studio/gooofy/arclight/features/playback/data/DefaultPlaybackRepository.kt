@@ -7,23 +7,28 @@ import studio.gooofy.arclight.core.model.PlaybackReport
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.model.StreamEndpoint
 import studio.gooofy.arclight.core.model.TranscodeRequest
+import studio.gooofy.arclight.core.player.PickedArtwork
 import studio.gooofy.arclight.core.storage.ServerNetwork
 import studio.gooofy.arclight.core.storage.SourceAccess
 import studio.gooofy.arclight.features.playback.domain.PlaybackRepository
 import studio.gooofy.arclight.features.playback.domain.Trickplay
 
-internal class DefaultPlaybackRepository(private val sources: SourceAccess, private val serverNetwork: ServerNetwork) : PlaybackRepository {
+internal class DefaultPlaybackRepository(
+    private val sources: SourceAccess,
+    private val serverNetwork: ServerNetwork,
+    private val pickedArtwork: PickedArtwork = PickedArtwork.None,
+) : PlaybackRepository {
     override suspend fun item(sourceId: SourceId, itemId: ItemId) =
-        sources.withSource(sourceId) { item(it, itemId) }
+        withPicked(sources.withSource(sourceId) { item(it, itemId) })
 
     override suspend fun nextEpisode(sourceId: SourceId, episode: MediaItem) =
-        sources.withSource(sourceId) { nextEpisode(it, episode) }
+        sources.withSource(sourceId) { nextEpisode(it, episode) }?.let(::withPicked)
 
     override suspend fun previousEpisode(sourceId: SourceId, episode: MediaItem) =
-        sources.withSource(sourceId) { previousEpisode(it, episode) }
+        sources.withSource(sourceId) { previousEpisode(it, episode) }?.let(::withPicked)
 
     override suspend fun playlistItems(sourceId: SourceId, playlistId: ItemId) =
-        sources.withSource(sourceId) { playlistItems(it, playlistId) }
+        sources.withSource(sourceId) { playlistItems(it, playlistId) }.map(::withPicked)
 
     override suspend fun streamEndpoint(sourceId: SourceId, item: MediaItem, version: MediaVersion) =
         sources.withSource(sourceId) { streamEndpoint(it, item, version) }
@@ -53,4 +58,6 @@ internal class DefaultPlaybackRepository(private val sources: SourceAccess, priv
 
     override suspend fun setPlayed(sourceId: SourceId, itemId: ItemId, played: Boolean) =
         sources.withSource(sourceId) { setPlayed(it, itemId, played) }
+
+    private fun withPicked(item: MediaItem): MediaItem = pickedArtwork.applyTo(listOf(item)).single()
 }

@@ -175,6 +175,14 @@ class DetailViewModelTest {
     }
 
     @Test
+    fun administratorsCanChangeArtworkFromMore() = runViewModelTest {
+        sources.connector.item = testItem()
+        sources.connector.artworkEditors += session.sourceId
+
+        assertEquals(listOf("Add to collection", "Change artwork"), detailViewModel().state.value.moreEntries.map { it.label })
+    }
+
+    @Test
     fun similarTitlesStayTheSameWhenComingBack() = runViewModelTest {
         val shown = testItem("other")
         sources.connector.item = testItem()

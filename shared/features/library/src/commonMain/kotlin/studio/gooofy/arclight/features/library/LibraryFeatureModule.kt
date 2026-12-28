@@ -10,12 +10,14 @@ import studio.gooofy.arclight.core.model.SyncGroup
 import studio.gooofy.arclight.core.storage.SyncedSettings
 import studio.gooofy.arclight.features.library.data.DefaultHomeLayoutRepository
 import studio.gooofy.arclight.features.library.data.DefaultLibraryRepository
+import studio.gooofy.arclight.features.library.data.DefaultPickedArtwork
 import studio.gooofy.arclight.features.library.data.DefaultSearchHistory
 import studio.gooofy.arclight.features.library.data.DefaultUnifiedLibraryRepository
 import studio.gooofy.arclight.features.library.data.UnifiedCopyFinder
 import studio.gooofy.arclight.features.library.domain.UnifiedLibraryRepository
 import studio.gooofy.arclight.features.library.domain.UnifiedTitles
 import studio.gooofy.arclight.features.library.presentation.UnifiedLibraryViewModel
+import studio.gooofy.arclight.core.player.PickedArtwork
 import studio.gooofy.arclight.core.player.TitleCopyFinder
 import studio.gooofy.arclight.features.library.domain.HomeLayoutRepository
 import studio.gooofy.arclight.features.library.domain.HomeReadiness
@@ -38,6 +40,7 @@ import studio.gooofy.arclight.features.library.presentation.SearchViewModel
 import studio.gooofy.arclight.features.library.presentation.TitleListViewModel
 
 val libraryFeatureModule = module {
+    singleOf(::DefaultPickedArtwork) bind PickedArtwork::class
     singleOf(::DefaultLibraryRepository) bind LibraryRepository::class
     singleOf(::DefaultSearchHistory) bind SearchHistory::class
     singleOf(::DefaultHomeLayoutRepository) bind HomeLayoutRepository::class

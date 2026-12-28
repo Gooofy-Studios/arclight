@@ -10,9 +10,9 @@ struct NavigateAction {
 }
 
 struct ShowItemMenuAction {
-    let action: (ItemMenu, MenuArtwork) -> Void
+    let action: (MediaItem, HomeRow?, MenuArtwork) -> Void
 
-    func callAsFunction(_ menu: ItemMenu, from artwork: MenuArtwork) { action(menu, artwork) }
+    func callAsFunction(_ item: MediaItem, in row: HomeRow?, from artwork: MenuArtwork) { action(item, row, artwork) }
 }
 
 struct ItemMenuSender {
@@ -21,7 +21,7 @@ struct ItemMenuSender {
     func callAsFunction(_ action: ItemMenuAction) { self.action(action) }
 
     func select(_ entry: ItemMenuEntry, for item: MediaItem) {
-        action(ItemMenuActionSelect(menu: ItemMenu(item: item, row: nil), entry: entry))
+        action(ItemMenuActionSelect(menu: ItemMenu(item: item, row: nil, canChangeArtwork: false), entry: entry))
     }
 }
 
@@ -47,7 +47,7 @@ final class ItemMenuSource {
 
 extension EnvironmentValues {
     @Entry var navigate = NavigateAction { _ in }
-    @Entry var showItemMenu = ShowItemMenuAction { _, _ in }
+    @Entry var showItemMenu = ShowItemMenuAction { _, _, _ in }
     @Entry var sendItemMenu = ItemMenuSender { _ in }
     @Entry var itemMenuSource: ItemMenuSource?
     @Entry var presentedItemMenuID: String?
@@ -96,7 +96,7 @@ struct ItemButton<Label: View>: View {
     private func showMenu() {
         var artwork = source.artwork ?? fallbackArtwork
         artwork.pressedFrame = artwork.frame.scaled(by: isPressing ? PressFeel.scale : 1, around: CGPoint(x: source.frame.midX, y: source.frame.midY))
-        showItemMenu(ItemMenu(item: item, row: row), from: artwork)
+        showItemMenu(item, in: row, from: artwork)
     }
 
     private var fallbackArtwork: MenuArtwork {
@@ -152,7 +152,7 @@ private struct ItemMenuHost: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .environment(\.showItemMenu, ShowItemMenuAction { presented = PresentedMenu(menu: $0, source: $1) })
+            .environment(\.showItemMenu, ShowItemMenuAction { presented = PresentedMenu(menu: store.state.menu(item: $0, row: $1), source: $2) })
             .environment(\.sendItemMenu, ItemMenuSender { store.viewModel.onAction(action: $0) })
             .environment(\.presentedItemMenuID, presented?.menu.item.listId)
             .overlay {
@@ -193,6 +193,12 @@ private struct ItemMenuHost: ViewModifier {
                         .presentationDetents([.medium, .large])
                 }
             }
+            .sheet(isPresented: Binding(get: { store.state.artworkPicker != nil }, set: { if !$0 { closeArtworkPicker() } })) {
+                if let picker = store.state.artworkPicker {
+                    ArtworkPickerSheet(picker: picker, send: { store.viewModel.onAction(action: $0) })
+                        .presentationDetents([.large])
+                }
+            }
             .bottomSheet(item: store.state.watchPrompt, onDismiss: dismissWatchPrompt) { prompt in
                 WatchPromptSheet(prompt: prompt) { store.viewModel.onAction(action: ItemMenuActionAnswerWatchPrompt(includeOthers: $0)) }
             }
@@ -229,6 +235,10 @@ private struct ItemMenuHost: ViewModifier {
 
     private func close() {
         store.viewModel.onAction(action: ItemMenuActionClosePicker.shared)
+    }
+
+    private func closeArtworkPicker() {
+        store.viewModel.onAction(action: ItemMenuActionCloseArtworkPicker.shared)
     }
 
     private func dismissWatchPrompt() {
@@ -335,6 +345,7 @@ private extension ItemMenuEntry {
         case .markWatched, .markUnwatched: .checkCircle
         case .addToCollection: .plus
         case .addToFavorites, .removeFromFavorites: .heart
+        case .changeArtwork: .pencil
         case .showDetails: .info
         default: .eye
         }

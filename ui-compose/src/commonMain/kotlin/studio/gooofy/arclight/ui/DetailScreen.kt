@@ -528,16 +528,24 @@ private fun MoreSheet(state: DetailState, onOpenItem: (MediaItem) -> Unit, onClo
     val entries = state.moreEntries
     PickerSheet(
         state.item?.title.orEmpty(),
-        entries.map { PickerOption(it.label, isSelected = false, icon = if (it is DetailMoreEntry.Open) ArclightIcons.Lib else ArclightIcons.Plus) },
+        entries.map { PickerOption(it.label, isSelected = false, icon = it.icon) },
         onClose,
     ) { index ->
         onClose()
         when (val entry = entries[index]) {
             DetailMoreEntry.AddToCollection -> state.item?.let { select(it, ItemMenuEntry.AddToCollection) }
+            DetailMoreEntry.ChangeArtwork -> state.item?.let { select(it, ItemMenuEntry.ChangeArtwork) }
             is DetailMoreEntry.Open -> onOpenItem(entry.item)
         }
     }
 }
+
+private val DetailMoreEntry.icon: ImageVector
+    get() = when (this) {
+        DetailMoreEntry.AddToCollection -> ArclightIcons.Plus
+        DetailMoreEntry.ChangeArtwork -> ArclightIcons.Pencil
+        is DetailMoreEntry.Open -> ArclightIcons.Lib
+    }
 
 @Composable
 private fun SeasonEpisodes(state: DetailState, onAction: (DetailAction) -> Unit, onOpenItem: (MediaItem) -> Unit) {

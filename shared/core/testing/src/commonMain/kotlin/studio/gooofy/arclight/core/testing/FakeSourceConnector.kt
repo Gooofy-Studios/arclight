@@ -5,6 +5,8 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.AppException
+import studio.gooofy.arclight.core.model.ArtworkKind
+import studio.gooofy.arclight.core.model.ArtworkOption
 import studio.gooofy.arclight.core.model.AuthRequest
 import studio.gooofy.arclight.core.model.ContentRating
 import studio.gooofy.arclight.core.model.ItemId
@@ -39,6 +41,9 @@ class FakeSourceConnector(override val kind: SourceKind = SourceKind.Emby) : Sou
     val probesAfter = mutableMapOf<String, Job>()
 
     val libraries = mutableMapOf<SourceId, List<Library>>()
+    val artworkEditors = mutableSetOf<SourceId>()
+    var artworkOptions: Map<ArtworkKind, List<ArtworkOption>> = emptyMap()
+    val artworkChanges = mutableListOf<Triple<ItemId, ArtworkKind, ArtworkOption>>()
     var children: List<MediaItem> = emptyList()
     var seasonsFailure: AppError? = null
     val childrenByParent = mutableMapOf<ItemId, List<MediaItem>>()
@@ -257,6 +262,16 @@ class FakeSourceConnector(override val kind: SourceKind = SourceKind.Emby) : Sou
 
     override suspend fun createCollection(session: SourceSession, name: String, id: ItemId?) = answer(session) {
         createdCollections += name to id
+        Unit
+    }
+
+    override suspend fun canChangeArtwork(session: SourceSession) = answer(session) { session.sourceId in artworkEditors }
+
+    override suspend fun artworkOptions(session: SourceSession, id: ItemId, kind: ArtworkKind) = answer(session) { artworkOptions[kind].orEmpty() }
+
+    override suspend fun setArtwork(session: SourceSession, id: ItemId, kind: ArtworkKind, option: ArtworkOption) = answer(session) {
+        artworkChanges += Triple(id, kind, option)
+        items[id] = (items[id] ?: item.copy(id = id, sourceId = session.sourceId)).copy(posterUrl = "${session.baseUrl}/${option.url}")
         Unit
     }
 

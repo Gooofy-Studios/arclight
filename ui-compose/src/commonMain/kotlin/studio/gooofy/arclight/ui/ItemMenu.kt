@@ -94,7 +94,7 @@ import studio.gooofy.arclight.ui.theme.ArclightRadius
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
-private val LocalItemMenu = staticCompositionLocalOf<(ItemMenu, PressAnchor) -> Unit> { { _, _ -> } }
+private val LocalItemMenu = staticCompositionLocalOf<(MediaItem, HomeRow?, PressAnchor) -> Unit> { { _, _, _ -> } }
 private val LocalItemMenuActions = staticCompositionLocalOf<(ItemMenuAction) -> Unit> { {} }
 private val MenuWidth = 270.dp
 private val MenuPosterWidth = 150.dp
@@ -109,7 +109,7 @@ private const val DIM_ALPHA = 0.4f
 @Composable
 fun itemMenuOpener(item: MediaItem, row: HomeRow? = null): (PressAnchor) -> Unit {
     val open = LocalItemMenu.current
-    return { anchor -> open(ItemMenu(item, row), anchor) }
+    return { anchor -> open(item, row, anchor) }
 }
 
 @Composable
@@ -162,9 +162,9 @@ fun ItemMenuHost(
             }
         }
     }
-    val show = { menu: ItemMenu, anchor: PressAnchor ->
+    val show = { item: MediaItem, row: HomeRow?, anchor: PressAnchor ->
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-        presented = PresentedMenu(menu, anchor, anchor.bounds, anchor.look ?: ArtworkLook(menu.item.posterUrl ?: menu.item.thumbUrl, menu.item.collageUrls, ArclightRadius.m))
+        presented = PresentedMenu(state.menu(item, row), anchor, anchor.bounds, anchor.look ?: ArtworkLook(item.posterUrl ?: item.thumbUrl, item.collageUrls, ArclightRadius.m))
         anchor.isHidden = true
     }
     Box(Modifier.fillMaxSize()) {
@@ -196,6 +196,7 @@ fun ItemMenuHost(
         }
     }
     state.picker?.let { picker -> CollectionPickerSheet(picker, viewModel::onAction) }
+    state.artworkPicker?.let { picker -> ArtworkPickerSheet(picker, viewModel::onAction) }
     state.watchPrompt?.let { prompt -> WatchPromptSheet(prompt, viewModel::onAction) }
 }
 
@@ -320,6 +321,7 @@ private val ItemMenuEntry.icon: ImageVector
         ItemMenuEntry.MarkWatched, ItemMenuEntry.MarkUnwatched -> ArclightIcons.CheckCircle
         ItemMenuEntry.AddToCollection -> ArclightIcons.Plus
         ItemMenuEntry.AddToFavorites, ItemMenuEntry.RemoveFromFavorites -> ArclightIcons.Heart
+        ItemMenuEntry.ChangeArtwork -> ArclightIcons.Pencil
         ItemMenuEntry.ShowDetails -> ArclightIcons.Info
         ItemMenuEntry.RemoveFromRow -> ArclightIcons.Eye
     }
