@@ -110,7 +110,7 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
     }
 
     override fun setBufferSize(size: BufferSize) {
-        store.putString(BUFFER_SIZE_KEY, size.minutes.toString())
+        store.putString(BUFFER_SIZE_KEY, size.megabytes.toString())
         _bufferSize.value = size
     }
 
@@ -236,7 +236,7 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
     private fun storedPrefersHdr10() = store.getString(PREFERS_HDR10_KEY) == true.toString()
 
     private fun storedBufferSize() =
-        BufferSize.options.firstOrNull { it.minutes.toString() == store.getString(BUFFER_SIZE_KEY) } ?: BufferSize.Default
+        BufferSize.options.firstOrNull { it.megabytes.toString() == store.getString(BUFFER_SIZE_KEY) } ?: BufferSize.Default
 
     private fun storedWarnsAwayFromServer() = store.getString(WARNS_AWAY_KEY) != false.toString()
 

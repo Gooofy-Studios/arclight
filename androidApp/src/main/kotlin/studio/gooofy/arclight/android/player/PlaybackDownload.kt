@@ -19,9 +19,9 @@ import java.util.concurrent.atomic.AtomicInteger
 private const val MINIMUM_FREE_BYTES = 2L shl 30
 private const val REQUEST_BYTES = 32L shl 20
 private const val FRAGMENT_BYTES = 2L shl 20
-private const val SECONDS_KEPT_BEHIND = 60
+private const val SHARE_KEPT_BEHIND = 4
 
-class PlaybackDownload(context: Context, private val url: String, upstream: DataSource.Factory, private val bufferSeconds: Int?) {
+class PlaybackDownload(context: Context, private val url: String, upstream: DataSource.Factory, private val bufferBytes: Long?) {
     private val root = File(context.cacheDir, "playback")
     private val directory = File(root, UUID.randomUUID().toString())
     private val database = StandaloneDatabaseProvider(context)
@@ -52,12 +52,12 @@ class PlaybackDownload(context: Context, private val url: String, upstream: Data
             .setFlags(CacheDataSource.FLAG_BLOCK_ON_CACHE or CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
     }
 
-    fun resume(duration: Double) {
-        if (isDownloading || isLowOnSpace || duration <= 0) return
+    fun resume() {
+        if (isDownloading || isLowOnSpace) return
         isDownloading = true
         val current = generation.get()
         executor.execute {
-            if (bufferSeconds == null) downloadWhole(current) else downloadWindow(current, bufferSeconds, duration)
+            if (bufferBytes == null) downloadWhole(current) else downloadWindow(current, bufferBytes)
             isDownloading = false
         }
     }
@@ -76,12 +76,11 @@ class PlaybackDownload(context: Context, private val url: String, upstream: Data
         executor.shutdown()
     }
 
-    private fun downloadWindow(current: Int, seconds: Int, duration: Double) {
+    private fun downloadWindow(current: Int, bytes: Long) {
         val length = length ?: return
-        val bytesPerSecond = length / duration
         while (!isLowOnSpace && generation.get() == current) {
-            val end = (playerPosition + seconds * bytesPerSecond).toLong().roundedUpToFragment().coerceAtMost(length)
-            removeOutside((playerPosition - SECONDS_KEPT_BEHIND * bytesPerSecond).toLong()..end)
+            val end = (playerPosition + bytes).roundedUpToFragment().coerceAtMost(length)
+            removeOutside(playerPosition - bytes / SHARE_KEPT_BEHIND..end)
             val request = nextRequest(playerPosition, end) ?: return
             if (!write(request, current)) return
         }

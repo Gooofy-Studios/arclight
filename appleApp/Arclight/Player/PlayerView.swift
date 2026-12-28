@@ -112,7 +112,7 @@ private struct StreamRouter: View {
                 if context.stream.isTranscoded {
                     ConvertedPlayerView(url: url, context: context, viewState: viewState)
                 } else {
-                    DirectPlayerView(input: MediaInput(url: url, headers: context.stream.endpoint.headers, bufferSeconds: context.bufferSize.seconds?.doubleValue), context: context, viewState: viewState)
+                    DirectPlayerView(input: MediaInput(url: url, headers: context.stream.endpoint.headers, bufferBytes: context.bufferSize.bytes?.int64Value), context: context, viewState: viewState)
                 }
             }
             .id(context.castingLabel == nil ? context.stream.endpoint.url : Self.castingIdentity)

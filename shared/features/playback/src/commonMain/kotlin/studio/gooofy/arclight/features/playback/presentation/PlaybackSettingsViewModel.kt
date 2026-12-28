@@ -27,11 +27,13 @@ val WatchedThreshold.label: String
     get() = "$percent%"
 
 val BufferSize.label: String
-    get() = when (minutes) {
-        null -> "Whole video"
-        1 -> "1 minute"
-        else -> "$minutes minutes"
+    get() = when {
+        megabytes == null -> "Whole video"
+        megabytes < MEGABYTES_PER_GIGABYTE -> "$megabytes MB"
+        else -> "${megabytes / MEGABYTES_PER_GIGABYTE} GB"
     }
+
+private const val MEGABYTES_PER_GIGABYTE = 1024
 
 val SkipMode.label: String
     get() = name

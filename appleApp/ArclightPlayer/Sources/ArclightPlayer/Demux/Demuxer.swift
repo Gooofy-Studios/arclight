@@ -31,7 +31,7 @@ final class Demuxer {
     private var convertsAnnexB = false
     private let packet = av_packet_alloc()
     private let source: HTTPByteSource
-    private let bufferSeconds: Double?
+    private let bufferBytes: Int64?
     private let customIO: CustomIOContext
 
     init(input: MediaInput, audioStreamIndex: Int?, subtitleStreamIndex: Int?) throws {
@@ -40,7 +40,7 @@ final class Demuxer {
         } catch {
             throw DemuxerError.source(error)
         }
-        bufferSeconds = input.bufferSeconds
+        bufferBytes = input.bufferBytes
         customIO = CustomIOContext(source: source)
         let context = try Self.openContext(input, io: customIO)
         self.context = context
@@ -123,7 +123,7 @@ final class Demuxer {
     }
 
     func startDownloadingAhead() {
-        source.startDownloadingAhead(bufferSeconds.map { BufferWindow(seconds: $0, duration: duration, size: source.size) })
+        source.startDownloadingAhead(bufferBytes.map(BufferWindow.init(bytes:)))
     }
 
     func seek(to seconds: Double) {

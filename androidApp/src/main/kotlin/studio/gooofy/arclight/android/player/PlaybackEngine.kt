@@ -91,7 +91,7 @@ class PlaybackEngine(
     private val transfer = TransferCounter()
     private var lastTransferredBytes = 0L
     private val network = DefaultHttpDataSource.Factory().setDefaultRequestProperties(stream.endpoint.headers).setTransferListener(transfer)
-    private val download = if (!stream.isTranscoded && isLocal) PlaybackDownload(context, stream.endpoint.url, network, bufferSize.seconds) else null
+    private val download = if (!stream.isTranscoded && isLocal) PlaybackDownload(context, stream.endpoint.url, network, bufferSize.bytes) else null
     private val selectsTracks = !stream.isTranscoded && isLocal
 
     val player: Player = when (output) {
@@ -208,7 +208,7 @@ class PlaybackEngine(
     private val hasPosition: Boolean get() = output != PlaybackOutput.GoogleCast || player.playbackState != Player.STATE_IDLE
 
     private fun resumeDownload() {
-        if (player.totalBufferedDuration >= DOWNLOAD_HEAD_START.inWholeMilliseconds) download?.resume(duration)
+        if (player.totalBufferedDuration >= DOWNLOAD_HEAD_START.inWholeMilliseconds) download?.resume()
     }
 
     private fun downloadedTime(): Double = (download?.downloadedFraction() ?: 0.0) * duration

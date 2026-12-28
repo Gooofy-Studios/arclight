@@ -13,6 +13,7 @@ import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsAct
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSettingsViewModel
 import studio.gooofy.arclight.features.playback.presentation.PlayerControlRow
 import studio.gooofy.arclight.features.playback.presentation.PlayerControlSection
+import studio.gooofy.arclight.features.playback.presentation.label
 import studio.gooofy.arclight.features.playback.presentation.rows
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,9 +33,11 @@ class PlaybackSettingsViewModelTest {
     }
 
     @Test
-    fun buffersTwoMinutesUntilAnotherSizeIsChosen() = runViewModelTest {
+    fun buffersOneGigabyteUntilAnotherSizeIsChosen() = runViewModelTest {
         val settings = PlaybackSettingsViewModel(preferences)
-        assertEquals(BufferSize(2), settings.bufferSize.value)
+        assertEquals("1 GB", settings.bufferSize.value.label)
+        assertEquals(listOf("256 MB", "512 MB", "1 GB", "2 GB", "4 GB", "Whole video"), settings.bufferSizes.map { it.label })
+        assertEquals(4L shl 30, BufferSize(4096).bytes)
 
         settings.onAction(PlaybackSettingsAction.SelectBufferSize(BufferSize.WholeVideo))
 
