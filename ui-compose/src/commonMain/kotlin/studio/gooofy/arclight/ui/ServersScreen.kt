@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import studio.gooofy.arclight.features.sources.presentation.AddressStep
 import studio.gooofy.arclight.features.sources.presentation.ServerSettingsAction
 import studio.gooofy.arclight.features.sources.presentation.ServerSettingsState
@@ -32,6 +33,7 @@ import studio.gooofy.arclight.features.library.presentation.UnifiedLibraryAction
 import studio.gooofy.arclight.features.library.presentation.UnifiedLibraryViewModel
 import studio.gooofy.arclight.ui.components.ToggleRow
 import studio.gooofy.arclight.features.settings.presentation.ServersCopy
+import studio.gooofy.arclight.ui.components.CircleButton
 import studio.gooofy.arclight.ui.components.DangerRow
 import studio.gooofy.arclight.ui.components.DenDialog
 import studio.gooofy.arclight.ui.components.ListDivider
@@ -134,6 +136,7 @@ private fun ServerSettings(
     contentPadding: PaddingValues,
 ) {
     var confirmsRemove by remember { mutableStateOf(false) }
+    var addressToRemove by remember { mutableStateOf<String?>(null) }
     SettingsPage(server.name, onBack, contentPadding, isInline = true) {
         SettingsGroup {
             ListRow(ServersCopy.NAME, value = server.name, showsChevron = false)
@@ -146,7 +149,12 @@ private fun ServerSettings(
                     if (address.isHome) ServersCopy.AT_HOME else ServersCopy.AWAY,
                     subtitle = address.url,
                     showsChevron = false,
-                    trailing = { if (address.isCurrent && !server.isConnecting) StatusDot(isHealthy = server.error == null) },
+                    trailing = {
+                        if (address.isCurrent && !server.isConnecting) StatusDot(isHealthy = server.error == null)
+                        if (state.canRemoveAddresses) {
+                            CircleButton(ArclightIcons.Trash, ServersCopy.REMOVE_ADDRESS, { addressToRemove = address.url }, size = 36.dp, container = ArclightTheme.colors.raised)
+                        }
+                    },
                 )
                 ListDivider()
             }
@@ -175,6 +183,19 @@ private fun ServerSettings(
                 onRemove()
             },
             onDismiss = { confirmsRemove = false },
+        )
+    }
+    addressToRemove?.let { url ->
+        DenDialog(
+            icon = ArclightIcons.Trash,
+            title = ServersCopy.REMOVE_ADDRESS_TITLE,
+            message = ServersCopy.removeAddressMessage(url),
+            confirm = ServersCopy.REMOVE_CONFIRM,
+            onConfirm = {
+                addressToRemove = null
+                onAction(ServerSettingsAction.RemoveAddress(url))
+            },
+            onDismiss = { addressToRemove = null },
         )
     }
 }

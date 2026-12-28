@@ -27,4 +27,5 @@ interface ServerRepository {
     suspend fun linkedAccount(code: LinkCode): LinkedAccount?
     suspend fun addLinkedServer(account: LinkedAccount, server: LinkedServer): SourceSession
     suspend fun addAddress(id: SourceId, candidates: List<String>): SourceSession
+    fun removeAddress(id: SourceId, address: String): SourceSession
 }

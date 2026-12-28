@@ -99,7 +99,7 @@ abstract class EmbyCompatibleConnector(
     private suspend fun HttpClient.identify(baseUrl: String): ServerProbe? =
         get("${normalizeBaseUrl(baseUrl)}/System/Info/Public").body<SystemInfoDto>().toProbe()
 
-    private fun SystemInfoDto.toProbe(): ServerProbe? = id?.takeIf { recognizes(productName) }?.let { ServerProbe(it, addresses) }
+    private fun SystemInfoDto.toProbe(): ServerProbe? = id?.takeIf { recognizes(productName) }?.let { ServerProbe(it, addresses, serverName) }
 
     override suspend fun publicUsers(baseUrl: String): List<ServerUser> = safeCall {
         http.get("${normalizeBaseUrl(baseUrl)}/Users/Public").body<List<PublicUserDto>>().map { ServerUser(it.id, it.name, it.hasPassword) }

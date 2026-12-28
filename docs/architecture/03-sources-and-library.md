@@ -49,7 +49,11 @@ Each saved server keeps its server Id and every address it is known by: the one 
 
 The check runs once per server after launch, again on every resume, and again when a request fails as unreachable. `SourceAccess` retries that request once on the new address.
 
-Discovery sends Emby's `who is EmbyServer?` broadcast to UDP port 7359 and lists the replies for 2.5 seconds on the Add server screen, leaving out servers already added. On iOS, local network access needs `NSLocalNetworkUsageDescription`, and broadcast on a real device also needs Apple's multicast networking entitlement.
+When a request failed, no saved address answers and the server has a home address, the app looks for the same server Id on the home network (`ServerNetwork`), so a server whose IP changed is picked up by itself. A failed search is repeated after a minute at the earliest.
+
+Addresses can be removed in the server's settings, except the last one. A removed address is remembered, so it doesn't come back when the server reports it again.
+
+Discovery sends Emby's `who is EmbyServer?` broadcast to UDP port 7359 and lists the replies for 2.5 seconds on the Add server screen, leaving out servers already added. At the same time it checks port 8096 on every address of the home network, which finds servers that don't answer the broadcast. On iOS, local network access needs `NSLocalNetworkUsageDescription`, and broadcast on a real device also needs Apple's multicast networking entitlement.
 
 Plex servers come from the linked Plex account instead of a typed address. When none of the saved addresses answer, the app asks plex.tv for the server's current ones. Plex's relay is tried last and never saved, so the app leaves it as soon as a direct address works again.
 

@@ -24,10 +24,10 @@ class TestSources(vararg sessions: SourceSession) {
     val activeProfile = ActiveProfile(profiles, sessionStore) { emptyList() }
     val secrets = SyncedSecrets(secureStore)
     val connectors = SourceConnectors(listOf(connector, jellyfin, plex))
-    val resolver = ConnectionResolver(connectors, sessionStore)
-    val access = SourceAccess(connectors, resolver)
     var discovered = emptyList<DiscoveredServer>()
     var localSubnet: LocalSubnet? = null
     val localPreferences = InMemoryPreferenceStore()
     val serverNetwork = ServerNetwork({ discovered }, { localSubnet }, localPreferences)
+    val resolver = ConnectionResolver(connectors, sessionStore, serverNetwork)
+    val access = SourceAccess(connectors, resolver)
 }

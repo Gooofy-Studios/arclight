@@ -90,7 +90,9 @@ private struct ServerSettings: View {
     let settings: SettingsStore
     let onRemove: () -> Void
     @State private var confirmsRemove = false
+    @State private var addressToRemove: String?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.theme) private var theme
 
     private var state: ServerSettingsState { settings.state }
 
@@ -108,6 +110,11 @@ private struct ServerSettings: View {
                 ForEach(state.addresses, id: \.url) { address in
                     ListRow(title: address.isHome ? ServersCopy.shared.AT_HOME : ServersCopy.shared.AWAY, subtitle: address.url, showsChevron: false, leading: { EmptyView() }, trailing: {
                         if address.isCurrent, !server.isConnecting { StatusDot(isHealthy: server.error == nil) }
+                        if state.canRemoveAddresses {
+                            CircleButton(icon: .trash, label: ServersCopy.shared.REMOVE_ADDRESS, size: 36, container: theme.colors.raised, tint: theme.colors.muted) {
+                                addressToRemove = address.url
+                            }
+                        }
                     })
                     ListDivider()
                 }
@@ -141,6 +148,21 @@ private struct ServerSettings: View {
                 },
                 onCancel: { confirmsRemove = false }
             )
+        }
+        .denDialog(isPresented: Binding(get: { addressToRemove != nil }, set: { if !$0 { addressToRemove = nil } })) {
+            if let url = addressToRemove {
+                DenDialog(
+                    icon: .trash,
+                    title: ServersCopy.shared.REMOVE_ADDRESS_TITLE,
+                    message: ServersCopy.shared.removeAddressMessage(url: url),
+                    confirm: ServersCopy.shared.REMOVE_CONFIRM,
+                    onConfirm: {
+                        addressToRemove = nil
+                        send(ServerSettingsActionRemoveAddress(url: url))
+                    },
+                    onCancel: { addressToRemove = nil }
+                )
+            }
         }
         .sheet(isPresented: Binding(get: { state.userStep != nil }, set: { if !$0 { send(ServerSettingsActionCloseUsers.shared) } })) {
             if let step = state.userStep { UserStepSheet(serverName: server.name, step: step, send: send) }

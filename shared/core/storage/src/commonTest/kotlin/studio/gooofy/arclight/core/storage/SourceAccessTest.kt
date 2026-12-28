@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.AppException
+import studio.gooofy.arclight.core.model.LocalSubnet
 import studio.gooofy.arclight.core.model.ServerProbe
 import studio.gooofy.arclight.core.testing.TestSources
 import studio.gooofy.arclight.core.testing.testSession
@@ -24,6 +25,14 @@ class SourceAccessTest {
     private val sources = TestSources(server)
 
     private suspend fun usedAddress() = sources.access.withSource(server.sourceId) { it.baseUrl }
+
+    private suspend fun addressAfterAFailure(): String {
+        val failed = sources.sessionStore.session(server.sourceId).baseUrl
+        return sources.access.withSource(server.sourceId) { session ->
+            if (session.baseUrl == failed) throw AppException(AppError.Unreachable)
+            session.baseUrl
+        }
+    }
 
     @Test
     fun theLastWorkingAddressIsKeptWhenItAnswers() = runTest {
@@ -74,12 +83,7 @@ class SourceAccessTest {
         sources.connector.probes.remove(home)
         sources.connector.probes[away] = ServerProbe("emby-1", emptyList())
 
-        val used = sources.access.withSource(server.sourceId) { session ->
-            if (session.baseUrl == home) throw AppException(AppError.Unreachable)
-            session.baseUrl
-        }
-
-        assertEquals(away, used)
+        assertEquals(away, addressAfterAFailure())
     }
 
     @Test
@@ -143,6 +147,38 @@ class SourceAccessTest {
         requests.awaitAll()
 
         assertEquals(server.addresses.size, sources.connector.probeCount - probesBefore)
+    }
+
+    @Test
+    fun aServerWhoseHomeAddressChangedIsFoundAgain() = runTest {
+        val moved = "http://192.168.1.91:8096"
+        sources.localSubnet = LocalSubnet("192.168.1.5", 24)
+        sources.connector.localProbes[moved] = ServerProbe("emby-1", emptyList())
+        sources.connector.probes[moved] = ServerProbe("emby-1", emptyList())
+
+        assertEquals(moved, addressAfterAFailure())
+        assertEquals(listOf(moved, home, away), sources.sessionStore.session(server.sourceId).addresses)
+    }
+
+    @Test
+    fun aServerOnlyKnownAwayFromHomeIsNotSearchedFor() = runTest {
+        val local = "http://192.168.1.91:8096"
+        sources.sessionStore.saveSynced(server.copy(baseUrl = away, addresses = listOf(away)))
+        sources.localSubnet = LocalSubnet("192.168.1.5", 24)
+        sources.connector.localProbes[local] = ServerProbe("emby-1", emptyList())
+        sources.connector.probes[local] = ServerProbe("emby-1", emptyList())
+
+        assertFailsWith<AppException> { addressAfterAFailure() }
+    }
+
+    @Test
+    fun aRemovedAddressStaysRemovedWhenTheServerReportsIt() = runTest {
+        sources.sessionStore.saveSynced(server.copy(addresses = listOf(home), removedAddresses = listOf(away)))
+        sources.connector.probes[home] = ServerProbe("emby-1", listOf(home, away))
+
+        usedAddress()
+
+        assertEquals(listOf(home), sources.sessionStore.session(server.sourceId).addresses)
     }
 
     @Test

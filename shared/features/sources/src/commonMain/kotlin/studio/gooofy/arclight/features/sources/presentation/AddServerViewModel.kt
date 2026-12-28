@@ -48,6 +48,7 @@ sealed interface AddServerAction {
     data class ChooseLinkedServer(val server: LinkedServer) : AddServerAction
     data object RetryLink : AddServerAction
     data class ChooseDiscovered(val server: DiscoveredServer) : AddServerAction
+    data object SearchAgain : AddServerAction
 }
 
 sealed interface AddServerEffect {
@@ -64,10 +65,7 @@ class AddServerViewModel(private val repository: ServerRepository) : ViewModel()
     val effects: Flow<AddServerEffect> = _effects.receiveAsFlow()
 
     init {
-        viewModelScope.launch {
-            val found = repository.discover()
-            _state.update { it.copy(isSearching = false, discovered = found) }
-        }
+        search()
     }
 
     fun onAction(action: AddServerAction) {
@@ -84,6 +82,15 @@ class AddServerViewModel(private val repository: ServerRepository) : ViewModel()
             is AddServerAction.ChooseLinkedServer -> link { add(action.server) }
             AddServerAction.RetryLink -> link { link() }
             is AddServerAction.ChooseDiscovered -> edit { copy(kind = action.server.kind, address = address.withAddress(action.server.address)) }
+            AddServerAction.SearchAgain -> if (!_state.value.isSearching) search()
+        }
+    }
+
+    private fun search() {
+        _state.update { it.copy(isSearching = true) }
+        viewModelScope.launch {
+            val found = repository.discover()
+            _state.update { it.copy(isSearching = false, discovered = found) }
         }
     }
 

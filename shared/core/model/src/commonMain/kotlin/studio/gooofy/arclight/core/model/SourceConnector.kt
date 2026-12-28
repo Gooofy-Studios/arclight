@@ -67,4 +67,11 @@ class SourceConnectors(connectors: List<SourceConnector>) {
             .awaitAll()
             .firstNotNullOfOrNull { it }
     }
+
+    suspend fun discoverAt(address: String): DiscoveredServer? = coroutineScope {
+        byKind.values.filterNot { it.kind.linksAccount }
+            .map { connector -> async { connector.probeOnLocalNetwork(address, certificateHost = "")?.let { DiscoveredServer(connector.kind, it.serverId, it.name ?: address, address) } } }
+            .awaitAll()
+            .firstNotNullOfOrNull { it }
+    }
 }

@@ -9,6 +9,8 @@ object AddServerCopy {
     const val MESSAGE = "Where your movies and shows live. You can add more later."
     const val FOUND = "Found on your network"
     const val SEARCHING = "Looking for servers"
+    const val NONE_FOUND = "No new servers found"
+    const val SEARCH_AGAIN = "Search again"
 
     val kinds: List<SourceKind> = listOf(SourceKind.Jellyfin, SourceKind.Emby, SourceKind.Plex)
 
@@ -22,6 +24,12 @@ object AddServerCopy {
     const val LINK_RETRY = "Try again"
     const val LINK_SERVERS_TITLE = "Choose a server"
     const val LINK_SERVERS_MESSAGE = "Your Plex account can open these servers."
+
+    fun searchTitle(state: AddServerState) = when {
+        state.isSearching -> SEARCHING
+        state.discovered.isEmpty() -> NONE_FOUND
+        else -> FOUND
+    }
 
     fun connectTitle(kind: SourceKind) = "Connect to ${kind.label}"
 

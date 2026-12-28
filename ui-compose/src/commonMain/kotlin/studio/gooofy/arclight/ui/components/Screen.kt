@@ -151,9 +151,9 @@ fun SectionHeader(
 }
 
 @Composable
-fun SeeAllLink(onClick: () -> Unit) {
+fun TextLink(label: String, onClick: () -> Unit) {
     Text(
-        "See all",
+        label,
         style = ArclightTheme.typography.bodyStrong,
         color = ArclightTheme.colors.accent,
         maxLines = 1,

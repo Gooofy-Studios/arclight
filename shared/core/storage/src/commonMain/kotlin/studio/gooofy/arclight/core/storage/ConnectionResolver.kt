@@ -19,6 +19,7 @@ import studio.gooofy.arclight.core.model.isRelayAddress
 class ConnectionResolver(
     private val connectors: SourceConnectors,
     private val sessionStore: SessionStore,
+    private val serverNetwork: ServerNetwork,
 ) {
     private val mutex = Mutex()
     private val lookups = mutableMapOf<SourceId, Lookup>()
@@ -50,12 +51,14 @@ class ConnectionResolver(
 
     private suspend fun lookUpAgain(session: SourceSession, lookup: Lookup): SourceSession {
         checked.update { it + session.sourceId }
-        return resolve(session).also { lookup.finished++ }
+        return resolve(session, searchesHome = true).also { lookup.finished++ }
     }
 
-    private suspend fun resolve(session: SourceSession): SourceSession {
+    private suspend fun resolve(session: SourceSession, searchesHome: Boolean = false): SourceSession {
         val known = (listOf(session.baseUrl) + session.addresses).distinct()
-        val answering = firstReachable(session, known.filterNot(::isRelayAddress)) ?: firstRefreshed(session, known)
+        val answering = firstReachable(session, known.filterNot(::isRelayAddress))
+            ?: firstRefreshed(session, known)
+            ?: if (searchesHome) movedAtHome(session, known) else null
         val (address, probe) = answering ?: return session
         return remember(session, address, probe)
     }
@@ -63,6 +66,12 @@ class ConnectionResolver(
     private suspend fun firstRefreshed(session: SourceSession, known: List<String>): Pair<String, ServerProbe>? {
         val (relays, direct) = currentAddresses(session).partition(::isRelayAddress)
         return firstReachable(session, direct - known.toSet()) ?: firstAnswering(session, (relays + known.filter(::isRelayAddress)).distinct())
+    }
+
+    private suspend fun movedAtHome(session: SourceSession, known: List<String>): Pair<String, ServerProbe>? {
+        if (known.none(::isHomeAddress)) return null
+        val address = serverNetwork.localAddress(connectors[session.kind], session) ?: return null
+        return firstAnswering(session, listOf(address))
     }
 
     private suspend fun currentAddresses(session: SourceSession): List<String> = try {
@@ -87,7 +96,8 @@ class ConnectionResolver(
         val updated = session.copy(
             baseUrl = address,
             serverId = probe.serverId,
-            addresses = (listOf(address) + session.addresses + probe.addresses).distinct().filterNot(::isRelayAddress),
+            addresses = (listOf(address) + session.addresses + (probe.addresses - session.removedAddresses.toSet())).distinct().filterNot(::isRelayAddress),
+            removedAddresses = session.removedAddresses - address,
         )
         if (updated != session) sessionStore.saveSynced(updated)
         updated

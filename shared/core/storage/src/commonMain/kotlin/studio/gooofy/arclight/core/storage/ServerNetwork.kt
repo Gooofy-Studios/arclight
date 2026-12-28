@@ -34,19 +34,22 @@ class ServerNetwork(
     private val mutex = Mutex()
     private val notFound = mutableMapOf<Pair<String, LocalSubnet>, TimeSource.Monotonic.ValueTimeMark>()
 
-    suspend fun isOnServerNetwork(connector: SourceConnector, session: SourceSession): Boolean? = mutex.withLock {
+    suspend fun isOnServerNetwork(connector: SourceConnector, session: SourceSession): Boolean? =
+        session.serverId?.let { localAddress(connector, session) != null }
+
+    suspend fun localAddress(connector: SourceConnector, session: SourceSession): String? = mutex.withLock {
         val serverId = session.serverId ?: return null
-        val subnet = localSubnet() ?: return false
+        val subnet = localSubnet() ?: return null
         val target = LocalTarget(connector, serverId, hostOf(session.baseUrl))
-        preferences.getString(localAddressKey(serverId))?.let { if (target.stillAnswersAt(it)) return true }
-        if (notFound[serverId to subnet]?.let { it.elapsedNow() < NOT_FOUND_EXPIRY } == true) return false
+        preferences.getString(localAddressKey(serverId))?.let { if (target.stillAnswersAt(it)) return it }
+        if (notFound[serverId to subnet]?.let { it.elapsedNow() < NOT_FOUND_EXPIRY } == true) return null
         val found = withTimeoutOrNull(SEARCH_TIMEOUT) { search(target, session, subnet) }
         if (found == null) {
             notFound[serverId to subnet] = TimeSource.Monotonic.markNow()
-            return false
+            return null
         }
         preferences.putString(localAddressKey(serverId), found)
-        return true
+        return found
     }
 
     private suspend fun search(target: LocalTarget, session: SourceSession, subnet: LocalSubnet): String? = coroutineScope {

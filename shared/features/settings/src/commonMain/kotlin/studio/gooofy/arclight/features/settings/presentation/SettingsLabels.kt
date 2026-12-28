@@ -52,8 +52,12 @@ object ServersCopy {
     const val ADD_ADDRESS = "Add an address"
     const val ADD_ADDRESS_MESSAGE = "Another way to reach this server, like its address away from home."
     const val ADD_ADDRESS_CONFIRM = "Add address"
+    const val REMOVE_ADDRESS = "Remove address"
+    const val REMOVE_ADDRESS_TITLE = "Remove this address?"
     const val REMOVE = "Remove server"
     const val REMOVE_CONFIRM = "Remove"
+
+    fun removeAddressMessage(url: String) = "Arclight stops using $url. You can add it again later."
 
     fun removeTitle(name: String) = "Remove $name?"
 

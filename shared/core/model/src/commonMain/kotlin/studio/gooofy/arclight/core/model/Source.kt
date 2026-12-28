@@ -27,10 +27,11 @@ data class SourceSession(
     val addresses: List<String> = emptyList(),
     val profileId: String = MAIN_PROFILE_ID,
     val accountToken: String? = null,
+    val removedAddresses: List<String> = emptyList(),
     @Transient val maxRating: ContentRating? = null,
 )
 
-data class ServerProbe(val serverId: String, val addresses: List<String>)
+data class ServerProbe(val serverId: String, val addresses: List<String>, val name: String? = null)
 
 data class IdentifiedServer(val kind: SourceKind, val serverId: String)
 
@@ -51,6 +52,6 @@ fun interface ServerDiscovery {
 
 class CombinedDiscovery(private val discoveries: List<ServerDiscovery>) : ServerDiscovery {
     override suspend fun discover(): List<DiscoveredServer> = coroutineScope {
-        discoveries.map { async { it.discover() } }.awaitAll().flatten()
+        discoveries.map { async { it.discover() } }.awaitAll().flatten().distinctBy { it.serverId }
     }
 }

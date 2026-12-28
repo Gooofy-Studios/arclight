@@ -89,6 +89,7 @@ internal class DefaultServerRepository(
             password = password,
             profileId = current.profileId,
             addresses = (current.addresses + current.baseUrl).distinct(),
+            removedAddresses = current.removedAddresses,
         )
         sessionStore.replace(current, switched)
         return switched
@@ -99,7 +100,15 @@ internal class DefaultServerRepository(
         val address = candidates.firstAnswer { it.takeIf { answersAsServer(current, it) } } ?: throw AppException(AppError.Unreachable)
         sessionStore.allSessions
             .filter { it.serverKey == current.serverKey && address !in it.addresses }
-            .forEach { sessionStore.save(it.copy(addresses = it.addresses + address)) }
+            .forEach { sessionStore.save(it.copy(addresses = it.addresses + address, removedAddresses = it.removedAddresses - address)) }
+        return sessionStore.session(id)
+    }
+
+    override fun removeAddress(id: SourceId, address: String): SourceSession {
+        val current = sessionStore.session(id)
+        sessionStore.allSessions
+            .filter { it.serverKey == current.serverKey }
+            .forEach { sessionStore.save(it.without(address)) }
         return sessionStore.session(id)
     }
 
@@ -113,6 +122,12 @@ private suspend fun <T : Any> List<String>.firstAnswer(ask: suspend (String) -> 
     map { address -> async { ask(address) } }
         .firstNotNullOfOrNull { it.await() }
         .also { coroutineContext.cancelChildren() }
+}
+
+private fun SourceSession.without(address: String): SourceSession {
+    val remaining = (listOf(baseUrl) + addresses).distinct() - address
+    if (remaining.isEmpty()) return this
+    return copy(baseUrl = remaining.first(), addresses = remaining, removedAddresses = (removedAddresses + address).distinct())
 }
 
 private val SourceSession.serverKey: String

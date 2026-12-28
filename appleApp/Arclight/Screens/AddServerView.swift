@@ -52,9 +52,7 @@ private struct SourcePicker: View {
                     Text(AddServerCopy.shared.TITLE).textStyle(.largeTitle)
                     Text(AddServerCopy.shared.MESSAGE).textStyle(.body).foregroundStyle(theme.colors.muted)
                 }
-                DiscoveredServers(isSearching: store.state.isSearching, servers: store.state.discovered) {
-                    store.viewModel.onAction(action: AddServerActionChooseDiscovered(server: $0))
-                }
+                DiscoveredServers(state: store.state) { store.viewModel.onAction(action: $0) }
                 LazyVGrid(columns: [GridItem(spacing: Space.m), GridItem()], spacing: Space.m) {
                     ForEach(AddServerCopy.shared.kinds, id: \.self) { kind in
                         Button { store.viewModel.onAction(action: AddServerActionChooseKind(kind: kind)) } label: { SourceTile(kind: kind) }
@@ -168,29 +166,32 @@ private struct ServerUsers: View {
 }
 
 private struct DiscoveredServers: View {
-    let isSearching: Bool
-    let servers: [DiscoveredServer]
-    let onChoose: (DiscoveredServer) -> Void
+    let state: AddServerState
+    let send: (AddServerAction) -> Void
     @Environment(\.theme) private var theme
 
     var body: some View {
-        if isSearching || !servers.isEmpty {
-            VStack(alignment: .leading, spacing: Space.s) {
-                HStack(spacing: Space.xs) {
-                    if isSearching { InlineDial() }
-                    Text(isSearching ? AddServerCopy.shared.SEARCHING : AddServerCopy.shared.FOUND)
-                        .textStyle(.secondary)
-                        .foregroundStyle(theme.colors.muted)
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(spacing: Space.xs) {
+                if state.isSearching { InlineDial() }
+                Text(AddServerCopy.shared.searchTitle(state: state))
+                    .textStyle(.secondary)
+                    .foregroundStyle(theme.colors.muted)
+                Spacer(minLength: Space.s)
+                if !state.isSearching {
+                    Button(AddServerCopy.shared.SEARCH_AGAIN) { send(AddServerActionSearchAgain.shared) }
+                        .textStyle(.bodyStrong)
+                        .foregroundStyle(theme.colors.accent)
                 }
-                if !servers.isEmpty {
-                    ListCard {
-                        ForEach(Array(servers.enumerated()), id: \.offset) { index, server in
-                            if index > 0 { ListDivider() }
-                            Button { onChoose(server) } label: {
-                                ListRow(title: server.name, subtitle: server.summary, showsChevron: true, leading: { ServerLogo(kind: server.kind) }, trailing: { EmptyView() })
-                            }
-                            .buttonStyle(.plain)
+            }
+            if !state.discovered.isEmpty {
+                ListCard {
+                    ForEach(Array(state.discovered.enumerated()), id: \.offset) { index, server in
+                        if index > 0 { ListDivider() }
+                        Button { send(AddServerActionChooseDiscovered(server: server)) } label: {
+                            ListRow(title: server.name, subtitle: server.summary, showsChevron: true, leading: { ServerLogo(kind: server.kind) }, trailing: { EmptyView() })
                         }
+                        .buttonStyle(.plain)
                     }
                 }
             }

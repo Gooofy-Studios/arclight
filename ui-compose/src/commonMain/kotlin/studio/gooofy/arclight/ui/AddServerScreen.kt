@@ -43,7 +43,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import studio.gooofy.arclight.core.model.DiscoveredServer
 import studio.gooofy.arclight.features.sources.presentation.AddServerAction
 import studio.gooofy.arclight.features.sources.presentation.AddServerEffect
 import studio.gooofy.arclight.features.sources.presentation.AddServerViewModel
@@ -54,6 +53,7 @@ import studio.gooofy.arclight.ui.components.CircleButton
 import studio.gooofy.arclight.ui.components.ListCard
 import studio.gooofy.arclight.ui.components.ListDivider
 import studio.gooofy.arclight.ui.components.ListRow
+import studio.gooofy.arclight.ui.components.TextLink
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
@@ -96,7 +96,7 @@ private fun SourcePicker(state: AddServerState, onAction: (AddServerAction) -> U
             Text(AddServerCopy.TITLE, style = ArclightTheme.typography.largeTitle)
             Text(AddServerCopy.MESSAGE, style = ArclightTheme.typography.body, color = ArclightTheme.colors.muted)
         }
-        DiscoveredServers(state.isSearching, state.discovered) { onAction(AddServerAction.ChooseDiscovered(it)) }
+        DiscoveredServers(state, onAction)
         AddServerCopy.kinds.chunked(TILES_PER_ROW).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(ArclightSpace.m)) {
                 row.forEach { kind -> SourceTile(kind, Modifier.weight(1f)) { onAction(AddServerAction.ChooseKind(kind)) } }
@@ -186,22 +186,23 @@ private fun ServerUsers(users: List<ServerUser>, onPick: (ServerUser) -> Unit) {
 }
 
 @Composable
-private fun DiscoveredServers(isSearching: Boolean, servers: List<DiscoveredServer>, onChoose: (DiscoveredServer) -> Unit) {
-    if (!isSearching && servers.isEmpty()) return
+private fun DiscoveredServers(state: AddServerState, onAction: (AddServerAction) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.s)) {
         Row(horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xs), verticalAlignment = Alignment.CenterVertically) {
-            if (isSearching) InlineDial()
+            if (state.isSearching) InlineDial()
             Text(
-                if (isSearching) AddServerCopy.SEARCHING else AddServerCopy.FOUND,
+                AddServerCopy.searchTitle(state),
                 style = ArclightTheme.typography.secondary,
                 color = ArclightTheme.colors.muted,
+                modifier = Modifier.weight(1f),
             )
+            if (!state.isSearching) TextLink(AddServerCopy.SEARCH_AGAIN) { onAction(AddServerAction.SearchAgain) }
         }
-        if (servers.isNotEmpty()) {
+        if (state.discovered.isNotEmpty()) {
             ListCard {
-                servers.forEachIndexed { index, server ->
+                state.discovered.forEachIndexed { index, server ->
                     if (index > 0) ListDivider()
-                    ListRow(title = server.name, subtitle = server.summary, onClick = { onChoose(server) }, leading = { ServerLogo(server.kind) })
+                    ListRow(title = server.name, subtitle = server.summary, onClick = { onAction(AddServerAction.ChooseDiscovered(server)) }, leading = { ServerLogo(server.kind) })
                 }
             }
         }

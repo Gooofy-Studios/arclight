@@ -15,7 +15,7 @@ The main things people do in Arclight, step by step, and what happens behind eac
 - The welcome screen can't be skipped, because the app has nothing to show without a server.
 - On the web, "Search the local network" is skipped: browsers can't do local discovery. The web app
   goes straight to adding a server by address or signing in to Plex.
-- Discovery runs for a few seconds and keeps listening while the screen is open.
+- Discovery runs for a few seconds when the screen opens. Search again repeats it.
 
 ### Adding a server
 

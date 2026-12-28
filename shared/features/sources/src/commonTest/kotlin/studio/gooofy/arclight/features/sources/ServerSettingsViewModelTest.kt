@@ -12,7 +12,9 @@ import studio.gooofy.arclight.features.sources.presentation.ServerSettingsAction
 import studio.gooofy.arclight.features.sources.presentation.ServerSettingsViewModel
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ServerSettingsViewModelTest {
     private val baseUrl = "http://192.168.1.20:8096"
@@ -113,6 +115,45 @@ class ServerSettingsViewModelTest {
             viewModel.state.value.addresses.last(),
         )
         assertEquals(listOf("https://henna.example.net/emby"), sources.sessionStore.sessions.value.single().addresses)
+    }
+
+    @Test
+    fun removingTheCurrentAddressMovesToTheNextOne() = runViewModelTest {
+        val away = "https://henna.example.net"
+        sources.sessionStore.saveSynced(server.copy(addresses = listOf(baseUrl, away)))
+        assertTrue(viewModel.state.value.canRemoveAddresses)
+
+        viewModel.onAction(ServerSettingsAction.RemoveAddress(baseUrl))
+
+        assertEquals(listOf(ServerAddress(away, isHome = false, isCurrent = true)), viewModel.state.value.addresses)
+        val saved = sources.sessionStore.sessions.value.single()
+        assertEquals(away, saved.baseUrl)
+        assertEquals(listOf(baseUrl), saved.removedAddresses)
+    }
+
+    @Test
+    fun theOnlyAddressCannotBeRemoved() = runViewModelTest {
+        assertFalse(viewModel.state.value.canRemoveAddresses)
+
+        viewModel.onAction(ServerSettingsAction.RemoveAddress(baseUrl))
+
+        assertEquals(baseUrl, sources.sessionStore.sessions.value.single().baseUrl)
+    }
+
+    @Test
+    fun addingARemovedAddressBringsItBack() = runViewModelTest {
+        val away = "https://henna.example.net"
+        sources.sessionStore.saveSynced(server.copy(addresses = listOf(baseUrl), removedAddresses = listOf(away)))
+        sources.connector.probes[away] = ServerProbe("server-id", emptyList())
+        viewModel.onAction(ServerSettingsAction.OpenAddAddress)
+        viewModel.onAction(ServerSettingsAction.AddressHostChanged("henna.example.net"))
+
+        viewModel.onAction(ServerSettingsAction.SaveAddress)
+        testScheduler.advanceUntilIdle()
+
+        val saved = sources.sessionStore.sessions.value.single()
+        assertEquals(listOf(baseUrl, away), saved.addresses)
+        assertEquals(emptyList(), saved.removedAddresses)
     }
 
     @Test

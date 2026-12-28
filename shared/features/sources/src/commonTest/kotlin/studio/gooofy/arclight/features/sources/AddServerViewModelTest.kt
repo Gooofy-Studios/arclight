@@ -26,12 +26,29 @@ class AddServerViewModelTest {
     private val home = DiscoveredServer(SourceKind.Emby, "home-id", "Home", "http://192.168.1.10:8096")
     private val added = DiscoveredServer(SourceKind.Emby, "added-id", "Added", "http://192.168.1.11:8096")
     private val sources = TestSources(testSession(id = "added").copy(serverId = "added-id"))
+    private var onNetwork = listOf(home, added)
     private val viewModel by lazy {
-        AddServerViewModel(DefaultServerRepository(sources.connectors, sources.sessionStore, discovery = { listOf(home, added) }, linking = sources.linking))
+        AddServerViewModel(DefaultServerRepository(sources.connectors, sources.sessionStore, discovery = { onNetwork }, linking = sources.linking))
     }
 
     @Test
     fun serversOnTheNetworkThatArentAddedAreListed() = runViewModelTest {
+        assertTrue(viewModel.state.value.isSearching)
+        testScheduler.advanceUntilIdle()
+
+        assertFalse(viewModel.state.value.isSearching)
+        assertEquals(listOf(home), viewModel.state.value.discovered)
+    }
+
+    @Test
+    fun searchingAgainFindsAServerThatWasOff() = runViewModelTest {
+        onNetwork = emptyList()
+        viewModel
+        testScheduler.advanceUntilIdle()
+        assertEquals(emptyList(), viewModel.state.value.discovered)
+        onNetwork = listOf(home)
+
+        viewModel.onAction(AddServerAction.SearchAgain)
         assertTrue(viewModel.state.value.isSearching)
         testScheduler.advanceUntilIdle()
 

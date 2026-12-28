@@ -85,7 +85,7 @@ import studio.gooofy.arclight.ui.components.RingPlayButton
 import studio.gooofy.arclight.ui.components.RollingText
 import studio.gooofy.arclight.ui.components.ScrollBar
 import studio.gooofy.arclight.ui.components.SectionHeader
-import studio.gooofy.arclight.ui.components.SeeAllLink
+import studio.gooofy.arclight.ui.components.TextLink
 import studio.gooofy.arclight.ui.components.SplashHandoff
 import studio.gooofy.arclight.ui.components.Toast
 import studio.gooofy.arclight.ui.components.WIDE_RATIO
@@ -367,7 +367,7 @@ private val captionStyle: TextStyle
 private fun ItemsRow(row: HomeSection.Items, showsMediaBadges: Boolean, onOpenItem: (MediaItem) -> Unit, onSeeAll: (HomeSeeAll) -> Unit) {
     Column(Modifier.padding(top = ArclightSpace.xxl)) {
         val window = LocalWindowLayout.current
-        SectionHeader(row.title, inset = window.inset) { SeeAllLink { onSeeAll(row.seeAll) } }
+        SectionHeader(row.title, inset = window.inset) { TextLink("See all") { onSeeAll(row.seeAll) } }
         PosterStrip(
             row.items,
             showsMediaBadges,

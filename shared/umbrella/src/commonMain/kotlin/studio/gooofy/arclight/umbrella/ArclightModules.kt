@@ -20,6 +20,7 @@ import studio.gooofy.arclight.core.storage.SecureStore
 import studio.gooofy.arclight.core.storage.ServerNetwork
 import studio.gooofy.arclight.core.storage.SessionStore
 import studio.gooofy.arclight.core.storage.SourceAccess
+import studio.gooofy.arclight.core.storage.SubnetDiscovery
 import studio.gooofy.arclight.core.storage.SyncedPreferenceStore
 import studio.gooofy.arclight.core.storage.SyncedSecrets
 import studio.gooofy.arclight.core.storage.SyncedSettings
@@ -66,6 +67,7 @@ fun arclightModules(
 
 private fun coreModule(client: ClientInfo, secureStore: () -> SecureStore, preferenceStore: () -> PreferenceStore) = module {
     val rawPreferences by lazy(preferenceStore)
+    val broadcast = CombinedDiscovery(listOf(embyDiscovery(), jellyfinDiscovery()))
     single { client }
     single {
         SyncedPreferenceStore(
@@ -83,10 +85,10 @@ private fun coreModule(client: ClientInfo, secureStore: () -> SecureStore, prefe
     single { ActiveProfile(get(), get()) { getAll() } }
     single { PlexAccount(get(), get()) } bind AccountLinking::class
     single { SourceConnectors(listOf(EmbyConnector(get(), get()), JellyfinConnector(get(), get()), PlexConnector(get(), get(), get()))) }
-    single<ServerDiscovery> { CombinedDiscovery(listOf(embyDiscovery(), jellyfinDiscovery())) }
-    single { ConnectionResolver(get(), get()) }
+    single<ServerDiscovery> { CombinedDiscovery(listOf(broadcast, SubnetDiscovery(get(), ::currentLocalSubnet))) }
+    single { ConnectionResolver(get(), get(), get()) }
     single { LibraryChanges() }
     single { SourceAccess(get(), get()) }
-    single { ServerNetwork(get(), ::currentLocalSubnet, rawPreferences) }
+    single { ServerNetwork(broadcast, ::currentLocalSubnet, rawPreferences) }
     single { AppResume(get(), get(), get(), get()) }
 }

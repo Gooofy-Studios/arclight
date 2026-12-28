@@ -44,7 +44,9 @@ data class ServerSettingsState(
     val addresses: List<ServerAddress> = emptyList(),
     val userStep: UserStep? = null,
     val addressStep: AddressStep? = null,
-)
+) {
+    val canRemoveAddresses: Boolean get() = addresses.size > 1
+}
 
 sealed interface ServerSettingsAction {
     data object OpenUsers : ServerSettingsAction
@@ -58,6 +60,7 @@ sealed interface ServerSettingsAction {
     data class AddressPathChanged(val value: String) : ServerSettingsAction
     data object SaveAddress : ServerSettingsAction
     data object CloseAddress : ServerSettingsAction
+    data class RemoveAddress(val url: String) : ServerSettingsAction
 }
 
 class ServerSettingsViewModel(sourceId: String, private val repository: ServerRepository) : ViewModel() {
@@ -83,6 +86,7 @@ class ServerSettingsViewModel(sourceId: String, private val repository: ServerRe
             is ServerSettingsAction.AddressPathChanged -> editAddress { copy(path = action.value) }
             ServerSettingsAction.SaveAddress -> saveAddress()
             ServerSettingsAction.CloseAddress -> _state.update { it.copy(addressStep = null) }
+            is ServerSettingsAction.RemoveAddress -> removeAddress(action.url)
         }
     }
 
@@ -146,6 +150,11 @@ class ServerSettingsViewModel(sourceId: String, private val repository: ServerRe
                 updateAddress { it.copy(isSaving = false, error = e.error) }
             }
         }
+    }
+
+    private fun removeAddress(url: String) {
+        val current = session ?: return
+        show(repository.removeAddress(current.sourceId, url))
     }
 
     private fun show(updated: SourceSession) {

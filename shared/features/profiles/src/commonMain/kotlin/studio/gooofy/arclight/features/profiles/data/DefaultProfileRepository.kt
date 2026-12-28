@@ -44,7 +44,7 @@ internal class DefaultProfileRepository(
     override suspend fun signIn(server: LinkableServer, profileId: String, username: String, password: String): SourceSession {
         val sample = sample(server)
         return connectors[sample.kind].signIn(sample, username, password, sessions.deviceId(profileId))
-            .copy(username = username, password = password, profileId = profileId, addresses = sample.addresses)
+            .copy(username = username, password = password, profileId = profileId, addresses = sample.addresses, removedAddresses = sample.removedAddresses)
     }
 
     override suspend fun save(profile: Profile, links: Map<String, SourceSession?>) {
