@@ -18,7 +18,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -65,9 +71,18 @@ fun RollingDigits(text: String, size: DigitTileSize, modifier: Modifier = Modifi
 
 @Composable
 fun RollingText(text: String, style: TextStyle, modifier: Modifier = Modifier) {
+    var shown by remember { mutableStateOf(text) }
+    var hasChanged by remember { mutableStateOf(false) }
+    LaunchedEffect(text) {
+        if (text == shown) return@LaunchedEffect
+        hasChanged = true
+        withFrameNanos {}
+        shown = text
+    }
+    if (!hasChanged) return Text(shown, modifier, style = style, maxLines = 1)
     val roll = rollTransition(LocalReducesMotion.current)
     Row(modifier.clipToBounds()) {
-        text.forEachIndexed { index, character ->
+        shown.forEachIndexed { index, character ->
             key(index) { AnimatedContent(character, transitionSpec = { roll }) { Text(it.toString(), style = style, maxLines = 1) } }
         }
     }

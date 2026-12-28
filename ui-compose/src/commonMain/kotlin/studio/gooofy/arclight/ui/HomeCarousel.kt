@@ -105,7 +105,7 @@ fun HomeCarousel(
             PickPage(pickAt(page), size, onPlay, onOpen)
         }
         Box(Modifier.padding(top = topInset)) { header() }
-        PickDial(loop.dialAt(pagerState.position.toDouble()).toFloat(), picks.size, size, Modifier.align(Alignment.BottomEnd))
+        PickDial({ loop.dialAt(pagerState.position.toDouble()).toFloat() }, picks.size, size, Modifier.align(Alignment.BottomEnd))
     }
 }
 
@@ -163,7 +163,10 @@ private fun PickBackdrops(pagerState: PagerState, pickAt: (Int) -> HomePick) {
 }
 
 private fun Modifier.revealedFromEnd(fraction: () -> Float): Modifier = drawWithContent {
-    clipRect(left = size.width * (1 - fraction().coerceIn(0f, 1f))) { this@drawWithContent.drawContent() }
+    val shown = fraction()
+    val isCovered = shown >= 2f
+    if (shown <= 0f || isCovered) return@drawWithContent
+    clipRect(left = size.width * (1 - shown.coerceAtMost(1f))) { this@drawWithContent.drawContent() }
 }
 
 @Composable
@@ -229,13 +232,14 @@ private fun PickActions(pick: HomePick, size: CarouselSize, onPlay: (MediaItem) 
 }
 
 @Composable
-private fun PickDial(position: Float, count: Int, size: CarouselSize, modifier: Modifier) {
+private fun PickDial(position: () -> Float, count: Int, size: CarouselSize, modifier: Modifier) {
+    val index by remember(position, count) { derivedStateOf { position().roundToInt() % count } }
     Column(
         modifier.padding(end = size.inset, bottom = size.bottom + 4.dp),
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(pickPosition(position.roundToInt() % count, count), style = ArclightTheme.typography.caption.copy(fontFeatureSettings = "tnum", letterSpacing = 0.1.em), color = ArclightTheme.colors.muted)
+        Text(pickPosition(index, count), style = ArclightTheme.typography.caption.copy(fontFeatureSettings = "tnum", letterSpacing = 0.1.em), color = ArclightTheme.colors.muted)
         TuningDial(count, position, Modifier.width(size.dialWidth))
     }
 }

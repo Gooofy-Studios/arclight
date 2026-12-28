@@ -20,6 +20,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -29,6 +33,8 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 private const val TAB_GLOW_ALPHA = 0.4f
 private const val TAB_EDGE_ALPHA = 0.67f
 private const val TAB_FILL_ALPHA = 0.95f
+private val ShadowBlur = 18.dp
+private val ShadowDrop = 14.dp
 
 data class TabItem<T>(val value: T, val label: String, val icon: ImageVector)
 
@@ -44,7 +50,7 @@ fun <T> FloatingTabBar(
     val pills = rememberPillTracker()
     Row(
         modifier
-            .glow(CircleShape, colors.shadow, blur = 18.dp, offsetY = 14.dp)
+            .drawBehind { drawBarShadow(colors.shadow) }
             .background(colors.glass.copy(alpha = TAB_FILL_ALPHA), CircleShape)
             .border(1.dp, colors.line, CircleShape)
             .padding(7.dp)
@@ -57,6 +63,11 @@ fun <T> FloatingTabBar(
             Tab(tab, isSelected, showsLabel = isSelected || showsAllLabels, Modifier.pillSlot(pills, tab.value)) { onSelect(tab.value) }
         }
     }
+}
+
+private fun DrawScope.drawBarShadow(color: Color) {
+    val shadow = size.toRect().translate(0f, ShadowDrop.toPx())
+    drawGlow(color, ShadowBlur.toPx()) { drawRoundRect(shadow, shadow.height / 2, it) }
 }
 
 @Composable

@@ -90,7 +90,7 @@ private fun PauseClockFace(clock: PauseClock, watched: Float, isCompact: Boolean
     val tiles = if (isCompact) CompactTiles else Tiles
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         RollingDigits(clock.now, tiles)
-        TuningDial(DIAL_TICKS, (watched * (DIAL_TICKS - 1)).roundToInt().toFloat(), Modifier.padding(top = 22.dp).width(if (isCompact) CompactDialWidth else DialWidth))
+        TuningDial(DIAL_TICKS, { (watched * (DIAL_TICKS - 1)).roundToInt().toFloat() }, Modifier.padding(top = 22.dp).width(if (isCompact) CompactDialWidth else DialWidth))
         Text(
             "Ends at ${clock.endsAt}".uppercase(),
             style = ArclightTheme.typography.caption.copy(fontFamily = FontFamily.Monospace, letterSpacing = 0.2.em),

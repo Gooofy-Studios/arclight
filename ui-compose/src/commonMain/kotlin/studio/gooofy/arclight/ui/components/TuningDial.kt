@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -44,9 +43,9 @@ private const val BUSY_TICKS = 10
 private val BusyWidth = 64.dp
 
 @Composable
-fun TuningDial(count: Int, needle: Float, modifier: Modifier = Modifier, tint: Color? = null, scale: Float = 1f) {
+fun TuningDial(count: Int, needle: () -> Float, modifier: Modifier = Modifier, tint: Color? = null, scale: Float = 1f) {
     val colors = ArclightTheme.colors
-    Spacer(modifier.height(NeedleHeight * scale).drawBehind { drawDial(count, needle, tint ?: colors.text, tint ?: colors.accentBright, scale) })
+    Spacer(modifier.height(NeedleHeight * scale).drawBehind { drawDial(count, needle(), tint ?: colors.text, tint ?: colors.accentBright, scale) })
 }
 
 @Composable
@@ -72,11 +71,11 @@ fun BusyDial(label: String, tint: Color) {
 }
 
 @Composable
-private fun sweepingNeedle(count: Int): Float {
+private fun sweepingNeedle(count: Int): () -> Float {
     val last = (count - 1).toFloat()
-    if (LocalReducesMotion.current) return last / 2
-    val needle by rememberInfiniteTransition().animateFloat(0f, last, infiniteRepeatable(tween(SWEEP_MILLIS, easing = FastOutSlowInEasing), RepeatMode.Reverse))
-    return needle
+    if (LocalReducesMotion.current) return { last / 2 }
+    val needle = rememberInfiniteTransition().animateFloat(0f, last, infiniteRepeatable(tween(SWEEP_MILLIS, easing = FastOutSlowInEasing), RepeatMode.Reverse))
+    return { needle.value }
 }
 
 private fun DrawScope.drawDial(count: Int, needle: Float, tick: Color, glow: Color, scale: Float) {

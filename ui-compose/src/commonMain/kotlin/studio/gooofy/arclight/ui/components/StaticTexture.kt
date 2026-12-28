@@ -56,7 +56,7 @@ fun StaticTexture(
     val texture = remember(colors, spec) {
         val ink = StaticInk(colors)
         Modifier.drawWithCache {
-            val image = staticImage(spec, ink)
+            val image = sharedStaticImage(spec, ink)
             onDrawBehind { drawImage(image) }
         }
     }
@@ -85,10 +85,17 @@ fun Modifier.staticDissolve(solid: () -> Float, grain: () -> Float, seed: Int = 
 
 private data class StaticSpec(val density: Float, val alpha: Float, val seed: Int, val falloff: StaticFalloff?, val fade: StaticFade)
 
-private class StaticInk(colors: ArclightColors) {
-    val bright = colors.accentBright
-    val mid = colors.accent
-    val dim = colors.muted
+private data class StaticInk(val bright: Color, val mid: Color, val dim: Color) {
+    constructor(colors: ArclightColors) : this(colors.accentBright, colors.accent, colors.muted)
+}
+
+private data class StaticKey(val spec: StaticSpec, val ink: StaticInk, val size: Size, val density: Float)
+
+private var lastStatic: Pair<StaticKey, ImageBitmap>? = null
+
+private fun CacheDrawScope.sharedStaticImage(spec: StaticSpec, ink: StaticInk): ImageBitmap {
+    val key = StaticKey(spec, ink, size, density)
+    return lastStatic?.takeIf { it.first == key }?.second ?: staticImage(spec, ink).also { lastStatic = key to it }
 }
 
 private fun CacheDrawScope.staticImage(spec: StaticSpec, ink: StaticInk): ImageBitmap {

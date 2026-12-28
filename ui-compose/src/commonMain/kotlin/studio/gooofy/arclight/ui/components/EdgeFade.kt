@@ -3,10 +3,13 @@ package studio.gooofy.arclight.ui.components
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -16,11 +19,17 @@ private const val STATUS_BAR_DARKNESS = 0.8f
 private const val STATUS_BAR_HELD_UNTIL = 0.6f
 
 fun Modifier.fadesTopEdge(clearUntil: Dp = 0.dp, opaqueFrom: Dp, strength: () -> Float = { 1f }): Modifier =
-    graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
-        drawContent()
+    graphicsLayer().drawWithContent {
+        val strip = size.copy(height = opaqueFrom.toPx())
         val hidden = Color.Black.copy(alpha = 1f - strength())
-        val fade = Brush.verticalGradient(listOf(hidden, Color.Black), startY = clearUntil.toPx(), endY = opaqueFrom.toPx())
-        drawRect(fade, size = size.copy(height = opaqueFrom.toPx()), blendMode = BlendMode.DstIn)
+        val fade = Brush.verticalGradient(listOf(hidden, Color.Black), startY = clearUntil.toPx(), endY = strip.height)
+        clipRect(top = strip.height) { this@drawWithContent.drawContent() }
+        clipRect(bottom = strip.height) {
+            drawContext.canvas.saveLayer(strip.toRect(), Paint())
+            this@drawWithContent.drawContent()
+            drawRect(fade, size = strip, blendMode = BlendMode.DstIn)
+            drawContext.canvas.restore()
+        }
     }
 
 @Composable

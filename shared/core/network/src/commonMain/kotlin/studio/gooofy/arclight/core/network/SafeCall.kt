@@ -4,12 +4,14 @@ import io.ktor.client.plugins.ResponseException
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLParserException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.io.IOException
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.AppException
 
 suspend fun <T> safeCall(block: suspend () -> T): T = try {
-    block()
+    withContext(Dispatchers.Default) { block() }
 } catch (e: CancellationException) {
     throw e
 } catch (e: AppException) {

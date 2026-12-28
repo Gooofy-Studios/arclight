@@ -1,0 +1,2 @@
+HSPLstudio/gooofy/arclight/**->**(**)**
+Lstudio/gooofy/arclight/**;
