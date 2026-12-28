@@ -1,7 +1,9 @@
 # Contributing
 
-Bug reports and ideas are welcome as GitHub issues. For a larger change, open an issue before you
-write the code, so we can agree on the approach.
+Report bugs as [issues](https://github.com/Gooofy-Studios/arclight/issues/new/choose), and post or
+upvote feature requests in
+[Ideas](https://github.com/Gooofy-Studios/arclight/discussions/categories/ideas). For a larger change,
+open an issue before you write the code, so we can agree on the approach.
 
 ## Before you open a pull request
 

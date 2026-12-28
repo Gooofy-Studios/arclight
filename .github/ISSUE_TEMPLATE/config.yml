@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Request a feature
+    url: https://github.com/Gooofy-Studios/arclight/discussions/categories/ideas
+    about: See what others have asked for, upvote it, or add your own idea.
+  - name: Get help
+    url: https://gooofystudios.com/arclight/help
+    about: Setup and common questions.

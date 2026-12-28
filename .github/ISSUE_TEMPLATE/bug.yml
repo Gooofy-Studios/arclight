@@ -1,0 +1,41 @@
+name: Report a bug
+description: Something in Arclight is broken or doesn't work as you'd expect.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Leave out your server address, passwords and account number, and check your screenshots for them too.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Include the steps that lead to it and what you expected instead.
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and system version
+      placeholder: iPhone 17 Pro, iOS 27.2
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Arclight version
+      description: It's in Settings, under About and help.
+      placeholder: "1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: server
+    attributes:
+      label: Server
+      options: [Emby, Jellyfin, Plex, More than one, Not related to a server]
+    validations:
+      required: true
+  - type: textarea
+    id: file
+    attributes:
+      label: Playback problem?
+      description: Open the title's Media info and paste what it says about the file.
