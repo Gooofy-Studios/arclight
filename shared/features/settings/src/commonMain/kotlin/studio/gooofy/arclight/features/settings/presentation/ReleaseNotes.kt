@@ -7,6 +7,19 @@ data class ReleaseChange(val title: String, val detail: String)
 object ReleaseNotes {
     val releases = listOf(
         Release(
+            "1.0.1",
+            listOf(
+                ReleaseChange("Faster start", "The tuning in screen shows right away, and a slow server no longer holds up your video."),
+                ReleaseChange("Buffer size", "Choose how much of a video loads ahead in Settings, Playback, from 256 MB to the whole video."),
+                ReleaseChange("Change artwork", "Pick a different poster, backdrop or logo from a title's menu. You need to be an administrator of its Emby or Jellyfin server."),
+                ReleaseChange("Artwork settings", "Choose which server's images to show, blur backgrounds for titles and episodes separately, and use the show's artwork for its episodes."),
+                ReleaseChange("Your library, your way", "Set the poster shape for each category, switch servers from the Library tab, and show each library separately if you prefer."),
+                ReleaseChange("Play from Continue watching", "Turn this on in Settings, Home screen to start a video when you tap its card."),
+                ReleaseChange("Finding servers", "Search again when adding a server, and remove addresses you no longer use. Arclight also follows a server when its home address changes."),
+                ReleaseChange("Fixes", "Seasons and episodes no longer go missing, backdrops are sharper and stay after you switch apps, and switching tabs is smoother on older Android phones."),
+            ),
+        ),
+        Release(
             "1.0",
             listOf(
                 ReleaseChange("Arclight is out", "The first public version, for iPhone, iPad and Android phones and tablets."),
