@@ -15,6 +15,7 @@ import studio.gooofy.arclight.core.common.AppException
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.features.library.domain.LibraryRepository
+import studio.gooofy.arclight.features.library.domain.refreshes
 
 data class FavoritesSection(val title: String, val items: List<MediaItem>)
 
@@ -39,7 +40,7 @@ class FavoritesViewModel(private val repository: LibraryRepository) : ViewModel(
 
     init {
         viewModelScope.launch { repository.sessions.collect { load() } }
-        viewModelScope.launch { repository.changes.collect { load() } }
+        viewModelScope.launch { repository.refreshes.collect { load() } }
     }
 
     fun onAction(action: FavoritesAction) {

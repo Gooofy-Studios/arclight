@@ -1,7 +1,10 @@
 package studio.gooofy.arclight.features.library.domain
 
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import studio.gooofy.arclight.core.model.ArtworkKind
 import studio.gooofy.arclight.core.model.ArtworkOption
 import studio.gooofy.arclight.core.model.ItemFilters
@@ -20,6 +23,7 @@ interface LibraryRepository {
     val sessions: StateFlow<List<SourceSession>>
     val changes: SharedFlow<ItemId>
     val reconnected: SharedFlow<SourceId>
+    val artworkServerChanges: Flow<Unit>
 
     suspend fun libraries(sourceId: SourceId): List<Library>
     suspend fun items(
@@ -68,3 +72,5 @@ suspend fun LibraryRepository.playTarget(item: MediaItem): MediaItem? =
 
 private suspend fun LibraryRepository.seriesPlayTarget(series: MediaItem): MediaItem? =
     nextEpisode(series.sourceId, series.id) ?: episodes(series.sourceId, series.id, seasonId = null).firstOrNull()
+
+internal val LibraryRepository.refreshes: Flow<Unit> get() = merge(changes.map {}, artworkServerChanges)

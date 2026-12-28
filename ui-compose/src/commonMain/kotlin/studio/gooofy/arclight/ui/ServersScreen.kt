@@ -25,12 +25,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import studio.gooofy.arclight.features.library.presentation.ArtworkServerOption
 import studio.gooofy.arclight.features.library.presentation.HomeAction
 import studio.gooofy.arclight.features.library.presentation.HomeViewModel
 import studio.gooofy.arclight.features.library.presentation.ServerSection
 import studio.gooofy.arclight.features.library.domain.UnifiedLibrary
 import studio.gooofy.arclight.features.library.presentation.UnifiedLibraryAction
 import studio.gooofy.arclight.features.library.presentation.UnifiedLibraryViewModel
+import studio.gooofy.arclight.features.library.presentation.artworkServerOptions
 import studio.gooofy.arclight.ui.components.ToggleRow
 import studio.gooofy.arclight.features.settings.presentation.ServersCopy
 import studio.gooofy.arclight.ui.components.CircleButton
@@ -38,6 +40,8 @@ import studio.gooofy.arclight.ui.components.DangerRow
 import studio.gooofy.arclight.ui.components.DenDialog
 import studio.gooofy.arclight.ui.components.ListDivider
 import studio.gooofy.arclight.ui.components.ListRow
+import studio.gooofy.arclight.ui.components.PickerOption
+import studio.gooofy.arclight.ui.components.PickerSheet
 import studio.gooofy.arclight.ui.components.ServerLogo
 import studio.gooofy.arclight.ui.components.SettingsGroup
 import studio.gooofy.arclight.ui.components.SettingsPage
@@ -72,12 +76,13 @@ fun ServersScreen(
                 }
             }
         }
-        UnifiedLibraryGroup(unified, unifiedViewModel::onAction)
+        UnifiedLibraryGroup(unified, unified.artworkServerOptions(state.servers), unifiedViewModel::onAction)
     }
 }
 
 @Composable
-private fun UnifiedLibraryGroup(settings: UnifiedLibrary, onAction: (UnifiedLibraryAction) -> Unit) {
+private fun UnifiedLibraryGroup(settings: UnifiedLibrary, artworkServers: List<ArtworkServerOption>, onAction: (UnifiedLibraryAction) -> Unit) {
+    var picksArtworkServer by remember { mutableStateOf(false) }
     SettingsGroup(header = ServersCopy.UNIFIED_LIBRARY) {
         ToggleRow(
             ServersCopy.MERGE_TITLES,
@@ -102,6 +107,20 @@ private fun UnifiedLibraryGroup(settings: UnifiedLibrary, onAction: (UnifiedLibr
             subtitle = ServersCopy.SEPARATE_LIBRARIES_NOTE,
             icon = ArclightIcons.Lib,
         )
+        artworkServers.firstOrNull { it.isSelected }?.let { selected ->
+            ListDivider()
+            ListRow(ServersCopy.ARTWORK, subtitle = ServersCopy.ARTWORK_NOTE, icon = ArclightIcons.Film, value = selected.name, onClick = { picksArtworkServer = true })
+        }
+    }
+    if (picksArtworkServer) {
+        PickerSheet(
+            ServersCopy.ARTWORK,
+            artworkServers.map { PickerOption(it.name, it.isSelected) },
+            onDismiss = { picksArtworkServer = false },
+        ) { index ->
+            onAction(UnifiedLibraryAction.SetArtworkServer(artworkServers[index].sourceId))
+            picksArtworkServer = false
+        }
     }
 }
 

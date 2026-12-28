@@ -22,13 +22,13 @@ internal class DefaultPlaybackRepository(
         withPicked(sources.withSource(sourceId) { item(it, itemId) })
 
     override suspend fun nextEpisode(sourceId: SourceId, episode: MediaItem) =
-        sources.withSource(sourceId) { nextEpisode(it, episode) }?.let(::withPicked)
+        sources.withSource(sourceId) { nextEpisode(it, episode) }?.let { withPicked(it) }
 
     override suspend fun previousEpisode(sourceId: SourceId, episode: MediaItem) =
-        sources.withSource(sourceId) { previousEpisode(it, episode) }?.let(::withPicked)
+        sources.withSource(sourceId) { previousEpisode(it, episode) }?.let { withPicked(it) }
 
     override suspend fun playlistItems(sourceId: SourceId, playlistId: ItemId) =
-        sources.withSource(sourceId) { playlistItems(it, playlistId) }.map(::withPicked)
+        sources.withSource(sourceId) { playlistItems(it, playlistId) }.map { withPicked(it) }
 
     override suspend fun streamEndpoint(sourceId: SourceId, item: MediaItem, version: MediaVersion) =
         sources.withSource(sourceId) { streamEndpoint(it, item, version) }
@@ -59,5 +59,5 @@ internal class DefaultPlaybackRepository(
     override suspend fun setPlayed(sourceId: SourceId, itemId: ItemId, played: Boolean) =
         sources.withSource(sourceId) { setPlayed(it, itemId, played) }
 
-    private fun withPicked(item: MediaItem): MediaItem = pickedArtwork.applyTo(listOf(item)).single()
+    private suspend fun withPicked(item: MediaItem): MediaItem = pickedArtwork.applyTo(listOf(item)).single()
 }

@@ -91,6 +91,7 @@ class BrowseViewModel(
         loadMore()
         if (isFilterable && target.fixedGenres.isEmpty()) loadGenres()
         viewModelScope.launch { repository.changes.collect(::refreshItem) }
+        viewModelScope.launch { repository.artworkServerChanges.collect { reload { it } } }
     }
 
     fun onAction(action: BrowseAction) {

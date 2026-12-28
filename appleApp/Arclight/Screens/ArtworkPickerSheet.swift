@@ -5,6 +5,7 @@ struct ArtworkPickerSheet: View {
     let picker: ArtworkPicker
     let send: (ItemMenuAction) -> Void
     @Environment(\.theme) private var theme
+    @Environment(\.windowLayout) private var window
 
     var body: some View {
         VStack(spacing: Space.l) {
@@ -18,6 +19,7 @@ struct ArtworkPickerSheet: View {
         .padding(.top, Space.l)
         .denScreen()
         .interactiveDismissDisabled(picker.isSaving)
+        .presentationSizing(RoomySheetSizing(window: window))
     }
 
     private var header: some View {
@@ -50,13 +52,18 @@ struct ArtworkPickerSheet: View {
     }
 
     private func grid(_ options: [ArtworkOption]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: picker.kind.tileMinWidth), spacing: Space.s)], spacing: Space.s) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: picker.kind.tileMinWidth(isTablet: window.isTablet)), spacing: Space.s, alignment: .top)], spacing: Space.s) {
             ForEach(Array(options.enumerated()), id: \.offset) { index, option in
                 Button { send(ItemMenuActionSelectArtwork(option: option)) } label: {
-                    ArtworkTile(option: option, kind: picker.kind, isSelected: option == picker.selected)
+                    VStack(spacing: Space.xxs) {
+                        ArtworkTile(option: option, kind: picker.kind, isSelected: option == picker.selected)
+                        if let resolution = option.resolution {
+                            Text(resolution).textStyle(.caption).foregroundStyle(theme.colors.muted)
+                        }
+                    }
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(picker.kind.label) \(index + 1)")
+                .accessibilityLabel(["\(picker.kind.label) \(index + 1)", option.resolution].compactMap(\.self).joined(separator: ", "))
                 .accessibilityAddTraits(option == picker.selected ? .isSelected : [])
             }
         }
@@ -90,13 +97,22 @@ struct ArtworkPickerSheet: View {
     }
 }
 
-private struct ArtworkTile: View {
-    private static var logoHeight: CGFloat { 56 }
+private struct RoomySheetSizing: PresentationSizing {
+    private static let maxWidth: CGFloat = 1000
 
+    let window: WindowLayout
+
+    func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize {
+        ProposedViewSize(width: min(window.contentWidth, Self.maxWidth), height: window.size.height - tabletInset * 2)
+    }
+}
+
+private struct ArtworkTile: View {
     let option: ArtworkOption
     let kind: ArtworkKind
     let isSelected: Bool
     @Environment(\.theme) private var theme
+    @Environment(\.windowLayout) private var window
 
     var body: some View {
         artwork
@@ -110,7 +126,7 @@ private struct ArtworkTile: View {
         if kind == .logo {
             theme.colors.raised
                 .aspectRatio(kind.tileRatio, contentMode: .fit)
-                .overlay { LogoImage(url: option.previewUrl, title: "", maxHeight: Self.logoHeight, background: theme.colors.raised).padding(Space.s) }
+                .overlay { LogoImage(url: option.previewUrl, title: "", maxHeight: window.isTablet ? 88 : 56, background: theme.colors.raised).padding(Space.s) }
                 .clipShape(.rect(cornerRadius: Radius.m))
         } else {
             Artwork(imageUrl: option.previewUrl, aspectRatio: kind.tileRatio)
@@ -120,5 +136,8 @@ private struct ArtworkTile: View {
 
 private extension ArtworkKind {
     var tileRatio: CGFloat { self == .poster ? posterRatio : 16 / 9 }
-    var tileMinWidth: CGFloat { self == .poster ? 104 : 150 }
+
+    func tileMinWidth(isTablet: Bool) -> CGFloat {
+        if self == .poster { isTablet ? 160 : 104 } else { isTablet ? 260 : 150 }
+    }
 }

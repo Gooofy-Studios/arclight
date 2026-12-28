@@ -167,7 +167,7 @@ class JellyfinConnectorTest {
         assertEquals("Primary", requests.single().url.parameters["Type"])
         assertEquals(
             listOf(
-                ArtworkOption("https://image.tmdb.org/t/p/original/a.jpg", "https://image.tmdb.org/t/p/w500/a.jpg", "TheMovieDb"),
+                ArtworkOption("https://image.tmdb.org/t/p/original/a.jpg", "https://image.tmdb.org/t/p/w500/a.jpg", "TheMovieDb", 2000, 3000),
                 ArtworkOption("https://art.example/b.jpg", "https://art.example/b-small.jpg", "Fanart"),
             ),
             options,
@@ -226,7 +226,7 @@ class JellyfinConnectorTest {
 
     private companion object {
         const val BACKDROPS = """["a","b"]"""
-        const val REMOTE_IMAGES = """{"Images":[{"Url":"https://image.tmdb.org/t/p/original/a.jpg","ProviderName":"TheMovieDb"},
+        const val REMOTE_IMAGES = """{"Images":[{"Url":"https://image.tmdb.org/t/p/original/a.jpg","ProviderName":"TheMovieDb","Width":2000,"Height":3000},
             {"Url":"https://art.example/b.jpg","ThumbnailUrl":"https://art.example/b-small.jpg","ProviderName":"Fanart"},{"ProviderName":"Broken"}]}"""
         const val FILM = """{"Id":"film","Type":"Movie","BackdropImageTags":["a","b"],"MediaSources":[{"Id":"v","Container":"mkv"}],"Trickplay":{"v":{
             "640":{"Width":640,"Height":360,"TileWidth":10,"TileHeight":10,"ThumbnailCount":150,"Interval":10000},

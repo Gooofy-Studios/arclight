@@ -46,6 +46,11 @@ class DefaultUnifiedLibraryRepository(private val store: PreferenceStore) : Unif
         _settings.update { it.copy(artworkPicks = picks) }
     }
 
+    override fun setArtworkServer(sourceId: String?) {
+        store.putString(ARTWORK_SERVER_KEY, sourceId.orEmpty())
+        _settings.update { it.copy(artworkServer = sourceId) }
+    }
+
     fun reload() {
         _settings.value = load()
     }
@@ -58,6 +63,7 @@ class DefaultUnifiedLibraryRepository(private val store: PreferenceStore) : Unif
             separatesLibraries = store.flag(SEPARATES_LIBRARIES_KEY) ?: defaults.separatesLibraries,
             posters = store.map(POSTERS_KEY, postersSerializer) ?: defaults.posters,
             artworkPicks = store.map(ARTWORK_PICKS_KEY, artworkPicksSerializer) ?: defaults.artworkPicks,
+            artworkServer = store.getString(ARTWORK_SERVER_KEY)?.ifEmpty { null },
         )
     }
 
@@ -75,9 +81,10 @@ class DefaultUnifiedLibraryRepository(private val store: PreferenceStore) : Unif
         private const val SEPARATES_LIBRARIES_KEY = "library_separates_libraries"
         private const val POSTERS_KEY = "library_posters"
         private const val ARTWORK_PICKS_KEY = "library_artwork_picks"
+        private const val ARTWORK_SERVER_KEY = "library_artwork_server"
         private val postersSerializer = MapSerializer(String.serializer(), RowPoster.serializer())
         private val artworkPicksSerializer = MapSerializer(String.serializer(), ArtworkPick.serializer())
 
-        val SYNCED_KEYS = setOf(MERGES_TITLES_KEY, PICKS_BEST_VERSION_KEY, SEPARATES_LIBRARIES_KEY, POSTERS_KEY, ARTWORK_PICKS_KEY)
+        val SYNCED_KEYS = setOf(MERGES_TITLES_KEY, PICKS_BEST_VERSION_KEY, SEPARATES_LIBRARIES_KEY, POSTERS_KEY, ARTWORK_PICKS_KEY, ARTWORK_SERVER_KEY)
     }
 }

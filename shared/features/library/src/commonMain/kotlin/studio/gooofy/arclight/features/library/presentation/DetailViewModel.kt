@@ -139,6 +139,7 @@ class DetailViewModel(
                 refreshSimilar(it)
             }
         }
+        viewModelScope.launch { repository.artworkServerChanges.collect { reload() } }
         viewModelScope.launch { followRatings() }
         viewModelScope.launch { offerArtworkChange(sourceId) }
     }

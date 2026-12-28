@@ -46,6 +46,7 @@ import studio.gooofy.arclight.features.library.domain.UnifiedTitles
 import studio.gooofy.arclight.features.library.domain.isLandscape
 import studio.gooofy.arclight.features.library.domain.withoutHidden
 import studio.gooofy.arclight.features.library.domain.playTarget
+import studio.gooofy.arclight.features.library.domain.refreshes
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -166,8 +167,9 @@ class HomeViewModel(
             }
         }
         viewModelScope.launch { layout.hidden.collect { publish(loaded) } }
-        viewModelScope.launch { merge(repository.changes.map {}, lists.changes, history.imports).collect { reload() } }
+        viewModelScope.launch { merge(repository.refreshes, lists.changes, history.imports).collect { reload() } }
         viewModelScope.launch { repository.changes.collect(::refreshPick) }
+        viewModelScope.launch { repository.artworkServerChanges.collect { _state.value.picks.forEach { refreshPick(it.item.id) } } }
         viewModelScope.launch { state.map { it.toastNotice }.distinctUntilChanged().collectLatest(::dismissNoticeLater) }
     }
 

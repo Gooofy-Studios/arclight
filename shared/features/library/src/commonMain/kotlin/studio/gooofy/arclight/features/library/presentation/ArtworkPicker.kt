@@ -42,6 +42,13 @@ data class ArtworkPicker(
 
 val ArtworkKind.label: String get() = name
 
+val ArtworkOption.resolution: String?
+    get() {
+        val width = width?.takeIf { it > 0 } ?: return null
+        val height = height?.takeIf { it > 0 } ?: return null
+        return "$width × $height"
+    }
+
 private val ArtworkKind.noun: String get() = name.lowercase()
 
 internal val MediaItem.hasArtworkOptions: Boolean

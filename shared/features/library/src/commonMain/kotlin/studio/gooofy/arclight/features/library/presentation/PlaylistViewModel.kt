@@ -15,6 +15,7 @@ import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.player.PlaybackStart
 import studio.gooofy.arclight.features.library.domain.LibraryRepository
+import studio.gooofy.arclight.features.library.domain.refreshes
 
 sealed interface PlaylistState {
     data object Loading : PlaylistState
@@ -40,7 +41,7 @@ class PlaylistViewModel(
 
     init {
         load()
-        viewModelScope.launch { repository.changes.collect { load() } }
+        viewModelScope.launch { repository.refreshes.collect { load() } }
     }
 
     fun onAction(action: PlaylistAction) {

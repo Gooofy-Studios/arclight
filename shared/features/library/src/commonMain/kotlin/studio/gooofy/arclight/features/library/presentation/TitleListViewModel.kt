@@ -6,7 +6,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
@@ -18,6 +17,7 @@ import studio.gooofy.arclight.core.player.TitleLists
 import studio.gooofy.arclight.features.library.domain.LibraryRepository
 import studio.gooofy.arclight.features.library.domain.ListMatch
 import studio.gooofy.arclight.features.library.domain.ListedTitles
+import studio.gooofy.arclight.features.library.domain.refreshes
 
 data class TitleListState(
     val items: List<MediaItem> = emptyList(),
@@ -43,7 +43,7 @@ class TitleListViewModel(
 
     init {
         viewModelScope.launch {
-            merge(repository.changes.map {}, lists.changes).onStart { emit(Unit) }.collectLatest { load() }
+            merge(repository.refreshes, lists.changes).onStart { emit(Unit) }.collectLatest { load() }
         }
     }
 

@@ -9,6 +9,7 @@ data class UnifiedLibrary(
     val separatesLibraries: Boolean = false,
     val posters: Map<String, RowPoster> = emptyMap(),
     val artworkPicks: Map<String, ArtworkPick> = emptyMap(),
+    val artworkServer: String? = null,
 )
 
 @Serializable
@@ -22,4 +23,5 @@ interface UnifiedLibraryRepository {
     fun setSeparatesLibraries(separates: Boolean)
     fun setPoster(category: String, poster: RowPoster)
     fun setArtworkPicks(picks: Map<String, ArtworkPick>)
+    fun setArtworkServer(sourceId: String?)
 }

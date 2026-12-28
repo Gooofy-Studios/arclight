@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -41,6 +42,7 @@ fun ArclightSheet(
     onDismiss: () -> Unit,
     skipsPartialExpansion: Boolean = false,
     anchor: IntRect? = null,
+    tabletWidth: Dp = TabletSheetWidth,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = ArclightTheme.colors
@@ -53,7 +55,7 @@ fun ArclightSheet(
             Column(
                 Modifier
                     .padding(vertical = ArclightSpace.xxl)
-                    .width(TabletSheetWidth)
+                    .width(tabletWidth)
                     .clip(shape)
                     .background(colors.bgRaised)
                     .border(1.dp, colors.line, shape)

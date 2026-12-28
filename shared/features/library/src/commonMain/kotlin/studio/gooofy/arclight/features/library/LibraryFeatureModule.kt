@@ -13,6 +13,7 @@ import studio.gooofy.arclight.features.library.data.DefaultLibraryRepository
 import studio.gooofy.arclight.features.library.data.DefaultPickedArtwork
 import studio.gooofy.arclight.features.library.data.DefaultSearchHistory
 import studio.gooofy.arclight.features.library.data.DefaultUnifiedLibraryRepository
+import studio.gooofy.arclight.features.library.data.ServerTitles
 import studio.gooofy.arclight.features.library.data.UnifiedCopyFinder
 import studio.gooofy.arclight.features.library.domain.UnifiedLibraryRepository
 import studio.gooofy.arclight.features.library.domain.UnifiedTitles
@@ -40,6 +41,7 @@ import studio.gooofy.arclight.features.library.presentation.SearchViewModel
 import studio.gooofy.arclight.features.library.presentation.TitleListViewModel
 
 val libraryFeatureModule = module {
+    single { ServerTitles(get(), get()) }
     singleOf(::DefaultPickedArtwork) bind PickedArtwork::class
     singleOf(::DefaultLibraryRepository) bind LibraryRepository::class
     singleOf(::DefaultSearchHistory) bind SearchHistory::class

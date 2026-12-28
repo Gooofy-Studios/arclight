@@ -3,11 +3,15 @@ package studio.gooofy.arclight.features.library.data
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import studio.gooofy.arclight.core.common.AppException
 import studio.gooofy.arclight.core.model.ArtworkKind
@@ -41,6 +45,8 @@ internal class DefaultLibraryRepository(
     override val sessions = sessionStore.sessions
     override val changes: SharedFlow<ItemId> = libraryChanges.items
     override val reconnected: SharedFlow<SourceId> = _reconnected.asSharedFlow()
+    override val artworkServerChanges: Flow<Unit> =
+        merge(pickedArtwork.serverChanges, reconnected.filter { it == pickedArtwork.chosenServer }.map {})
 
     override suspend fun libraries(sourceId: SourceId) = try {
         sources.withSource(sourceId) { libraries(it) }.also { noteReached(sourceId) }
@@ -178,7 +184,7 @@ internal class DefaultLibraryRepository(
     private suspend fun titlesFrom(sourceId: SourceId, load: suspend SourceConnector.(SourceSession) -> List<MediaItem>): List<MediaItem> =
         withPicked(sources.withSource(sourceId, load))
 
-    private fun withPicked(items: List<MediaItem>): List<MediaItem> = pickedArtwork.applyTo(items, unreachable.value)
+    private suspend fun withPicked(items: List<MediaItem>): List<MediaItem> = pickedArtwork.applyTo(items, unreachable.value)
 
     private suspend fun changing(itemId: ItemId, change: suspend () -> Unit) {
         change()

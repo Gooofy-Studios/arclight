@@ -29,6 +29,7 @@ import studio.gooofy.arclight.features.library.presentation.ItemMenuEntry
 import studio.gooofy.arclight.features.library.presentation.ItemMenuViewModel
 import studio.gooofy.arclight.features.library.presentation.ItemNotice
 import studio.gooofy.arclight.features.library.presentation.WatchPrompt
+import studio.gooofy.arclight.features.library.presentation.resolution
 
 class ItemMenuViewModelTest {
     private val session = testSession()
@@ -287,5 +288,12 @@ class ItemMenuViewModelTest {
     @Test
     fun titlesThatCantBeFavoritesDontOfferIt() {
         assertEquals(emptyList(), ItemMenu(movie.copy(canBeFavorite = false)).entries.filter { it == ItemMenuEntry.AddToFavorites || it == ItemMenuEntry.RemoveFromFavorites })
+    }
+
+    @Test
+    fun artworkShowsItsResolutionOnlyWhenKnown() {
+        assertEquals("2000 × 3000", poster.copy(width = 2000, height = 3000).resolution)
+        assertNull(poster.resolution)
+        assertNull(poster.copy(width = 0, height = 0).resolution)
     }
 }

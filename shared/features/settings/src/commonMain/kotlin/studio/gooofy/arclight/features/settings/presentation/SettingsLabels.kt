@@ -42,6 +42,8 @@ object ServersCopy {
     const val BEST_VERSION_NOTE = "Choose the copy this device plays best"
     const val SEPARATE_LIBRARIES = "Show libraries separately"
     const val SEPARATE_LIBRARIES_NOTE = "Give each library on your servers its own place in the Library tab"
+    const val ARTWORK = "Artwork"
+    const val ARTWORK_NOTE = "Whose images to show when a title is on more than one server"
     const val NAME = "Name"
     const val SIGNED_IN_AS = "Signed in as"
     const val USERS_MESSAGE = "Pick the server user this profile watches as."

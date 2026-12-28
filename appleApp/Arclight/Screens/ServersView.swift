@@ -22,7 +22,7 @@ struct ServersView: View {
                             }
                         }
                     }
-                    UnifiedLibraryGroup()
+                    UnifiedLibraryGroup(servers: home.state.servers)
                 }
             }
         }
@@ -30,6 +30,9 @@ struct ServersView: View {
 }
 
 private struct UnifiedLibraryGroup: View {
+    let servers: [ServerSection]
+    @State private var picksArtworkServer = false
+
     var body: some View {
         WithViewModel(make: { ViewModelStore(ArclightShared.shared.unifiedLibraryViewModel(), state: \.state) }) { store in
             SettingsGroup(header: ServersCopy.shared.UNIFIED_LIBRARY) {
@@ -47,6 +50,23 @@ private struct UnifiedLibraryGroup: View {
                     get: { store.state.separatesLibraries },
                     set: { store.viewModel.onAction(action: UnifiedLibraryActionSetSeparatesLibraries(separates: $0)) }
                 ))
+                let options = store.state.artworkServerOptions(servers: servers)
+                if let selected = options.first(where: \.isSelected) {
+                    ListDivider()
+                    Button { picksArtworkServer = true } label: {
+                        ListRow(ServersCopy.shared.ARTWORK, icon: .film, subtitle: ServersCopy.shared.ARTWORK_NOTE, value: selected.name)
+                    }
+                    .buttonStyle(.plain)
+                    .bottomSheet(isPresented: $picksArtworkServer) {
+                        PickerSheet(
+                            title: ServersCopy.shared.ARTWORK,
+                            options: options.map { PickerOption(title: $0.name, isSelected: $0.isSelected) }
+                        ) { index in
+                            store.viewModel.onAction(action: UnifiedLibraryActionSetArtworkServer(sourceId: options[index].sourceId))
+                            picksArtworkServer = false
+                        }
+                    }
+                }
             }
         }
     }

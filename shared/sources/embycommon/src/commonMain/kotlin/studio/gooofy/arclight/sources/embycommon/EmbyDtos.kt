@@ -39,6 +39,8 @@ internal data class RemoteImageDto(
     @SerialName("Url") val url: String? = null,
     @SerialName("ThumbnailUrl") val thumbnailUrl: String? = null,
     @SerialName("ProviderName") val providerName: String? = null,
+    @SerialName("Width") val width: Int? = null,
+    @SerialName("Height") val height: Int? = null,
 )
 
 @Serializable

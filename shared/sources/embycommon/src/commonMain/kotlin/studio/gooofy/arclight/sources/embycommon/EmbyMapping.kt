@@ -206,7 +206,7 @@ private fun backdropUrl(session: SourceSession, itemId: String, tag: String?): S
     imageUrl(session, itemId, "Backdrop", tag, "maxWidth=2560")
 
 internal fun RemoteImageDto.toArtworkOption(): ArtworkOption? =
-    url?.let { ArtworkOption(it, previewUrl = thumbnailUrl ?: it.replace(TMDB_ORIGINAL, TMDB_PREVIEW), providerName = providerName) }
+    url?.let { ArtworkOption(it, previewUrl = thumbnailUrl ?: it.replace(TMDB_ORIGINAL, TMDB_PREVIEW), providerName, width, height) }
 
 private const val TMDB_ORIGINAL = "image.tmdb.org/t/p/original/"
 private const val TMDB_PREVIEW = "image.tmdb.org/t/p/w500/"

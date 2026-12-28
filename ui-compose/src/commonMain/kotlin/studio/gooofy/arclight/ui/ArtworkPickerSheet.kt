@@ -34,6 +34,7 @@ import studio.gooofy.arclight.core.model.ArtworkOption
 import studio.gooofy.arclight.features.library.presentation.ArtworkPicker
 import studio.gooofy.arclight.features.library.presentation.ItemMenuAction
 import studio.gooofy.arclight.features.library.presentation.label
+import studio.gooofy.arclight.features.library.presentation.resolution
 import studio.gooofy.arclight.ui.components.ArclightButton
 import studio.gooofy.arclight.ui.components.ArclightSheet
 import studio.gooofy.arclight.ui.components.Artwork
@@ -43,6 +44,7 @@ import studio.gooofy.arclight.ui.components.CircleButton
 import studio.gooofy.arclight.ui.components.EmptyState
 import studio.gooofy.arclight.ui.components.ErrorCard
 import studio.gooofy.arclight.ui.components.LoadingDial
+import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.POSTER_RATIO
 import studio.gooofy.arclight.ui.components.SegmentedControl
 import studio.gooofy.arclight.ui.components.WIDE_RATIO
@@ -52,13 +54,20 @@ import studio.gooofy.arclight.ui.theme.ArclightRadius
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
-private val LogoTileHeight = 56.dp
-private val PosterTileWidth = 104.dp
-private val WideTileWidth = 150.dp
+private val MaxTabletWidth = 1000.dp
+
+private data class TileSizes(val posterWidth: Dp, val wideWidth: Dp, val logoHeight: Dp)
+
+private val PhoneTiles = TileSizes(posterWidth = 104.dp, wideWidth = 150.dp, logoHeight = 56.dp)
+private val TabletTiles = TileSizes(posterWidth = 160.dp, wideWidth = 260.dp, logoHeight = 88.dp)
+
+private val tiles: TileSizes
+    @Composable get() = if (LocalWindowLayout.current.isTablet) TabletTiles else PhoneTiles
 
 @Composable
 internal fun ArtworkPickerSheet(picker: ArtworkPicker, onAction: (ItemMenuAction) -> Unit) {
-    ArclightSheet({ onAction(ItemMenuAction.CloseArtworkPicker) }, skipsPartialExpansion = true) {
+    val tabletWidth = minOf(LocalWindowLayout.current.contentWidth, MaxTabletWidth)
+    ArclightSheet({ onAction(ItemMenuAction.CloseArtworkPicker) }, skipsPartialExpansion = true, tabletWidth = tabletWidth) {
         Header(picker, onAction)
         Choices(picker, onAction)
         Footer(picker, onAction)
@@ -94,14 +103,19 @@ private fun ColumnScope.Choices(picker: ArtworkPicker, onAction: (ItemMenuAction
 @Composable
 private fun ColumnScope.ArtworkGrid(kind: ArtworkKind, options: List<ArtworkOption>, selected: ArtworkOption?, onAction: (ItemMenuAction) -> Unit) {
     LazyVerticalGrid(
-        GridCells.Adaptive(if (kind == ArtworkKind.Poster) PosterTileWidth else WideTileWidth),
+        GridCells.Adaptive(if (kind == ArtworkKind.Poster) tiles.posterWidth else tiles.wideWidth),
         Modifier.weight(1f).fillMaxWidth(),
         contentPadding = PaddingValues(ArclightSpace.l),
         horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s),
         verticalArrangement = Arrangement.spacedBy(ArclightSpace.s),
     ) {
         itemsIndexed(options) { index, option ->
-            ArtworkTile(option, kind, "${kind.label} ${index + 1}", isSelected = option == selected) { onAction(ItemMenuAction.SelectArtwork(option)) }
+            Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.xxs)) {
+                ArtworkTile(option, kind, "${kind.label} ${index + 1}", isSelected = option == selected) { onAction(ItemMenuAction.SelectArtwork(option)) }
+                option.resolution?.let {
+                    Text(it, Modifier.fillMaxWidth(), style = ArclightTheme.typography.caption, color = ArclightTheme.colors.muted, textAlign = TextAlign.Center)
+                }
+            }
         }
     }
 }
@@ -125,7 +139,7 @@ private fun ArtworkTile(option: ArtworkOption, kind: ArtworkKind, label: String,
 private fun LogoTile(url: String) {
     val background = ArclightTheme.colors.raised
     Box(Modifier.fillMaxSize().background(background).padding(ArclightSpace.s), contentAlignment = Alignment.Center) {
-        Logo(url, title = "", LogoTileHeight, Modifier, Alignment.Center, maxWidth = Dp.Infinity, background = background)
+        Logo(url, title = "", tiles.logoHeight, Modifier, Alignment.Center, maxWidth = Dp.Infinity, background = background)
     }
 }
 

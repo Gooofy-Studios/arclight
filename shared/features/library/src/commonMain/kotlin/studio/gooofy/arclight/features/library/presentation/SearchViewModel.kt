@@ -103,6 +103,7 @@ class SearchViewModel(
             }
         }
         viewModelScope.launch { repository.changes.collect(::refreshTitle) }
+        viewModelScope.launch { repository.artworkServerChanges.collect { reloadIndex() } }
     }
 
     fun onAction(action: SearchAction) {
@@ -124,6 +125,11 @@ class SearchViewModel(
         val query = _state.value.query
         changeQuery("", delayMs = 0)
         changeQuery(query, delayMs = 0)
+    }
+
+    private fun reloadIndex() {
+        _state.update { it.copy(bestMatch = null) }
+        repository.sessions.value.forEach { loadIndex(it.sourceId) }
     }
 
     private fun loadIndex(sourceId: SourceId) {

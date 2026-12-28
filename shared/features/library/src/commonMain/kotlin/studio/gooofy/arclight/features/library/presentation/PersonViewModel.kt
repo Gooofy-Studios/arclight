@@ -16,6 +16,7 @@ import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.PersonProfile
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.features.library.domain.LibraryRepository
+import studio.gooofy.arclight.features.library.domain.refreshes
 
 sealed interface PersonState {
     data object Loading : PersonState
@@ -41,7 +42,7 @@ class PersonViewModel(
 
     init {
         load()
-        viewModelScope.launch { repository.changes.collect { load() } }
+        viewModelScope.launch { repository.refreshes.collect { load() } }
     }
 
     private fun load() {
