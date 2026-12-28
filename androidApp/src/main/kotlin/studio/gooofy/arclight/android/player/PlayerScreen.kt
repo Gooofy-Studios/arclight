@@ -81,7 +81,6 @@ import studio.gooofy.arclight.features.playback.presentation.SwipeSeek
 import studio.gooofy.arclight.features.playback.presentation.VideoFit
 import studio.gooofy.arclight.features.playback.presentation.VideoZoom
 import studio.gooofy.arclight.ui.components.CastingBackdrop
-import studio.gooofy.arclight.ui.components.LoadingDial
 import studio.gooofy.arclight.ui.components.SubtitleInsets
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
@@ -125,7 +124,7 @@ fun PlayerScreen(sourceId: SourceId, itemId: ItemId, start: PlaybackStart, onBac
         CompositionLocalProvider(LocalContentColor provides Color.White) {
             Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                 when (val current = state) {
-                    PlayerState.Preparing -> LoadingDial(tint = Color.White)
+                    PlayerState.Preparing -> PlayerLoadingView(isConverted = false, hasStarted = false)
                     is PlayerState.Failed -> Text(current.error.userMessage, style = ArclightTheme.typography.body)
                     is PlayerState.AwayFromServer -> AwayFromServerDialog(
                         onPlay = { viewModel.onAction(PlayerAction.PlayAwayFromServer(it)) },

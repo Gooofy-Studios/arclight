@@ -1,5 +1,7 @@
 package studio.gooofy.arclight.features.playback
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -76,6 +78,24 @@ class UnifiedPlaybackTest {
         assertEquals(better.id, ready.plan.item.id)
         assertEquals("direct/b-version", ready.stream.endpoint.url)
         assertEquals(1200.0, ready.stream.startSeconds)
+    }
+
+    @Test
+    fun aSlowServerDoesNotHoldUpPlaybackAndStillGetsTheProgress() = runViewModelTest {
+        sources.connector.items[ItemId("item")] = copy("item", home.sourceId, width = 1920)
+        val other = CompletableDeferred<List<MediaItem>>()
+        val viewModel = playerViewModel(SlowCopies(other))
+
+        assertEquals(ItemId("item"), viewModel.ready().plan.item.id)
+
+        other.complete(listOf(copy("b", office.sourceId, width = 3840)))
+        testScheduler.advanceUntilIdle()
+        viewModel.onAction(PlayerAction.Progressed(95.0, isPlaying = true))
+        viewModel.clear()
+        testScheduler.runCurrent()
+
+        val stops = sources.connector.reports.filter { it.second.event == PlaybackEvent.Stopped }
+        assertEquals(listOf(home.sourceId, office.sourceId), stops.map { it.first })
     }
 
     @Test
@@ -192,6 +212,11 @@ class UnifiedPlaybackTest {
             home.sourceId, ItemId("item"), start, appleCapabilities, false, repository, planner,
             PlaybackReporter(repository, backgroundScope), preferences, copyFinder = copies,
         ).also { testScheduler.advanceUntilIdle() }
+    }
+
+    private class SlowCopies(private val copies: Deferred<List<MediaItem>>) : TitleCopyFinder {
+        override val picksBestVersion = true
+        override suspend fun copiesOf(item: MediaItem): List<MediaItem> = copies.await()
     }
 
     private class FixedCopies(private val copies: List<MediaItem>, override val picksBestVersion: Boolean = true) : TitleCopyFinder {

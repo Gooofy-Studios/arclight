@@ -30,7 +30,7 @@ struct PlayerView: View {
 
     @ViewBuilder private func content(_ store: ViewModelStore<PlayerViewModel, PlayerState>) -> some View {
         switch onEnum(of: store.state) {
-        case .preparing: PlayerPlaceholder { LoadingDial(tint: .white) }
+        case .preparing: PlayerPlaceholder { PlayerLoadingView(isConverted: false, hasStarted: false) }
         case .failed(let failed): PlayerPlaceholder { Text(failed.error.userMessage).textStyle(.body) }
         case .awayFromServer:
             AwayFromServerDialog(

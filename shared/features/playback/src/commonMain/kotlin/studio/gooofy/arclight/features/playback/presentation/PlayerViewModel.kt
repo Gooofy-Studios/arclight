@@ -3,6 +3,7 @@ package studio.gooofy.arclight.features.playback.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import studio.gooofy.arclight.core.common.AppError
 import studio.gooofy.arclight.core.common.AppException
 import studio.gooofy.arclight.core.model.Chapter
@@ -258,7 +260,10 @@ class PlayerViewModel(
 
     private suspend fun playedCopy(requested: MediaItem): MediaItem {
         if (!savesHistory || start.isCast) return requested
-        val all = requested.withCopies(copyFinder.copiesOf(requested)).allCopies
+        val lookup = viewModelScope.async { copyFinder.copiesOf(requested) }
+        val found = withTimeoutOrNull(COPY_WAIT) { lookup.await() }
+        if (found == null) viewModelScope.launch { addLateCopies(requested, lookup.await()) }
+        val all = requested.withCopies(found.orEmpty()).allCopies
         val chosen = if (copyFinder.picksBestVersion && !start.keepsCopy) bestCopy(all) ?: requested else requested
         copies = all.filterNot { it.sourceId == chosen.sourceId && it.id == chosen.id }
         sourceId = chosen.sourceId
@@ -267,9 +272,13 @@ class PlayerViewModel(
         return played.withCopies(copies)
     }
 
+    private fun addLateCopies(requested: MediaItem, late: List<MediaItem>) {
+        if (itemId == requested.id && sourceId == requested.sourceId) copies = late
+    }
+
     private suspend fun bestCopy(all: List<MediaItem>): MediaItem? {
         if (all.size < 2) return null
-        val atHome = all.map { it.sourceId }.distinct().filter { isOnServerNetwork(it) }.toSet()
+        val atHome = if (isOnMobileData) emptySet() else withTimeoutOrNull(COPY_WAIT) { all.map { it.sourceId }.distinct().filter { isOnServerNetwork(it) }.toSet() }.orEmpty()
         return planner.bestCopy(all, activeCapabilities) { it.sourceId in atHome }
     }
 
@@ -825,5 +834,6 @@ private fun List<MediaItem>.playableAfter(id: ItemId): MediaItem? =
     dropWhile { it.id != id }.drop(1).firstOrNull { it.isPlayable }
 
 private const val COMMAND_BUFFER = 4
+private val COPY_WAIT = 2.seconds
 private val VOLUME_SETTLE = 1.seconds
 private val CAST_NOTICE_DURATION = 4.seconds
