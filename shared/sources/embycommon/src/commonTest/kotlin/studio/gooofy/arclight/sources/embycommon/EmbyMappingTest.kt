@@ -138,7 +138,7 @@ class EmbyMappingTest {
             parentBackdropImageTags = listOf("bd"),
         ).toMediaItem(testSession)
 
-        assertEquals("http://emby.local/Items/series/Images/Backdrop?tag=bd&maxWidth=1280&quality=90", item.titlelessArtUrl)
+        assertEquals("http://emby.local/Items/series/Images/Backdrop?tag=bd&maxWidth=2560&quality=90", item.titlelessArtUrl)
     }
 
     @Test

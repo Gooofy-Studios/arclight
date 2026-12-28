@@ -130,7 +130,11 @@ struct RemoteImage: View {
     }
 
     private func load(_ maxPixelSize: Int) async {
-        guard let url, maxPixelSize > 0, cached(maxPixelSize) == nil else { return }
+        guard let url, maxPixelSize > 0 else { return }
+        if let image = cached(maxPixelSize) {
+            loaded = LoadedImage(url: url, image: image)
+            return
+        }
         let image = await ImageStore.shared.image(url, maxPixelSize: maxPixelSize)
         guard !Task.isCancelled else { return }
         withAnimation(showsPlaceholder && !reducesMotion ? .easeOut(duration: 0.25) : nil) {

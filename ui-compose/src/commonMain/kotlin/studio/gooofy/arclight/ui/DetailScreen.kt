@@ -547,6 +547,7 @@ private fun SeasonEpisodes(state: DetailState, onAction: (DetailAction) -> Unit,
                 modifier = Modifier.bleedsHorizontally(ArclightSpace.l).horizontalScroll(rememberScrollState()).padding(horizontal = ArclightSpace.l),
             )
         }
+        state.episodesError?.let { ErrorCard(it.userMessage, onRetry = { onAction(DetailAction.Refresh) }) }
         AnimatedContent(
             targetState = seasonIndex to state.episodes,
             contentKey = { it.first },

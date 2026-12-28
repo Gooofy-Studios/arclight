@@ -53,6 +53,7 @@ import studio.gooofy.arclight.features.library.presentation.seasonExtrasTitle
 import studio.gooofy.arclight.ui.components.Backdrop
 import studio.gooofy.arclight.ui.components.CircleButton
 import studio.gooofy.arclight.ui.components.EpisodeCard
+import studio.gooofy.arclight.ui.components.ErrorCard
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.WindowTier
 import studio.gooofy.arclight.ui.components.Pills
@@ -216,6 +217,7 @@ private fun TabletSeasonEpisodes(state: DetailState, onAction: (DetailAction) ->
     val startIndex = episodeStripStart(state.episodes, state.playTarget?.id)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(ArclightSpace.l)) {
         if (state.seasons.size > 1) SeasonPicker(state, onAction)
+        state.episodesError?.let { ErrorCard(it.userMessage, onRetry = { onAction(DetailAction.Refresh) }) }
         key(state.seasonId, startIndex) {
             EpisodeStrip(state.episodes, perPage, startIndex, state.playTarget?.id, onOpenItem)
         }

@@ -539,6 +539,9 @@ struct SeasonEpisodes: View {
                 }
                 .scrollClipDisabled()
             }
+            if let error = state.episodesError {
+                ErrorCard(message: error.userMessage) { store.viewModel.onAction(action: DetailActionRefresh.shared) }
+            }
             VStack(spacing: Space.s) {
                 ForEach(state.episodes, id: \.listId) { episode in
                     ItemButton(item: episode, route: Route(opening: episode)) {

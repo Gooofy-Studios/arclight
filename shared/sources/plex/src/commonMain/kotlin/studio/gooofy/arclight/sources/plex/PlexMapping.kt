@@ -49,7 +49,7 @@ internal fun MetadataDto.toMediaItem(session: SourceSession): MediaItem {
         year = year,
         overview = summary?.takeIf { it.isNotBlank() },
         posterUrl = session.poster(thumb ?: composite),
-        backdropUrl = session.wide(art),
+        backdropUrl = session.backdrop(art),
         userData = userData(),
         versions = media.map { it.toMediaVersion() },
         thumbUrl = session.wide(thumb.takeIf { isEpisode } ?: art ?: thumb),
@@ -64,7 +64,7 @@ internal fun MetadataDto.toMediaItem(session: SourceSession): MediaItem {
         providerIds = guids.associate { it.id.substringBefore("://") to it.id.substringAfter("://") },
         seriesPosterUrl = session.poster(seriesPoster),
         seriesThumbUrl = session.wide(grandparentArt.takeIf { isEpisode }),
-        seriesBackdropUrl = session.wide(grandparentArt.takeIf { isEpisode }),
+        seriesBackdropUrl = session.backdrop(grandparentArt.takeIf { isEpisode }),
         largePortraitArtUrl = session.image(seriesPoster ?: thumb ?: composite, width = 1200, height = 1800),
         canBeFavorite = false,
     )
@@ -224,6 +224,8 @@ private fun StreamDto.hdrFormat(): HdrFormat? = when {
 internal fun SourceSession.poster(path: String?): String? = image(path, width = 600, height = 900)
 
 private fun SourceSession.wide(path: String?): String? = image(path, width = 1280, height = 720)
+
+private fun SourceSession.backdrop(path: String?): String? = image(path, width = 2560, height = 1440)
 
 internal fun SourceSession.portrait(path: String?): String? = image(path, width = 300, height = 300)
 

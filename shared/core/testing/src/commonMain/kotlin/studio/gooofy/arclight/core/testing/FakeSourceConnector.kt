@@ -40,6 +40,7 @@ class FakeSourceConnector(override val kind: SourceKind = SourceKind.Emby) : Sou
 
     val libraries = mutableMapOf<SourceId, List<Library>>()
     var children: List<MediaItem> = emptyList()
+    var seasonsFailure: AppError? = null
     val childrenByParent = mutableMapOf<ItemId, List<MediaItem>>()
     var item: MediaItem = testItem()
     var subtitleText = ""
@@ -122,6 +123,7 @@ class FakeSourceConnector(override val kind: SourceKind = SourceKind.Emby) : Sou
     }
 
     override suspend fun items(session: SourceSession, query: ItemQuery) = answer(session) {
+        seasonsFailure?.let { throw AppException(it) }
         itemQueries += query
         val items = when {
             query.ids.isNotEmpty() -> query.ids.mapNotNull { listedTitle(session.sourceId, it) }

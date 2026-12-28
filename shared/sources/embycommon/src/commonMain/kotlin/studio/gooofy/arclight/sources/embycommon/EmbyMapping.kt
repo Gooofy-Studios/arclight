@@ -58,7 +58,7 @@ internal fun BaseItemDto.toMediaItem(session: SourceSession) = MediaItem(
     year = productionYear,
     overview = overview,
     posterUrl = posterUrl(session, id, imageTags["Primary"]),
-    backdropUrl = wideImageUrl(session, id, "Backdrop", backdropImageTags.firstOrNull()),
+    backdropUrl = backdropUrl(session, id, backdropImageTags.firstOrNull()),
     userData = UserData(
         played = userData?.played ?: false,
         positionSeconds = (userData?.playbackPositionTicks ?: 0) / TICKS_PER_SECOND,
@@ -78,7 +78,7 @@ internal fun BaseItemDto.toMediaItem(session: SourceSession) = MediaItem(
     providerIds = providerIds.filterValues(String::isNotBlank).mapKeys { it.key.lowercase() },
     seriesPosterUrl = seriesId?.let { posterUrl(session, it, seriesPrimaryImageTag) },
     seriesThumbUrl = seriesId?.let { parentWideImageUrl(session) },
-    seriesBackdropUrl = seriesId?.let { parentBackdropUrl(session) },
+    seriesBackdropUrl = seriesId?.let { parentBackdropItemId }?.let { backdropUrl(session, it, parentBackdropImageTags.firstOrNull()) },
     largePortraitArtUrl = largePortraitUrl(session),
 )
 
@@ -200,6 +200,9 @@ private fun largePosterUrl(session: SourceSession, itemId: String, tag: String?)
 
 private fun wideImageUrl(session: SourceSession, itemId: String, kind: String, tag: String?): String? =
     imageUrl(session, itemId, kind, tag, "maxWidth=1280")
+
+private fun backdropUrl(session: SourceSession, itemId: String, tag: String?): String? =
+    imageUrl(session, itemId, "Backdrop", tag, "maxWidth=2560")
 
 private fun imageUrl(session: SourceSession, itemId: String, kind: String, tag: String?, size: String): String? =
     tag?.let { "${session.baseUrl}/Items/$itemId/Images/$kind?tag=$it&$size&quality=90" }

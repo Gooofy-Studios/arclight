@@ -156,6 +156,9 @@ private struct TabletSeasonEpisodes: View {
             if state.seasons.count > 1 {
                 seasonPicker
             }
+            if let error = state.episodesError {
+                ErrorCard(message: error.userMessage) { store.viewModel.onAction(action: DetailActionRefresh.shared) }
+            }
             EpisodeStrip(
                 episodes: state.episodes,
                 currentId: state.playTarget?.idValue,

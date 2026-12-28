@@ -1,5 +1,6 @@
 package studio.gooofy.arclight.features.library
 
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
@@ -86,6 +87,51 @@ class DetailViewModelTest {
         assertEquals(next, state.playTarget)
         assertEquals(PlayLabel("Play S2 E5", null), state.playLabel)
         assertFalse(state.canRestart)
+    }
+
+    @Test
+    fun aSlowServerDoesNotHoldUpSeasonsAndItsProgressIsAddedLater() = runViewModelTest {
+        val office = testSession("office", "Office")
+        val sources = TestSources(session, office)
+        val ids = mapOf("imdb" to "tt1")
+        val answer = Job()
+        sources.connector.item = testItem("show", type = MediaItemType.Series).copy(sourceId = session.sourceId, providerIds = ids)
+        sources.connector.children = listOf(season("s1"), season("s2").copy(episodeNumber = 2))
+        sources.connector.seasonEpisodes[ItemId("s1")] = listOf(episode("e1", "s1", season = 1, number = 1))
+        sources.connector.seasonEpisodes[ItemId("s2")] = listOf(episode("e5", "s2", season = 2, number = 5))
+        sources.connector.seriesNextUp[ItemId("show")] = listOf(episode("e1", "s1", season = 1, number = 1))
+        sources.connector.catalog[office.sourceId] = listOf(testItem("copy", type = MediaItemType.Series).copy(sourceId = office.sourceId, providerIds = ids))
+        sources.connector.seriesEpisodes[ItemId("copy")] = emptyList()
+        sources.connector.seriesNextUp[ItemId("copy")] = listOf(episode("x5", "x2", season = 2, number = 5).copy(sourceId = office.sourceId))
+        sources.connector.answersAfter[office.sourceId] = answer
+        val viewModel = detailViewModel("show", sources = sources)
+
+        assertEquals(listOf("e1"), viewModel.state.value.episodes.map { it.id.value })
+
+        answer.complete()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals("e5", viewModel.state.value.playTarget?.id?.value)
+    }
+
+    @Test
+    fun aFailedSeriesLoadSaysSoInsteadOfHidingTheEpisodes() = runViewModelTest {
+        val changes = LibraryChanges()
+        val viewModel = detailViewModel("show", changes = changes, sources = sources.apply {
+            connector.item = testItem("show", type = MediaItemType.Series)
+            connector.seasonsFailure = AppError.Unreachable
+        })
+        testScheduler.advanceUntilIdle()
+        assertEquals(AppError.Unreachable, viewModel.state.value.episodesError)
+
+        sources.connector.seasonsFailure = null
+        sources.connector.children = listOf(season("s1"))
+        sources.connector.seasonEpisodes[ItemId("s1")] = listOf(episode("e1", seasonId = "s1"))
+        viewModel.onAction(DetailAction.Refresh)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(null, viewModel.state.value.episodesError)
+        assertEquals(1, viewModel.state.value.episodes.size)
     }
 
     @Test
@@ -272,17 +318,17 @@ class DetailViewModelTest {
         override fun ratings(item: MediaItem, series: MediaItem?): Flow<TitleRatings> = ratings
     }
 
-    private fun TestScope.detailViewModel(id: String = "item", ratings: OnlineRatings = OnlineRatings.None, changes: LibraryChanges = LibraryChanges()): DetailViewModel =
+    private fun TestScope.detailViewModel(id: String = "item", ratings: OnlineRatings = OnlineRatings.None, changes: LibraryChanges = LibraryChanges(), sources: TestSources = this@DetailViewModelTest.sources): DetailViewModel =
         DefaultLibraryRepository(sources.access, sources.sessionStore, changes).let { DetailViewModel(session.sourceId, ItemId(id), appleCapabilities, it, FirstVersionChoices(), Unified(it).finder, ratings) }
             .also { testScheduler.advanceUntilIdle() }
 
     private fun season(id: String) = testItem(id, type = MediaItemType.Season, versions = emptyList())
 
-    private fun episode(id: String, seasonId: String) = testItem(
+    private fun episode(id: String, seasonId: String, season: Int = 2, number: Int = 5) = testItem(
         id,
         type = MediaItemType.Episode,
         details = MediaDetails(seasonId = ItemId(seasonId)),
-    ).copy(seasonNumber = 2, episodeNumber = 5)
+    ).copy(seasonNumber = season, episodeNumber = number)
 
     internal class FirstVersionChoices : TrackChoiceProvider {
         var subtitle: Int? = null

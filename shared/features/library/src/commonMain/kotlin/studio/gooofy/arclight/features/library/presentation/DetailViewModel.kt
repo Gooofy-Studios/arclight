@@ -60,6 +60,7 @@ data class DetailState(
             (listOfNotNull(series) + collections).map(DetailMoreEntry::Open)
 
     val episodes: List<MediaItem> get() = seasonItems - seasonExtras.toSet()
+    val episodesError: AppError? get() = error.takeIf { item?.type == MediaItemType.Series && seasonItems.isEmpty() }
     val seasonExtras: List<MediaItem>
         get() = if (seasonItems.any { it.episodeNumber != null }) seasonItems.filter { it.episodeNumber == null } else emptyList()
 
@@ -179,34 +180,49 @@ class DetailViewModel(
     }
 
     private suspend fun loadSeries(primary: MediaItem, withCopies: Deferred<MediaItem>) = coroutineScope {
-        val nextEpisode = async { furthestNextEpisode(withCopies.await()) }
         val copyEpisodes = async { copyEpisodesOf(withCopies.await()) }
-        val seasons = repository.items(sourceId, primary.id, startIndex = 0).items.filter { it.type == MediaItemType.Season }
-        val seasonEpisodes = seasons.associate { season -> season.id to async { orEmpty { repository.episodes(sourceId, itemId, season.id) } } }
-        this@DetailViewModel.copyEpisodes = copyEpisodes.await()
-        val next = nextEpisode.await()
-        val seasonId = _state.value.seasonId ?: next?.let { seasonOf(it, seasons) } ?: seasons.firstOrNull()?.id
-        val seasonItems = seasonEpisodes[seasonId]?.await().orEmpty().map(::withCopyEpisodes)
-        seasonId?.let { seasonCache[it] = seasonItems }
-        _state.update { it.copy(seasons = seasons, seasonId = seasonId, seasonItems = seasonItems) }
-        _state.update { state -> state.copy(nextEpisode = next?.let { state.episodes.sameEpisodeAs(it) ?: it } ?: state.episodes.firstOrNull()) }
-        seasonEpisodes.filterKeys { it != seasonId }.forEach { (id, episodes) -> launch { seasonCache[id] = episodes.await().map(::withCopyEpisodes) } }
+        val copyNext = async { withCopies.await().copies.map { copy -> async { nextEpisodeOrNull(copy) } }.awaitAll() }
+        val ownNext = async { runCatching { repository.nextEpisode(sourceId, primary.id) } }
+        val isFirstLoad = _state.value.seasonId == null
+        try {
+            val seasons = repository.items(sourceId, primary.id, startIndex = 0).items.filter { it.type == MediaItemType.Season }
+            val loads = seasons.associate { season -> season.id to async { orEmpty { episodes(season.id) } } }
+            val next = ownNext.await()
+            val opened = _state.value.seasonId ?: openingSeason(next.getOrNull(), seasons)
+            _state.update { it.copy(seasons = seasons, seasonId = opened) }
+            showEpisodes(opened?.let { id -> loads[id]?.await()?.ifEmpty { episodes(id) } }.orEmpty())
+            if (next.isSuccess) showNext(next.getOrNull() ?: _state.value.episodes.firstOrNull())
+
+            this@DetailViewModel.copyEpisodes = copyEpisodes.await()
+            val furthest = furthest(copyNext.await() + next.getOrNull())
+            loads.values.awaitAll()
+            if (isFirstLoad && _state.value.seasonId == opened) _state.update { it.copy(seasonId = openingSeason(furthest, seasons)) }
+            showEpisodes(_state.value.seasonId?.let(seasonCache::get).orEmpty())
+            furthest?.let(::showNext)
+        } catch (e: AppException) {
+            _state.update { it.copy(error = e.error) }
+        }
     }
+
+    private fun showEpisodes(episodes: List<MediaItem>) = _state.update { it.copy(seasonItems = episodes.map(::withCopyEpisodes)) }
+
+    private fun showNext(episode: MediaItem?) =
+        _state.update { state -> state.copy(nextEpisode = episode?.let { state.episodes.sameEpisodeAs(it) ?: it }) }
 
     private suspend fun copyEpisodesOf(series: MediaItem): List<MediaItem> =
         series.copies.flatMap { orEmpty { repository.episodes(it.sourceId, it.id, seasonId = null) } }
 
-    private suspend fun furthestNextEpisode(series: MediaItem): MediaItem? = coroutineScope {
-        series.allCopies.map { copy -> async { nextEpisodeOrNull(copy) } }.awaitAll()
-            .filterNotNull()
-            .maxWithOrNull(compareBy({ it.seasonNumber ?: 0 }, { it.episodeNumber ?: 0 }))
+    private fun furthest(episodes: List<MediaItem?>): MediaItem? =
+        episodes.filterNotNull().maxWithOrNull(compareBy({ it.seasonNumber ?: 0 }, { it.episodeNumber ?: 0 }))
+
+    private suspend fun nextEpisodeOrNull(copy: MediaItem): MediaItem? = try {
+        repository.nextEpisode(copy.sourceId, copy.id)
+    } catch (_: AppException) {
+        null
     }
 
-    private suspend fun nextEpisodeOrNull(series: MediaItem): MediaItem? = try {
-        repository.nextEpisode(series.sourceId, series.id)
-    } catch (e: AppException) {
-        if (series.sourceId == sourceId) throw e else null
-    }
+    private fun openingSeason(next: MediaItem?, seasons: List<MediaItem>): ItemId? =
+        next?.let { seasonOf(it, seasons) } ?: seasons.firstOrNull()?.id
 
     private fun seasonOf(episode: MediaItem, seasons: List<MediaItem>): ItemId? =
         episode.details.seasonId.takeIf { episode.sourceId == sourceId } ?: seasons.firstOrNull { it.episodeNumber == episode.seasonNumber }?.id
@@ -246,7 +262,7 @@ class DetailViewModel(
     }
 
     private suspend fun episodes(seasonId: ItemId): List<MediaItem> =
-        repository.episodes(sourceId, itemId, seasonId).map(::withCopyEpisodes).also { seasonCache[seasonId] = it }
+        repository.episodes(sourceId, itemId, seasonId).also { seasonCache[seasonId] = it }
 
     private fun withCopyEpisodes(episode: MediaItem): MediaItem {
         if (episode.episodeNumber == null) return episode
@@ -256,13 +272,13 @@ class DetailViewModel(
     private fun selectSeason(seasonId: ItemId) {
         if (seasonId == _state.value.seasonId) return
         seasonCache[seasonId]?.let { cached ->
-            _state.update { it.copy(seasonId = seasonId, seasonItems = cached) }
+            _state.update { it.copy(seasonId = seasonId, seasonItems = cached.map(::withCopyEpisodes)) }
             return
         }
         seasonLoad?.cancel()
         seasonLoad = viewModelScope.launch {
             try {
-                val items = episodes(seasonId)
+                val items = episodes(seasonId).map(::withCopyEpisodes)
                 _state.update { it.copy(seasonId = seasonId, seasonItems = items) }
             } catch (e: AppException) {
                 _state.update { it.copy(error = e.error) }
