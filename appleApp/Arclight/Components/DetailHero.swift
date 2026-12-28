@@ -18,6 +18,7 @@ private struct DetailHero: View {
     let shape: HeroShape
     let showsWholeImage: Bool
     let topShade: CGFloat
+    let labelsMissing: Bool
     @Environment(\.theme) private var theme
 
     private static var topShadeOpacity: Double { 0.75 }
@@ -42,7 +43,7 @@ private struct DetailHero: View {
                 .blur(radius: backdropBlurRadius, opaque: true)
                 .overlay { RemoteImage(url: imageUrl, contentMode: .fit) }
         } else {
-            RemoteImage(url: imageUrl, alignment: .top, showsPlaceholder: true)
+            RemoteImage(url: imageUrl, alignment: .top, showsPlaceholder: true, labelsMissing: labelsMissing)
                 .overlay { if let largeImageUrl { RemoteImage(url: largeImageUrl, alignment: .top) } }
         }
     }
@@ -76,7 +77,7 @@ struct DetailHeroScroll<Content: View, Buttons: View>: View {
         ZStack(alignment: .top) {
             ScrollView {
                 VStack(spacing: 0) {
-                    DetailHero(imageUrl: imageUrl, largeImageUrl: largeImageUrl, shape: shape, showsWholeImage: showsWholeImage, topShade: layout.safeArea.top + Self.topShadeDepth)
+                    DetailHero(imageUrl: imageUrl, largeImageUrl: largeImageUrl, shape: shape, showsWholeImage: showsWholeImage, topShade: layout.safeArea.top + Self.topShadeDepth, labelsMissing: !title.isEmpty)
                     content
                 }
                 .locksTopBounce()

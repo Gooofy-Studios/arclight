@@ -36,6 +36,7 @@ struct Artwork: View {
     var collageUrls: [String] = []
     var aspectRatio: CGFloat = posterRatio
     var radius: CGFloat = Radius.m
+    var labelsMissing = true
     @Environment(\.theme) private var theme
 
     var body: some View {
@@ -47,7 +48,7 @@ struct Artwork: View {
         } else {
             Color.clear
                 .aspectRatio(aspectRatio, contentMode: .fit)
-                .overlay { RemoteImage(url: imageUrl, showsPlaceholder: true) }
+                .overlay { RemoteImage(url: imageUrl, showsPlaceholder: true, labelsMissing: labelsMissing) }
                 .clipShape(.rect(cornerRadius: radius))
                 .background(theme.colors.raised.shadow(.drop(color: theme.colors.shadow, radius: 10, y: 8)), in: .rect(cornerRadius: radius))
                 .itemMenuArtwork(imageUrl: imageUrl, collageUrls: [], ratio: aspectRatio, radius: radius)
@@ -102,6 +103,7 @@ struct RemoteImage: View {
     var contentMode: ContentMode = .fill
     var alignment: Alignment = .center
     var showsPlaceholder = false
+    var labelsMissing = false
     @State private var loaded: LoadedImage?
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
@@ -114,7 +116,7 @@ struct RemoteImage: View {
                     if let image = cached(maxPixelSize) ?? loadedForURL {
                         Image(uiImage: image).resizable().aspectRatio(contentMode: contentMode).transition(.opacity)
                     } else if showsPlaceholder {
-                        ArtworkPlaceholder().transition(.opacity)
+                        ArtworkPlaceholder(isMissing: labelsMissing && url == nil).transition(.opacity)
                     }
                 }
                 .task(id: "\(url ?? "")#\(maxPixelSize)") { await load(maxPixelSize) }

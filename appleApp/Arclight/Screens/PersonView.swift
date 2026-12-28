@@ -32,7 +32,7 @@ private struct PersonContent: View {
             }
         }
         .fadesUnderBackBar()
-        .background(alignment: .top) { Backdrop(imageUrl: readyState?.person.imageUrl, alwaysBlurs: true) }
+        .background(alignment: .top) { Backdrop(imageUrl: readyState?.person.imageUrl, blurs: true) }
         .overlay(alignment: .topLeading) {
             CircleButton(icon: .back, label: "Back") { dismiss() }.padding(.horizontal, Space.l)
         }

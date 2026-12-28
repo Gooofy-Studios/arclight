@@ -73,7 +73,7 @@ internal fun DetailHeroScroll(
             Modifier.fillMaxSize().verticalScroll(scrollState, overscrollEffect = null).padding(bottom = contentPadding.calculateBottomPadding()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            DetailHero(imageUrl, largeImageUrl, heroHeight, shape, showsWholeImage, contentPadding.calculateTopPadding() + TopShadeDepth)
+            DetailHero(imageUrl, largeImageUrl, heroHeight, shape, showsWholeImage, contentPadding.calculateTopPadding() + TopShadeDepth, labelsMissing = title.isNotEmpty())
             Column(Modifier.fillMaxWidth().overlapUp(heroHeight - contentTop), horizontalAlignment = Alignment.CenterHorizontally, content = content)
         }
         HeroBar(title, isCollapsed, contentPadding.calculateTopPadding(), buttons = buttons)
@@ -105,7 +105,7 @@ internal fun HeroBar(title: String, isCollapsed: Boolean, topPadding: Dp, inset:
 }
 
 @Composable
-private fun DetailHero(imageUrl: String?, largeImageUrl: String?, height: Dp, shape: HeroShape, showsWholeImage: Boolean, topShade: Dp) {
+private fun DetailHero(imageUrl: String?, largeImageUrl: String?, height: Dp, shape: HeroShape, showsWholeImage: Boolean, topShade: Dp, labelsMissing: Boolean) {
     val bg = ArclightTheme.colors.bg
     Box(
         Modifier
@@ -119,10 +119,10 @@ private fun DetailHero(imageUrl: String?, largeImageUrl: String?, height: Dp, sh
             },
     ) {
         if (showsWholeImage) {
-            Backdrop(imageUrl, Modifier.fillMaxSize(), bottomAlpha = 1f, alwaysBlurs = true)
+            Backdrop(imageUrl, Modifier.fillMaxSize(), bottomAlpha = 1f, blurs = true)
             AsyncImage(imageUrl, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
         } else {
-            ResolvingImage(imageUrl, contentDescription = null, Modifier.fillMaxSize(), alignment = Alignment.TopCenter)
+            ResolvingImage(imageUrl, contentDescription = null, Modifier.fillMaxSize(), alignment = Alignment.TopCenter, labelsMissing = labelsMissing)
             largeImageUrl?.let { AsyncImage(it, contentDescription = null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize()) }
         }
     }

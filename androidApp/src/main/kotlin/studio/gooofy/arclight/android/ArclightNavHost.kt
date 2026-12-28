@@ -141,7 +141,7 @@ import studio.gooofy.arclight.ui.SubtitleSettingsScreen
 import studio.gooofy.arclight.ui.WhatsNewScreen
 import studio.gooofy.arclight.ui.components.DenBackground
 import studio.gooofy.arclight.ui.components.GlitchArrival
-import studio.gooofy.arclight.ui.components.LocalBlursBackdrops
+import studio.gooofy.arclight.ui.components.LocalAppearance
 import studio.gooofy.arclight.ui.components.LocalIsInSettingsPane
 import studio.gooofy.arclight.ui.components.LocalReducesMotion
 import studio.gooofy.arclight.ui.components.LocalSearchFocus
@@ -324,7 +324,7 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
         },
     )
     ProvideWindowLayout {
-        CompositionLocalProvider(LocalTabReselects provides tabReselects, LocalSearchFocus provides searchFocus, LocalBlursBackdrops provides appearanceSettings.blursBackdrops, LocalReducesMotion provides rememberReducesMotion(), LocalTitleZoom provides titleZoom) {
+        CompositionLocalProvider(LocalTabReselects provides tabReselects, LocalSearchFocus provides searchFocus, LocalAppearance provides appearanceSettings, LocalReducesMotion provides rememberReducesMotion(), LocalTitleZoom provides titleZoom) {
             val layout = ShellLayout(isWide = LocalWindowLayout.current.isTablet, hasTabBar = currentTab != null)
             DenBackground {
                 ItemMenuHost(
@@ -596,6 +596,7 @@ private fun HomeDestination(navController: NavController, appearance: Appearance
         showsMediaBadges = settings.showsMediaBadges,
         isCarouselOn = settings.showsCarousel,
         carouselResumes = settings.carouselResumes,
+        resumeCardsPlay = settings.resumeCardsPlay,
         tintsPage = settings.tintsHome,
         onOpenItem = { navController.open(it) },
         onPlayItem = { navController.play(it) },

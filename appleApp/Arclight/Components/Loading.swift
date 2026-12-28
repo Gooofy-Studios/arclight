@@ -1,20 +1,38 @@
 import SwiftUI
 
 struct ArtworkPlaceholder: View {
+    var isMissing = false
+
     private static var markShare: CGFloat { 0.28 }
     private static var largestMark: CGFloat { 56 }
     private static var markOpacity: Double { 0.35 }
+    private static var labelRoom: CGSize { CGSize(width: 96, height: 60) }
 
     @Environment(\.theme) private var theme
 
     var body: some View {
         GeometryReader { proxy in
-            ArclightMark(height: min(min(proxy.size.width, proxy.size.height) * Self.markShare, Self.largestMark))
+            let markHeight = min(min(proxy.size.width, proxy.size.height) * Self.markShare, Self.largestMark)
+            ArclightMark(height: markHeight)
                 .opacity(Self.markOpacity)
                 .idleTear()
+                .overlay(alignment: .top) {
+                    if isMissing, fitsLabel(proxy.size) { label.padding(.top, markHeight + Space.xxs) }
+                }
                 .frame(width: proxy.size.width, height: proxy.size.height)
         }
         .background(theme.colors.surface)
+    }
+
+    private var label: some View {
+        Text("No artwork")
+            .textStyle(.caption)
+            .foregroundStyle(theme.colors.muted)
+            .fixedSize()
+    }
+
+    private func fitsLabel(_ size: CGSize) -> Bool {
+        size.width >= Self.labelRoom.width && size.height >= Self.labelRoom.height
     }
 }
 

@@ -24,12 +24,13 @@ fun ResolvingImage(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
     alignment: Alignment = Alignment.Center,
+    labelsMissing: Boolean = false,
 ) {
     val shown = remember(url) { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val reducesMotion = LocalReducesMotion.current
     Box(modifier) {
-        if (shown.value < 1f) ArtworkPlaceholder(Modifier.fillMaxSize())
+        if (shown.value < 1f) ArtworkPlaceholder(Modifier.fillMaxSize(), isMissing = labelsMissing && url == null)
         AsyncImage(
             url,
             contentDescription,

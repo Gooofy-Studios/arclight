@@ -218,7 +218,7 @@ private struct GenreCard: View {
     let genre: GenreTile
 
     var body: some View {
-        Artwork(imageUrl: genre.imageUrl, aspectRatio: genreRatio, radius: Radius.l)
+        Artwork(imageUrl: genre.imageUrl, aspectRatio: genreRatio, radius: Radius.l, labelsMissing: false)
             .overlay {
                 LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom)
                     .clipShape(.rect(cornerRadius: Radius.l))

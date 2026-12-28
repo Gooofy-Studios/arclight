@@ -45,6 +45,12 @@ private struct HomeLayoutList: View {
                 }
                 ListDivider()
                 ToggleRow(
+                    title: "Play from Continue watching",
+                    subtitle: "Tapping a card starts it instead of opening its details",
+                    isOn: appearanceBinding(\.resumeCardsPlay) { AppearanceActionPlayFromResumeCards(plays: $0) }
+                )
+                ListDivider()
+                ToggleRow(
                     title: "Show media badges",
                     subtitle: "4K and Dolby Vision on posters",
                     isOn: appearanceBinding(\.showsMediaBadges) { AppearanceActionShowMediaBadges(shows: $0) }

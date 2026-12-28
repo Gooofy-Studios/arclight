@@ -154,6 +154,7 @@ private fun PickBackdrops(pagerState: PagerState, pickAt: (Int) -> HomePick) {
                     contentDescription = null,
                     Modifier.fillMaxSize().revealedFromEnd { pagerState.position - (page - 1) },
                     alignment = BackdropFocus,
+                    labelsMissing = true,
                 )
             }
         }

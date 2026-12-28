@@ -111,6 +111,13 @@ private fun HomeToggles(appearance: AppearanceViewModel) {
         }
         ListDivider()
         ToggleRow(
+            "Play from Continue watching",
+            settings.resumeCardsPlay,
+            { appearance.onAction(AppearanceAction.PlayFromResumeCards(it)) },
+            subtitle = "Tapping a card starts it instead of opening its details",
+        )
+        ListDivider()
+        ToggleRow(
             "Show media badges",
             settings.showsMediaBadges,
             { appearance.onAction(AppearanceAction.ShowMediaBadges(it)) },

@@ -82,6 +82,8 @@ import studio.gooofy.arclight.features.library.presentation.audienceScoreLabel
 import studio.gooofy.arclight.features.library.presentation.badges
 import studio.gooofy.arclight.features.library.presentation.criticScoreLabel
 import studio.gooofy.arclight.features.library.presentation.detailFacts
+import studio.gooofy.arclight.features.library.presentation.detailLargePortraitUrl
+import studio.gooofy.arclight.features.library.presentation.detailPortraitUrl
 import studio.gooofy.arclight.features.library.presentation.episodeHeading
 import studio.gooofy.arclight.features.library.presentation.extraLabel
 import studio.gooofy.arclight.features.library.presentation.imdbRatingLabel
@@ -104,6 +106,7 @@ import studio.gooofy.arclight.ui.components.GoldPlayButton
 import studio.gooofy.arclight.ui.components.ImdbMark
 import studio.gooofy.arclight.ui.components.ListCard
 import studio.gooofy.arclight.ui.components.ListDivider
+import studio.gooofy.arclight.ui.components.LocalAppearance
 import studio.gooofy.arclight.ui.components.LocalReducesMotion
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.PanelOptionRow
@@ -168,12 +171,13 @@ private fun PhoneDetail(
     onBack: () -> Unit,
     contentPadding: PaddingValues,
 ) {
+    val appearance = LocalAppearance.current
     DetailHeroScroll(
         state.item?.title.orEmpty(),
-        state.item?.let { it.portraitArtUrl ?: it.backdropUrl ?: it.thumbUrl },
-        state.item?.largePortraitArtUrl,
+        state.item?.detailPortraitUrl(appearance.episodesUseShowArt),
+        state.item?.detailLargePortraitUrl(appearance.episodesUseShowArt),
         contentPadding,
-        showsWholeImage = state.item?.type == MediaItemType.Episode,
+        showsWholeImage = state.item?.type == MediaItemType.Episode && appearance.blursEpisodeBackdrops,
         buttons = {
             CircleButton(ArclightIcons.ArrowBack, "Back", onBack)
             state.item?.takeIf { it.canBeFavorite }?.let { FavoriteButton(it) }

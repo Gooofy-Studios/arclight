@@ -1,7 +1,9 @@
 import SwiftUI
 
 extension EnvironmentValues {
-    @Entry var blursBackdrops = true
+    @Entry var blursBackdrops = false
+    @Entry var blursEpisodeBackdrops = false
+    @Entry var episodesUseShowArt = true
 }
 
 struct Backdrop: View {
@@ -10,13 +12,13 @@ struct Backdrop: View {
     var opacity: Double = 0.7
     var fadesLeading = false
     var bottomOpacity: Double = 0
-    var alwaysBlurs = false
-    @Environment(\.blursBackdrops) private var blurs
+    var blurs: Bool?
+    @Environment(\.blursBackdrops) private var blursByDefault
 
     var body: some View {
         RemoteImage(url: imageUrl)
             .frame(height: height)
-            .blur(radius: blurs || alwaysBlurs ? backdropBlurRadius : 0, opaque: true)
+            .blur(radius: blurs ?? blursByDefault ? backdropBlurRadius : 0, opaque: true)
             .clipped()
             .opacity(opacity)
             .mask { fade }

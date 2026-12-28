@@ -46,6 +46,7 @@ private fun ChapterCard(chapter: Chapter, number: Int, isCurrent: Boolean, onCli
             chapter.imageUrl,
             contentDescription = null,
             radius = ArclightRadius.s,
+            labelsMissing = false,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(THUMBNAIL_RATIO)

@@ -47,6 +47,7 @@ import studio.gooofy.arclight.core.player.PlaybackStart
 import studio.gooofy.arclight.features.library.presentation.DetailAction
 import studio.gooofy.arclight.features.library.presentation.DetailState
 import studio.gooofy.arclight.features.library.presentation.badges
+import studio.gooofy.arclight.features.library.presentation.detailBackdropUrl
 import studio.gooofy.arclight.features.library.presentation.episodeStripStart
 import studio.gooofy.arclight.features.library.presentation.episodeHeading
 import studio.gooofy.arclight.features.library.presentation.seasonExtrasTitle
@@ -54,6 +55,7 @@ import studio.gooofy.arclight.ui.components.Backdrop
 import studio.gooofy.arclight.ui.components.CircleButton
 import studio.gooofy.arclight.ui.components.EpisodeCard
 import studio.gooofy.arclight.ui.components.ErrorCard
+import studio.gooofy.arclight.ui.components.LocalAppearance
 import studio.gooofy.arclight.ui.components.LocalWindowLayout
 import studio.gooofy.arclight.ui.components.WindowTier
 import studio.gooofy.arclight.ui.components.Pills
@@ -94,6 +96,7 @@ internal fun TabletDetail(
 ) {
     var sheet by remember { mutableStateOf<DetailSheet?>(null) }
     val item = state.item
+    val appearance = LocalAppearance.current
     val scrollState = rememberScrollState()
     var titleBottom by remember(item?.id) { mutableFloatStateOf(Float.MAX_VALUE) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -103,11 +106,11 @@ internal fun TabletDetail(
         val barBottom = with(LocalDensity.current) { (top + ArclightControl.iconButton).toPx() }
         val isCollapsed by remember(barBottom) { derivedStateOf { titleBottom < barBottom } }
         Backdrop(
-            item?.let { it.backdropUrl ?: it.thumbUrl },
+            item?.detailBackdropUrl(appearance.episodesUseShowArt),
             Modifier.fillMaxSize().graphicsLayer { alpha = dimmedAlpha(scrollState.value / BackdropDimDistance.toPx()) },
             fadesLeading = true,
             bottomAlpha = BACKDROP_BOTTOM_ALPHA,
-            alwaysBlurs = item?.type == MediaItemType.Episode,
+            blurs = if (item?.type == MediaItemType.Episode) appearance.blursEpisodeBackdrops else appearance.blursBackdrops,
         )
         Column(
             Modifier.fillMaxSize().verticalScroll(scrollState, overscrollEffect = null).padding(top = top, bottom = bottom + ArclightSpace.xxl),

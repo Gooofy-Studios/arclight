@@ -32,6 +32,25 @@ struct AppearanceView: View {
                     )
                 })
             }
+            SettingsGroup {
+                ToggleRow(
+                    title: "Blur backgrounds",
+                    subtitle: "Softens the artwork behind movies and shows",
+                    isOn: appearance.binding(\.blursBackdrops) { AppearanceActionBlurBackdrops(blurs: $0) }
+                )
+                ListDivider()
+                ToggleRow(
+                    title: "Blur episode backgrounds",
+                    subtitle: "Softens the artwork behind episodes",
+                    isOn: appearance.binding(\.blursEpisodeBackdrops) { AppearanceActionBlurEpisodeBackdrops(blurs: $0) }
+                )
+                ListDivider()
+                ToggleRow(
+                    title: "Use the show's artwork for episodes",
+                    subtitle: "When off, episodes use their own picture",
+                    isOn: appearance.binding(\.episodesUseShowArt) { AppearanceActionUseShowArtOnEpisodes(uses: $0) }
+                )
+            }
         }
     }
 }

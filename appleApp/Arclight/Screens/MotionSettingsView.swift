@@ -12,12 +12,6 @@ struct MotionSettingsView: View {
                     subtitle: "A movie or show grows out of the poster you tap",
                     isOn: appearance.binding(\.zoomsIntoTitles) { AppearanceActionZoomIntoTitles(zooms: $0) }
                 )
-                ListDivider()
-                ToggleRow(
-                    title: "Blur backgrounds",
-                    subtitle: "Softens the artwork behind movies and shows",
-                    isOn: appearance.binding(\.blursBackdrops) { AppearanceActionBlurBackdrops(blurs: $0) }
-                )
             }
             SettingsGroup {
                 ToggleRow(

@@ -37,6 +37,18 @@ val MediaItem.headline: String
 val MediaItem.landscapeArtUrl: String?
     get() = wideArtUrl ?: backdropUrl ?: posterUrl
 
+fun MediaItem.detailBackdropUrl(episodesUseShowArt: Boolean): String? =
+    seriesBackdropUrl?.takeIf { type == MediaItemType.Episode && episodesUseShowArt } ?: backdropUrl ?: thumbUrl
+
+fun MediaItem.detailPortraitUrl(episodesUseShowArt: Boolean): String? =
+    ownStillUrl(episodesUseShowArt) ?: portraitArtUrl ?: backdropUrl ?: thumbUrl
+
+fun MediaItem.detailLargePortraitUrl(episodesUseShowArt: Boolean): String? =
+    largePortraitArtUrl.takeIf { ownStillUrl(episodesUseShowArt) == null }
+
+private fun MediaItem.ownStillUrl(episodesUseShowArt: Boolean): String? =
+    thumbUrl.takeIf { type == MediaItemType.Episode && !episodesUseShowArt }
+
 val MediaItem.isCollection: Boolean
     get() = type == MediaItemType.Collection
 

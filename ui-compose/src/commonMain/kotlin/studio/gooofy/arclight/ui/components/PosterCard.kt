@@ -113,6 +113,7 @@ fun Artwork(
     collageUrls: List<String> = emptyList(),
     onLongClick: ((PressAnchor) -> Unit)? = null,
     anchor: PressAnchor = rememberPressAnchor(),
+    labelsMissing: Boolean = true,
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val look = ArtworkLook(imageUrl, collageUrls, radius)
@@ -130,7 +131,7 @@ fun Artwork(
             .background(ArclightTheme.colors.raised)
             .pressAnchor(anchor, look),
     ) {
-        ResolvingImage(imageUrl, contentDescription, Modifier.fillMaxSize())
+        ResolvingImage(imageUrl, contentDescription, Modifier.fillMaxSize(), labelsMissing = labelsMissing)
         overlay()
     }
 }

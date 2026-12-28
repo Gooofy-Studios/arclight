@@ -53,7 +53,7 @@ struct HomeCarousel<Header: View>: View {
     private var backdrops: some View {
         ZStack {
             ForEach(lowerPage - 1...lowerPage + 2, id: \.self) { page in
-                RemoteImage(url: pick(at: page).item.titlelessArtUrl, showsPlaceholder: true)
+                RemoteImage(url: pick(at: page).item.titlelessArtUrl, showsPlaceholder: true, labelsMissing: true)
                     .clipShape(TrailingReveal(fraction: position - CGFloat(page - 1)))
             }
         }

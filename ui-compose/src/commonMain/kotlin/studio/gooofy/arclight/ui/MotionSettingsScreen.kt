@@ -22,13 +22,6 @@ fun MotionSettingsScreen(viewModel: AppearanceViewModel, onBack: () -> Unit, con
                 { viewModel.onAction(AppearanceAction.ZoomIntoTitles(it)) },
                 subtitle = "A movie or show grows out of the poster you tap",
             )
-            ListDivider()
-            ToggleRow(
-                "Blur backgrounds",
-                settings.blursBackdrops,
-                { viewModel.onAction(AppearanceAction.BlurBackdrops(it)) },
-                subtitle = "Softens the artwork behind movies and shows",
-            )
         }
         SettingsGroup {
             ToggleRow(

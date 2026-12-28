@@ -6,6 +6,7 @@ struct HomeView: View {
     let showsMediaBadges: Bool
     let isCarouselOn: Bool
     let carouselResumes: Bool
+    let resumeCardsPlay: Bool
     let tintsPage: Bool
     let profile: ProfileTile?
     let onProfiles: () -> Void
@@ -13,7 +14,7 @@ struct HomeView: View {
 
     var body: some View {
         WithViewModel(make: { ViewModelStore(ArclightShared.shared.homeViewModel(), state: \.state) }) { store in
-            HomeContent(store: store, isWide: isWide, showsMediaBadges: showsMediaBadges, isCarouselOn: isCarouselOn, carouselResumes: carouselResumes, tintsPage: tintsPage, profile: profile, onProfiles: onProfiles, onNeedsServer: onNeedsServer)
+            HomeContent(store: store, isWide: isWide, showsMediaBadges: showsMediaBadges, isCarouselOn: isCarouselOn, carouselResumes: carouselResumes, resumeCardsPlay: resumeCardsPlay, tintsPage: tintsPage, profile: profile, onProfiles: onProfiles, onNeedsServer: onNeedsServer)
         }
         .denScreen(showsAmbient: true)
     }
@@ -25,6 +26,7 @@ private struct HomeContent: View {
     let showsMediaBadges: Bool
     let isCarouselOn: Bool
     let carouselResumes: Bool
+    let resumeCardsPlay: Bool
     let tintsPage: Bool
     let profile: ProfileTile?
     let onProfiles: () -> Void
@@ -145,7 +147,7 @@ private struct HomeContent: View {
         case .continueWatching(let section):
             VStack(alignment: .leading, spacing: Space.s) {
                 SectionHeader(text: section.row.title).padding(.horizontal, inset)
-                ContinueWatching(items: section.items, row: section.row, isWide: isWide, margin: inset - Space.xxs)
+                ContinueWatching(items: section.items, row: section.row, isWide: isWide, cardsPlay: resumeCardsPlay, margin: inset - Space.xxs)
             }
         case .items(let section):
             ItemsRow(section: section, inset: inset, showsMediaBadges: showsMediaBadges)
@@ -193,6 +195,7 @@ private struct ContinueWatching: View {
     let items: [MediaItem]
     let row: HomeRow
     let isWide: Bool
+    let cardsPlay: Bool
     let margin: CGFloat
     @State private var stripExtent = ScrollExtent()
     @State private var captionHeight: CGFloat = 0
@@ -222,7 +225,7 @@ private struct ContinueWatching: View {
         } else {
             VStack(spacing: resumeSpacing) {
                 if let hero = items.first {
-                    ItemButton(item: hero, row: row, route: Route(opening: hero)) { ResumeHero(item: hero, size: .phone, captionHeight: $captionHeight) }
+                    ItemButton(item: hero, row: row, route: route(for: hero)) { ResumeHero(item: hero, size: .phone, captionHeight: $captionHeight) }
                 }
                 pagedCards
             }
@@ -234,13 +237,13 @@ private struct ContinueWatching: View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(alignment: .top, spacing: resumeSpacing) {
                 if let hero = items.first {
-                    ItemButton(item: hero, row: row, route: Route(opening: hero)) { ResumeHero(item: hero, size: .tablet, captionHeight: $captionHeight) }
+                    ItemButton(item: hero, row: row, route: route(for: hero)) { ResumeHero(item: hero, size: .tablet, captionHeight: $captionHeight) }
                         .frame(width: heroWidth)
                 }
                 ForEach(Array(cardColumns.enumerated()), id: \.offset) { _, column in
                     VStack(spacing: resumeSpacing) {
                         ForEach(column, id: \.listId) { item in
-                            ItemButton(item: item, row: row, route: Route(opening: item)) { ResumeCard(item: item) }
+                            ItemButton(item: item, row: row, route: route(for: item)) { ResumeCard(item: item) }
                         }
                     }
                     .frame(width: gridCell)
@@ -255,6 +258,10 @@ private struct ContinueWatching: View {
         .scrollClipDisabled()
     }
 
+    private func route(for item: MediaItem) -> Route {
+        cardsPlay ? Route(playing: item) : Route(opening: item)
+    }
+
     private var cardColumns: [[MediaItem]] {
         stride(from: 0, to: cards.count, by: rows).map { Array(cards[$0..<min($0 + rows, cards.count)]) }
     }
@@ -263,7 +270,7 @@ private struct ContinueWatching: View {
         PagedRow(pageCount: pages.count, spacing: resumeSpacing) { index in
             ResumeGrid(columns: Self.columns, rows: rows, spacing: resumeSpacing) {
                 ForEach(pages[index], id: \.listId) { item in
-                    ItemButton(item: item, row: row, route: Route(opening: item)) { ResumeCard(item: item) }
+                    ItemButton(item: item, row: row, route: route(for: item)) { ResumeCard(item: item) }
                 }
             }
         }

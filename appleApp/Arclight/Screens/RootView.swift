@@ -56,6 +56,7 @@ struct RootView: View {
                     showsMediaBadges: appearance.state.showsMediaBadges,
                     isCarouselOn: appearance.state.showsCarousel,
                     carouselResumes: appearance.state.carouselResumes,
+                    resumeCardsPlay: appearance.state.resumeCardsPlay,
                     tintsPage: appearance.state.tintsHome,
                     profile: profiles.state.active,
                     onProfiles: openProfiles,
@@ -91,6 +92,8 @@ struct RootView: View {
         .environment(\.homeRefreshes, homeRefreshes)
         .environment(\.searchRequests, searchRequests)
         .environment(\.blursBackdrops, appearance.state.blursBackdrops)
+        .environment(\.blursEpisodeBackdrops, appearance.state.blursEpisodeBackdrops)
+        .environment(\.episodesUseShowArt, appearance.state.episodesUseShowArt)
         .overlay { CastSignInOverlay() }
         .fullScreenCover(isPresented: $showsWelcome) {
             WelcomeView(pro: pro) { showsWelcome = false }

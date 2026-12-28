@@ -10,6 +10,8 @@ struct TabletDetail: View {
     @State private var isCollapsed = false
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.blursEpisodeBackdrops) private var blursEpisodes
+    @Environment(\.episodesUseShowArt) private var episodesUseShowArt
 
     private var state: DetailState { store.state }
 
@@ -35,7 +37,7 @@ struct TabletDetail: View {
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { viewport = $0 }
         .onScrollGeometryChange(for: Double.self, of: { dimmedOpacity(scrolledBy: $0.contentOffset.y + $0.contentInsets.top) }) { backdropOpacity = $1 }
         .background(alignment: .top) {
-            Backdrop(imageUrl: state.item?.backdropUrl ?? state.item?.thumbUrl, height: nil, opacity: backdropOpacity, fadesLeading: true, bottomOpacity: backdropBottomOpacity, alwaysBlurs: state.item?.type == .episode)
+            Backdrop(imageUrl: state.item?.detailBackdropUrl(episodesUseShowArt: episodesUseShowArt), height: nil, opacity: backdropOpacity, fadesLeading: true, bottomOpacity: backdropBottomOpacity, blurs: state.item?.type == .episode ? blursEpisodes : nil)
         }
         .overlay(alignment: .top) {
             HeroBar(title: state.item?.title ?? "", isCollapsed: isCollapsed, inset: tabletInset) {

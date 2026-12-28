@@ -32,12 +32,14 @@ import studio.gooofy.arclight.features.settings.domain.Appearance
 import studio.gooofy.arclight.features.settings.domain.ThemeName
 import studio.gooofy.arclight.features.settings.presentation.AppearanceAction
 import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
+import studio.gooofy.arclight.ui.components.ListDivider
 import studio.gooofy.arclight.ui.components.ListRow
 import studio.gooofy.arclight.ui.components.SegmentedControl
 import studio.gooofy.arclight.ui.components.SettingsGroup
 import studio.gooofy.arclight.ui.components.SettingsGroupFooter
 import studio.gooofy.arclight.ui.components.SettingsGroupHeader
 import studio.gooofy.arclight.ui.components.SettingsPage
+import studio.gooofy.arclight.ui.components.ToggleRow
 import studio.gooofy.arclight.ui.theme.ArclightColors
 import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightPalettes
@@ -78,6 +80,28 @@ fun AppearanceScreen(viewModel: AppearanceViewModel, onBack: () -> Unit, content
                     isCompact = true,
                 )
             })
+        }
+        SettingsGroup {
+            ToggleRow(
+                "Blur backgrounds",
+                settings.blursBackdrops,
+                { viewModel.onAction(AppearanceAction.BlurBackdrops(it)) },
+                subtitle = "Softens the artwork behind movies and shows",
+            )
+            ListDivider()
+            ToggleRow(
+                "Blur episode backgrounds",
+                settings.blursEpisodeBackdrops,
+                { viewModel.onAction(AppearanceAction.BlurEpisodeBackdrops(it)) },
+                subtitle = "Softens the artwork behind episodes",
+            )
+            ListDivider()
+            ToggleRow(
+                "Use the show's artwork for episodes",
+                settings.episodesUseShowArt,
+                { viewModel.onAction(AppearanceAction.UseShowArtOnEpisodes(it)) },
+                subtitle = "When off, episodes use their own picture",
+            )
         }
     }
 }

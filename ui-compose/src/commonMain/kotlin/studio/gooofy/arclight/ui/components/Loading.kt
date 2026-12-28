@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,12 +33,23 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 private const val MARK_SHARE = 0.28f
 private const val MARK_ALPHA = 0.35f
 private val LargestMark = 56.dp
+private val LabelMinWidth = 96.dp
+private val LabelMinHeight = 60.dp
 private const val LOADING_POSTERS = 4
 
 @Composable
-fun ArtworkPlaceholder(modifier: Modifier = Modifier) {
+fun ArtworkPlaceholder(modifier: Modifier = Modifier, isMissing: Boolean = false) {
     BoxWithConstraints(modifier.background(ArclightTheme.colors.surface), contentAlignment = Alignment.Center) {
-        ArclightMark(Modifier.alpha(MARK_ALPHA).idleTear(), height = minOf(minOf(maxWidth, maxHeight) * MARK_SHARE, LargestMark))
+        val markHeight = minOf(minOf(maxWidth, maxHeight) * MARK_SHARE, LargestMark)
+        ArclightMark(Modifier.alpha(MARK_ALPHA).idleTear(), height = markHeight)
+        if (isMissing && maxWidth >= LabelMinWidth && maxHeight >= LabelMinHeight) {
+            Text(
+                "No artwork",
+                style = ArclightTheme.typography.caption,
+                color = ArclightTheme.colors.muted,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = (maxHeight + markHeight) / 2 + ArclightSpace.xxs),
+            )
+        }
     }
 }
 

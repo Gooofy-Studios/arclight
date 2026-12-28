@@ -14,14 +14,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import studio.gooofy.arclight.features.settings.domain.AppearanceSettings
 
-val LocalBlursBackdrops = staticCompositionLocalOf { true }
+val LocalAppearance = staticCompositionLocalOf { AppearanceSettings() }
 
 private val BackdropBlur = 26.dp
 
 @Composable
-fun Backdrop(imageUrl: String?, modifier: Modifier = Modifier, alpha: Float = 1f, fadesLeading: Boolean = false, bottomAlpha: Float = 0f, alwaysBlurs: Boolean = false) {
-    val blur = if (LocalBlursBackdrops.current || alwaysBlurs) Modifier.blur(BackdropBlur, BlurredEdgeTreatment.Rectangle) else Modifier
+fun Backdrop(imageUrl: String?, modifier: Modifier = Modifier, alpha: Float = 1f, fadesLeading: Boolean = false, bottomAlpha: Float = 0f, blurs: Boolean = LocalAppearance.current.blursBackdrops) {
+    val blur = if (blurs) Modifier.blur(BackdropBlur, BlurredEdgeTreatment.Rectangle) else Modifier
     AsyncImage(
         imageUrl,
         contentDescription = null,

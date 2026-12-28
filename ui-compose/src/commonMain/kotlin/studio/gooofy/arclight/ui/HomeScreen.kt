@@ -116,6 +116,7 @@ fun HomeScreen(
     showsMediaBadges: Boolean,
     isCarouselOn: Boolean,
     carouselResumes: Boolean,
+    resumeCardsPlay: Boolean,
     tintsPage: Boolean,
     onOpenItem: (MediaItem) -> Unit,
     onPlayItem: (MediaItem) -> Unit,
@@ -169,7 +170,7 @@ fun HomeScreen(
             itemsIndexed(state.sections) { index, section ->
                 Box(Modifier.rowArrival(reveal, index)) {
                     when (section) {
-                        is HomeSection.ContinueWatching -> ContinueWatching(section.items, section.row, onOpenItem, onPlayItem)
+                        is HomeSection.ContinueWatching -> ContinueWatching(section.items, section.row, if (resumeCardsPlay) onPlayItem else onOpenItem, onPlayItem)
                         is HomeSection.Items -> ItemsRow(section, showsMediaBadges, onOpenItem, onSeeAll)
                     }
                 }

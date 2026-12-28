@@ -29,6 +29,8 @@ private struct DetailContent: View {
     @State private var sheet: DetailSheet?
     @State private var afterSheet: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.blursEpisodeBackdrops) private var blursEpisodes
+    @Environment(\.episodesUseShowArt) private var episodesUseShowArt
     @Environment(\.theme) private var theme
     @Environment(\.windowLayout) private var layout
 
@@ -55,7 +57,7 @@ private struct DetailContent: View {
     }
 
     private var phoneDetail: some View {
-        DetailHeroScroll(title: state.item?.title ?? "", imageUrl: state.item.flatMap { $0.portraitArtUrl ?? $0.backdropUrl ?? $0.thumbUrl }, largeImageUrl: state.item?.largePortraitArtUrl, showsWholeImage: state.item?.type == .episode) {
+        DetailHeroScroll(title: state.item?.title ?? "", imageUrl: state.item?.detailPortraitUrl(episodesUseShowArt: episodesUseShowArt), largeImageUrl: state.item?.detailLargePortraitUrl(episodesUseShowArt: episodesUseShowArt), showsWholeImage: state.item?.type == .episode && blursEpisodes) {
             if let item = state.item {
                 VStack(alignment: .leading, spacing: Space.xl) {
                     DetailHeader(item: item, state: state)

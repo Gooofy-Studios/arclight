@@ -33,9 +33,12 @@ class AppearanceViewModelTest {
         viewModel.onAction(AppearanceAction.SelectAppearance(Appearance.Light))
         viewModel.onAction(AppearanceAction.ShowMediaBadges(false))
         viewModel.onAction(AppearanceAction.ShowOnlineRatings(false))
-        viewModel.onAction(AppearanceAction.BlurBackdrops(false))
+        viewModel.onAction(AppearanceAction.BlurBackdrops(true))
+        viewModel.onAction(AppearanceAction.BlurEpisodeBackdrops(true))
+        viewModel.onAction(AppearanceAction.UseShowArtOnEpisodes(false))
         viewModel.onAction(AppearanceAction.ShowCarousel(false))
         viewModel.onAction(AppearanceAction.ResumeInCarousel(true))
+        viewModel.onAction(AppearanceAction.PlayFromResumeCards(true))
         viewModel.onAction(AppearanceAction.TintHome(true))
         viewModel.onAction(AppearanceAction.ZoomIntoTitles(false))
         viewModel.clear()
@@ -45,9 +48,12 @@ class AppearanceViewModelTest {
             Appearance.Light,
             showsMediaBadges = false,
             showsOnlineRatings = false,
-            blursBackdrops = false,
+            blursBackdrops = true,
+            blursEpisodeBackdrops = true,
+            episodesUseShowArt = false,
             showsCarousel = false,
             carouselResumes = true,
+            resumeCardsPlay = true,
             tintsHome = true,
             zoomsIntoTitles = false,
         )

@@ -31,6 +31,10 @@ class DefaultAppearanceRepository(private val store: PreferenceStore) : Appearan
 
     override fun setBlursBackdrops(blurs: Boolean) = setFlag(BLUR_BACKDROPS_KEY, blurs) { copy(blursBackdrops = blurs) }
 
+    override fun setBlursEpisodeBackdrops(blurs: Boolean) = setFlag(BLUR_EPISODES_KEY, blurs) { copy(blursEpisodeBackdrops = blurs) }
+
+    override fun setEpisodesUseShowArt(uses: Boolean) = setFlag(EPISODE_SHOW_ART_KEY, uses) { copy(episodesUseShowArt = uses) }
+
     override fun setShowsSplash(shows: Boolean) = setFlag(SPLASH_KEY, shows) { copy(showsSplash = shows) }
 
     override fun setPlaysSplashSound(plays: Boolean) = setFlag(SPLASH_SOUND_KEY, plays) { copy(playsSplashSound = plays) }
@@ -44,6 +48,8 @@ class DefaultAppearanceRepository(private val store: PreferenceStore) : Appearan
     override fun setShowsCarousel(shows: Boolean) = setFlag(CAROUSEL_KEY, shows) { copy(showsCarousel = shows) }
 
     override fun setCarouselResumes(resumes: Boolean) = setFlag(CAROUSEL_RESUMES_KEY, resumes) { copy(carouselResumes = resumes) }
+
+    override fun setResumeCardsPlay(plays: Boolean) = setFlag(RESUME_PLAYS_KEY, plays) { copy(resumeCardsPlay = plays) }
 
     override fun setTintsHome(tints: Boolean) = setFlag(HOME_TINT_KEY, tints) { copy(tintsHome = tints) }
 
@@ -66,10 +72,13 @@ class DefaultAppearanceRepository(private val store: PreferenceStore) : Appearan
             showsMediaBadges = store.flag(MEDIA_BADGES_KEY) ?: defaults.showsMediaBadges,
             showsOnlineRatings = store.flag(ONLINE_RATINGS_KEY) ?: defaults.showsOnlineRatings,
             blursBackdrops = store.flag(BLUR_BACKDROPS_KEY) ?: defaults.blursBackdrops,
+            blursEpisodeBackdrops = store.flag(BLUR_EPISODES_KEY) ?: defaults.blursEpisodeBackdrops,
+            episodesUseShowArt = store.flag(EPISODE_SHOW_ART_KEY) ?: defaults.episodesUseShowArt,
             showsSplash = store.flag(SPLASH_KEY) ?: defaults.showsSplash,
             playsSplashSound = store.flag(SPLASH_SOUND_KEY) ?: defaults.playsSplashSound,
             showsCarousel = store.flag(CAROUSEL_KEY) ?: defaults.showsCarousel,
             carouselResumes = store.flag(CAROUSEL_RESUMES_KEY) ?: defaults.carouselResumes,
+            resumeCardsPlay = store.flag(RESUME_PLAYS_KEY) ?: defaults.resumeCardsPlay,
             tintsHome = store.flag(HOME_TINT_KEY) ?: defaults.tintsHome,
             zoomsIntoTitles = store.flag(TITLE_ZOOM_KEY) ?: defaults.zoomsIntoTitles,
         )
@@ -86,11 +95,14 @@ class DefaultAppearanceRepository(private val store: PreferenceStore) : Appearan
         private const val MEDIA_BADGES_KEY = "appearance_media_badges"
         private const val ONLINE_RATINGS_KEY = "appearance_online_ratings"
         private const val BLUR_BACKDROPS_KEY = "appearance_blur_backdrops"
+        private const val BLUR_EPISODES_KEY = "appearance_blur_episodes"
+        private const val EPISODE_SHOW_ART_KEY = "appearance_episode_show_art"
         private const val SPLASH_KEY = "appearance_splash"
         private const val SPLASH_SOUND_KEY = "appearance_splash_sound"
         private const val SPLASH_SOUND_PLAYED_KEY = "appearance_splash_sound_played"
         private const val CAROUSEL_KEY = "appearance_home_carousel"
         private const val CAROUSEL_RESUMES_KEY = "appearance_home_carousel_resumes"
+        private const val RESUME_PLAYS_KEY = "appearance_home_resume_plays"
         private const val HOME_TINT_KEY = "appearance_home_tint"
         private const val TITLE_ZOOM_KEY = "appearance_title_zoom"
 
@@ -99,11 +111,13 @@ class DefaultAppearanceRepository(private val store: PreferenceStore) : Appearan
             MEDIA_BADGES_KEY,
             ONLINE_RATINGS_KEY,
             BLUR_BACKDROPS_KEY,
+            BLUR_EPISODES_KEY,
+            EPISODE_SHOW_ART_KEY,
             SPLASH_KEY,
             SPLASH_SOUND_KEY,
             TITLE_ZOOM_KEY,
         )
 
-        val SYNCED_HOME_KEYS = setOf(CAROUSEL_KEY, CAROUSEL_RESUMES_KEY, HOME_TINT_KEY)
+        val SYNCED_HOME_KEYS = setOf(CAROUSEL_KEY, CAROUSEL_RESUMES_KEY, RESUME_PLAYS_KEY, HOME_TINT_KEY)
     }
 }

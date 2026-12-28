@@ -72,5 +72,5 @@ internal fun Modifier.bleedsHorizontally(inset: Dp): Modifier = layout { measura
 
 @Composable
 internal fun BlurredBackdrop(imageUrl: String?) {
-    Backdrop(imageUrl, Modifier.fillMaxWidth().height(BackdropHeight), alpha = BACKDROP_ALPHA, alwaysBlurs = true)
+    Backdrop(imageUrl, Modifier.fillMaxWidth().height(BackdropHeight), alpha = BACKDROP_ALPHA, blurs = true)
 }
