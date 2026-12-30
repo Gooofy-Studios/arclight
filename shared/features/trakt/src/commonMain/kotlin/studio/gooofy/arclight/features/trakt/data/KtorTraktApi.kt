@@ -94,12 +94,7 @@ class KtorTraktApi(
     }
 
     override suspend fun ratings(title: RatedTitle): TitleRatings {
-        val path = when (title) {
-            is RatedTitle.Movie -> "movies/${title.imdbId}"
-            is RatedTitle.Show -> "shows/${title.imdbId}"
-            is RatedTitle.Episode -> "shows/${title.showImdbId}/seasons/${title.season}/episodes/${title.number}"
-        }
-        val response = get(accessToken = null, "$path/ratings") { parameter("extended", "all") }
+        val response = get(accessToken = null, "${title.path}/ratings") { parameter("extended", "all") }
         return traktCall { response.body<RatingsDto>() }.toTitleRatings()
     }
 

@@ -19,6 +19,7 @@ import studio.gooofy.arclight.features.trakt.data.TraktApp
 import studio.gooofy.arclight.features.trakt.data.TraktClient
 import studio.gooofy.arclight.features.trakt.data.TraktLists
 import studio.gooofy.arclight.features.trakt.data.TraktRatings
+import studio.gooofy.arclight.features.trakt.data.TraktRatingsStore
 import studio.gooofy.arclight.features.trakt.data.TraktStateStore
 import studio.gooofy.arclight.features.trakt.data.TraktSync
 import studio.gooofy.arclight.features.trakt.domain.TraktApi
@@ -31,9 +32,10 @@ fun traktFeatureModule(clientId: String, showsOnlineRatings: Scope.() -> Flow<Bo
     single<TraktApi> { KtorTraktApi(get(), get()) }
     singleOf(::TraktAccounts)
     singleOf(::TraktStateStore)
+    singleOf(::TraktRatingsStore)
     single { TraktClient(get(), get(), get()) }
     singleOf(::TraktLists) bind TitleLists::class
-    single<OnlineRatings> { TraktRatings(get(), get(), showsOnlineRatings()) }
+    single<OnlineRatings> { TraktRatings(get(), get(), get(), showsOnlineRatings()) }
     singleOf(::TraktSync)
     single { DefaultTraktEngine(get(), get(), get(), get(), get()) } binds arrayOf(TraktEngine::class, WatchHistory::class)
     single<TraktSignIn> { DefaultTraktSignIn(get(), get(), get(), get(), get()) }

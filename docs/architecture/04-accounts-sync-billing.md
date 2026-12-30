@@ -193,7 +193,8 @@ watchlist and personal lists into Home rows. It's free, and only syncing the sig
   Turning off the plugin or Send to Trakt fixes that.
 - IMDb and Rotten Tomatoes ratings on details pages also come from Trakt. They're free, need no
   Trakt sign-in and use only the client ID and the title's IMDb ID (the show's, for an episode).
-  They're kept in memory until the app closes.
+  The device keeps the last 500 titles' ratings. Ratings older than a day still show at once while
+  Arclight asks Trakt for new ones.
 - When Trakt has no rating or the Online ratings switch is off, the page shows Emby's own. Emby's
   community rating can come from IMDb or TMDB and doesn't say which, so it gets a star instead of the
   IMDb logo. Episode lists always use it, to avoid a request per row.

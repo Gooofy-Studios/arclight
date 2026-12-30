@@ -51,9 +51,19 @@ data class LocalWatch(
 data class HistoryPlay(val id: Long, val at: Instant, val season: Int? = null, val episode: Int? = null)
 
 sealed interface RatedTitle {
-    data class Movie(val imdbId: String) : RatedTitle
-    data class Show(val imdbId: String) : RatedTitle
-    data class Episode(val showImdbId: String, val season: Int, val number: Int) : RatedTitle
+    val path: String
+
+    data class Movie(val imdbId: String) : RatedTitle {
+        override val path: String get() = "movies/$imdbId"
+    }
+
+    data class Show(val imdbId: String) : RatedTitle {
+        override val path: String get() = "shows/$imdbId"
+    }
+
+    data class Episode(val showImdbId: String, val season: Int, val number: Int) : RatedTitle {
+        override val path: String get() = "shows/$showImdbId/seasons/$season/episodes/$number"
+    }
 }
 
 interface TraktApi {

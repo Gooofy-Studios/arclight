@@ -12,18 +12,27 @@ import studio.gooofy.arclight.core.model.MediaDetails
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.player.TitleRatings
+import studio.gooofy.arclight.core.testing.InMemoryPreferenceStore
 import studio.gooofy.arclight.core.testing.testItem
 import studio.gooofy.arclight.features.trakt.data.TraktApp
 import studio.gooofy.arclight.features.trakt.data.TraktRatings
+import studio.gooofy.arclight.features.trakt.data.TraktRatingsStore
 import studio.gooofy.arclight.features.trakt.domain.RatedTitle
 import studio.gooofy.arclight.features.trakt.domain.TraktError
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
 
 class TraktRatingsTest {
     private val rated = TitleRatings(8.2, 93, 91)
     private val api = FakeTraktApi().apply { ratings[RatedTitle.Movie("tt1")] = rated }
+    private val preferences = InMemoryPreferenceStore()
     private val isOn = MutableStateFlow(true)
+    private var now = Instant.fromEpochSeconds(1_000_000)
     private val movie = title(MediaItemType.Movie)
 
     @Test
@@ -33,6 +42,50 @@ class TraktRatingsTest {
         assertEquals(rated, ratings.of(movie))
         assertEquals(rated, ratings.of(movie))
         assertEquals(listOf<RatedTitle>(RatedTitle.Movie("tt1")), api.ratingRequests)
+    }
+
+    @Test
+    fun ratingsAreKeptAfterARestart() = runTest {
+        ratings().of(movie)
+        now += 23.hours
+
+        assertEquals(rated, ratings().of(movie))
+        assertEquals(1, api.ratingRequests.size)
+    }
+
+    @Test
+    fun oldRatingsShowUntilNewOnesArrive() = runTest {
+        ratings().of(movie)
+        now += 2.days
+        val updated = TitleRatings(8.4, 94, 90)
+        api.ratings[RatedTitle.Movie("tt1")] = updated
+
+        assertEquals(listOf(rated, updated), ratings().ratings(movie, null).take(2).toList())
+    }
+
+    @Test
+    fun oldRatingsStayWhenTraktCannotBeReached() = runTest {
+        ratings().of(movie)
+        now += 2.days
+        api.failure = TraktError.Offline
+        val seen = mutableListOf<TitleRatings>()
+
+        val watching = launch { ratings().ratings(movie, null).toList(seen) }
+        testScheduler.runCurrent()
+        watching.cancel()
+
+        assertEquals(listOf(rated), seen)
+    }
+
+    @Test
+    fun theOldestRatingsAreDroppedWhenFull() {
+        val store = TraktRatingsStore(preferences)
+        repeat(TraktRatingsStore.MAX_TITLES + 1) { store.save(RatedTitle.Movie("tt$it"), rated, now) }
+
+        val restored = TraktRatingsStore(preferences)
+
+        assertNull(restored[RatedTitle.Movie("tt0")])
+        assertNotNull(restored[RatedTitle.Movie("tt1")])
     }
 
     @Test
@@ -90,7 +143,8 @@ class TraktRatingsTest {
         assertEquals(emptyList(), api.ratingRequests)
     }
 
-    private fun ratings(clientId: String = "client") = TraktRatings(api, TraktApp(clientId, "Arclight/1"), isOn)
+    private fun ratings(clientId: String = "client") =
+        TraktRatings(api, TraktApp(clientId, "Arclight/1"), TraktRatingsStore(preferences), isOn) { now }
 
     private suspend fun TraktRatings.of(item: MediaItem, series: MediaItem? = null) = ratings(item, series).first { !it.isLoading }
 
