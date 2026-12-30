@@ -7,6 +7,15 @@ data class ReleaseChange(val title: String, val detail: String)
 object ReleaseNotes {
     val releases = listOf(
         Release(
+            "1.0.2",
+            listOf(
+                ReleaseChange("Continue watching pictures", "Change artwork has a new Wide tab for the picture shown in Continue watching. For an episode, change it from the show's page."),
+                ReleaseChange("Artwork in use", "The image you have now comes first when you change artwork, marked In use."),
+                ReleaseChange("Home button", "It's next to Back, and takes you to Home from any title, list or person."),
+                ReleaseChange("Fixes", "Online ratings are still there after you restart the app."),
+            ),
+        ),
+        Release(
             "1.0.1",
             listOf(
                 ReleaseChange("Faster start", "The tuning in screen shows right away, and a slow server no longer holds up your video."),
