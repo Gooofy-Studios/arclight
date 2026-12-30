@@ -95,9 +95,13 @@ The plan, the architecture and the decisions behind them are in [docs](docs/READ
 
 ## License
 
-Arclight is source-available, not open source: you can read, build, change and share it for
-noncommercial purposes. Commercial use and AI training aren't allowed. The full terms are in
-[LICENSE.md](LICENSE.md). To help with the code, read [CONTRIBUTING.md](CONTRIBUTING.md).
+Arclight's code is open source under the [GNU General Public License](LICENSE.md), version 3 or later.
+You can use, change, share and sell it. If you distribute your own version, share its source code under
+the same license.
+
+The Arclight name, logos, icons and splash videos aren't included, so give your version its own.
+[NOTICE.md](NOTICE.md) covers that and the extra permissions for app stores and Google libraries.
+To help with the code, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Arclight isn't affiliated with Emby, Jellyfin, Plex, Dolby or Trakt. The titles and artwork in the
 screenshots belong to their owners.

@@ -14,10 +14,13 @@ open an issue before you write the code, so we can agree on the approach.
 
 ## Rights to your contribution
 
-Arclight has a [noncommercial license](LICENSE.md), and we also sell a paid plan in the official apps.
-That only works if we hold the rights to all of the code. By opening a pull request, you confirm that:
+Arclight is open source under the [GNU General Public License](LICENSE.md), version 3 or later, with the
+[additional permissions in NOTICE.md](NOTICE.md). We also publish the official apps on the App Store and
+Google Play and sell a paid plan in them, so we need broader rights to all of the code. By opening a pull
+request, you confirm that:
 
 - you wrote the contribution, or have the right to submit it
 - you keep the copyright to it
+- you license it to everyone under the same terms as Arclight
 - you give Ahmed Henna (Gooofy Studios) a perpetual, worldwide, irrevocable, royalty-free right to
   use, change, distribute, sell and relicense it, as part of Arclight or anything else
