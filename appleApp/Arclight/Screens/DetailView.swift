@@ -95,7 +95,7 @@ private struct DetailContent: View {
                 ErrorCard(message: error.userMessage)
             }
         } buttons: {
-            CircleButton(icon: .back, label: "Back") { dismiss() }
+            BackButtons { dismiss() }
             Spacer()
             if let item = state.item, item.canBeFavorite { FavoriteButton(item: item) }
         }

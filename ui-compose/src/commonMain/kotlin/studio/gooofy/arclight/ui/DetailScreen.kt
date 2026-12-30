@@ -96,6 +96,7 @@ import studio.gooofy.arclight.features.library.presentation.seasonExtrasTitle
 import studio.gooofy.arclight.features.library.presentation.serverRatingLabel
 import studio.gooofy.arclight.features.library.presentation.subtitleLabel
 import studio.gooofy.arclight.ui.components.Artwork
+import studio.gooofy.arclight.ui.components.BackButtons
 import studio.gooofy.arclight.ui.components.CircleButton
 import studio.gooofy.arclight.ui.components.DenSheet
 import studio.gooofy.arclight.ui.components.EpisodeRow
@@ -179,7 +180,7 @@ private fun PhoneDetail(
         contentPadding,
         showsWholeImage = state.item?.type == MediaItemType.Episode && appearance.blursEpisodeBackdrops,
         buttons = {
-            CircleButton(ArclightIcons.ArrowBack, "Back", onBack)
+            BackButtons(onBack)
             state.item?.takeIf { it.canBeFavorite }?.let { FavoriteButton(it) }
         },
     ) {

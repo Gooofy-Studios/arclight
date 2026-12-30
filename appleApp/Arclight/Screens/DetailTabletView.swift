@@ -41,7 +41,7 @@ struct TabletDetail: View {
         }
         .overlay(alignment: .top) {
             HeroBar(title: state.item?.title ?? "", isCollapsed: isCollapsed, inset: tabletInset) {
-                CircleButton(icon: .back, label: "Back") { dismiss() }
+                BackButtons { dismiss() }
                 Spacer()
             }
         }

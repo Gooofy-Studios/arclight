@@ -90,7 +90,7 @@ private fun Header(picker: ArtworkPicker, onAction: (ItemMenuAction) -> Unit) {
 private fun ColumnScope.Choices(picker: ArtworkPicker, onAction: (ItemMenuAction) -> Unit) {
     val options = picker.options
     val error = picker.error
-    if (!options.isNullOrEmpty()) return ArtworkGrid(picker.kind, options, picker.selected, onAction)
+    if (!options.isNullOrEmpty()) return ArtworkGrid(picker, options, onAction)
     Box(Modifier.weight(1f).fillMaxWidth().padding(ArclightSpace.l), contentAlignment = Alignment.Center) {
         when {
             options != null -> EmptyState(picker.emptyMessage, message = null)
@@ -101,7 +101,8 @@ private fun ColumnScope.Choices(picker: ArtworkPicker, onAction: (ItemMenuAction
 }
 
 @Composable
-private fun ColumnScope.ArtworkGrid(kind: ArtworkKind, options: List<ArtworkOption>, selected: ArtworkOption?, onAction: (ItemMenuAction) -> Unit) {
+private fun ColumnScope.ArtworkGrid(picker: ArtworkPicker, options: List<ArtworkOption>, onAction: (ItemMenuAction) -> Unit) {
+    val kind = picker.kind
     LazyVerticalGrid(
         GridCells.Adaptive(if (kind == ArtworkKind.Poster) tiles.posterWidth else tiles.wideWidth),
         Modifier.weight(1f).fillMaxWidth(),
@@ -109,24 +110,36 @@ private fun ColumnScope.ArtworkGrid(kind: ArtworkKind, options: List<ArtworkOpti
         horizontalArrangement = Arrangement.spacedBy(ArclightSpace.s),
         verticalArrangement = Arrangement.spacedBy(ArclightSpace.s),
     ) {
+        picker.currentUrl?.let { url ->
+            item {
+                ArtworkChoice(url, kind, "Current ${kind.label}", caption = "In use", isSelected = picker.selected == null) { onAction(ItemMenuAction.SelectArtwork(null)) }
+            }
+        }
         itemsIndexed(options) { index, option ->
-            Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.xxs)) {
-                ArtworkTile(option, kind, "${kind.label} ${index + 1}", isSelected = option == selected) { onAction(ItemMenuAction.SelectArtwork(option)) }
-                option.resolution?.let {
-                    Text(it, Modifier.fillMaxWidth(), style = ArclightTheme.typography.caption, color = ArclightTheme.colors.muted, textAlign = TextAlign.Center)
-                }
+            ArtworkChoice(option.previewUrl, kind, "${kind.label} ${index + 1}", option.resolution, isSelected = option == picker.selected) {
+                onAction(ItemMenuAction.SelectArtwork(option))
             }
         }
     }
 }
 
 @Composable
-private fun ArtworkTile(option: ArtworkOption, kind: ArtworkKind, label: String, isSelected: Boolean, onClick: () -> Unit) {
+private fun ArtworkChoice(url: String, kind: ArtworkKind, label: String, caption: String?, isSelected: Boolean, onClick: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(ArclightSpace.xxs)) {
+        ArtworkTile(url, kind, label, isSelected, onClick)
+        caption?.let {
+            Text(it, Modifier.fillMaxWidth(), style = ArclightTheme.typography.caption, color = ArclightTheme.colors.muted, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun ArtworkTile(url: String, kind: ArtworkKind, label: String, isSelected: Boolean, onClick: () -> Unit) {
     val colors = ArclightTheme.colors
     val shape = RoundedCornerShape(ArclightRadius.m)
     Box(Modifier.clip(shape).selectable(isSelected, role = Role.RadioButton, onClick = onClick).semantics { contentDescription = label }) {
         Box(Modifier.aspectRatio(if (kind == ArtworkKind.Poster) POSTER_RATIO else WIDE_RATIO).clearAndSetSemantics {}) {
-            if (kind == ArtworkKind.Logo) LogoTile(option.previewUrl) else Artwork(option.previewUrl, null, Modifier.fillMaxSize())
+            if (kind == ArtworkKind.Logo) LogoTile(url) else Artwork(url, null, Modifier.fillMaxSize())
             if (isSelected) {
                 Box(Modifier.fillMaxSize().border(3.dp, colors.accent, shape))
                 WatchedTick(Modifier.align(Alignment.TopEnd).padding(ArclightSpace.xs))

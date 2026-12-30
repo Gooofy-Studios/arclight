@@ -190,6 +190,13 @@ class JellyfinConnectorTest {
         assertEquals("Primary", requests.single().url.parameters["Type"])
     }
 
+    @Test
+    fun landscapeImagesAreSavedAsThumbs() = runTest {
+        connector().setArtwork(session, ItemId("film"), ArtworkKind.Landscape, ArtworkOption("https://art.example/new.jpg", "", null))
+
+        assertEquals("Thumb", requests.single().url.parameters["Type"])
+    }
+
     private fun connector() = JellyfinConnector(
         HttpClient(MockEngine { request -> requests += request; respondTo(request) }) {
             expectSuccess = true

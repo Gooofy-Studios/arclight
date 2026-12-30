@@ -142,6 +142,7 @@ import studio.gooofy.arclight.ui.WhatsNewScreen
 import studio.gooofy.arclight.ui.components.DenBackground
 import studio.gooofy.arclight.ui.components.GlitchArrival
 import studio.gooofy.arclight.ui.components.LocalAppearance
+import studio.gooofy.arclight.ui.components.LocalGoHome
 import studio.gooofy.arclight.ui.components.LocalIsInSettingsPane
 import studio.gooofy.arclight.ui.components.LocalReducesMotion
 import studio.gooofy.arclight.ui.components.LocalSearchFocus
@@ -292,6 +293,8 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
     var lastTab by rememberSaveable { mutableStateOf(ShellTab.Home) }
     SideEffect { currentTab?.let { lastTab = it } }
 
+    val goHome = remember(entry) { { navController.goHome() }.takeIf { entry != null && navController.canGoHome() } }
+
     fun openTab(tab: ShellTab) {
         when (tab) {
             currentTab -> tabReselects.tryEmit(Unit)
@@ -324,7 +327,7 @@ fun ArclightNavHost(appearance: AppearanceViewModel) {
         },
     )
     ProvideWindowLayout {
-        CompositionLocalProvider(LocalTabReselects provides tabReselects, LocalSearchFocus provides searchFocus, LocalAppearance provides appearanceSettings, LocalReducesMotion provides rememberReducesMotion(), LocalTitleZoom provides titleZoom) {
+        CompositionLocalProvider(LocalTabReselects provides tabReselects, LocalSearchFocus provides searchFocus, LocalAppearance provides appearanceSettings, LocalReducesMotion provides rememberReducesMotion(), LocalTitleZoom provides titleZoom, LocalGoHome provides goHome) {
             val layout = ShellLayout(isWide = LocalWindowLayout.current.isTablet, hasTabBar = currentTab != null)
             DenBackground {
                 ItemMenuHost(
@@ -728,6 +731,7 @@ private fun SettingsSplit(navController: NavController, appearance: AppearanceVi
         ) {
             CompositionLocalProvider(
                 LocalIsInSettingsPane provides true,
+                LocalGoHome provides null,
                 LocalShowsBackButton provides (paneEntry != null && pane.previousBackStackEntry != null),
             ) {
                 NavHost(
@@ -998,6 +1002,19 @@ private fun NavController.selectTab(tab: ShellTab) {
         launchSingleTop = true
         restoreState = true
     }
+}
+
+private fun NavController.goHome() {
+    popBackStack<HomeRoute>(inclusive = false)
+}
+
+private fun NavController.canGoHome(): Boolean = !hasEntry<ProfilePickerRoute>() && !hasEntry<WelcomeRoute>()
+
+private inline fun <reified T : Any> NavController.hasEntry(): Boolean = try {
+    getBackStackEntry<T>()
+    true
+} catch (_: IllegalArgumentException) {
+    false
 }
 
 private fun NavController.open(item: MediaItem) {

@@ -139,6 +139,19 @@ class PickedArtworkTest {
     }
 
     @Test
+    fun continueWatchingShowsTheLandscapePick() = runViewModelTest {
+        val shows = listOf(show("show-a", home.sourceId), show("show-b", office.sourceId))
+        val episode = testItem("e", sourceId = office.sourceId, type = MediaItemType.Episode, details = MediaDetails(seriesId = ItemId("show-b"))).copy(thumbUrl = "still")
+        sources.connector.items += (shows + episode + homeCopy + officeCopy).associateBy { it.id }
+
+        repository.setArtwork(shows, setOf(home.sourceId), ArtworkKind.Landscape, poster)
+        repository.setArtwork(listOf(homeCopy, officeCopy), setOf(home.sourceId), ArtworkKind.Landscape, poster)
+
+        assertEquals("${home.baseUrl}/new", repository.item(office.sourceId, episode.id).wideArtUrl)
+        assertEquals("${home.baseUrl}/new", repository.item(office.sourceId, officeCopy.id).wideArtUrl)
+    }
+
+    @Test
     fun serversShowTheirOwnImagesWhenTitlesAreNotMergedOrThePickIsGone() = runViewModelTest {
         repository.setArtwork(listOf(homeCopy, officeCopy), setOf(home.sourceId), ArtworkKind.Poster, poster)
 

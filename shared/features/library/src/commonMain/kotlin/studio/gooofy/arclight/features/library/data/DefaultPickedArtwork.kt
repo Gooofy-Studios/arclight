@@ -11,6 +11,7 @@ import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.SourceId
+import studio.gooofy.arclight.core.model.artworkUrl
 import studio.gooofy.arclight.core.player.PickedArtwork
 import studio.gooofy.arclight.core.storage.SessionStore
 import studio.gooofy.arclight.core.storage.SourceAccess
@@ -91,16 +92,11 @@ internal class DefaultPickedArtwork(
 
 private fun pickKey(kind: ArtworkKind, sourceId: SourceId, itemId: ItemId): String = "${kind.name}/${sourceId.value}/${itemId.value}"
 
-private fun MediaItem.artworkUrl(kind: ArtworkKind): String? = when (kind) {
-    ArtworkKind.Poster -> posterUrl
-    ArtworkKind.Backdrop -> backdropUrl
-    ArtworkKind.Logo -> logoUrl
-}
-
 private fun MediaItem.withArtwork(kind: ArtworkKind, url: String, largeUrl: String): MediaItem {
     val belongsToSeries = details.seriesId != null
     return when (kind) {
         ArtworkKind.Poster -> if (belongsToSeries) copy(seriesPosterUrl = url, largePortraitArtUrl = largeUrl) else copy(posterUrl = url, largePortraitArtUrl = largeUrl)
+        ArtworkKind.Landscape -> if (belongsToSeries) copy(seriesThumbUrl = url) else copy(thumbUrl = url)
         ArtworkKind.Backdrop -> if (belongsToSeries) copy(seriesBackdropUrl = url) else copy(backdropUrl = url)
         ArtworkKind.Logo -> copy(logoUrl = url)
     }

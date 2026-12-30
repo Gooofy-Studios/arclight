@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import studio.gooofy.arclight.ui.components.Backdrop
 import studio.gooofy.arclight.ui.components.ResolvingImage
+import studio.gooofy.arclight.ui.components.backButtonsWidth
 import studio.gooofy.arclight.ui.theme.ArclightControl
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
@@ -98,7 +99,7 @@ internal fun HeroBar(title: String, isCollapsed: Boolean, topPadding: Dp, inset:
                 style = ArclightTheme.typography.bodyStrong,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = ArclightControl.iconButton + ArclightSpace.s).graphicsLayer { alpha = shown },
+                modifier = Modifier.padding(start = backButtonsWidth + ArclightSpace.s, end = ArclightControl.iconButton + ArclightSpace.s).graphicsLayer { alpha = shown },
             )
         }
     }

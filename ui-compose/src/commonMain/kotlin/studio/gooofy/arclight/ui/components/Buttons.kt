@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import studio.gooofy.arclight.ui.theme.ArclightColors
 import studio.gooofy.arclight.ui.theme.ArclightControl
+import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
@@ -83,6 +84,17 @@ private fun ButtonStyle.contentColor(colors: ArclightColors): Color = when (this
     ButtonStyle.Secondary -> colors.text
     ButtonStyle.Ghost -> colors.accent
 }
+
+@Composable
+fun BackButtons(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(ArclightSpace.xs)) {
+        CircleButton(ArclightIcons.ArrowBack, "Back", onBack)
+        LocalGoHome.current?.let { CircleButton(ArclightIcons.Home, "Home", it) }
+    }
+}
+
+val backButtonsWidth: Dp
+    @Composable get() = if (LocalGoHome.current == null) ArclightControl.iconButton else ArclightControl.iconButton * 2 + ArclightSpace.xs
 
 @Composable
 fun CircleButton(

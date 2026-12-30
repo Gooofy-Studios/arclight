@@ -94,6 +94,7 @@ struct HeroBar<Buttons: View>: View {
     let isCollapsed: Bool
     var inset = Space.l
     @ViewBuilder let buttons: Buttons
+    @Environment(\.goHome) private var goHome
 
     var body: some View {
         HStack { buttons }
@@ -107,7 +108,8 @@ struct HeroBar<Buttons: View>: View {
         Text(title)
             .textStyle(.bodyStrong)
             .lineLimit(1)
-            .padding(.horizontal, Control.iconButton + Space.s)
+            .padding(.leading, BackButtons.width(showsHome: goHome != nil) + Space.s)
+            .padding(.trailing, Control.iconButton + Space.s)
             .transition(.opacity)
     }
 }

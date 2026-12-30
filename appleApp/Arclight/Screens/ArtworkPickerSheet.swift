@@ -53,21 +53,29 @@ struct ArtworkPickerSheet: View {
 
     private func grid(_ options: [ArtworkOption]) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: picker.kind.tileMinWidth(isTablet: window.isTablet)), spacing: Space.s, alignment: .top)], spacing: Space.s) {
+            if let url = picker.currentUrl {
+                choice(nil, url: url, label: "Current \(picker.kind.label)", caption: "In use")
+            }
             ForEach(Array(options.enumerated()), id: \.offset) { index, option in
-                Button { send(ItemMenuActionSelectArtwork(option: option)) } label: {
-                    VStack(spacing: Space.xxs) {
-                        ArtworkTile(option: option, kind: picker.kind, isSelected: option == picker.selected)
-                        if let resolution = option.resolution {
-                            Text(resolution).textStyle(.caption).foregroundStyle(theme.colors.muted)
-                        }
-                    }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(["\(picker.kind.label) \(index + 1)", option.resolution].compactMap(\.self).joined(separator: ", "))
-                .accessibilityAddTraits(option == picker.selected ? .isSelected : [])
+                choice(option, url: option.previewUrl, label: "\(picker.kind.label) \(index + 1)", caption: option.resolution)
             }
         }
         .disabled(picker.isSaving)
+    }
+
+    private func choice(_ option: ArtworkOption?, url: String, label: String, caption: String?) -> some View {
+        let isSelected = option == picker.selected
+        return Button { send(ItemMenuActionSelectArtwork(option: option)) } label: {
+            VStack(spacing: Space.xxs) {
+                ArtworkTile(url: url, kind: picker.kind, isSelected: isSelected)
+                if let caption {
+                    Text(caption).textStyle(.caption).foregroundStyle(theme.colors.muted)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel([label, caption].compactMap(\.self).joined(separator: ", "))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private var footer: some View {
@@ -108,7 +116,7 @@ private struct RoomySheetSizing: PresentationSizing {
 }
 
 private struct ArtworkTile: View {
-    let option: ArtworkOption
+    let url: String
     let kind: ArtworkKind
     let isSelected: Bool
     @Environment(\.theme) private var theme
@@ -126,10 +134,10 @@ private struct ArtworkTile: View {
         if kind == .logo {
             theme.colors.raised
                 .aspectRatio(kind.tileRatio, contentMode: .fit)
-                .overlay { LogoImage(url: option.previewUrl, title: "", maxHeight: window.isTablet ? 88 : 56, background: theme.colors.raised).padding(Space.s) }
+                .overlay { LogoImage(url: url, title: "", maxHeight: window.isTablet ? 88 : 56, background: theme.colors.raised).padding(Space.s) }
                 .clipShape(.rect(cornerRadius: Radius.m))
         } else {
-            Artwork(imageUrl: option.previewUrl, aspectRatio: kind.tileRatio)
+            Artwork(imageUrl: url, aspectRatio: kind.tileRatio)
         }
     }
 }

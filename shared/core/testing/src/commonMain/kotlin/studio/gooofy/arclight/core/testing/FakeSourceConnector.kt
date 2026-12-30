@@ -271,7 +271,9 @@ class FakeSourceConnector(override val kind: SourceKind = SourceKind.Emby) : Sou
 
     override suspend fun setArtwork(session: SourceSession, id: ItemId, kind: ArtworkKind, option: ArtworkOption) = answer(session) {
         artworkChanges += Triple(id, kind, option)
-        items[id] = (items[id] ?: item.copy(id = id, sourceId = session.sourceId)).copy(posterUrl = "${session.baseUrl}/${option.url}")
+        val url = "${session.baseUrl}/${option.url}"
+        val changed = items[id] ?: item.copy(id = id, sourceId = session.sourceId)
+        items[id] = if (kind == ArtworkKind.Landscape) changed.copy(thumbUrl = url) else changed.copy(posterUrl = url)
         Unit
     }
 

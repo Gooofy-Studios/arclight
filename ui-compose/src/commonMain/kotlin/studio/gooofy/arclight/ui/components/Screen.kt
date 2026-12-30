@@ -96,7 +96,7 @@ fun BackBarScreen(
 private fun BackBar(onBack: (() -> Unit)?, title: String?, action: TitleAction?, modifier: Modifier) {
     Box(modifier.fillMaxWidth().heightIn(min = ArclightControl.iconButton), contentAlignment = Alignment.Center) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            onBack?.let { CircleButton(ArclightIcons.ArrowBack, "Back", it) }
+            onBack?.let { BackButtons(it) }
             Spacer(Modifier.weight(1f))
             action?.let {
                 Text(
@@ -113,7 +113,7 @@ private fun BackBar(onBack: (() -> Unit)?, title: String?, action: TitleAction?,
                 style = ArclightTheme.typography.bodyStrong,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = ArclightControl.iconButton + ArclightSpace.xs),
+                modifier = Modifier.padding(horizontal = (if (onBack == null) ArclightControl.iconButton else backButtonsWidth) + ArclightSpace.xs),
             )
         }
     }

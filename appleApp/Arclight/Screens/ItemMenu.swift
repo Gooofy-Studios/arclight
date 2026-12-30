@@ -9,6 +9,12 @@ struct NavigateAction {
     func callAsFunction(_ route: Route) { action(route) }
 }
 
+struct GoHomeAction {
+    let action: () -> Void
+
+    func callAsFunction() { action() }
+}
+
 struct ShowItemMenuAction {
     let action: (MediaItem, HomeRow?, MenuArtwork) -> Void
 
@@ -47,6 +53,7 @@ final class ItemMenuSource {
 
 extension EnvironmentValues {
     @Entry var navigate = NavigateAction { _ in }
+    @Entry var goHome: GoHomeAction?
     @Entry var showItemMenu = ShowItemMenuAction { _, _, _ in }
     @Entry var sendItemMenu = ItemMenuSender { _ in }
     @Entry var itemMenuSource: ItemMenuSource?

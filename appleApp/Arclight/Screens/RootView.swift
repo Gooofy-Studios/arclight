@@ -160,6 +160,13 @@ struct RootView: View {
         }
     }
 
+    private func goHome() {
+        currentPath.wrappedValue = []
+        guard tab != .home else { return }
+        homePath = []
+        open(.home)
+    }
+
     private func reselect() {
         tabReselects[tab, default: 0] += 1
     }
@@ -203,6 +210,7 @@ struct RootView: View {
                 .navigationDestination(for: Route.self) { destination($0).titleZoomDestination($0, in: zoomNamespace) }
         }
         .environment(\.tabReselects, tabReselects[value, default: 0])
+        .environment(\.goHome, GoHomeAction(action: goHome))
         .shown(tab == value)
     }
 

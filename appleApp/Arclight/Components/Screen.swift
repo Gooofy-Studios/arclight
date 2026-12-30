@@ -57,11 +57,12 @@ struct BackBar: View {
     let onBack: () -> Void
     @Environment(\.theme) private var theme
     @Environment(\.showsBackButton) private var showsBackButton
+    @Environment(\.goHome) private var goHome
 
     var body: some View {
         HStack {
             if showsBackButton {
-                CircleButton(icon: .back, label: "Back", action: onBack)
+                BackButtons(onBack: onBack)
             }
             Spacer()
             if let action {
@@ -73,7 +74,7 @@ struct BackBar: View {
         .frame(minHeight: Control.iconButton)
         .overlay {
             if let title {
-                Text(title).textStyle(.bodyStrong).lineLimit(1).padding(.horizontal, Control.iconButton + Space.xs)
+                Text(title).textStyle(.bodyStrong).lineLimit(1).padding(.horizontal, BackButtons.width(showsHome: showsBackButton && goHome != nil) + Space.xs)
             }
         }
     }

@@ -256,6 +256,21 @@ class ItemMenuViewModelTest {
     }
 
     @Test
+    fun theImageInUseIsSelectedUntilAnotherIsPicked() = runViewModelTest {
+        val viewModel = artworkPicker(movie.copy(posterUrl = "current", thumbUrl = "wide"))
+        assertEquals("current" to null, viewModel.state.value.artworkPicker!!.let { it.currentUrl to it.selected })
+
+        viewModel.onAction(ItemMenuAction.SelectArtwork(poster))
+        assertTrue(viewModel.state.value.artworkPicker!!.canApply)
+        viewModel.onAction(ItemMenuAction.SelectArtwork(null))
+        assertTrue(!viewModel.state.value.artworkPicker!!.canApply)
+
+        viewModel.onAction(ItemMenuAction.SelectArtworkKind(ArtworkKind.Landscape))
+        assertEquals("wide", viewModel.state.value.artworkPicker!!.currentUrl)
+        viewModel.clear()
+    }
+
+    @Test
     fun aFailedChangeKeepsThePickerAndThePick() = runViewModelTest {
         val viewModel = artworkPicker()
         viewModel.onAction(ItemMenuAction.SelectArtwork(poster))
@@ -274,11 +289,11 @@ class ItemMenuViewModelTest {
     private val poster = ArtworkOption("poster", "poster-small", "TMDB")
     private val logo = ArtworkOption("logo", "logo-small", "TMDB")
 
-    private fun TestScope.artworkPicker(): ItemMenuViewModel {
+    private fun TestScope.artworkPicker(item: MediaItem = movie): ItemMenuViewModel {
         sources.connector.artworkEditors += session.sourceId
         sources.connector.artworkOptions = mapOf(ArtworkKind.Poster to listOf(poster), ArtworkKind.Logo to listOf(logo))
         return itemMenu().also {
-            it.onAction(ItemMenuAction.Select(ItemMenu(movie), ItemMenuEntry.ChangeArtwork))
+            it.onAction(ItemMenuAction.Select(ItemMenu(item), ItemMenuEntry.ChangeArtwork))
             testScheduler.runCurrent()
         }
     }

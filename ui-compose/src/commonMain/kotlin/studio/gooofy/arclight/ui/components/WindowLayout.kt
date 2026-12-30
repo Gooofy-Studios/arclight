@@ -42,6 +42,7 @@ private val LargeTabletMinWidth = 1200.dp
 
 val LocalWindowLayout = compositionLocalOf { WindowLayout() }
 val LocalShowsBackButton = staticCompositionLocalOf { true }
+val LocalGoHome = compositionLocalOf<(() -> Unit)?> { null }
 val LocalIsInSettingsPane = staticCompositionLocalOf { false }
 
 @Composable

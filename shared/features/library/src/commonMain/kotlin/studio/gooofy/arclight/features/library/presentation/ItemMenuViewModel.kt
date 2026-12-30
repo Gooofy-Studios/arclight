@@ -94,7 +94,7 @@ sealed interface ItemMenuAction {
     data class CreateCollection(val name: String) : ItemMenuAction
     data object ClosePicker : ItemMenuAction
     data class SelectArtworkKind(val kind: ArtworkKind) : ItemMenuAction
-    data class SelectArtwork(val option: ArtworkOption) : ItemMenuAction
+    data class SelectArtwork(val option: ArtworkOption?) : ItemMenuAction
     data class ToggleArtworkServer(val sourceId: SourceId) : ItemMenuAction
     data object ApplyArtwork : ItemMenuAction
     data object CloseArtworkPicker : ItemMenuAction

@@ -5,6 +5,7 @@ import studio.gooofy.arclight.core.model.ArtworkOption
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.SourceId
+import studio.gooofy.arclight.core.model.artworkUrl
 
 data class ArtworkServer(val sourceId: SourceId, val name: String, val isSelected: Boolean = true)
 
@@ -20,7 +21,9 @@ data class ArtworkPicker(
 ) {
     val isLoading: Boolean get() = options == null && error == null
     val asksForServers: Boolean get() = servers.size > 1
-    val note: String
+    val currentUrl: String? get() = item.artworkUrl(kind)
+    val note: String get() = listOfNotNull(LANDSCAPE_NOTE.takeIf { kind == ArtworkKind.Landscape }, sharingNote).joinToString(" ")
+    private val sharingNote: String
         get() = if (asksForServers) {
             "Arclight always shows your pick. Everyone who uses the servers you save to will see it too."
         } else {
@@ -34,13 +37,18 @@ data class ArtworkPicker(
 
     internal fun changedNotice(failed: Set<SourceId>): String {
         val missed = servers.filter { it.sourceId in failed }.joinToString(" or ") { it.name }
-        return if (missed.isEmpty()) "${kind.label} changed" else "${kind.label} changed, but not on $missed"
+        val changed = "${kind.noun.replaceFirstChar(Char::uppercase)} changed"
+        return if (missed.isEmpty()) changed else "$changed, but not on $missed"
     }
 
     internal fun toggled(sourceId: SourceId) = copy(servers = servers.map { if (it.sourceId == sourceId) it.copy(isSelected = !it.isSelected) else it })
+
+    private companion object {
+        const val LANDSCAPE_NOTE = "Shown in Continue watching and landscape rows."
+    }
 }
 
-val ArtworkKind.label: String get() = name
+val ArtworkKind.label: String get() = if (this == ArtworkKind.Landscape) "Wide" else name
 
 val ArtworkOption.resolution: String?
     get() {
@@ -49,7 +57,7 @@ val ArtworkOption.resolution: String?
         return "$width × $height"
     }
 
-private val ArtworkKind.noun: String get() = name.lowercase()
+private val ArtworkKind.noun: String get() = if (this == ArtworkKind.Landscape) "wide image" else name.lowercase()
 
 internal val MediaItem.hasArtworkOptions: Boolean
     get() = type == MediaItemType.Movie || type == MediaItemType.Series || type == MediaItemType.Collection

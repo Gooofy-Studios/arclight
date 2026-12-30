@@ -52,7 +52,7 @@ import studio.gooofy.arclight.features.library.presentation.episodeStripStart
 import studio.gooofy.arclight.features.library.presentation.episodeHeading
 import studio.gooofy.arclight.features.library.presentation.seasonExtrasTitle
 import studio.gooofy.arclight.ui.components.Backdrop
-import studio.gooofy.arclight.ui.components.CircleButton
+import studio.gooofy.arclight.ui.components.BackButtons
 import studio.gooofy.arclight.ui.components.EpisodeCard
 import studio.gooofy.arclight.ui.components.ErrorCard
 import studio.gooofy.arclight.ui.components.LocalAppearance
@@ -63,7 +63,6 @@ import studio.gooofy.arclight.ui.components.SegmentedControl
 import studio.gooofy.arclight.ui.components.TabletGridSpacing
 import studio.gooofy.arclight.ui.components.TabletInset
 import studio.gooofy.arclight.ui.theme.ArclightControl
-import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
@@ -149,7 +148,7 @@ internal fun TabletDetail(
                 }
             }
         }
-        HeroBar(item?.title.orEmpty(), isCollapsed, top, TabletInset) { CircleButton(ArclightIcons.ArrowBack, "Back", onBack) }
+        HeroBar(item?.title.orEmpty(), isCollapsed, top, TabletInset) { BackButtons(onBack) }
     }
     sheet?.let { DetailSheetHost(it, state, onAction, onOpenItem) { sheet = null } }
 }

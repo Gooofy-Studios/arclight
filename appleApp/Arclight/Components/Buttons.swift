@@ -66,6 +66,24 @@ struct CircleButton: View {
     }
 }
 
+struct BackButtons: View {
+    let onBack: () -> Void
+    @Environment(\.goHome) private var goHome
+
+    var body: some View {
+        HStack(spacing: Space.xs) {
+            CircleButton(icon: .back, label: "Back", action: onBack)
+            if let goHome {
+                CircleButton(icon: .home, label: "Home") { goHome() }
+            }
+        }
+    }
+
+    static func width(showsHome: Bool) -> CGFloat {
+        showsHome ? Control.iconButton * 2 + Space.xs : Control.iconButton
+    }
+}
+
 struct CircleIcon: View {
     let icon: ArclightIcon
     var size: CGFloat = Control.iconButton

@@ -23,9 +23,8 @@ import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.features.library.presentation.PersonState
 import studio.gooofy.arclight.features.library.presentation.PersonViewModel
 import studio.gooofy.arclight.ui.components.Artwork
-import studio.gooofy.arclight.ui.components.CircleButton
+import studio.gooofy.arclight.ui.components.BackButtons
 import studio.gooofy.arclight.ui.components.fadesUnderBackBar
-import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
@@ -59,9 +58,7 @@ fun PersonScreen(
                 is PersonState.Ready -> PersonDetails(current, showsMediaBadges, onOpenItem)
             }
         }
-        CircleButton(
-            ArclightIcons.ArrowBack,
-            "Back",
+        BackButtons(
             onBack,
             Modifier.padding(top = contentPadding.calculateTopPadding()).padding(horizontal = ArclightSpace.l),
         )

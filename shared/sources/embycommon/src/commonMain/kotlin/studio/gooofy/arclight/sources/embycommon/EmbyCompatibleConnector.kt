@@ -476,6 +476,7 @@ abstract class EmbyCompatibleConnector(
     private val ArtworkKind.imageType: String
         get() = when (this) {
             ArtworkKind.Poster -> "Primary"
+            ArtworkKind.Landscape -> "Thumb"
             ArtworkKind.Backdrop -> "Backdrop"
             ArtworkKind.Logo -> "Logo"
         }
