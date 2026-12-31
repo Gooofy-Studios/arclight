@@ -29,6 +29,7 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
             buildFeatures.buildConfig = true
             configureReleaseSigning(this)
         }
+        configureSentryMappingUpload()
     }
 
     private fun Project.configureReleaseSigning(android: ApplicationExtension) {

@@ -25,6 +25,9 @@ android {
             service("TRAKT_CLIENT_ID", "TRAKT_DEV_CLIENT_ID")
         }
         getByName("release") {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             service("REVENUECAT_KEY", "REVENUECAT_GOOGLE_KEY")
             service("SUPABASE_PROJECT", "SUPABASE_PROD_PROJECT")
             service("SUPABASE_KEY", "SUPABASE_PROD_KEY")
