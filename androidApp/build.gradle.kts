@@ -41,6 +41,7 @@ dependencies {
     implementation(project(":ui-compose"))
     implementation(libs.activity.compose)
     implementation(libs.browser)
+    implementation(libs.coil.compose)
     implementation(libs.navigation.compose)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.koin.android)
@@ -54,4 +55,5 @@ dependencies {
     implementation(libs.revenuecat)
     implementation(libs.sentry.android)
     implementation(files("ffmpeg/libs/media3-decoder-ffmpeg.aar"))
+    testImplementation(kotlin("test-junit"))
 }

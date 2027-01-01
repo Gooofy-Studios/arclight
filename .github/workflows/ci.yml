@@ -30,7 +30,7 @@ jobs:
         with:
           node-version: 24
       - run: node --test supabase/tests/entitlement.test.ts
-      - run: ./gradlew checkTheme testAndroidHostTest :androidApp:assembleDebug
+      - run: ./gradlew checkTheme testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:assembleDebug
 
   ios:
     runs-on: xcode-27

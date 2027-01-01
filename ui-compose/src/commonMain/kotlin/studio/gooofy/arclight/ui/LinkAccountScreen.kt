@@ -75,7 +75,7 @@ private fun LinkHeader(title: String, message: String) {
 }
 
 @Composable
-private fun CodeBoxes(code: String?) {
+fun CodeBoxes(code: String?) {
     val shape = RoundedCornerShape(18.dp)
     val letters = code?.toList() ?: List(CODE_LENGTH) { null }
     Row(

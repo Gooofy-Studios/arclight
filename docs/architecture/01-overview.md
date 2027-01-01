@@ -8,7 +8,7 @@ Apple, Compose everywhere else. If it isn't UI and it isn't decoding media, we w
 | App          | Platforms                           | UI                                  | Playback engine                                       |
 |--------------|-------------------------------------|-------------------------------------|-------------------------------------------------------|
 | `appleApp`   | iOS, iPadOS, macOS, tvOS            | SwiftUI                             | FFmpeg demux → AVFoundation (+ AVPlayer HLS fallback) |
-| `androidApp` | Android phones, tablets, Android TV | Compose + Compose for TV            | Media3 / ExoPlayer                                    |
+| `androidApp` | Android phones, tablets, Android TV | Compose, with separate TV screens   | Media3 / ExoPlayer                                    |
 | `desktopApp` | Windows, Linux                      | Compose Multiplatform (JVM)         | libmpv                                                |
 | `webApp`     | Any modern browser                  | Compose Multiplatform (Kotlin/Wasm) | Browser `<video>` + MSE / hls.js                      |
 
@@ -24,7 +24,7 @@ Mac.
 
 | Layer              | Shared in KMP                                                                        | Per platform                                                                       |
 |--------------------|--------------------------------------------------------------------------------------|------------------------------------------------------------------------------------|
-| UI                 | Compose screens for Android phones/tablets, desktop and web (`ui-compose`)           | SwiftUI; Compose for TV screens (Android TV only)                                  |
+| UI                 | Compose screens for Android phones/tablets, desktop and web (`ui-compose`)           | SwiftUI; Compose screens for Android TV                                            |
 | Presentation state | ViewModels, UI state, navigation effects                                             | Binding to the UI framework, navigation                                            |
 | Domain             | Library model, playback planner, track selection, version ranking, profile rules     |                                                                                    |
 | Data               | Connectors, local DB, Supabase sync, account-number key derivation, RevenueCat, TMDB | SMB client (`expect`/`actual`), secure storage                                     |
@@ -104,7 +104,7 @@ arclight/
 │   │   └── settings
 │   └── umbrella               DI graph; exports the single Shared.xcframework to Xcode
 ├── ui-compose/                Compose Multiplatform screens shared by Android, desktop and web
-├── androidApp/                Android entry point, Compose for TV screens, Media3 engine
+├── androidApp/                Android entry point, TV screens, Media3 engine
 ├── desktopApp/                Windows + Linux entry point, libmpv engine, installers
 ├── webApp/                    Kotlin/Wasm entry point, browser engine; also arclight.app/link and /pro
 ├── appleApp/                  Xcode project: SwiftUI + Apple engines
@@ -127,8 +127,8 @@ lines in the convention plugins, not a library swap.
 ![Module components](../diagrams/module-components.svg)
 
 Compose screens live in `ui-compose`, not in `androidApp`, so Android phones/tablets, desktop and
-web share them. TV screens use Compose for TV (`androidx.tv`), which is Android-only, so they stay
-in `androidApp`.
+web share them. TV screens are only for Android TV, so they stay in `androidApp`. They use the same
+Compose foundation and theme as the phone screens, not `androidx.tv`.
 
 Apple gets one umbrella framework. Exporting several KMP frameworks to Xcode duplicates the Kotlin
 runtime and breaks type identity between them, so `umbrella` exports everything Swift needs in one
