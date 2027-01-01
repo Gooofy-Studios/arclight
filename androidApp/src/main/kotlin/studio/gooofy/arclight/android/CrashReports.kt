@@ -10,7 +10,8 @@ import studio.gooofy.arclight.umbrella.crashReportConsent
 
 object CrashReports {
     fun start(context: Context) {
-        if (BuildConfig.SENTRY_DSN.isNotEmpty() && areOn(context)) SentryAndroid.init(context) { it.reportCrashesOnly() }
+        if (BuildConfig.DEBUG || BuildConfig.SENTRY_DSN.isEmpty() || !areOn(context)) return
+        SentryAndroid.init(context) { it.reportCrashesOnly() }
     }
 
     fun turn(context: Context, on: Boolean) {
@@ -22,7 +23,7 @@ object CrashReports {
 
     private fun SentryAndroidOptions.reportCrashesOnly() {
         dsn = "https://${BuildConfig.SENTRY_DSN}"
-        environment = if (BuildConfig.DEBUG) "debug" else "production"
+        environment = "production"
         maxBreadcrumbs = 0
         isEnableAutoSessionTracking = false
         dataCollection.forceDataCollection()

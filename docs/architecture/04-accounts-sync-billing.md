@@ -276,7 +276,7 @@ directly. Supabase is plain HTTP, so there's always that fallback.
 | Supabase project   | `arclight-dev`                       | `arclight-prod`          |
 | RevenueCat project | Sandbox                              | Production               |
 | Paddle             | Sandbox                              | Live                     |
-| Sentry environment | `development`                        | `production`             |
+| Sentry             | Off                                  | `production`             |
 | Config             | Debug builds read dev URL + anon key | Release builds read prod |
 
 The Supabase anon key is public by design; RLS is what protects data.

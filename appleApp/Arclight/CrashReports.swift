@@ -8,8 +8,10 @@ enum CrashReports {
     private nonisolated static var dsn: String { Bundle.main.object(forInfoDictionaryKey: "SentryDSN") as? String ?? "" }
 
     static func start() {
+        #if !DEBUG
         guard areOn, !dsn.isEmpty else { return }
         SentrySDK.start(configureOptions: reportCrashesOnly)
+        #endif
     }
 
     static func turn(on: Bool) {
@@ -19,11 +21,7 @@ enum CrashReports {
 
     private nonisolated static func reportCrashesOnly(_ options: Options) {
         options.dsn = "https://\(dsn)"
-        #if DEBUG
-        options.environment = "debug"
-        #else
         options.environment = "production"
-        #endif
         options.maxBreadcrumbs = 0
         options.enableAutoSessionTracking = false
         options.enableCaptureFailedRequests = false
