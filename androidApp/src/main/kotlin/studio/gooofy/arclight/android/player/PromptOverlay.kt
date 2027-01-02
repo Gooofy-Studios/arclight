@@ -90,13 +90,9 @@ fun PromptOverlay(prompt: PlayerPrompt, seconds: Double, onAction: (PlayerAction
 
 @Composable
 fun PlaybackErrorDialog(ready: PlayerState.Ready, message: String, onShowVersions: () -> Unit, onAction: (PlayerAction) -> Unit, onClose: () -> Unit) {
-    val playsDirectly = !ready.stream.isTranscoded
-    val converted: QualityOption? = if (playsDirectly) ready.plan.qualities.firstOrNull { !it.isOriginal } else null
-    PlayerDialog(
-        title = if (playsDirectly) "This version can't play directly" else "This version can't play",
-        detail = "${ready.plan.item.title}, ${ready.plan.selectedVersion.label}.",
-        why = if (converted == null) message else "$message. Your server can convert it while you watch.",
-    ) {
+    val failure = PlaybackFailure(ready, message)
+    val converted = failure.converted
+    PlayerDialog(failure.title, failure.detail, failure.why) {
         if (ready.plan.versions.size > 1) {
             ArclightButton("Other versions", onShowVersions, Modifier.weight(1f), style = ButtonStyle.Secondary)
         }
@@ -106,6 +102,14 @@ fun PlaybackErrorDialog(ready: PlayerState.Ready, message: String, onShowVersion
             ArclightButton("Close", onClose, Modifier.weight(1f))
         }
     }
+}
+
+class PlaybackFailure(ready: PlayerState.Ready, message: String) {
+    private val playsDirectly = !ready.stream.isTranscoded
+    val converted: QualityOption? = if (playsDirectly) ready.plan.qualities.firstOrNull { !it.isOriginal } else null
+    val title = if (playsDirectly) "This version can't play directly" else "This version can't play"
+    val detail = "${ready.plan.item.title}, ${ready.plan.selectedVersion.label}."
+    val why = if (converted == null) message else "$message. Your server can convert it while you watch."
 }
 
 @Composable

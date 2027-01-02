@@ -41,7 +41,6 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 private val FormWidth = 320.dp
 private val PanelWidth = 487.dp
 private val PanelTop = 117.dp
-private const val SECRET_DOT = '•'
 
 private enum class ConnectField(val label: String, val hint: String) {
     Address("Server address", "192.168.1.20:8096"),
@@ -85,7 +84,7 @@ private fun ConnectForm(state: AddServerState, fields: List<ConnectField>, activ
     Column(modifier, Arrangement.spacedBy(14.dp)) {
         fields.forEach { field ->
             val isHidden = field == ConnectField.Password && !showsPassword
-            val text = state.text(field).let { if (isHidden) it.map { SECRET_DOT }.joinToString("") else it }
+            val text = state.text(field).let { if (isHidden) it.asSecret() else it }
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(field.label, Modifier.padding(start = 6.dp), style = TvText.chip, color = ArclightTheme.colors.muted)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

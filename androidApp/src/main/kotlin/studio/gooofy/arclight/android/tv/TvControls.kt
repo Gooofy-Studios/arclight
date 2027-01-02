@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -126,10 +127,13 @@ fun TvListRow(
     isSelected: Boolean = false,
     enabled: Boolean = true,
     icon: ImageVector? = null,
+    container: Color = ArclightTheme.colors.surface,
+    minHeight: Dp = 52.dp,
+    trailing: @Composable (tint: Color) -> Unit = {},
     leading: @Composable () -> Unit = {},
 ) {
     val colors = ArclightTheme.colors
-    TvPressable(onClick, ArclightRadius.s, modifier.dims(!enabled).heightIn(min = 52.dp), container = colors.surface, contentAlignment = Alignment.CenterStart) { isFocused ->
+    TvPressable(onClick, ArclightRadius.s, modifier.dims(!enabled).heightIn(min = minHeight), container = container, contentAlignment = Alignment.CenterStart) { isFocused ->
         val content = if (isFocused) colors.onAccent else colors.text
         Row(Modifier.padding(horizontal = 15.dp, vertical = 6.dp), Arrangement.spacedBy(11.dp), Alignment.CenterVertically) {
             icon?.let { Icon(it, contentDescription = null, Modifier.size(17.dp), tint = content) }
@@ -139,6 +143,7 @@ fun TvListRow(
                 subtitle?.let { Text(it, style = TvText.detail, color = if (isFocused) colors.onAccent else colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
             if (isSelected) Icon(ArclightIcons.Check, "Selected", Modifier.size(17.dp), tint = if (isFocused) colors.onAccent else colors.accent)
+            trailing(if (isFocused) colors.onAccent else colors.muted)
         }
     }
 }

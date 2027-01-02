@@ -68,7 +68,6 @@ import org.koin.core.parameter.parametersOf
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.player.PlaybackStart
-import studio.gooofy.arclight.features.playback.domain.PlayerControlSettings
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSpeed
 import studio.gooofy.arclight.features.playback.presentation.PlayerAction
 import studio.gooofy.arclight.features.playback.presentation.PlayerCommand
@@ -86,7 +85,6 @@ import studio.gooofy.arclight.ui.theme.ArclightIcons
 import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -301,19 +299,11 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
         showsControls = false
         controlsAlpha.snapTo(1f)
     }
-    LaunchedEffect(engine.isPlaying, engine.isLoading, panel, isCasting, interactions, ready.controls.standbySeconds) {
-        showsPauseScreen = false
-        if (ready.controls.standbySeconds == PlayerControlSettings.NEVER || engine.isPlaying || engine.isLoading || !hasPlayed || panel != null || isCasting) return@LaunchedEffect
-        delay(ready.controls.standbySeconds.seconds)
-        showsControls = false
-        showsPauseScreen = true
+    StandbyWhenPaused(engine, ready.controls, isBlocked = !hasPlayed || panel != null || isCasting, interactions) { isStandby ->
+        if (isStandby) showsControls = false
+        showsPauseScreen = isStandby
     }
-    LaunchedEffect(engine.isPlaying, engine.isLoading, interactions, ready.controls.screenOffMinutes) {
-        hostView.keepScreenOn = true
-        if (ready.controls.screenOffMinutes == PlayerControlSettings.NEVER || engine.isPlaying || engine.isLoading || !ready.canCast) return@LaunchedEffect
-        delay(ready.controls.screenOffMinutes.minutes)
-        hostView.keepScreenOn = false
-    }
+    ScreenOffWhenPaused(engine, ready, interactions)
     LaunchedEffect(engine.isLoading) {
         if (!engine.isLoading) hasPlayed = true
     }
@@ -321,39 +311,20 @@ private fun PlayerContent(ready: PlayerState.Ready, commands: Flow<PlayerCommand
         delay(FEEDBACK_TIMEOUT)
         if (feedback?.isTransient == true) feedback = null
     }
-    LaunchedEffect(engine) {
-        commands.collect { command ->
-            when (command) {
-                is PlayerCommand.Seek -> engine.seek(command.seconds)
-                PlayerCommand.Play -> engine.play()
-                PlayerCommand.Pause -> engine.pause()
-                is PlayerCommand.SetVolume -> {
-                    changeVolume { it.setLevel(ScreenSide.Volume, command.level.toFloat()) }
-                    reportProgress()
-                }
-                PlayerCommand.Close -> close()
-            }
-        }
-    }
+    EngineFollowsCommands(
+        engine,
+        commands,
+        onSetVolume = { level ->
+            changeVolume { it.setLevel(ScreenSide.Volume, level.toFloat()) }
+            reportProgress()
+        },
+        onClose = close,
+    )
     LaunchedEffect(engine) {
         snapshotFlow { engine.currentTime to engine.isPlaying }
             .collect { reportProgress() }
     }
-    LaunchedEffect(engine, ready.device) {
-        ready.device?.let(engine::updateDevice)
-    }
-    LaunchedEffect(engine, ready.stream.audioStreamIndex) {
-        ready.stream.audioStreamIndex?.let(engine::selectAudioTrack)
-    }
-    LaunchedEffect(engine, ready.sync) {
-        engine.applySync(ready.sync)
-    }
-    LaunchedEffect(engine, ready.imageSubtitleStreamIndex) {
-        engine.selectImageSubtitle(ready.imageSubtitleStreamIndex)
-    }
-    LaunchedEffect(engine, view.speed) {
-        engine.setSpeed(view.speed)
-    }
+    EngineFollowsState(engine, ready, view.speed)
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (!isCasting) engine.pause() }
     BackHandler(panel != null) { panel = null }
     val isInPictureInPicture = rememberPictureInPicture(engine)
@@ -629,7 +600,7 @@ private fun Modifier.zoomed(zoom: VideoZoom): Modifier = graphicsLayer {
     scaleY = zoom.scale.toFloat()
 }
 
-private val VideoFit.contentScale: ContentScale
+internal val VideoFit.contentScale: ContentScale
     get() = when (this) {
         VideoFit.Fit -> ContentScale.Fit
         VideoFit.Fill -> ContentScale.Crop

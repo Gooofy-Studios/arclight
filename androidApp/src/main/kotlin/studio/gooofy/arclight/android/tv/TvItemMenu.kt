@@ -1,12 +1,8 @@
 package studio.gooofy.arclight.android.tv
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -16,7 +12,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.map
 import studio.gooofy.arclight.core.model.MediaItem
@@ -32,7 +27,6 @@ import studio.gooofy.arclight.features.library.presentation.headline
 import studio.gooofy.arclight.ui.components.Toast
 import studio.gooofy.arclight.ui.icon
 import studio.gooofy.arclight.ui.theme.ArclightIcons
-import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 class TvItemMenu(val open: (MediaItem, HomeRow?) -> Unit, val select: (MediaItem, ItemMenuEntry) -> Unit)
 
@@ -90,14 +84,4 @@ private fun CollectionPanel(picker: CollectionPicker, onAction: (ItemMenuAction)
 }
 
 @Composable
-private fun NewCollectionPanel(onClose: () -> Unit, onCreate: (String) -> Unit) {
-    val entry = rememberEntry()
-    var name by remember { mutableStateOf("") }
-    TvPanel("New collection", entry, onClose) {
-        Box(Modifier.padding(vertical = 18.dp).fillMaxWidth().height(42.dp).background(ArclightTheme.colors.raised, CircleShape), contentAlignment = Alignment.CenterStart) {
-            TvFieldText(name, "Name", isActive = true, Modifier.padding(horizontal = 18.dp))
-        }
-        TvKeyboard(name, { name = it }, TvKeyboardKind.Full, TvPanelContentWidth, 41.dp, entry)
-        TvButton("Create", { onCreate(name) }, Modifier.padding(top = 18.dp).fillMaxWidth(), enabled = name.isNotBlank())
-    }
-}
+private fun NewCollectionPanel(onClose: () -> Unit, onCreate: (String) -> Unit) = TvTextPanel("New collection", "Name", "Create", onClose, onDone = onCreate)

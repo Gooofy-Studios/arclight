@@ -9,11 +9,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.android.ext.android.get
 import org.koin.compose.viewmodel.koinViewModel
 import studio.gooofy.arclight.android.arclightTypography
-import studio.gooofy.arclight.core.storage.SourceAccess
-import studio.gooofy.arclight.features.account.domain.SyncEngine
 import studio.gooofy.arclight.features.settings.domain.Appearance
 import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
-import studio.gooofy.arclight.features.trakt.domain.TraktEngine
+import studio.gooofy.arclight.umbrella.AppResume
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 class TvActivity : ComponentActivity() {
@@ -30,16 +28,13 @@ class TvActivity : ComponentActivity() {
         }
     }
 
-    // shortcut: not AppResume, which would offer this TV for casting before it has a player
     override fun onStart() {
         super.onStart()
-        get<SourceAccess>().recheck()
-        get<SyncEngine>().resume()
-        get<TraktEngine>().resume()
+        get<AppResume>().resumed()
     }
 
     override fun onStop() {
-        get<SyncEngine>().pause()
+        get<AppResume>().paused()
         super.onStop()
     }
 }

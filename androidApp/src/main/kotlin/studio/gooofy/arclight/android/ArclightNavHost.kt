@@ -232,7 +232,7 @@ internal data class BrowseRoute(
 @Serializable private data class MediaInfoRoute(val sourceId: String, val itemId: String, val versionId: String?)
 
 @Serializable
-private data class PlayerRoute(
+internal data class PlayerRoute(
     val sourceId: String,
     val itemId: String,
     val versionId: String? = null,
@@ -547,7 +547,7 @@ private val deviceFacts = DeviceFacts(
 )
 
 @Composable
-private fun CastRequests(navController: NavController) {
+internal fun CastRequests(navController: NavController) {
     val receiver: CastReceiverHost = koinInject()
     LaunchedEffect(receiver) {
         receiver.requests.collect { request ->
@@ -1037,7 +1037,7 @@ private fun NavController.seeAll(seeAll: HomeSeeAll) {
     }
 }
 
-private fun NavController.play(item: MediaItem, start: PlaybackStart = PlaybackStart()) {
+internal fun NavController.play(item: MediaItem, start: PlaybackStart = PlaybackStart()) {
     navigate(PlayerRoute.of(item.sourceId.value, item.id.value, start))
 }
 

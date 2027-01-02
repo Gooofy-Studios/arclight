@@ -38,7 +38,7 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 enum class PlayerPanelKind { Audio, Subtitles, SubtitleStyle, Speed, Settings, Quality, Version, Info, Cast }
 
-private const val WHY_ROW = "Why"
+internal const val WHY_ROW = "Why"
 private val InfoCardWidth = 470.dp
 private val InfoLabelWidth = 96.dp
 
@@ -226,4 +226,4 @@ private fun InfoRow(row: DiagnosticRow) {
     }
 }
 
-private val PlayerState.Ready.streamKindLabel: String get() = if (stream.isTranscoded) "Converted" else "Direct play"
+internal val PlayerState.Ready.streamKindLabel: String get() = if (stream.isTranscoded) "Converted" else "Direct play"

@@ -40,17 +40,18 @@ import kotlinx.serialization.Serializable
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import studio.gooofy.arclight.android.BrowseRoute
+import studio.gooofy.arclight.android.CastRequests
 import studio.gooofy.arclight.android.CollectionRoute
 import studio.gooofy.arclight.android.DetailRoute
 import studio.gooofy.arclight.android.PersonRoute
+import studio.gooofy.arclight.android.PlayerRoute
 import studio.gooofy.arclight.android.PlaylistRoute
 import studio.gooofy.arclight.android.open
+import studio.gooofy.arclight.android.play
 import studio.gooofy.arclight.android.player.rememberDeviceCapabilities
 import studio.gooofy.arclight.android.rememberReducesMotion
 import studio.gooofy.arclight.core.model.ItemId
-import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.core.model.SourceId
-import studio.gooofy.arclight.core.player.PlaybackStart
 import studio.gooofy.arclight.features.library.presentation.CollectionAction
 import studio.gooofy.arclight.features.library.presentation.CollectionViewModel
 import studio.gooofy.arclight.features.library.presentation.DetailAction
@@ -61,7 +62,6 @@ import studio.gooofy.arclight.features.library.presentation.LibraryTabAction
 import studio.gooofy.arclight.features.library.presentation.LibraryTabViewModel
 import studio.gooofy.arclight.features.library.presentation.PlaylistAction
 import studio.gooofy.arclight.features.library.presentation.PlaylistViewModel
-import studio.gooofy.arclight.features.library.presentation.headline
 import studio.gooofy.arclight.features.profiles.presentation.ProfilesViewModel
 import studio.gooofy.arclight.features.settings.domain.AppearanceSettings
 import studio.gooofy.arclight.ui.components.DenBackground
@@ -75,7 +75,7 @@ import studio.gooofy.arclight.ui.components.ProvideWindowLayout
 @Serializable private data object TvSettingsRoute
 @Serializable private data object TvFavoritesRoute
 @Serializable private data object TvAddSourceRoute
-@Serializable private data class TvUnbuiltRoute(val title: String, val message: String = UNBUILT)
+@Serializable private data class TvUnbuiltRoute(val title: String)
 
 private const val UNBUILT = "This page comes in a later step."
 private val LostFocusGrace = 500.milliseconds
@@ -85,6 +85,7 @@ fun TvNavHost(settings: AppearanceSettings) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val tab = backStackEntry?.destination?.tvTab()
+    val isPlaying = backStackEntry?.destination?.hasRoute<PlayerRoute>() == true
     val home: HomeViewModel = koinViewModel()
     val homeState by home.state.collectAsStateWithLifecycle()
     val profiles: ProfilesViewModel = koinViewModel()
@@ -138,8 +139,7 @@ fun TvNavHost(settings: AppearanceSettings) {
                             titlePages(navController)
                             composable<TvSettingsRoute> { TvUnbuiltPage(TvTab.Settings.label, "Add a source") { navController.navigate(TvAddSourceRoute) } }
                             composable<TvUnbuiltRoute> {
-                                val route = it.toRoute<TvUnbuiltRoute>()
-                                TvUnbuiltPage(route.title, "Back", route.message) { navController.popBackStack() }
+                                TvUnbuiltPage(it.toRoute<TvUnbuiltRoute>().title, "Back") { navController.popBackStack() }
                             }
                             composable<TvAddSourceRoute> {
                                 val activity = LocalActivity.current
@@ -149,7 +149,9 @@ fun TvNavHost(settings: AppearanceSettings) {
                         }
                     }
                 }
-                TvClock(Modifier.align(Alignment.TopEnd).padding(top = TvSpace.top, end = TvSpace.edge))
+                CastRequests(navController)
+                TvCastSignIn(koinViewModel())
+                if (!isPlaying) TvClock(Modifier.align(Alignment.TopEnd).padding(top = TvSpace.top, end = TvSpace.edge))
                 if (tab != null && homeState.hasServers && !coversMenu) {
                     MenuBackHandler(navController, tab, isMenuOpen) {
                         opensMenu = true
@@ -198,14 +200,15 @@ private fun NavGraphBuilder.titlePages(navController: NavController) {
         val route = entry.toRoute<PersonRoute>()
         TvPersonScreen(koinViewModel { parametersOf(SourceId(route.sourceId), ItemId(route.personId)) }, navController::open)
     }
+    composable<PlayerRoute> { entry ->
+        val route = entry.toRoute<PlayerRoute>()
+        TvPlayerScreen(SourceId(route.sourceId), ItemId(route.itemId), route.start) { navController.popBackStack(route, inclusive = true) }
+    }
     composable<BrowseRoute> { entry ->
         val route = entry.toRoute<BrowseRoute>()
         TvBrowseScreen(koinViewModel { parametersOf(route.target) }, route.title, navController::open)
     }
 }
-
-// shortcut: opens a note until the TV player exists, step 3 replaces it
-private fun NavController.play(item: MediaItem, start: PlaybackStart = PlaybackStart()) = navigate(TvUnbuiltRoute(item.headline, "The TV player comes in the next step."))
 
 @Composable
 private fun RecoversLostFocus(hasFocus: Boolean, content: FocusRequester) {
@@ -235,11 +238,11 @@ private fun RefreshOnReturn(onRefresh: () -> Unit) {
 }
 
 @Composable
-private fun TvUnbuiltPage(title: String, action: String, message: String = UNBUILT, onAction: () -> Unit) {
+private fun TvUnbuiltPage(title: String, action: String, onAction: () -> Unit) {
     val entry = rememberEntry()
     TvPage(entry) {
         Column(Modifier.padding(start = TvSpace.content, top = TvSpace.top)) {
-            TvHeading(title, message)
+            TvHeading(title, UNBUILT)
             TvButton(action, onAction, Modifier.padding(top = 24.dp).entersAt(entry))
         }
     }
