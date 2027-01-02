@@ -8,8 +8,8 @@ Everything we plan to build, with a priority on each:
 | **P1**   | v1.0. Needed for public launch                          |
 | **P2**   | After launch                                            |
 
-v1 is iPhone, iPad, and Android phones and tablets. Features that only matter on TVs, desktop or the
-web are P2 until those platforms come in.
+v1 is iPhone, iPad, and Android phones and tablets. Android TV follows in the first update after it.
+Features that only matter on desktop, tvOS or the web are P2 until those platforms come in.
 
 This doc is about what each feature does and why someone would care. How we build it is in
 the [architecture docs](../architecture/01-overview.md).

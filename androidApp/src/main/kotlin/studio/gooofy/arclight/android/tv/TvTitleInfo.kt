@@ -14,10 +14,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,6 +40,7 @@ private val LogoMaxWidth = 320.dp
 private val InfoWidth = 410.dp
 private val OverviewWidth = 380.dp
 private val ChipShape = RoundedCornerShape(5.dp)
+private val ClockShadeRadius = 190.dp
 private const val CHIP_LINE_ALPHA = 0.33f
 
 @Composable
@@ -53,6 +56,7 @@ fun TvBackdrop(item: MediaItem, modifier: Modifier = Modifier) {
             .drawWithContent {
                 drawContent()
                 drawRect(Brush.horizontalGradient(0f to bg.copy(alpha = 0.8f), 0.55f to Color.Transparent))
+                drawClockShade(bg)
                 drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.42f to Color.Black), blendMode = BlendMode.DstIn)
                 drawRect(Brush.verticalGradient(0.3f to Color.Black, 0.72f to Color.Black.copy(alpha = 0.35f), 1f to Color.Transparent), blendMode = BlendMode.DstIn)
             },
@@ -72,9 +76,14 @@ fun TvFullBackdrop(item: MediaItem, modifier: Modifier = Modifier) {
             .drawWithContent {
                 drawContent()
                 drawRect(Brush.horizontalGradient(0f to bg.copy(alpha = 0.92f), 0.3f to bg.copy(alpha = 0.72f), 0.66f to Color.Transparent))
+                drawClockShade(bg)
                 drawRect(Brush.verticalGradient(0.5f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
             },
     )
+}
+
+private fun DrawScope.drawClockShade(color: Color) {
+    drawRect(Brush.radialGradient(0f to color.copy(alpha = 0.8f), 0.4f to color.copy(alpha = 0.55f), 1f to Color.Transparent, center = Offset(size.width, 0f), radius = ClockShadeRadius.toPx()))
 }
 
 @Composable

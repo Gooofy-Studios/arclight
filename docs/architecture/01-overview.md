@@ -12,8 +12,8 @@ Apple, Compose everywhere else. If it isn't UI and it isn't decoding media, we w
 | `desktopApp` | Windows, Linux                      | Compose Multiplatform (JVM)         | libmpv                                                |
 | `webApp`     | Any modern browser                  | Compose Multiplatform (Kotlin/Wasm) | Browser `<video>` + MSE / hls.js                      |
 
-v1 ships `appleApp` on iPhone and iPad and `androidApp` on phones and tablets. The rest of the table
-is the long-term plan.
+v1 ships `appleApp` on iPhone and iPad and `androidApp` on phones and tablets. Android TV comes next, in
+the same `androidApp` package. The rest of the table is the long-term plan.
 
 macOS stays on SwiftUI with the Apple engine, because that's where Dolby Vision works properly on a
 Mac.
