@@ -237,7 +237,7 @@ private fun LazyListScope.browse(genres: List<GenreTile>, columns: Int, onBrowse
 }
 
 @Composable
-private fun GenreCard(genre: GenreTile, onClick: () -> Unit, modifier: Modifier) {
+fun GenreCard(genre: GenreTile, onClick: (() -> Unit)?, modifier: Modifier) {
     Artwork(genre.imageUrl, genre.name, modifier.aspectRatio(GENRE_RATIO), radius = ArclightRadius.l, onClick = onClick, labelsMissing = false) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f)))))
         Text(

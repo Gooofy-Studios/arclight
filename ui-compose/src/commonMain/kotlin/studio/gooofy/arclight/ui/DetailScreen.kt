@@ -323,7 +323,7 @@ internal fun Facts(item: MediaItem, state: DetailState, alignment: Alignment.Hor
 }
 
 @Composable
-private fun Ratings(state: DetailState) {
+fun Ratings(state: DetailState) {
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         state.imdbRatingLabel?.let { Rating("IMDb", it, spacing = 6.dp) { ImdbMark() } }
         state.serverRatingLabel?.let { ServerRating(it) }
@@ -541,7 +541,7 @@ private fun MoreSheet(state: DetailState, onOpenItem: (MediaItem) -> Unit, onClo
     }
 }
 
-private val DetailMoreEntry.icon: ImageVector
+val DetailMoreEntry.icon: ImageVector
     get() = when (this) {
         DetailMoreEntry.AddToCollection -> ArclightIcons.Plus
         DetailMoreEntry.ChangeArtwork -> ArclightIcons.Pencil

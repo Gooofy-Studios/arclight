@@ -27,7 +27,7 @@ private const val GLOW_ALPHA = 0.6f
 private val FlashShift = 2.dp
 
 @Composable
-fun FavoriteHeart(isOn: Boolean, flash: Float, modifier: Modifier = Modifier) {
+fun FavoriteHeart(isOn: Boolean, flash: Float, modifier: Modifier = Modifier, tint: Color? = null) {
     val colors = ArclightTheme.colors
     Canvas(
         modifier.graphicsLayer {
@@ -36,7 +36,11 @@ fun FavoriteHeart(isOn: Boolean, flash: Float, modifier: Modifier = Modifier) {
         },
     ) {
         val heart = heartPath(size)
-        if (isOn) drawLitHeart(heart, colors, flash) else drawPath(heart, colors.text, style = Stroke(size.minDimension * OUTLINE_RATIO, join = StrokeJoin.Round))
+        when {
+            !isOn -> drawPath(heart, tint ?: colors.text, style = Stroke(size.minDimension * OUTLINE_RATIO, join = StrokeJoin.Round))
+            tint != null -> drawPath(heart, tint)
+            else -> drawLitHeart(heart, colors, flash)
+        }
     }
 }
 

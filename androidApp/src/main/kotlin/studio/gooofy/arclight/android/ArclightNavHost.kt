@@ -192,7 +192,7 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 @Serializable private data class EditProfileRoute(val profileId: String?)
 @Serializable private data class PinRoute(val profileId: String, val opensEditor: Boolean)
 @Serializable
-private data class BrowseRoute(
+internal data class BrowseRoute(
     val sourceIds: List<String>,
     val parentIds: List<String>,
     val itemTypes: List<String>,
@@ -222,13 +222,13 @@ private data class BrowseRoute(
             fixedGenres.toSet(),
         )
 }
-@Serializable private data class DetailRoute(val sourceId: String, val itemId: String)
-@Serializable private data class CollectionRoute(val sourceId: String, val itemId: String)
-@Serializable private data class PersonRoute(val sourceId: String, val personId: String)
+@Serializable internal data class DetailRoute(val sourceId: String, val itemId: String)
+@Serializable internal data class CollectionRoute(val sourceId: String, val itemId: String)
+@Serializable internal data class PersonRoute(val sourceId: String, val personId: String)
 @Serializable private data class TrailerRoute(val videoId: String)
 @Serializable private data class TitleListRoute(val listId: String, val title: String)
 @Serializable private data object FavoritesRoute
-@Serializable private data class PlaylistRoute(val sourceId: String, val itemId: String, val title: String)
+@Serializable internal data class PlaylistRoute(val sourceId: String, val itemId: String, val title: String)
 @Serializable private data class MediaInfoRoute(val sourceId: String, val itemId: String, val versionId: String?)
 
 @Serializable
@@ -1017,7 +1017,7 @@ private inline fun <reified T : Any> NavController.hasEntry(): Boolean = try {
     false
 }
 
-private fun NavController.open(item: MediaItem) {
+internal fun NavController.open(item: MediaItem) {
     when (item.type) {
         MediaItemType.Movie, MediaItemType.Episode, MediaItemType.Series, MediaItemType.Video ->
             navigate(DetailRoute(item.sourceId.value, item.id.value))

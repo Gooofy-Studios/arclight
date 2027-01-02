@@ -2,7 +2,6 @@ package studio.gooofy.arclight.android.tv
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -111,11 +110,16 @@ private fun Field(text: String, hint: String, isActive: Boolean, modifier: Modif
         focusedContainer = colors.raised,
         contentAlignment = Alignment.CenterStart,
     ) { _ ->
-        Row(Modifier.padding(horizontal = 18.dp), Arrangement.spacedBy(3.dp), Alignment.CenterVertically) {
-            if (text.isNotEmpty()) Text(text, Modifier.weight(1f, fill = false), style = ArclightTheme.typography.body, maxLines = 1, overflow = TextOverflow.StartEllipsis)
-            if (isActive) GlowingCaret(2.dp, 19.dp)
-            if (text.isEmpty()) Text(hint, style = ArclightTheme.typography.body, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        TvFieldText(text, hint, isActive, Modifier.padding(horizontal = 18.dp))
+    }
+}
+
+@Composable
+fun TvFieldText(text: String, hint: String, isActive: Boolean, modifier: Modifier = Modifier) {
+    Row(modifier, Arrangement.spacedBy(3.dp), Alignment.CenterVertically) {
+        if (text.isNotEmpty()) Text(text, Modifier.weight(1f, fill = false), style = ArclightTheme.typography.body, maxLines = 1, overflow = TextOverflow.StartEllipsis)
+        if (isActive) GlowingCaret(2.dp, 19.dp)
+        if (text.isEmpty()) Text(hint, style = ArclightTheme.typography.body, color = ArclightTheme.colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

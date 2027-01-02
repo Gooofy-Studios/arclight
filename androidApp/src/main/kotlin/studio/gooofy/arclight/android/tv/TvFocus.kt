@@ -1,18 +1,22 @@
 package studio.gooofy.arclight.android.tv
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,6 +24,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -63,26 +68,47 @@ fun TvPressable(
     container: Color = Color.Transparent,
     focusedContainer: Color = ArclightTheme.colors.accent,
     enabled: Boolean = true,
+    onLongClick: (() -> Unit)? = null,
     contentAlignment: Alignment = Alignment.Center,
     content: @Composable BoxScope.(isFocused: Boolean) -> Unit,
 ) {
     val interactions = remember { MutableInteractionSource() }
-    val isFocused by interactions.collectIsFocusedAsState()
+    var isFocused by remember { mutableStateOf(false) }
     Box(
         modifier
+            .onFocusChanged { isFocused = it.isFocused }
             .focusRing(isFocused, radius)
             .clip(RoundedCornerShape(radius))
             .background(if (isFocused) focusedContainer else container)
-            .clickable(interactions, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
+            .combinedClickable(interactions, indication = null, enabled = enabled, role = Role.Button, onLongClick = onLongClick, onClick = onClick),
         contentAlignment,
     ) { content(isFocused) }
 }
 
 @Composable
-fun TvPage(entry: FocusRequester, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    LaunchedEffect(entry) { entry.requestFocus() }
-    Box(modifier.fillMaxSize().focusProperties { onEnter = { entry.requestFocus() } }.focusGroup(), content = content)
+fun TvPage(entry: FocusRequester, modifier: Modifier = Modifier, fallback: FocusRequester = entry, content: @Composable BoxScope.() -> Unit) {
+    val enter = { entry.requestFocus() || fallback.requestFocus() }
+    LaunchedEffect(entry) { enter() }
+    Box(modifier.fillMaxSize().focusProperties { onEnter = { enter() } }.focusGroup(), content = content)
 }
+
+@Stable
+class TvFocusMemory(key: String?) {
+    var key by mutableStateOf(key)
+    val entry = FocusRequester()
+
+    companion object {
+        val Saver = Saver<TvFocusMemory, String>(save = { it.key }, restore = ::TvFocusMemory)
+    }
+}
+
+@Composable
+fun rememberTvFocus(): TvFocusMemory = rememberSaveable(saver = TvFocusMemory.Saver) { TvFocusMemory(null) }
+
+fun Modifier.remembered(memory: TvFocusMemory, key: String, isDefault: Boolean = false): Modifier =
+    entersAt(memory.entry, memory.key?.let { it == key } ?: isDefault).onFocusChanged { if (it.isFocused) memory.key = key }
+
+fun Modifier.forgets(memory: TvFocusMemory): Modifier = onFocusChanged { if (it.hasFocus) memory.key = null }
 
 @Composable
 fun rememberEntry(): FocusRequester = remember { FocusRequester() }

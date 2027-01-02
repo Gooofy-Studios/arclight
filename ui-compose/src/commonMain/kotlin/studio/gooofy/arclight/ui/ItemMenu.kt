@@ -315,7 +315,7 @@ private fun MenuEntryRow(label: String, icon: ImageVector, isDestructive: Boolea
     }
 }
 
-private val ItemMenuEntry.icon: ImageVector
+val ItemMenuEntry.icon: ImageVector
     get() = when (this) {
         ItemMenuEntry.Play -> ArclightIcons.Play
         ItemMenuEntry.MarkWatched, ItemMenuEntry.MarkUnwatched -> ArclightIcons.CheckCircle

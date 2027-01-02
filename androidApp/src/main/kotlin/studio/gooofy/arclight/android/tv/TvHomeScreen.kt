@@ -3,7 +3,6 @@ package studio.gooofy.arclight.android.tv
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import studio.gooofy.arclight.core.model.MediaItem
 import studio.gooofy.arclight.features.library.presentation.HomeAction
@@ -39,7 +39,6 @@ import studio.gooofy.arclight.features.library.presentation.HomeViewModel
 import studio.gooofy.arclight.ui.components.LoadingDial
 import studio.gooofy.arclight.ui.components.fadesTopEdge
 import studio.gooofy.arclight.ui.theme.ArclightTheme
-import kotlin.time.Duration.Companion.milliseconds
 
 private val RowsTop = 266.dp
 private val RowsFade = 14.dp
@@ -54,9 +53,9 @@ fun TvHomeScreen(viewModel: HomeViewModel, isMenuOpen: () -> Boolean, onOpen: (M
     TvPage(entry) {
         when {
             state.sections.isNotEmpty() -> HomeRows(state, entry, isMenuOpen, onOpen)
-            state.isOffTheAir -> OffTheAir(state, entry) { viewModel.onAction(HomeAction.Retry) }
+            state.isOffTheAir -> TvMessage(HomeCopy.OFF_THE_AIR, state.offTheAirNotice, Modifier.align(Alignment.Center), HomeCopy.TRY_AGAIN, entry, state.isRetrying) { viewModel.onAction(HomeAction.Retry) }
             state.isAwaitingRows -> Waiting(entry)
-            else -> EmptyHome(entry) { viewModel.onAction(HomeAction.Refresh) }
+            else -> TvMessage("Nothing here yet", "Movies and shows you add to your server appear here.", Modifier.align(Alignment.Center), "Refresh", entry) { viewModel.onAction(HomeAction.Refresh) }
         }
         val notice = state.toastNotice ?: state.outageNotice
         notice?.let { Text(it, Modifier.align(Alignment.TopEnd).padding(top = 52.dp, end = TvSpace.edge), style = TvText.detail, color = ArclightTheme.colors.muted) }
@@ -126,27 +125,4 @@ private fun BoxScope.Waiting(entry: FocusRequester) {
     }
 }
 
-@Composable
-private fun BoxScope.OffTheAir(state: HomeState, entry: FocusRequester, onRetry: () -> Unit) {
-    Column(Modifier.align(Alignment.Center), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
-        TvHeading(HomeCopy.OFF_THE_AIR, state.offTheAirNotice, alignment = Alignment.CenterHorizontally)
-        TvButton(HomeCopy.TRY_AGAIN, onRetry, Modifier.entersAt(entry), isLoading = state.isRetrying)
-    }
-}
-
-@Composable
-private fun BoxScope.EmptyHome(entry: FocusRequester, onRefresh: () -> Unit) {
-    Column(Modifier.align(Alignment.Center), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
-        TvHeading("Nothing here yet", "Movies and shows you add to your server appear here.", alignment = Alignment.CenterHorizontally)
-        TvButton("Refresh", onRefresh, Modifier.entersAt(entry))
-    }
-}
-
 internal val HomeSection.key: String get() = row.toString()
-
-internal val MediaItem.key: String get() = "${sourceId.value}/${id.value}"
-
-@OptIn(ExperimentalFoundationApi::class)
-private object StaysPut : BringIntoViewSpec {
-    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = 0f
-}
