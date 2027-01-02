@@ -90,6 +90,12 @@ fun SubtitlePreviews(
 }
 
 @Composable
+fun SubtitleScreenPreview(style: SubtitleStyle, scene: PreviewBackground, modifier: Modifier = Modifier) {
+    val screen = playerScreenShape()
+    WholeScreen(style, screen, emptySet(), modifier.aspectRatio(screen.aspectRatio).background(Color(0xFF000000 or scene.rgb.toLong())))
+}
+
+@Composable
 private fun WholeScreenSection(
     style: SubtitleStyle,
     screen: PlayerScreenShape,

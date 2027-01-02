@@ -219,7 +219,7 @@ private fun SignedInAccount(
     }
 }
 
-private val SyncGroup.icon: ImageVector
+val SyncGroup.icon: ImageVector
     get() = when (this) {
         SyncGroup.Servers -> ArclightIcons.Server
         SyncGroup.Trakt -> ArclightIcons.Trakt

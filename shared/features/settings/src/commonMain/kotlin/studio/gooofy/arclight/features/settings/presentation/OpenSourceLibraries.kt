@@ -5,6 +5,7 @@ enum class License(val title: String, val file: String) {
     Mit("MIT License", "mit"),
     Lgpl("LGPL 2.1 or later", "lgpl-2.1"),
     Isc("ISC License", "isc"),
+    Unlicense("The Unlicense", "unlicense"),
     Onest("SIL Open Font License 1.1", "OFL-Onest"),
     YoungSerif("SIL Open Font License 1.1", "OFL-YoungSerif"),
 }
@@ -58,7 +59,9 @@ object OpenSourceLibraries {
         OpenSourceLibrary("Sentry", License.Mit, "Copyright (c) 2019 Sentry\nCopyright (c) 2015 Salomon BRYS for Android ANRWatchDog", "https://github.com/getsentry/sentry-java", AppPlatform.Android),
         OpenSourceLibrary("SLF4J", License.Mit, "Copyright (c) 2004-2022 QOS.ch Sarl (Switzerland)", "https://github.com/qos-ch/slf4j", AppPlatform.Android),
         OpenSourceLibrary("supabase-kt", License.Mit, "Copyright (c) 2025 Jan Tennert", "https://github.com/supabase-community/supabase-kt"),
+        OpenSourceLibrary("TweetNaCl.js", License.Unlicense, "Public domain. By Dmitry Chestnykh, Devi Mandiri and the TweetNaCl authors.", "https://github.com/dchest/tweetnacl-js", AppPlatform.Android),
         OpenSourceLibrary("Young Serif", License.YoungSerif, "", "https://github.com/noirblancrouge/YoungSerif"),
+        OpenSourceLibrary("ZXing", License.Apache, "Copyright ZXing authors", "https://github.com/zxing/zxing", AppPlatform.Android),
     )
 
     fun on(platform: AppPlatform): List<OpenSourceLibrary> =

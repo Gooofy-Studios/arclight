@@ -111,15 +111,27 @@ fun TvPanel(title: String, entry: FocusRequester, onClose: () -> Unit, message: 
 }
 
 @Composable
-fun TvTextPanel(title: String, hint: String, action: String, onClose: () -> Unit, message: String? = null, isSecret: Boolean = false, isLoading: Boolean = false, onDone: (String) -> Unit) {
+fun TvTextPanel(
+    title: String,
+    hint: String,
+    action: String,
+    onClose: () -> Unit,
+    message: String? = null,
+    isSecret: Boolean = false,
+    isLoading: Boolean = false,
+    initial: String = "",
+    format: (String) -> String = { it },
+    isComplete: (String) -> Boolean = String::isNotBlank,
+    onDone: (String) -> Unit,
+) {
     val entry = rememberEntry()
-    var text by remember { mutableStateOf("") }
+    var text by remember { mutableStateOf(initial) }
     TvPanel(title, entry, onClose, message) {
         Box(Modifier.padding(vertical = 18.dp).fillMaxWidth().height(42.dp).background(ArclightTheme.colors.raised, CircleShape), contentAlignment = Alignment.CenterStart) {
             TvFieldText(if (isSecret) text.asSecret() else text, hint, isActive = true, Modifier.padding(horizontal = 18.dp))
         }
-        TvKeyboard(text, { text = it }, TvKeyboardKind.Full, TvPanelContentWidth, 41.dp, entry)
-        TvButton(action, { onDone(text) }, Modifier.padding(top = 18.dp).fillMaxWidth(), enabled = text.isNotBlank(), isLoading = isLoading)
+        TvKeyboard(text, { text = format(it) }, TvKeyboardKind.Full, TvPanelContentWidth, 41.dp, entry)
+        TvButton(action, { onDone(text) }, Modifier.padding(top = 18.dp).fillMaxWidth(), enabled = isComplete(text), isLoading = isLoading)
     }
 }
 

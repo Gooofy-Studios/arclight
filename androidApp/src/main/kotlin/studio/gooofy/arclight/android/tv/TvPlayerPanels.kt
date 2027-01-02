@@ -11,20 +11,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -123,7 +115,7 @@ private fun TrackPanel(
     val start = remember { if (startsAtAudio) ready.stream.audioStreamIndex else ready.subtitles.streamIndex }
     val hasAudioEntry = startsAtAudio && ready.plan.audioTracks.any { it.streamIndex == start }
     PlayerPanel("Audio and subtitles", entry, onClose) {
-        PanelLabel("Audio")
+        TvLabel("Audio")
         ready.plan.audioTracks.forEach { track ->
             val isEnabled = track.isPlayable || ready.stream.isTranscoded
             TrackRow(
@@ -134,14 +126,14 @@ private fun TrackPanel(
                 isEnabled,
             ) { if (isEnabled) onAction(PlayerAction.SelectAudio(track.streamIndex)) }
         }
-        PanelLabel("Subtitles", Modifier.padding(top = 12.dp))
+        TvLabel("Subtitles", Modifier.padding(top = 12.dp))
         TrackRow("Off", ready.subtitles.streamIndex == null, Modifier.entersAt(entry, !hasAudioEntry && (startsAtAudio || start == null))) { onAction(PlayerAction.SelectSubtitle(null)) }
         ready.plan.subtitleTracks.forEach { track ->
             TrackRow(track.label, track.streamIndex == ready.subtitles.streamIndex, Modifier.entersAt(entry, !startsAtAudio && track.streamIndex == start)) {
                 onAction(PlayerAction.SelectSubtitle(track.streamIndex))
             }
         }
-        TvListRow("Subtitle style and timing", onStyle, Modifier.padding(top = 9.dp).fillMaxWidth(), icon = ArclightIcons.Cc, trailing = { RowChevron(it) })
+        TvListRow("Subtitle style and timing", onStyle, Modifier.padding(top = 9.dp).fillMaxWidth(), icon = ArclightIcons.Cc, trailing = { TvChevron(it) })
     }
 }
 
@@ -155,13 +147,13 @@ private fun SubtitleStylePanel(ready: PlayerState.Ready, onAction: (PlayerAction
     val style = ready.subtitleStyle
     val select = { changed: SubtitleStyle -> onAction(PlayerAction.UpdateSubtitleStyle(changed)) }
     PlayerPanel("Subtitle style and timing", entry, onClose, "Press left or right to change a setting.") {
-        OptionRow("Size", SubtitleSize.entries, style.size, { it.label }, Modifier.entersAt(entry)) { select(style.copy(size = it)) }
-        OptionRow("Color", SubtitleColor.entries, style.color, { it.label }) { select(style.copy(color = it)) }
-        OptionRow("Background", SubtitleBackground.entries, style.background, { it.label }) { select(style.copy(background = it)) }
+        TvOptionRow("Size", SubtitleSize.entries, style.size, { it.label }, Modifier.entersAt(entry)) { select(style.copy(size = it)) }
+        TvOptionRow("Color", SubtitleColor.entries, style.color, { it.label }) { select(style.copy(color = it)) }
+        TvOptionRow("Background", SubtitleBackground.entries, style.background, { it.label }) { select(style.copy(background = it)) }
         if (style.background == SubtitleBackground.Box) {
-            OptionRow("Opacity", SubtitleOpacity.options, style.boxOpacity, { it.label }) { select(style.copy(boxOpacity = it)) }
+            TvOptionRow("Opacity", SubtitleOpacity.options, style.boxOpacity, { it.label }) { select(style.copy(boxOpacity = it)) }
         }
-        OptionRow("Position", SubtitlePosition.options, style.position, { it.label }) { select(style.copy(position = it)) }
+        TvOptionRow("Position", SubtitlePosition.options, style.position, { it.label }) { select(style.copy(position = it)) }
         SyncRow(ready.syncControl(SyncTarget.Subtitles, "Subtitle delay", onAction))
     }
 }
@@ -177,16 +169,16 @@ private fun SettingsPanel(
 ) {
     val entry = rememberEntry()
     PlayerPanel("Settings", entry, onClose) {
-        OptionRow("Speed", PlaybackSpeed.options, view.speed, PlaybackSpeed::label, Modifier.entersAt(entry)) { view.speed = it }
-        OptionRow("Picture", VideoFit.entries, view.fit, VideoFit::label) { view.fit = it }
+        TvOptionRow("Speed", PlaybackSpeed.options, view.speed, PlaybackSpeed::label, Modifier.entersAt(entry)) { view.speed = it }
+        TvOptionRow("Picture", VideoFit.entries, view.fit, VideoFit::label) { view.fit = it }
         SyncRow(ready.syncControl(SyncTarget.Audio, "Audio delay", onAction))
         if (ready.plan.qualities.size > 1) OpenRow("Quality", ready.stream.quality.label) { view.open(TvPlayerPanel.Quality) }
         if (ready.plan.versions.size > 1) OpenRow("Version", ready.plan.selectedVersion.label) { view.open(TvPlayerPanel.Version) }
         if (ready.chapters.isNotEmpty()) OpenRow("Chapters", "${ready.chapters.size}") { view.open(TvPlayerPanel.Chapters) }
         OpenRow("Playback info", ready.streamKindLabel) { view.open(TvPlayerPanel.Info) }
-        PanelLabel("Your TV", Modifier.padding(top = 12.dp))
-        OptionRow("Match frame rate", onOrOff, output.matchesFrameRate, { if (it) "On" else "Off" }) { onOutputChange(output.copy(matchesFrameRate = it)) }
-        OptionRow("Send original sound", onOrOff, output.sendsOriginalSound, { if (it) "Automatic" else "Off" }) { onOutputChange(output.copy(sendsOriginalSound = it)) }
+        TvLabel("Your TV", Modifier.padding(top = 12.dp))
+        TvOptionRow("Match frame rate", onOrOff, output.matchesFrameRate, { if (it) "On" else "Off" }) { onOutputChange(output.copy(matchesFrameRate = it)) }
+        TvOptionRow("Send original sound", onOrOff, output.sendsOriginalSound, { if (it) "Automatic" else "Off" }) { onOutputChange(output.copy(sendsOriginalSound = it)) }
     }
 }
 
@@ -235,43 +227,7 @@ private fun PlayerPanel(title: String, entry: FocusRequester, onClose: () -> Uni
 }
 
 @Composable
-private fun PanelLabel(text: String, modifier: Modifier = Modifier) = Text(text.uppercase(), modifier.padding(bottom = 4.dp), style = TvText.label, color = ArclightTheme.colors.accent)
+private fun OpenRow(title: String, value: String, onClick: () -> Unit) = TvListRow(title, onClick, Modifier.fillMaxWidth(), value, trailing = { TvChevron(it) })
 
 @Composable
-private fun OpenRow(title: String, value: String, onClick: () -> Unit) = TvListRow(title, onClick, Modifier.fillMaxWidth(), value, trailing = { RowChevron(it) })
-
-@Composable
-private fun RowChevron(tint: Color) = Icon(ArclightIcons.Chev, contentDescription = null, Modifier.size(14.dp), tint)
-
-@Composable
-private fun SyncRow(sync: SyncControl) = StepRow(sync.title, SyncOffsets.label(sync.seconds), sync.onReset, onStep = sync.onAdjust)
-
-@Composable
-private fun <T> OptionRow(title: String, options: List<T>, selected: T, label: (T) -> String, modifier: Modifier = Modifier, onSelect: (T) -> Unit) {
-    val index = options.indexOf(selected)
-    StepRow(title, label(selected), { onSelect(options[(index + 1) % options.size]) }, modifier) { step ->
-        options.getOrNull(index + step)?.let(onSelect)
-    }
-}
-
-@Composable
-private fun StepRow(title: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier, onStep: (Int) -> Unit) {
-    val steps = Modifier.onPreviewKeyEvent { event ->
-        val step = when (event.key) {
-            Key.DirectionLeft -> -1
-            Key.DirectionRight -> 1
-            else -> return@onPreviewKeyEvent false
-        }
-        if (event.type == KeyEventType.KeyDown) onStep(step)
-        true
-    }
-    TvListRow(title, onClick, modifier.then(steps).fillMaxWidth(), trailing = { tint ->
-        Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(ArclightIcons.Chev, "Less", Modifier.size(12.dp).rotate(HALF_TURN), tint)
-            Text(value, style = TvText.cardTitle.copy(fontFeatureSettings = "tnum"), color = tint)
-            Icon(ArclightIcons.Chev, "More", Modifier.size(12.dp), tint)
-        }
-    })
-}
-
-private const val HALF_TURN = 180f
+private fun SyncRow(sync: SyncControl) = TvStepRow(sync.title, SyncOffsets.label(sync.seconds), sync.onReset, onStep = sync.onAdjust)

@@ -28,6 +28,21 @@ internal data class TokenRequest(
 )
 
 @Serializable
+internal data class DeviceCodeRequest(@SerialName("client_id") val clientId: String)
+
+@Serializable
+internal data class DeviceCodeDto(
+    @SerialName("device_code") val deviceCode: String,
+    @SerialName("user_code") val userCode: String,
+    @SerialName("verification_url") val verificationUrl: String,
+    val interval: Long,
+    @SerialName("expires_in") val expiresIn: Long,
+)
+
+@Serializable
+internal data class DeviceTokenRequest(@SerialName("client_id") val clientId: String, val code: String)
+
+@Serializable
 internal data class RevokeRequest(val token: String, @SerialName("client_id") val clientId: String)
 
 @Serializable

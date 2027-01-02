@@ -27,6 +27,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import studio.gooofy.arclight.android.tv.setup.PhoneSetupInvite
+import studio.gooofy.arclight.android.tv.setup.TvTypeOnPhone
 import studio.gooofy.arclight.core.model.ServerUser
 import studio.gooofy.arclight.core.model.SourceKind
 import studio.gooofy.arclight.features.sources.presentation.AddServerAction
@@ -49,7 +51,7 @@ private enum class ConnectField(val label: String, val hint: String) {
 }
 
 @Composable
-fun TvConnectScreen(state: AddServerState, kind: SourceKind, onAction: (AddServerAction) -> Unit) {
+fun TvConnectScreen(state: AddServerState, kind: SourceKind, invite: PhoneSetupInvite?, onAction: (AddServerAction) -> Unit) {
     val isFound = remember { state.address.isComplete }
     var field by rememberSaveable { mutableStateOf(if (isFound) ConnectField.Username else ConnectField.Address) }
     val entry = rememberEntry()
@@ -66,6 +68,7 @@ fun TvConnectScreen(state: AddServerState, kind: SourceKind, onAction: (AddServe
             onConnect = { onAction(AddServerAction.Submit) },
             Modifier.padding(start = TvSpace.edge, top = PanelTop).width(FormWidth),
         )
+        if (invite != null && state.error == null) TvTypeOnPhone(invite, Modifier.align(Alignment.BottomStart).padding(start = TvSpace.edge, bottom = TvSpace.top))
         val panel = Modifier.align(Alignment.TopEnd).padding(top = PanelTop, end = TvSpace.edge).width(PanelWidth)
         if (state.users.isNotEmpty()) {
             UserList(state.users, entry, panel) { user ->

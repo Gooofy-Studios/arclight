@@ -108,8 +108,8 @@ fun SplashOverlay(animates: Boolean) {
     )
     val startFade = { isFading = true }
     val reducesMotion = rememberReducesMotion()
-    LaunchedEffect(isHomeReady, hasFinishedPlaying) {
-        if (isHomeReady && hasFinishedPlaying) startFade()
+    LaunchedEffect(isHomeReady, hasFinishedPlaying, SplashHandoff.isSkipped) {
+        if (isHomeReady && (hasFinishedPlaying || SplashHandoff.isSkipped)) startFade()
     }
     BoxWithConstraints(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null, enabled = !isFading) {}) {
         val landing = SplashHandoff.landing.takeUnless { reducesMotion }

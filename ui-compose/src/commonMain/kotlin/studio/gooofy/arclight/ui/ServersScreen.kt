@@ -252,5 +252,5 @@ private fun AddressStepContent(step: AddressStep, onAction: (ServerSettingsActio
     )
 }
 
-private val ServerSection.summary: String
+val ServerSection.summary: String
     get() = error?.userMessage ?: if (isConnecting) ServersCopy.connecting(kind) else ServersCopy.summary(kind, libraries.size)

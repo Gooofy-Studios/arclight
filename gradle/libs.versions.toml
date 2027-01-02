@@ -16,6 +16,8 @@ sentry = "8.69.1"
 supabase = "4.0.0-alpha-1"
 libsodium = "0.9.6"
 browser = "1.9.0"
+zxing = "3.6.0"
+tweetnacl = "1.0.3"
 activityCompose = "1.13.0"
 navigationCompose = "2.10.2"
 coil = "3.6.3"
@@ -59,6 +61,8 @@ media3-session = { module = "androidx.media3:media3-session", version.ref = "med
 media3-cast = { module = "androidx.media3:media3-cast", version.ref = "media3" }
 mediarouter = { module = "androidx.mediarouter:mediarouter", version.ref = "mediarouter" }
 browser = { module = "androidx.browser:browser", version.ref = "browser" }
+zxing = { module = "com.google.zxing:core", version.ref = "zxing" }
+tweetnacl = { module = "org.webjars.npm:tweetnacl", version.ref = "tweetnacl" }
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
 navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigationCompose" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }

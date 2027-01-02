@@ -46,6 +46,25 @@ class KtorTraktApiTest {
         respond(body, headers = headersOf(*(headers.toList() + ("Content-Type" to "application/json")).map { it.first to listOf(it.second) }.toTypedArray()))
 
     @Test
+    fun aDeviceCodeWaitsUntilItIsApproved() = runTest {
+        var isApproved = false
+        val api = api { request ->
+            when {
+                request.url.encodedPath.endsWith("device/code") -> json("""{"device_code":"long","user_code":"5055CC52","verification_url":"https://trakt.tv/activate","expires_in":600,"interval":5}""")
+                isApproved -> json("""{"access_token":"access","refresh_token":"refresh","expires_in":86400,"created_at":1}""")
+                else -> respond("", HttpStatusCode.BadRequest)
+            }
+        }
+
+        val device = api.deviceCode()
+        assertEquals("5055CC52", device.userCode)
+        assertEquals(null, api.deviceTokens(device.code))
+        isApproved = true
+        assertEquals("access", api.deviceTokens(device.code)?.access)
+        assertEquals("""{"client_id":"client","code":"long"}""", requests.last().body.toByteArray().decodeToString())
+    }
+
+    @Test
     fun watchedTitlesAreReadPageByPage() = runTest {
         val api = api { request ->
             val page = request.url.parameters["page"]!!.toInt()

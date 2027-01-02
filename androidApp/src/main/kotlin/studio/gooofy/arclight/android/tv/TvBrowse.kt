@@ -36,6 +36,7 @@ import studio.gooofy.arclight.features.library.presentation.BrowseAction
 import studio.gooofy.arclight.features.library.presentation.BrowseState
 import studio.gooofy.arclight.features.library.presentation.BrowseViewModel
 import studio.gooofy.arclight.features.library.presentation.FilterGroup
+import studio.gooofy.arclight.features.library.presentation.FilterGroupKind
 import studio.gooofy.arclight.features.library.presentation.FilterSheet
 import studio.gooofy.arclight.features.library.presentation.directionLabel
 import studio.gooofy.arclight.features.library.presentation.label
@@ -117,15 +118,20 @@ fun BrowsePanels(state: BrowseState, onAction: (BrowseAction) -> Unit) {
 
 @Composable
 private fun FilterPanel(sheet: FilterSheet, onAction: (BrowseAction) -> Unit) {
+    TvFilterPanel("Filter", sheet.groups, { kind, index -> onAction(BrowseAction.ToggleFilter(kind, index)) }, { onAction(BrowseAction.CloseFilters) }) {
+        TvButton(sheet.showLabel, { onAction(BrowseAction.ApplyFilters) }, isPrimary = false)
+        TvButton("Clear", { onAction(BrowseAction.ResetFilters) }, isPrimary = false, enabled = sheet.canReset)
+    }
+}
+
+@Composable
+fun TvFilterPanel(title: String, groups: List<FilterGroup>, onToggle: (FilterGroupKind, Int) -> Unit, onClose: () -> Unit, message: String? = null, actions: @Composable RowScope.() -> Unit) {
     val entry = rememberEntry()
-    TvPanel("Filter", entry, { onAction(BrowseAction.CloseFilters) }) {
+    TvPanel(title, entry, onClose, message) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 16.dp), Arrangement.spacedBy(16.dp)) {
-            sheet.groups.forEachIndexed { index, group -> FilterChips(group, entry.takeIf { index == 0 }) { onAction(BrowseAction.ToggleFilter(group.kind, it)) } }
+            groups.forEachIndexed { index, group -> FilterChips(group, entry.takeIf { index == 0 }) { onToggle(group.kind, it) } }
         }
-        Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(10.dp)) {
-            TvButton(sheet.showLabel, { onAction(BrowseAction.ApplyFilters) }, isPrimary = false)
-            TvButton("Clear", { onAction(BrowseAction.ResetFilters) }, isPrimary = false, enabled = sheet.canReset)
-        }
+        Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(10.dp), content = actions)
     }
 }
 

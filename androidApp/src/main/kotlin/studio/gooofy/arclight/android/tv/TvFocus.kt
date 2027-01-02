@@ -52,7 +52,7 @@ fun Modifier.focusRing(isFocused: Boolean, radius: Dp): Modifier {
         val gap = RingGap.toPx()
         val ring = gap + RingWidth.toPx()
         drawGlow(colors.accent.copy(alpha = GLOW_ALPHA), GlowBlur.toPx()) { drawRoundRect(Rect(Offset.Zero, size).inflate(ring), corner + ring, it) }
-        fillAround(ring, corner, colors.ringMark)
+        fillAround(ring, corner, colors.text)
         fillAround(gap, corner, colors.bg)
     }
 }

@@ -17,8 +17,9 @@ import studio.gooofy.arclight.core.model.DiscoveredServer
 import studio.gooofy.arclight.core.model.LinkedServer
 import studio.gooofy.arclight.core.model.ServerUser
 import studio.gooofy.arclight.core.model.SourceKind
-import studio.gooofy.arclight.features.sources.domain.LocatedServer
 import studio.gooofy.arclight.features.sources.domain.ServerRepository
+import studio.gooofy.arclight.features.sources.domain.ServerSignIn
+import studio.gooofy.arclight.features.sources.domain.signIn
 
 data class AddServerState(
     val kind: SourceKind? = null,
@@ -124,23 +125,12 @@ class AddServerViewModel(private val repository: ServerRepository) : ViewModel()
         _state.update { it.copy(isSubmitting = true, error = null) }
         submission = viewModelScope.launch {
             try {
-                val server = repository.locate(current.address.candidates, current.kind ?: SourceKind.Emby)
-                repository.checkNotAdded(server)
-                if (current.username.isBlank()) listUsers(server) else signIn(server, current)
+                val result = repository.signIn(current.address.candidates, current.kind ?: SourceKind.Emby, current.username, current.password)
+                _state.update { it.copy(isSubmitting = false, users = (result as? ServerSignIn.PickUser)?.users.orEmpty()) }
+                if (result is ServerSignIn.Added) _effects.send(AddServerEffect.ServerAdded)
             } catch (e: AppException) {
                 _state.update { it.copy(isSubmitting = false, error = e.error) }
             }
         }
-    }
-
-    private suspend fun listUsers(server: LocatedServer) {
-        val users = repository.publicUsers(server)
-        _state.update { it.copy(isSubmitting = false, users = users, error = AppError.UsernameRequired.takeIf { users.isEmpty() }) }
-    }
-
-    private suspend fun signIn(server: LocatedServer, current: AddServerState) {
-        repository.addServer(server, current.username, current.password)
-        _state.update { it.copy(isSubmitting = false) }
-        _effects.send(AddServerEffect.ServerAdded)
     }
 }

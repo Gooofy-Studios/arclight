@@ -46,13 +46,13 @@ private val LastRowSpace = 270.dp
 private val FocusSettle = 180.milliseconds
 
 @Composable
-fun TvHomeScreen(viewModel: HomeViewModel, isMenuOpen: () -> Boolean, onOpen: (MediaItem) -> Unit) {
+fun TvHomeScreen(viewModel: HomeViewModel, isMenuOpen: () -> Boolean, onResume: (MediaItem) -> Unit, onOpen: (MediaItem) -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val entry = rememberEntry()
     LaunchedEffect(state.sections.isEmpty(), state.isOffTheAir, state.isAwaitingRows) { if (!isMenuOpen()) entry.requestFocus() }
     TvPage(entry) {
         when {
-            state.sections.isNotEmpty() -> HomeRows(state, entry, isMenuOpen, onOpen)
+            state.sections.isNotEmpty() -> HomeRows(state, entry, isMenuOpen, onResume, onOpen)
             state.isOffTheAir -> TvMessage(HomeCopy.OFF_THE_AIR, state.offTheAirNotice, Modifier.align(Alignment.Center), HomeCopy.TRY_AGAIN, entry, state.isRetrying) { viewModel.onAction(HomeAction.Retry) }
             state.isAwaitingRows -> Waiting(entry)
             else -> TvMessage("Nothing here yet", "Movies and shows you add to your server appear here.", Modifier.align(Alignment.Center), "Refresh", entry) { viewModel.onAction(HomeAction.Refresh) }
@@ -64,7 +64,7 @@ fun TvHomeScreen(viewModel: HomeViewModel, isMenuOpen: () -> Boolean, onOpen: (M
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun HomeRows(state: HomeState, entry: FocusRequester, isMenuOpen: () -> Boolean, onOpen: (MediaItem) -> Unit) {
+private fun HomeRows(state: HomeState, entry: FocusRequester, isMenuOpen: () -> Boolean, onResume: (MediaItem) -> Unit, onOpen: (MediaItem) -> Unit) {
     var rowKey by rememberSaveable { mutableStateOf("") }
     var itemKey by rememberSaveable { mutableStateOf("") }
     val sections = state.sections
@@ -94,7 +94,7 @@ private fun HomeRows(state: HomeState, entry: FocusRequester, isMenuOpen: () -> 
                         rowKey = section.key
                         itemKey = it.key
                     },
-                    onOpen = onOpen,
+                    onOpen = if (section is HomeSection.ContinueWatching) onResume else onOpen,
                 )
             }
         }

@@ -67,16 +67,22 @@ Deleting an account doesn't cancel a subscription, so both places say so and lin
 
 ## Device linking (TV sign-in)
 
-TVs can take the code directly with the on-screen keyboard, but the nicer path is a QR code. The TV
-shows a QR code and a short code; a signed-in phone, computer or the web page
-sends the account number over, encrypted so only that TV can read it.
+TVs can take the number directly with the on-screen keyboard, but the nicer path is a phone. The
+setup and Connect pages show a QR code. It opens a small page that the TV itself
+serves on the home network (port 4680, or any free one), and nothing goes through our servers. From there you
+can add a Jellyfin or Emby server, start Plex linking or sign in with your account number.
 
-![TV device link](../diagrams/tv-device-link.svg)
+- The TV makes a new key pair each time the page starts. The phone encrypts everything it sends with
+  the TV's public key (X25519, libsodium on the TV and TweetNaCl in the browser), and the replies are
+  encrypted too.
+- The QR code carries a six-character code after the `#`, so the browser never sends it unencrypted. Every
+  request needs it, and it changes after ten wrong tries in a row.
+- The server only runs while setup or Add a source is open.
+- The page itself is plain HTTP, because a TV can't get a certificate for a home address. Someone
+  listening on the network can't read what you type, but someone able to change traffic on it could
+  replace the page.
 
-Because the whole account is the number, every path gives the TV everything, credentials included.
-The old "signed in but re-enter passwords" case is gone. `arclight.app/link` works from any browser:
-you type your number there, the page encrypts it with the TV's public key in the browser, and only
-the ciphertext goes to us.
+Because the whole account is the number, signing in gives the TV everything, credentials included.
 
 ## What syncs
 
@@ -173,6 +179,8 @@ watchlist and personal lists into Home rows. It's free, and only syncing the sig
 - Sign-in opens a browser sheet and uses PKCE, so the apps hold a client ID and no secret. Trakt
   returns to `gooofystudios.com/arclight/trakt`, which opens the app through associated domains and
   App Links. If that fails, the page has a button that opens the app.
+- TVs show a code and a QR code for Trakt's activation page instead, and check whether the code was
+  approved until it expires.
 - Titles are matched by IMDb, TMDB and TVDB IDs. Episodes use their show's IDs with the season and
   episode number.
 - The first connection merges. Watched on either side becomes watched on both, and Trakt only gets
@@ -257,9 +265,7 @@ supabase/
 ├── functions/
 │   ├── create-account/  Checks Pro, then creates the Auth user from a login key (never sees the number)
 │   ├── renew-access/    Checks Pro again when an account's paid time runs out
-│   ├── delete-account/  Deletes the user and everything they synced
-│   ├── link-create/     TV link request
-│   └── link-approve/    Stores the encrypted payload for the TV
+│   └── delete-account/  Deletes the user and everything they synced
 └── tests/               RLS and function tests against a local Supabase (CI)
 ```
 

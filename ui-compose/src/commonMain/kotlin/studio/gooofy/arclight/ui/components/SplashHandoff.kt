@@ -10,6 +10,13 @@ object SplashHandoff {
     var isShowing by mutableStateOf(true)
         private set
 
+    var isSkipped by mutableStateOf(false)
+        private set
+
+    fun skip() {
+        isSkipped = true
+    }
+
     fun finish() {
         isShowing = false
     }

@@ -273,7 +273,7 @@ internal data class PlayerRoute(
     }
 }
 
-private const val PLAY_SUBSCRIPTIONS_URL = "https://play.google.com/store/account/subscriptions?package=com.gooofystudios.arclight"
+internal const val PLAY_SUBSCRIPTIONS_URL = "https://play.google.com/store/account/subscriptions?package=com.gooofystudios.arclight"
 
 @Composable
 fun ArclightNavHost(appearance: AppearanceViewModel) {
@@ -540,7 +540,7 @@ private val AboutLink.route: Any
         AboutLink.Licenses -> LicensesRoute
     }
 
-private val deviceFacts = DeviceFacts(
+internal val deviceFacts = DeviceFacts(
     appVersion = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
     model = "${Build.MANUFACTURER} ${Build.MODEL}",
     system = "Android ${Build.VERSION.RELEASE}",

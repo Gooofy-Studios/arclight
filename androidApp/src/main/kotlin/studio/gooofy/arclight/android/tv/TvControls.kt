@@ -129,6 +129,7 @@ fun TvListRow(
     icon: ImageVector? = null,
     container: Color = ArclightTheme.colors.surface,
     minHeight: Dp = 52.dp,
+    subtitleLines: Int = 1,
     trailing: @Composable (tint: Color) -> Unit = {},
     leading: @Composable () -> Unit = {},
 ) {
@@ -140,7 +141,7 @@ fun TvListRow(
             leading()
             Column(Modifier.weight(1f)) {
                 Text(title, style = TvText.control, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                subtitle?.let { Text(it, style = TvText.detail, color = if (isFocused) colors.onAccent else colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                subtitle?.let { Text(it, style = TvText.detail, color = if (isFocused) colors.onAccent else colors.muted, maxLines = subtitleLines, overflow = TextOverflow.Ellipsis) }
             }
             if (isSelected) Icon(ArclightIcons.Check, "Selected", Modifier.size(17.dp), tint = if (isFocused) colors.onAccent else colors.accent)
             trailing(if (isFocused) colors.onAccent else colors.muted)

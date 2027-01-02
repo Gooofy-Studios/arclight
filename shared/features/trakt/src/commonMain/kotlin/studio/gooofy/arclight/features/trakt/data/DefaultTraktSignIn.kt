@@ -6,17 +6,22 @@ import io.ktor.http.URLBuilder
 import io.ktor.http.Url
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import studio.gooofy.arclight.core.storage.SecureStore
+import studio.gooofy.arclight.features.trakt.domain.SignInCode
 import studio.gooofy.arclight.features.trakt.domain.SignInState
 import studio.gooofy.arclight.features.trakt.domain.TraktApi
 import studio.gooofy.arclight.features.trakt.domain.TraktConnection
+import studio.gooofy.arclight.features.trakt.domain.TraktDeviceCode
 import studio.gooofy.arclight.features.trakt.domain.TraktError
 import studio.gooofy.arclight.features.trakt.domain.TraktException
 import studio.gooofy.arclight.features.trakt.domain.TraktSignIn
@@ -38,6 +43,7 @@ class DefaultTraktSignIn(
     private val now: () -> Instant = Clock.System::now,
 ) : TraktSignIn {
     private val _state = MutableStateFlow(SignInState())
+    private var waiting: Job? = null
 
     override val isAvailable: Boolean get() = app.isAvailable
     override val state: StateFlow<SignInState> = _state.asStateFlow()
@@ -56,6 +62,19 @@ class DefaultTraktSignIn(
         }.buildString()
     }
 
+    override fun beginWithCode() {
+        waiting?.cancel()
+        _state.value = SignInState(isWorking = true)
+        val profileId = accounts.activeProfileId
+        waiting = scope.launch {
+            connect(profileId) {
+                val device = api.deviceCode()
+                _state.value = SignInState(isWorking = true, code = SignInCode(device.userCode, device.url))
+                approvedTokens(device)
+            }
+        }
+    }
+
     override fun finish(returnUrl: String) {
         val attempt = takeAttempt() ?: return
         val parameters = Url(returnUrl).parameters
@@ -63,12 +82,14 @@ class DefaultTraktSignIn(
         when {
             parameters["error"] == ACCESS_DENIED -> _state.value = SignInState()
             code == null || parameters["state"] != attempt.state -> _state.value = SignInState(error = TraktError.Unknown)
-            else -> scope.launch { connect(attempt, code) }
+            else -> scope.launch { connect(attempt.profileId) { api.exchange(code, attempt.verifier) } }
         }
     }
 
     override fun cancel(error: TraktError?) {
-        if (takeAttempt() != null) _state.value = SignInState(error = error)
+        val wasWaiting = waiting?.isActive == true
+        waiting?.cancel()
+        if (takeAttempt() != null || wasWaiting) _state.value = SignInState(error = error)
     }
 
     override suspend fun disconnect() {
@@ -83,15 +104,27 @@ class DefaultTraktSignIn(
         }
     }
 
-    private suspend fun connect(attempt: SignInAttempt, code: String) {
+    private suspend fun connect(profileId: String, requestTokens: suspend () -> TraktTokens) {
         _state.value = SignInState(isWorking = true)
         _state.value = try {
-            val tokens = api.exchange(code, attempt.verifier)
-            accounts.connect(attempt.profileId, connection(attempt.profileId, api.username(tokens.access), tokens))
+            val tokens = requestTokens()
+            accounts.connect(profileId, connection(profileId, api.username(tokens.access), tokens))
             SignInState()
         } catch (e: TraktException) {
             SignInState(error = e.error)
         }
+    }
+
+    private suspend fun approvedTokens(device: TraktDeviceCode): TraktTokens {
+        repeat((device.lifetime / device.interval).toInt()) {
+            delay(device.interval)
+            try {
+                api.deviceTokens(device.code)?.let { return it }
+            } catch (e: TraktException) {
+                if (e.error !is TraktError.Busy && e.error != TraktError.Offline) throw e
+            }
+        }
+        throw TraktException(TraktError.InvalidGrant)
     }
 
     private fun connection(profileId: String, username: String, tokens: TraktTokens): TraktConnection =

@@ -91,4 +91,6 @@ class MainActivity : ComponentActivity() {
 
 private const val TABLET_MIN_WIDTH_DP = 600
 
-internal val Configuration.isPhone: Boolean get() = smallestScreenWidthDp < TABLET_MIN_WIDTH_DP
+internal val Configuration.isPhone: Boolean get() = smallestScreenWidthDp < TABLET_MIN_WIDTH_DP && !isTv
+
+private val Configuration.isTv: Boolean get() = uiMode and Configuration.UI_MODE_TYPE_MASK == Configuration.UI_MODE_TYPE_TELEVISION

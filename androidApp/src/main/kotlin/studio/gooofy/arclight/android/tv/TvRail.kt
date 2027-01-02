@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,6 +63,7 @@ private const val CURRENT_ALPHA = 0.12f
 
 @Composable
 fun TvRail(
+    tabs: List<TvTab>,
     current: TvTab,
     isOpen: Boolean,
     profile: ProfileTile?,
@@ -74,8 +76,8 @@ fun TvRail(
 ) {
     val openness by animateFloatAsState(if (isOpen) 1f else 0f)
     val colors = ArclightTheme.colors
-    Box(Modifier.fillMaxSize().alpha(openness).background(Color.Black.copy(alpha = SCRIM_ALPHA)))
-    Box(Modifier.fillMaxHeight().width(OpenWidth).alpha(openness).background(Brush.horizontalGradient(0f to colors.bg.copy(alpha = PANEL_ALPHA), 0.78f to colors.bg.copy(alpha = PANEL_ALPHA), 1f to Color.Transparent)))
+    Box(Modifier.fillMaxSize().alpha(openness).background((if (ArclightTheme.isDark) Color.Black else colors.bg).copy(alpha = SCRIM_ALPHA)))
+    Box(Modifier.fillMaxHeight().width(OpenWidth).alpha(openness).background(Brush.horizontalGradient(0f to colors.bg.copy(alpha = PANEL_ALPHA), 0.78f to colors.bg.copy(alpha = PANEL_ALPHA), 1f to colors.bg.copy(alpha = 0f))))
     Column(
         Modifier
             .fillMaxHeight()
@@ -88,7 +90,7 @@ fun TvRail(
     ) {
         RailMark(openness)
         Spacer(Modifier.weight(1f))
-        TvTab.entries.forEach { tab ->
+        tabs.forEach { tab ->
             RailRow(tab.label, openness, { onSelect(tab) }, Modifier.entersAt(entry, tab == current).focusProperties { right = content }, isCurrent = tab == current) { tint ->
                 Icon(tab.icon, contentDescription = tab.label, Modifier.size(18.dp), tint = tint)
             }
@@ -101,7 +103,10 @@ fun TvRail(
 @Composable
 private fun RailMark(openness: Float) {
     Box(Modifier.height(EmblemSize), contentAlignment = Alignment.CenterStart) {
-        Image(painterResource(R.mipmap.ic_launcher_foreground), contentDescription = null, Modifier.size(EmblemSize - 6.dp).scale(EMBLEM_SCALE).alpha(1f - openness))
+        val disc = if (ArclightTheme.isDark) Color.Transparent else ArclightTheme.colors.tileBottom
+        Box(Modifier.size(EmblemSize - 6.dp).alpha(1f - openness).background(disc, CircleShape)) {
+            Image(painterResource(R.mipmap.ic_launcher_foreground), contentDescription = null, Modifier.fillMaxSize().scale(EMBLEM_SCALE))
+        }
         Wordmark(Modifier.padding(start = 10.dp).alpha(openness), height = 30.dp)
     }
 }

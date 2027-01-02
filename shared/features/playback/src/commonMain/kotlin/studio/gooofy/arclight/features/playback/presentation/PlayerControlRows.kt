@@ -28,12 +28,17 @@ fun PlayerControlSettings.rows(section: PlayerControlSection, canBoostVolume: Bo
     PlayerControlSection.Gestures -> gestureRows()
 }
 
+fun PlayerControlSettings.remoteRows(): List<PlayerControlRow> = buttonRows() + pauseRows()
+
 private fun PlayerControlSettings.playbackRows(canBoostVolume: Boolean) = listOf(
     toggle(
         "Volume boost",
         boostsVolume,
         subtitle = if (canBoostVolume) "Swipe up past 100% for up to 200%" else "Not available with Converted playback",
     ) { copy(boostsVolume = it) },
+) + pauseRows()
+
+private fun PlayerControlSettings.pauseRows() = listOf(
     choice("Standby screen", PlayerControlSettings.STANDBY_OPTIONS, standbySeconds, ::standbyLabel, "Shows the clock when you stay on pause this long") {
         copy(standbySeconds = it)
     },

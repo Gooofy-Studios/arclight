@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Arclight setup</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/setup.css">
+</head>
+<body data-key="{{key}}">
+  <main>
+    <p class="brand">arclight</p>
+
+    <section id="codePage" hidden>
+      <h1>Enter the code on your TV</h1>
+      <p class="note">It's under the QR code.</p>
+      <form id="codeForm">
+        <label>Code <input name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" required></label>
+        <button class="primary">Continue</button>
+      </form>
+    </section>
+
+    <section id="pickPage" hidden>
+      <h1>Add a server to your TV</h1>
+      <div id="foundGroup" hidden>
+        <h2>Found on your network</h2>
+        <div id="found" class="list"></div>
+      </div>
+      <h2>Choose a type</h2>
+      <div class="list">
+        <button data-kind="Jellyfin">Jellyfin</button>
+        <button data-kind="Emby">Emby</button>
+        <button data-kind="Plex">Plex</button>
+      </div>
+      <div id="accountGroup" hidden>
+        <h2>Already use Arclight?</h2>
+        <div class="list"><button id="openAccount">Sign in with your account number</button></div>
+      </div>
+    </section>
+
+    <section id="connectPage" hidden>
+      <h1 id="connectTitle"></h1>
+      <p class="note" id="connectNote"></p>
+      <form id="connectForm">
+        <label id="addressField">Server address <input name="address" placeholder="192.168.1.20:8096" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+        <label>Username <input name="username" placeholder="Leave empty to pick from a list" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+        <label>Password <input name="password" type="password" placeholder="Optional" autocomplete="current-password"></label>
+        <button class="primary">Connect</button>
+        <button type="button" data-back>Back</button>
+      </form>
+    </section>
+
+    <section id="usersPage" hidden>
+      <h1>Who's signing in?</h1>
+      <div id="users" class="list"></div>
+      <button type="button" data-back>Back</button>
+    </section>
+
+    <section id="accountPage" hidden>
+      <h1>Sign in with your account number</h1>
+      <p class="note">On a device you already use, it's in Settings, under Account and sync.</p>
+      <form id="accountForm">
+        <label>Account number <input name="number" placeholder="7KQM 2XTD 9HRB 4VNP" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>
+        <button class="primary">Sign in</button>
+        <button type="button" data-back>Back</button>
+      </form>
+    </section>
+
+    <section id="donePage" hidden>
+      <h1 id="doneTitle"></h1>
+      <p class="note" id="doneNote"></p>
+      <a id="doneLink" class="primary" href="https://plex.tv/link" target="_blank" rel="noopener noreferrer" hidden>Open plex.tv/link</a>
+      <button type="button" data-back>Add another server</button>
+    </section>
+
+    <p id="message" role="alert"></p>
+  </main>
+  <script src="/nacl.js"></script>
+  <script src="/setup.js"></script>
+</body>
+</html>

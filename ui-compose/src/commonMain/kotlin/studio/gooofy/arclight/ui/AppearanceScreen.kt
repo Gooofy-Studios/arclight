@@ -48,7 +48,7 @@ import studio.gooofy.arclight.ui.theme.ArclightSpace
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 import studio.gooofy.arclight.ui.theme.of
 
-private val themeDescriptions = mapOf(
+val themeDescriptions = mapOf(
     ThemeName.Charcoal to "Warm brown, brass",
     ThemeName.Storm to "Blue-gray, copper",
 )

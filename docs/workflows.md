@@ -79,10 +79,8 @@ Function checks with RevenueCat first. Signing in doesn't.
 
 ### Signing in on a TV
 
-The sequence is
+Scan the QR code to add servers or type your account number on your phone, or use the remote. The details are
 in [accounts, sync & billing → device linking](architecture/04-accounts-sync-billing.md#device-linking-tv-sign-in).
-
-![Sign in on a TV](diagrams/sign-in-on-a-tv.svg)
 
 ### Buying Pro
 

@@ -66,7 +66,11 @@ sealed interface RatedTitle {
     }
 }
 
+data class TraktDeviceCode(val code: String, val userCode: String, val url: String, val interval: Duration, val lifetime: Duration)
+
 interface TraktApi {
+    suspend fun deviceCode(): TraktDeviceCode
+    suspend fun deviceTokens(code: String): TraktTokens?
     suspend fun exchange(code: String, verifier: String): TraktTokens
     suspend fun refresh(refreshToken: String): TraktTokens
     suspend fun revoke(accessToken: String)

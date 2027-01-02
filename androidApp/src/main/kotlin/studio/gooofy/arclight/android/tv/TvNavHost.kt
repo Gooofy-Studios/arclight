@@ -6,7 +6,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -15,13 +14,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -51,8 +50,19 @@ import studio.gooofy.arclight.android.open
 import studio.gooofy.arclight.android.play
 import studio.gooofy.arclight.android.player.rememberDeviceCapabilities
 import studio.gooofy.arclight.android.rememberReducesMotion
+import studio.gooofy.arclight.android.tv.profiles.TvEditProfileScreen
+import studio.gooofy.arclight.android.tv.profiles.TvPinScreen
+import studio.gooofy.arclight.android.tv.profiles.TvProfilePicker
+import studio.gooofy.arclight.android.tv.settings.TvSettingsExits
+import studio.gooofy.arclight.android.tv.settings.TvSettingsScreen
+import studio.gooofy.arclight.android.tv.setup.PhoneSetupEvent
+import studio.gooofy.arclight.android.tv.setup.PhoneSetupInvite
+import studio.gooofy.arclight.android.tv.setup.TvSetupScreen
+import studio.gooofy.arclight.android.tv.setup.rememberPhoneSetup
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.SourceId
+import studio.gooofy.arclight.core.model.SourceKind
+import studio.gooofy.arclight.features.account.presentation.AccountViewModel
 import studio.gooofy.arclight.features.library.presentation.CollectionAction
 import studio.gooofy.arclight.features.library.presentation.CollectionViewModel
 import studio.gooofy.arclight.features.library.presentation.DetailAction
@@ -64,30 +74,40 @@ import studio.gooofy.arclight.features.library.presentation.LibraryTabViewModel
 import studio.gooofy.arclight.features.library.presentation.PlaylistAction
 import studio.gooofy.arclight.features.library.presentation.PlaylistViewModel
 import studio.gooofy.arclight.features.playback.domain.PlaybackPreferences
+import studio.gooofy.arclight.features.pro.presentation.ProViewModel
+import studio.gooofy.arclight.features.profiles.presentation.ProfilesAction
+import studio.gooofy.arclight.features.profiles.presentation.ProfilesEffect
 import studio.gooofy.arclight.features.profiles.presentation.ProfilesViewModel
 import studio.gooofy.arclight.features.settings.domain.AppearanceSettings
+import studio.gooofy.arclight.features.settings.presentation.AppearanceViewModel
+import studio.gooofy.arclight.features.sources.presentation.AddServerAction
+import studio.gooofy.arclight.features.sources.presentation.AddServerViewModel
 import studio.gooofy.arclight.ui.components.DenBackground
 import studio.gooofy.arclight.ui.components.LocalAppearance
 import studio.gooofy.arclight.ui.components.LocalReducesMotion
 import studio.gooofy.arclight.ui.components.ProvideWindowLayout
+import studio.gooofy.arclight.ui.theme.ArclightDarkTheme
 
 @Serializable private data object TvHomeRoute
 @Serializable private data object TvLibraryRoute
 @Serializable private data object TvSearchRoute
 @Serializable private data object TvSettingsRoute
 @Serializable private data object TvFavoritesRoute
-@Serializable private data object TvAddSourceRoute
-@Serializable private data class TvUnbuiltRoute(val title: String)
+@Serializable private data class TvAddSourceRoute(val linksPlex: Boolean = false)
+@Serializable private data object TvSetupRoute
+@Serializable private data object TvPaywallRoute
+@Serializable private data object TvProfilesRoute
+@Serializable private data class TvPinRoute(val profileId: String, val opensEditor: Boolean)
+@Serializable private data class TvEditProfileRoute(val profileId: String?)
 
-private const val UNBUILT = "This page comes in a later step."
 private val LostFocusGrace = 500.milliseconds
 
 @Composable
-fun TvNavHost(settings: AppearanceSettings) {
+fun TvNavHost(appearance: AppearanceViewModel, settings: AppearanceSettings) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val tab = backStackEntry?.destination?.tvTab()
-    val isPlaying = backStackEntry?.destination?.hasRoute<PlayerRoute>() == true
+    val hidesClock = backStackEntry?.destination?.hidesClock() == true
     val home: HomeViewModel = koinViewModel()
     val homeState by home.state.collectAsStateWithLifecycle()
     val profiles: ProfilesViewModel = koinViewModel()
@@ -97,11 +117,14 @@ fun TvNavHost(settings: AppearanceSettings) {
     var isMenuOpen by remember { mutableStateOf(false) }
     var opensMenu by remember { mutableStateOf(false) }
     var coversMenu by remember { mutableStateOf(false) }
+    var pageOwnsBack by remember { mutableStateOf(false) }
     var hasFocus by remember { mutableStateOf(false) }
 
     LaunchedEffect(homeState.hasServers) {
-        if (!homeState.hasServers) navController.navigate(TvAddSourceRoute) { launchSingleTop = true }
+        if (!homeState.hasServers) navController.navigate(TvSetupRoute) { launchSingleTop = true }
     }
+    val invite = rememberPhoneSetup(isActive = backStackEntry?.destination?.takesPhoneSetup() == true) { navController.handle(it) }
+    ProfileNavigation(profiles, navController)
     RecoversLostFocus(hasFocus, content)
     ProvideWindowLayout {
         CompositionLocalProvider(LocalAppearance provides settings, LocalReducesMotion provides rememberReducesMotion()) {
@@ -116,7 +139,7 @@ fun TvNavHost(settings: AppearanceSettings) {
                         ) {
                             composable<TvHomeRoute> {
                                 RefreshOnReturn { home.onAction(HomeAction.Refresh) }
-                                TvHomeScreen(home, isMenuOpen = { isMenuOpen }, onOpen = navController::open)
+                                TvHomeScreen(home, isMenuOpen = { isMenuOpen }, onResume = { if (settings.resumeCardsPlay) navController.play(it) else navController.open(it) }, onOpen = navController::open)
                             }
                             composable<TvLibraryRoute> {
                                 val library: LibraryTabViewModel = koinViewModel()
@@ -139,28 +162,31 @@ fun TvNavHost(settings: AppearanceSettings) {
                                 )
                             }
                             titlePages(navController)
-                            composable<TvSettingsRoute> { TvUnbuiltPage(TvTab.Settings.label, "Add a source") { navController.navigate(TvAddSourceRoute) } }
-                            composable<TvUnbuiltRoute> {
-                                TvUnbuiltPage(it.toRoute<TvUnbuiltRoute>().title, "Back") { navController.popBackStack() }
+                            composable<TvSettingsRoute> {
+                                TvSettingsScreen(home, appearance, profiles, remember(navController) { navController.settingsExits() }, onOwnsBack = { pageOwnsBack = it })
                             }
-                            composable<TvAddSourceRoute> {
-                                val activity = LocalActivity.current
-                                BackHandler(enabled = !homeState.hasServers) { activity?.finish() }
-                                TvAddServerScreen(koinViewModel(), onCoversMenu = { coversMenu = it }, onServerAdded = { navController.popBackStack(TvHomeRoute, inclusive = false) })
+                            composable<TvAddSourceRoute> { entry ->
+                                val addServer: AddServerViewModel = koinViewModel()
+                                LaunchedEffect(addServer) { if (entry.toRoute<TvAddSourceRoute>().linksPlex) addServer.onAction(AddServerAction.ChooseKind(SourceKind.Plex)) }
+                                TvAddServerScreen(addServer, invite, onCoversMenu = { coversMenu = it }, onServerAdded = navController::finishAddingServer)
                             }
+                            composable<TvSetupRoute> { SetupDestination(homeState.servers.map { it.name }, invite, navController) }
+                            composable<TvPaywallRoute> { PaywallDestination(navController) }
+                            profilePages(navController, profiles)
                         }
                     }
                 }
                 CastRequests(navController)
                 TvCastSignIn(koinViewModel())
-                if (!isPlaying) TvClock(Modifier.align(Alignment.TopEnd).padding(top = TvSpace.top, end = TvSpace.edge))
+                if (!hidesClock) TvClock(Modifier.align(Alignment.TopEnd).padding(top = TvSpace.top, end = TvSpace.edge))
                 if (tab != null && homeState.hasServers && !coversMenu) {
-                    MenuBackHandler(navController, tab, isMenuOpen) {
+                    MenuBackHandler(navController, tab, isMenuOpen, isEnabled = !pageOwnsBack) {
                         opensMenu = true
                         menuEntry.requestFocus()
                         opensMenu = false
                     }
                     TvRail(
+                        TvTab.entries.filter { it != TvTab.Settings || !profilesState.isKid },
                         tab,
                         isMenuOpen,
                         profilesState.active,
@@ -169,7 +195,7 @@ fun TvNavHost(settings: AppearanceSettings) {
                         opensOnFocus = { isMenuOpen || opensMenu },
                         onOpenChange = { isMenuOpen = it },
                         onSelect = { if (it == tab) content.requestFocus() else navController.select(it) },
-                        onProfile = { navController.navigate(TvUnbuiltRoute("Profiles")) },
+                        onProfile = { navController.navigate(TvProfilesRoute) },
                     )
                 }
             }
@@ -205,7 +231,9 @@ private fun NavGraphBuilder.titlePages(navController: NavController) {
     }
     composable<PlayerRoute> { entry ->
         val route = entry.toRoute<PlayerRoute>()
-        TvPlayerScreen(SourceId(route.sourceId), ItemId(route.itemId), route.start) { navController.popBackStack(route, inclusive = true) }
+        ArclightDarkTheme {
+            TvPlayerScreen(SourceId(route.sourceId), ItemId(route.itemId), route.start) { navController.popBackStack(route, inclusive = true) }
+        }
     }
     composable<BrowseRoute> { entry ->
         val route = entry.toRoute<BrowseRoute>()
@@ -224,9 +252,9 @@ private fun RecoversLostFocus(hasFocus: Boolean, content: FocusRequester) {
 }
 
 @Composable
-private fun MenuBackHandler(navController: NavController, tab: TvTab, isMenuOpen: Boolean, onOpenMenu: () -> Unit) {
+private fun MenuBackHandler(navController: NavController, tab: TvTab, isMenuOpen: Boolean, isEnabled: Boolean, onOpenMenu: () -> Unit) {
     val destination = navController.currentBackStackEntry?.destination
-    BackHandler(enabled = !isMenuOpen && destination?.hasRoute<TvAddSourceRoute>() == false, onBack = onOpenMenu)
+    BackHandler(enabled = isEnabled && !isMenuOpen && destination?.hasRoute<TvAddSourceRoute>() == false, onBack = onOpenMenu)
     BackHandler(enabled = isMenuOpen && tab != TvTab.Home) { navController.select(TvTab.Home) }
 }
 
@@ -241,15 +269,96 @@ private fun RefreshOnReturn(onRefresh: () -> Unit) {
 }
 
 @Composable
-private fun TvUnbuiltPage(title: String, action: String, onAction: () -> Unit) {
-    val entry = rememberEntry()
-    TvPage(entry) {
-        Column(Modifier.padding(start = TvSpace.content, top = TvSpace.top)) {
-            TvHeading(title, UNBUILT)
-            TvButton(action, onAction, Modifier.padding(top = 24.dp).entersAt(entry))
+private fun SetupDestination(servers: List<String>, invite: PhoneSetupInvite?, navController: NavController) {
+    val activity = LocalActivity.current
+    val pro by koinViewModel<ProViewModel>().state.collectAsStateWithLifecycle()
+    BackHandler { activity?.finish() }
+    TvSetupScreen(
+        invite,
+        servers,
+        koinViewModel(),
+        koinViewModel(),
+        isPro = pro.isPro,
+        onAddServer = { navController.navigate(TvAddSourceRoute()) },
+        onOpenPaywall = { navController.navigate(TvPaywallRoute) },
+        onFinished = { navController.popBackStack<TvSetupRoute>(inclusive = true) },
+    )
+}
+
+@Composable
+private fun PaywallDestination(navController: NavController) {
+    val pro by koinViewModel<ProViewModel>().state.collectAsStateWithLifecycle()
+    val accountViewModel: AccountViewModel = koinViewModel()
+    val account by accountViewModel.state.collectAsStateWithLifecycle()
+    TvPaywallScreen(koinViewModel(), pro.status.isActive, account, accountViewModel::onAction) { navController.popBackStack<TvPaywallRoute>(inclusive = true) }
+}
+
+private fun NavGraphBuilder.profilePages(navController: NavController, profiles: ProfilesViewModel) {
+    composable<TvProfilesRoute> {
+        val state by profiles.state.collectAsStateWithLifecycle()
+        val activity = LocalActivity.current
+        BackHandler(enabled = state.showsPicker) { activity?.finish() }
+        TvProfilePicker(
+            state,
+            onChoose = {
+                if (it.id == state.active?.id) navController.popBackStack<TvProfilesRoute>(inclusive = true)
+                profiles.onAction(ProfilesAction.Choose(it.id))
+            },
+            onAdd = { navController.navigate(TvEditProfileRoute(null)) },
+        )
+    }
+    composable<TvPinRoute> { entry ->
+        val route = entry.toRoute<TvPinRoute>()
+        TvPinScreen(koinViewModel { parametersOf(route.profileId) }) {
+            navController.popBackStack()
+            if (route.opensEditor) navController.navigate(TvEditProfileRoute(route.profileId)) else profiles.onAction(ProfilesAction.Unlocked(route.profileId))
         }
     }
+    composable<TvEditProfileRoute> { entry ->
+        TvEditProfileScreen(koinViewModel { parametersOf(entry.toRoute<TvEditProfileRoute>().profileId) }) { navController.popBackStack() }
+    }
 }
+
+@Composable
+private fun ProfileNavigation(profiles: ProfilesViewModel, navController: NavController) {
+    val state by profiles.state.collectAsStateWithLifecycle()
+    val activeId = state.active?.id
+    var shownActiveId by rememberSaveable { mutableStateOf(activeId) }
+    LaunchedEffect(profiles) {
+        profiles.effects.collect { if (it is ProfilesEffect.AskPin) navController.navigate(TvPinRoute(it.id, opensEditor = false)) }
+    }
+    LaunchedEffect(state.showsPicker) {
+        if (state.showsPicker) navController.navigate(TvProfilesRoute) { launchSingleTop = true } else navController.popBackStack<TvProfilesRoute>(inclusive = true)
+    }
+    LaunchedEffect(activeId) {
+        if (activeId == null || activeId == shownActiveId) return@LaunchedEffect
+        shownActiveId = activeId
+        navController.navigate(TvHomeRoute) { popUpTo(navController.graph.id) { inclusive = true } }
+    }
+}
+
+private fun NavController.settingsExits() = TvSettingsExits(
+    addSource = { navigate(TvAddSourceRoute()) },
+    editProfile = { profile, isLocked -> navigate(if (profile != null && isLocked) TvPinRoute(profile.id, opensEditor = true) else TvEditProfileRoute(profile?.id)) },
+    switchProfile = { navigate(TvProfilesRoute) },
+    openPaywall = { navigate(TvPaywallRoute) },
+)
+
+private fun NavController.handle(event: PhoneSetupEvent) {
+    val isAdding = currentDestination?.hasRoute<TvAddSourceRoute>() == true
+    when (event) {
+        PhoneSetupEvent.ServerAdded -> if (isAdding) finishAddingServer()
+        PhoneSetupEvent.LinkPlex -> navigate(TvAddSourceRoute(linksPlex = true)) { if (isAdding) popUpTo<TvAddSourceRoute> { inclusive = true } }
+    }
+}
+
+private fun NavController.finishAddingServer() {
+    if (!popBackStack<TvSetupRoute>(inclusive = true)) popBackStack<TvAddSourceRoute>(inclusive = true)
+}
+
+private fun NavDestination.takesPhoneSetup() = hasRoute<TvSetupRoute>() || hasRoute<TvAddSourceRoute>()
+
+private fun NavDestination.hidesClock() = hasRoute<PlayerRoute>() || hasRoute<TvSetupRoute>() || hasRoute<TvProfilesRoute>()
 
 private fun NavDestination.tvTab(): TvTab? = when {
     hasRoute<TvHomeRoute>() -> TvTab.Home

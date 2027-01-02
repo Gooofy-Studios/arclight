@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import studio.gooofy.arclight.features.trakt.data.TraktAccounts
+import studio.gooofy.arclight.features.trakt.domain.SignInCode
 import studio.gooofy.arclight.features.trakt.domain.TraktEngine
 import studio.gooofy.arclight.features.trakt.domain.TraktError
 import studio.gooofy.arclight.features.trakt.domain.TraktOptions
@@ -26,6 +27,7 @@ data class TraktState(
     val isConnecting: Boolean = false,
     val error: TraktError? = null,
     val options: TraktOptions = TraktOptions(),
+    val code: SignInCode? = null,
 ) {
     val isConnected: Boolean get() = username != null
     val canSyncNow: Boolean get() = isConnected && !needsReconnect && options.canCompare && status != TraktStatus.Syncing
@@ -33,6 +35,7 @@ data class TraktState(
 
 sealed interface TraktAction {
     data object Connect : TraktAction
+    data object ConnectWithCode : TraktAction
     data class Returned(val url: String) : TraktAction
     data object SignInCancelled : TraktAction
     data object SignInFailed : TraktAction
@@ -57,12 +60,13 @@ class TraktViewModel(
     val effects: Flow<TraktEffect> = _effects.receiveAsFlow()
 
     val state: StateFlow<TraktState> = combine(accounts.active, signIn.state, engine.status, engine.waiting, accounts.activeOptions) { active, signInState, status, waiting, options ->
-        TraktState(signIn.isAvailable, active?.connection?.username, active?.needsReconnect == true, status, waiting, signInState.isWorking, signInState.error, options)
+        TraktState(signIn.isAvailable, active?.connection?.username, active?.needsReconnect == true, status, waiting, signInState.isWorking, signInState.error, options, signInState.code)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, initialState())
 
     fun onAction(action: TraktAction) {
         when (action) {
             TraktAction.Connect -> viewModelScope.launch { _effects.send(TraktEffect.OpenSignIn(signIn.begin())) }
+            TraktAction.ConnectWithCode -> signIn.beginWithCode()
             is TraktAction.Returned -> signIn.finish(action.url)
             TraktAction.SignInCancelled -> signIn.cancel()
             TraktAction.SignInFailed -> signIn.cancel(TraktError.Unknown)

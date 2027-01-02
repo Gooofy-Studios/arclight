@@ -21,9 +21,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.io.IOException
+import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.player.ListedTitle
 import studio.gooofy.arclight.core.player.TitleList
-import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.player.TitleRatings
 import studio.gooofy.arclight.features.trakt.domain.HistoryPlay
 import studio.gooofy.arclight.features.trakt.domain.LocalWatch
@@ -31,6 +31,7 @@ import studio.gooofy.arclight.features.trakt.domain.RatedTitle
 import studio.gooofy.arclight.features.trakt.domain.RemoteWatch
 import studio.gooofy.arclight.features.trakt.domain.TraktActivities
 import studio.gooofy.arclight.features.trakt.domain.TraktApi
+import studio.gooofy.arclight.features.trakt.domain.TraktDeviceCode
 import studio.gooofy.arclight.features.trakt.domain.TraktError
 import studio.gooofy.arclight.features.trakt.domain.TraktException
 import studio.gooofy.arclight.features.trakt.domain.TraktTokens
@@ -47,11 +48,24 @@ class KtorTraktApi(
 ) : TraktApi {
     private val writes = Mutex()
 
+    override suspend fun deviceCode(): TraktDeviceCode {
+        val response = auth("device/code", DeviceCodeRequest(app.clientId))
+        val device = traktCall { response.body<DeviceCodeDto>() }
+        return TraktDeviceCode(device.deviceCode, device.userCode, device.verificationUrl, device.interval.seconds, device.expiresIn.seconds)
+    }
+
+    override suspend fun deviceTokens(code: String): TraktTokens? = try {
+        tokens("device/token", DeviceTokenRequest(app.clientId, code))
+    } catch (e: TraktException) {
+        if (!e.isStillWaiting) throw e
+        null
+    }
+
     override suspend fun exchange(code: String, verifier: String): TraktTokens =
-        tokens(TokenRequest(app.clientId, app.redirectUri, "authorization_code", code = code, codeVerifier = verifier))
+        tokens("token", TokenRequest(app.clientId, app.redirectUri, "authorization_code", code = code, codeVerifier = verifier))
 
     override suspend fun refresh(refreshToken: String): TraktTokens =
-        tokens(TokenRequest(app.clientId, app.redirectUri, "refresh_token", refreshToken = refreshToken))
+        tokens("token", TokenRequest(app.clientId, app.redirectUri, "refresh_token", refreshToken = refreshToken))
 
     override suspend fun revoke(accessToken: String) {
         auth("revoke", RevokeRequest(accessToken, app.clientId))
@@ -98,8 +112,8 @@ class KtorTraktApi(
         return traktCall { response.body<RatingsDto>() }.toTitleRatings()
     }
 
-    private suspend fun tokens(request: TokenRequest): TraktTokens {
-        val response = auth("token", request)
+    private suspend inline fun <reified T : Any> tokens(path: String, request: T): TraktTokens {
+        val response = auth(path, request)
         val tokens = traktCall { response.body<TokenDto>() }
         return TraktTokens(tokens.accessToken, tokens.refreshToken, now() + tokens.expiresIn.seconds)
     }
@@ -186,6 +200,9 @@ private suspend inline fun <T> traktCall(block: () -> T): T = try {
 } catch (e: Exception) {
     throw TraktException(if (e is IOException) TraktError.Offline else TraktError.Unknown, e)
 }
+
+private val TraktException.isStillWaiting: Boolean
+    get() = (cause as? ResponseException)?.response?.status == HttpStatusCode.BadRequest
 
 private suspend fun HttpResponse.traktError(): TraktError = when (status.value) {
     HttpStatusCode.BadRequest.value -> if ("invalid_grant" in bodyAsText()) TraktError.InvalidGrant else TraktError.Rejected

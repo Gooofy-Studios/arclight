@@ -2,16 +2,20 @@ package studio.gooofy.arclight.features.trakt
 
 import io.ktor.http.Url
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import studio.gooofy.arclight.core.testing.InMemorySecureStore
 import studio.gooofy.arclight.features.trakt.data.DefaultTraktSignIn
 import studio.gooofy.arclight.features.trakt.data.TraktApp
+import studio.gooofy.arclight.features.trakt.domain.SignInState
+import studio.gooofy.arclight.features.trakt.domain.TraktError
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.seconds
 
 class TraktSignInTest {
     private val trakt = TraktHarness()
@@ -43,6 +47,41 @@ class TraktSignInTest {
 
         assertEquals("sam", trakt.accounts.connection("main")?.username)
         assertEquals(false, signIn.state.value.isWorking)
+    }
+
+    @Test
+    fun aCodeApprovedOnAnotherDeviceConnectsTheProfile() = runTest {
+        val signIn = signIn()
+        signIn.beginWithCode()
+        runCurrent()
+        assertEquals("ABCD1234", signIn.state.value.code?.code)
+        trakt.api.failure = TraktError.Offline
+        advanceTimeBy(6.seconds)
+        assertNull(trakt.accounts.connection("main"))
+
+        trakt.api.failure = null
+        trakt.api.isCodeApproved = true
+        advanceTimeBy(6.seconds)
+
+        assertEquals("sam", trakt.accounts.connection("main")?.username)
+        assertNull(signIn.state.value.code)
+    }
+
+    @Test
+    fun aCodeNobodyUsesRunsOutAndCancellingStopsWaiting() = runTest {
+        val signIn = signIn()
+        signIn.beginWithCode()
+        advanceTimeBy(601.seconds)
+        assertEquals(TraktError.InvalidGrant, signIn.state.value.error)
+
+        signIn.beginWithCode()
+        runCurrent()
+        signIn.cancel()
+        trakt.api.isCodeApproved = true
+        advanceTimeBy(60.seconds)
+
+        assertNull(trakt.accounts.connection("main"))
+        assertEquals(SignInState(), signIn.state.value)
     }
 
     @Test

@@ -1,7 +1,7 @@
 package studio.gooofy.arclight.features.trakt
 
-import studio.gooofy.arclight.core.model.MediaDetails
 import studio.gooofy.arclight.core.model.ItemId
+import studio.gooofy.arclight.core.model.MediaDetails
 import studio.gooofy.arclight.core.model.MediaItemType
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.player.ListedTitle
@@ -24,10 +24,12 @@ import studio.gooofy.arclight.features.trakt.domain.RemoteWatch
 import studio.gooofy.arclight.features.trakt.domain.TraktActivities
 import studio.gooofy.arclight.features.trakt.domain.TraktApi
 import studio.gooofy.arclight.features.trakt.domain.TraktConnection
+import studio.gooofy.arclight.features.trakt.domain.TraktDeviceCode
 import studio.gooofy.arclight.features.trakt.domain.TraktError
 import studio.gooofy.arclight.features.trakt.domain.TraktException
 import studio.gooofy.arclight.features.trakt.domain.TraktTokens
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 val CONNECTED_AT = Instant.parse("2026-12-01T10:00:41Z")
@@ -56,12 +58,17 @@ class FakeTraktApi : TraktApi {
     var watchedRequests = 0
     var activityRequests = 0
     var revoked: String? = null
+    var isCodeApproved = false
 
     fun watchedAt(id: String): List<Instant> = plays.filter { it.watch.id == id }.map { it.watch.at }
 
     fun watch(type: MediaItemType, providerIds: Map<String, String>, at: String, season: Int? = null, episode: Int? = null) {
         add(RemoteWatch(type, traktId(providerIds), providerIds, Instant.parse(at), season, episode))
     }
+
+    override suspend fun deviceCode() = TraktDeviceCode("device", "ABCD1234", "https://trakt.tv/activate", 5.seconds, 600.seconds)
+
+    override suspend fun deviceTokens(code: String): TraktTokens? = answer { if (isCodeApproved) exchange(code, verifier = "") else null }
 
     override suspend fun exchange(code: String, verifier: String): TraktTokens = answer { TraktTokens(validAccess, validRefresh, EXPIRES_AT) }
 

@@ -106,7 +106,7 @@ arclight/
 ├── ui-compose/                Compose Multiplatform screens shared by Android, desktop and web
 ├── androidApp/                Android entry point, TV screens, Media3 engine
 ├── desktopApp/                Windows + Linux entry point, libmpv engine, installers
-├── webApp/                    Kotlin/Wasm entry point, browser engine; also arclight.app/link and /pro
+├── webApp/                    Kotlin/Wasm entry point, browser engine; also arclight.app/pro
 ├── appleApp/                  Xcode project: SwiftUI + Apple engines
 │   ├── Arclight/              App target (all four Apple platforms)
 │   └── ArclightPlayer/        Swift package: demux bridge, renderers, display criteria

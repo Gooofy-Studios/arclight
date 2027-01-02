@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import studio.gooofy.arclight.android.tv.setup.PhoneSetupInvite
 import studio.gooofy.arclight.core.model.SourceKind
 import studio.gooofy.arclight.features.sources.presentation.AddServerAction
 import studio.gooofy.arclight.features.sources.presentation.AddServerCopy
@@ -33,7 +34,7 @@ import studio.gooofy.arclight.ui.components.ServerLogo
 import studio.gooofy.arclight.ui.theme.ArclightTheme
 
 @Composable
-fun TvAddServerScreen(viewModel: AddServerViewModel, onCoversMenu: (Boolean) -> Unit, onServerAdded: () -> Unit) {
+fun TvAddServerScreen(viewModel: AddServerViewModel, invite: PhoneSetupInvite?, onCoversMenu: (Boolean) -> Unit, onServerAdded: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { if (it == AddServerEffect.ServerAdded) onServerAdded() }
@@ -41,7 +42,7 @@ fun TvAddServerScreen(viewModel: AddServerViewModel, onCoversMenu: (Boolean) -> 
     val kind = state.kind
     val link = state.link
     if (kind == null) {
-        SourcePicker(state, viewModel::onAction)
+        SourcePicker(state, hasPhoneSetup = invite != null, viewModel::onAction)
         return
     }
     BackHandler { viewModel.onAction(AddServerAction.BackToSources) }
@@ -49,11 +50,11 @@ fun TvAddServerScreen(viewModel: AddServerViewModel, onCoversMenu: (Boolean) -> 
         onCoversMenu(true)
         onDispose { onCoversMenu(false) }
     }
-    if (link == null) TvConnectScreen(state, kind, viewModel::onAction) else TvLinkScreen(link, kind, viewModel::onAction)
+    if (link == null) TvConnectScreen(state, kind, invite, viewModel::onAction) else TvLinkScreen(link, kind, viewModel::onAction)
 }
 
 @Composable
-private fun SourcePicker(state: AddServerState, onAction: (AddServerAction) -> Unit) {
+private fun SourcePicker(state: AddServerState, hasPhoneSetup: Boolean, onAction: (AddServerAction) -> Unit) {
     val entry = rememberEntry()
     TvPage(entry) {
         Column(Modifier.fillMaxSize().padding(start = TvSpace.content, top = TvSpace.top), Arrangement.spacedBy(28.dp)) {
@@ -73,6 +74,14 @@ private fun SourcePicker(state: AddServerState, onAction: (AddServerAction) -> U
                     }
                 }
             }
+        }
+        if (hasPhoneSetup) {
+            Text(
+                "Typing is easier on your phone. Choose a type, then scan the code it shows.",
+                Modifier.align(Alignment.BottomStart).padding(start = TvSpace.content, bottom = TvSpace.top),
+                style = TvText.overview,
+                color = ArclightTheme.colors.muted,
+            )
         }
     }
 }

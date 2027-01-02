@@ -38,6 +38,7 @@ android {
 
 dependencies {
     implementation(project(":shared:umbrella"))
+    implementation(project(":shared:core:network"))
     implementation(project(":ui-compose"))
     implementation(libs.activity.compose)
     implementation(libs.browser)
@@ -54,6 +55,10 @@ dependencies {
     implementation(libs.mediarouter)
     implementation(libs.revenuecat)
     implementation(libs.sentry.android)
+    implementation(libs.libsodium)
+    implementation(libs.zxing)
+    implementation(libs.tweetnacl)
     implementation(files("ffmpeg/libs/media3-decoder-ffmpeg.aar"))
     testImplementation(kotlin("test-junit"))
+    testImplementation(libs.kotlinx.coroutines.test)
 }
