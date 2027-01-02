@@ -20,6 +20,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
@@ -88,6 +89,7 @@ class PlaybackEngine(
     private var audioTrackOrdinal: Int? = null
     private var imageSubtitleOrdinal: Int? = null
     private val syncClock = SyncClock()
+    private val soundGate = SoundGate()
     private val transfer = TransferCounter()
     private var lastTransferredBytes = 0L
     private val network = DefaultHttpDataSource.Factory().setDefaultRequestProperties(stream.endpoint.headers).setTransferListener(transfer)
@@ -95,12 +97,13 @@ class PlaybackEngine(
     private val selectsTracks = !stream.isTranscoded && isLocal
 
     val player: Player = when (output) {
-        PlaybackOutput.Local -> createExoPlayer(context, plan, stream, bandwidthMeter, syncClock, download?.dataSourceFactory ?: network).apply { addAnalyticsListener(diagnostics) }
+        PlaybackOutput.Local -> createExoPlayer(context, plan, stream, bandwidthMeter, syncClock, soundGate, download?.dataSourceFactory ?: network).apply { addAnalyticsListener(diagnostics) }
         PlaybackOutput.GoogleCast -> createCastPlayer(context, stream)
         PlaybackOutput.Device -> DevicePlayer(onDeviceControl)
     }
     private val device = player as? DevicePlayer
     private val booster = (player as? ExoPlayer)?.let(::VolumeBooster)
+    private val originalSound = (player as? ExoPlayer)?.let { OriginalSound(context, it, soundGate) }
     val supportsVolumeBoost: Boolean get() = booster != null
     private val session = MediaSession.Builder(context, player).setId("${stream.endpoint.url}#$output").build()
 
@@ -131,6 +134,10 @@ class PlaybackEngine(
     init {
         player.addListener(object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) = refresh(events)
+
+            override fun onPlayerError(error: PlaybackException) {
+                originalSound?.recover(error)
+            }
 
             override fun onCues(cueGroup: CueGroup) {
                 imageCues = cueGroup.cues.filter { it.bitmap != null }
@@ -171,7 +178,14 @@ class PlaybackEngine(
 
     fun applySync(sync: SyncOffsets) = syncClock.apply(sync)
 
-    fun setSpeed(speed: Double) = player.setPlaybackSpeed(speed.toFloat())
+    fun setSpeed(speed: Double) {
+        player.setPlaybackSpeed(speed.toFloat())
+        originalSound?.setSpeed(speed)
+    }
+
+    fun setSendsOriginalSound(enabled: Boolean) {
+        originalSound?.setEnabled(enabled)
+    }
 
     fun setVolumeBoost(gain: Double) {
         booster?.setGain(gain)
@@ -253,7 +267,9 @@ class PlaybackEngine(
 
     private fun audioGroups(): List<Tracks.Group> = groups(C.TRACK_TYPE_AUDIO)
 
-    private fun groups(type: Int): List<Tracks.Group> = player.currentTracks.groups.filter { it.type == type }
+    // Media3 lists tracks by decoder; the group id keeps the order they have in the file
+    private fun groups(type: Int): List<Tracks.Group> =
+        player.currentTracks.groups.filter { it.type == type }.sortedBy { it.mediaTrackGroup.id.toIntOrNull() }
 }
 
 private fun createExoPlayer(
@@ -262,9 +278,10 @@ private fun createExoPlayer(
     stream: PlaybackStream,
     bandwidthMeter: BandwidthMeter,
     syncClock: SyncClock,
+    soundGate: SoundGate,
     dataSource: DataSource.Factory,
 ): ExoPlayer {
-    val renderers = SyncedRenderersFactory(context, syncClock)
+    val renderers = SyncedRenderersFactory(context, syncClock, soundGate)
         .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         .setMediaCodecSelector(DolbyVisionCodecSelector(decodesDolbyVision = plan.videoPath == VideoPath.DolbyVisionPassthrough))
         .setEnableDecoderFallback(true)
@@ -292,7 +309,7 @@ private fun Player.start(plan: PlaybackPlan, stream: PlaybackStream, output: Pla
     playWhenReady = true
 }
 
-private val movieAudioAttributes = AudioAttributes.Builder()
+internal val movieAudioAttributes = AudioAttributes.Builder()
     .setUsage(C.USAGE_MEDIA)
     .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
     .build()

@@ -186,13 +186,16 @@ class PlaybackPlanner(private val sourceNames: SourceNames = SourceNames { null 
         get() = bitrate?.let { if (video?.codec in EFFICIENT_CODECS) it * H264_BITRATE_FACTOR else it } ?: Long.MAX_VALUE
 
     private fun audioTracks(version: MediaVersion, capabilities: DeviceCapabilities): List<AudioTrack> =
-        version.audio.map { AudioTrack(it.index, it.label, isPlayable = it.codec in capabilities.audioCodecs) }
+        version.audio.map {
+            AudioTrack(it.index, it.label, isPlayable = it.codec in capabilities.audioCodecs, isPassedThrough = it.codec in capabilities.passthroughAudioCodecs)
+        }
 
     private fun preferredAudioIndex(version: MediaVersion, tracks: List<AudioTrack>, language: AudioLanguage?): Int? {
         val playable = tracks.filter { it.isPlayable }.map { it.streamIndex }.toSet()
+        val passedThrough = tracks.filter { it.isPassedThrough }.map { it.streamIndex }.toSet()
         val candidates = version.audio.filter { it.index in playable }
         val inLanguage = candidates.filter { language?.matches(it.language) == true }
-        val best = inLanguage.maxWithOrNull(compareBy({ it.isAtmos }, { it.channels ?: 0 }, { it.isDefault }))
+        val best = inLanguage.maxWithOrNull(compareBy({ it.isAtmos && it.index in passedThrough }, { it.isAtmos }, { it.channels ?: 0 }, { it.isDefault }))
         return (best ?: candidates.firstOrNull { it.isDefault } ?: candidates.firstOrNull())?.index
     }
 

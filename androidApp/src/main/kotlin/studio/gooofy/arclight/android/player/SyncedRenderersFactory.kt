@@ -2,6 +2,7 @@ package studio.gooofy.arclight.android.player
 
 import android.content.Context
 import android.os.Looper
+import androidx.media3.common.Format
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ForwardingRenderer
 import androidx.media3.exoplayer.Renderer
@@ -23,9 +24,9 @@ class SyncClock {
     }
 }
 
-class SyncedRenderersFactory(context: Context, private val clock: SyncClock) : DefaultRenderersFactory(context) {
+class SyncedRenderersFactory(context: Context, private val clock: SyncClock, private val soundGate: SoundGate) : DefaultRenderersFactory(context) {
     override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParameters: Boolean): AudioSink? =
-        super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParameters)?.let { DelayedAudioSink(it, clock) }
+        super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParameters)?.let { ArclightAudioSink(it, clock, soundGate) }
 
     override fun buildTextRenderers(
         context: Context,
@@ -40,7 +41,11 @@ class SyncedRenderersFactory(context: Context, private val clock: SyncClock) : D
     }
 }
 
-private class DelayedAudioSink(sink: AudioSink, private val clock: SyncClock) : ForwardingAudioSink(sink) {
+private class ArclightAudioSink(sink: AudioSink, private val clock: SyncClock, private val soundGate: SoundGate) : ForwardingAudioSink(sink) {
+    override fun supportsFormat(format: Format): Boolean = soundGate.allows(format) && super.supportsFormat(format)
+
+    override fun getFormatSupport(format: Format): Int = if (soundGate.allows(format)) super.getFormatSupport(format) else AudioSink.SINK_FORMAT_UNSUPPORTED
+
     override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
         val position = super.getCurrentPositionUs(sourceEnded)
         return if (position == AudioSink.CURRENT_POSITION_NOT_SET) position else position + clock.audioUs

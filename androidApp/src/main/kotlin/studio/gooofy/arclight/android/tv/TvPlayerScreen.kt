@@ -43,6 +43,7 @@ import androidx.media3.ui.compose.ContentFrame
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import studio.gooofy.arclight.android.open
@@ -65,6 +66,8 @@ import studio.gooofy.arclight.android.player.rememberSystemLevels
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.SourceId
 import studio.gooofy.arclight.core.player.PlaybackStart
+import studio.gooofy.arclight.features.playback.domain.PlaybackPreferences
+import studio.gooofy.arclight.features.playback.domain.TvOutputSettings
 import studio.gooofy.arclight.features.playback.presentation.PlayerAction
 import studio.gooofy.arclight.features.playback.presentation.PlayerCommand
 import studio.gooofy.arclight.features.playback.presentation.PlayerPrompt
@@ -83,7 +86,9 @@ private enum class TvPlayerFocus { Video, Controls, Skip, UpNext }
 
 @Composable
 fun TvPlayerScreen(sourceId: SourceId, itemId: ItemId, start: PlaybackStart, onBack: () -> Unit) {
-    val capabilities = rememberDeviceCapabilities()
+    val preferences: PlaybackPreferences = koinInject()
+    val output by preferences.tvOutput.collectAsStateWithLifecycle()
+    val capabilities = rememberDeviceCapabilities(output.sendsOriginalSound)
     val context = LocalContext.current
     val viewModel: PlayerViewModel = koinViewModel { parametersOf(sourceId, itemId, start, capabilities, isOnMobileData(context)) }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -94,7 +99,10 @@ fun TvPlayerScreen(sourceId: SourceId, itemId: ItemId, start: PlaybackStart, onB
                 PlayerState.Preparing -> WaitingForPlayer()
                 is PlayerState.Failed -> PlayerFailed(current.error.userMessage, close)
                 is PlayerState.AwayFromServer -> TvAwayFromServerPanel(onPlay = { viewModel.onAction(PlayerAction.PlayAwayFromServer(it)) }, onCancel = close)
-                is PlayerState.Ready -> TvPlayer(current, viewModel.commands, viewModel::onAction, close)
+                is PlayerState.Ready -> {
+                    val isDisplayReady = rememberMatchedDisplay(current.plan.version.video?.details?.frameRate, output.matchesFrameRate)
+                    if (isDisplayReady) TvPlayer(current, output, viewModel.commands, viewModel::onAction, preferences::setTvOutput, close) else WaitingForPlayer()
+                }
             }
         }
     }
@@ -113,7 +121,14 @@ private fun PlayerFailed(message: String, onClose: () -> Unit) {
 }
 
 @Composable
-private fun TvPlayer(ready: PlayerState.Ready, commands: Flow<PlayerCommand>, onAction: (PlayerAction) -> Unit, onBack: () -> Unit) {
+private fun TvPlayer(
+    ready: PlayerState.Ready,
+    output: TvOutputSettings,
+    commands: Flow<PlayerCommand>,
+    onAction: (PlayerAction) -> Unit,
+    onOutputChange: (TvOutputSettings) -> Unit,
+    onBack: () -> Unit,
+) {
     val engine = rememberPlaybackEngine(ready.plan, ready.stream, ready.bufferSize, PlaybackOutput.Local) {}
     val view = remember { TvPlayerView() }
     val remote = TvPlayerRemote(engine, ready, view, onAction)
@@ -123,6 +138,7 @@ private fun TvPlayer(ready: PlayerState.Ready, commands: Flow<PlayerCommand>, on
         onBack()
     }
     LaunchedEffect(engine.isLoading) { if (!engine.isLoading) hasPlayed = true }
+    LaunchedEffect(engine, output.sendsOriginalSound) { engine.setSendsOriginalSound(output.sendsOriginalSound) }
     LaunchedEffect(view.interactions) { if (view.interactions > 0) onAction(PlayerAction.Interacted) }
     HidesControls(engine, view)
     StandbyWhenPaused(engine, ready.controls, isBlocked = !hasPlayed || view.panel != null || view.seekTarget != null || ready.prompt is PlayerPrompt.StillWatching, view.interactions) { isStandby ->
@@ -144,7 +160,7 @@ private fun TvPlayer(ready: PlayerState.Ready, commands: Flow<PlayerCommand>, on
         }
     }
     PlayerLayers(ready, engine, view, remote, hasPlayed, onAction)
-    view.panel?.let { TvPlayerPanelContent(it, engine, ready, view, onAction) }
+    view.panel?.let { TvPlayerPanelContent(it, engine, ready, view, output, onOutputChange, onAction) }
     TvPlayerDialogs(ready, engine.errorMessage.takeIf { view.panel == null }, onAction, onShowVersions = { view.open(TvPlayerPanel.Version) }, onClose = close)
 }
 

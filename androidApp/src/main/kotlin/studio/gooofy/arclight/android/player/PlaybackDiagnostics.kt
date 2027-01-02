@@ -4,9 +4,11 @@ import androidx.media3.common.C
 import androidx.media3.common.ColorInfo
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.DecoderCounters
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import androidx.media3.exoplayer.upstream.BandwidthMeter
 import studio.gooofy.arclight.core.model.DvProfile
@@ -25,6 +27,7 @@ class PlaybackDiagnostics(
 ) : AnalyticsListener {
     private var videoDecoder = ""
     private var audioDecoder = ""
+    private var sendsOriginalSound = false
 
     override fun onVideoDecoderInitialized(
         eventTime: AnalyticsListener.EventTime,
@@ -42,6 +45,10 @@ class PlaybackDiagnostics(
         initializationDurationMs: Long,
     ) {
         audioDecoder = decoderName
+    }
+
+    override fun onAudioTrackInitialized(eventTime: AnalyticsListener.EventTime, audioTrackConfig: AudioSink.AudioTrackConfig) {
+        sendsOriginalSound = !Util.isEncodingLinearPcm(audioTrackConfig.encoding)
     }
 
     fun rows(player: ExoPlayer): List<DiagnosticRow> {
@@ -95,6 +102,7 @@ class PlaybackDiagnostics(
 
     private fun audioPath(audio: Format?): String = when {
         audio == null -> if (plan.audioTracks.isEmpty()) "" else "unsupported, video only"
+        sendsOriginalSound -> "Original ${audio.sampleMimeType} → TV or receiver"
         audioDecoder.startsWith("ffmpeg") -> "FFmpeg $audioDecoder → PCM → AudioTrack"
         audioDecoder.isEmpty() -> "${audio.sampleMimeType} → AudioTrack"
         else -> "MediaCodec $audioDecoder → AudioTrack"

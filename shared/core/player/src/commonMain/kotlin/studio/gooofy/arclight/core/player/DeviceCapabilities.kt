@@ -8,6 +8,7 @@ data class DeviceCapabilities(
     val dolbyVisionProfiles: Set<Int>,
     val convertsProfileSeven: Boolean,
     val streamCopyVideoCodecs: Set<String>,
+    val passthroughAudioCodecs: Set<String> = emptySet(),
 )
 
 data class VideoDecoderLimit(

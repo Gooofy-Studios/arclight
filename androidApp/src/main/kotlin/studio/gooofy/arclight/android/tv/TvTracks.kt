@@ -73,8 +73,15 @@ private fun VersionPanel(tracks: TrackChoices, state: DetailState, onAction: (De
 
 val VersionOption.summary: String? get() = listOfNotNull("Best here".takeIf { isBest }, detail.ifEmpty { null }).joinToString(", ").ifEmpty { null }
 
+val AudioTrack.note: String?
+    get() = when {
+        !isPlayable -> "Can't play on this device"
+        isPassedThrough -> "Original sound"
+        else -> null
+    }
+
 private fun AudioTrack.choice(tracks: TrackChoices) =
-    TvChoice(label, "Can't play on this device".takeUnless { isPlayable }, isSelected = streamIndex == tracks.selection.audioStreamIndex, isEnabled = isPlayable)
+    TvChoice(label, note, isSelected = streamIndex == tracks.selection.audioStreamIndex, isEnabled = isPlayable)
 
 private fun subtitleChoices(tracks: TrackChoices): List<TvChoice> {
     val selected = tracks.selection.subtitleStreamIndex

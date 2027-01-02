@@ -37,6 +37,7 @@ import androidx.navigation.toRoute
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import studio.gooofy.arclight.android.BrowseRoute
@@ -62,6 +63,7 @@ import studio.gooofy.arclight.features.library.presentation.LibraryTabAction
 import studio.gooofy.arclight.features.library.presentation.LibraryTabViewModel
 import studio.gooofy.arclight.features.library.presentation.PlaylistAction
 import studio.gooofy.arclight.features.library.presentation.PlaylistViewModel
+import studio.gooofy.arclight.features.playback.domain.PlaybackPreferences
 import studio.gooofy.arclight.features.profiles.presentation.ProfilesViewModel
 import studio.gooofy.arclight.features.settings.domain.AppearanceSettings
 import studio.gooofy.arclight.ui.components.DenBackground
@@ -179,7 +181,8 @@ private fun NavGraphBuilder.titlePages(navController: NavController) {
     composable<TvFavoritesRoute> { TvFavoritesScreen(koinViewModel(), navController::open) }
     composable<DetailRoute> { entry ->
         val route = entry.toRoute<DetailRoute>()
-        val capabilities = rememberDeviceCapabilities()
+        val output by koinInject<PlaybackPreferences>().tvOutput.collectAsStateWithLifecycle()
+        val capabilities = rememberDeviceCapabilities(output.sendsOriginalSound)
         val viewModel: DetailViewModel = koinViewModel { parametersOf(SourceId(route.sourceId), ItemId(route.itemId), capabilities) }
         RefreshOnReturn { viewModel.onAction(DetailAction.Refresh) }
         TvTitleScreen(viewModel, navController::play, navController::open) { navController.navigate(PersonRoute(route.sourceId, it.id.value)) }

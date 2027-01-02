@@ -14,7 +14,8 @@ extension DeviceCapabilities {
             ],
             dolbyVisionProfiles: dolbyVision ? [5, 8] : [],
             convertsProfileSeven: dolbyVision,
-            streamCopyVideoCodecs: ["h264", "hevc"]
+            streamCopyVideoCodecs: ["h264", "hevc"],
+            passthroughAudioCodecs: []
         )
     }
 }

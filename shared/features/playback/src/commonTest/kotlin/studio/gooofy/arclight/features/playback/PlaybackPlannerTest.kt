@@ -221,6 +221,23 @@ class PlaybackPlannerTest {
     }
 
     @Test
+    fun atmosTheReceiverTakesWinsOverAtmosThatNeedsDecoding() {
+        val version = testVersion(
+            streams = listOf(
+                testStream(1, StreamType.Audio, "truehd", language = "eng", channels = 8, isAtmos = true),
+                testStream(2, StreamType.Audio, "eac3", language = "eng", channels = 6, isAtmos = true, isDefault = false),
+            ),
+        )
+        val decodesAll = appleCapabilities.copy(audioCodecs = setOf("truehd", "eac3"))
+        fun pick(capabilities: DeviceCapabilities) =
+            planner.plan(testItem(), version, emptyMap(), capabilities, audioLanguage = AudioLanguage.find("en")).audioStreamIndex
+
+        assertEquals(1, pick(decodesAll))
+        assertEquals(2, pick(decodesAll.copy(passthroughAudioCodecs = setOf("eac3"))))
+        assertEquals(1, pick(decodesAll.copy(passthroughAudioCodecs = setOf("eac3", "truehd"))))
+    }
+
+    @Test
     fun audioPrefersTheChosenLanguageThenAtmosThenChannels() {
         val version = testVersion(
             streams = listOf(

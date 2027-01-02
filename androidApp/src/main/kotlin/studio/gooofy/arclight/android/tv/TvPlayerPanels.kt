@@ -25,6 +25,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.filter
@@ -50,6 +51,7 @@ import studio.gooofy.arclight.features.playback.domain.SubtitleSize
 import studio.gooofy.arclight.features.playback.domain.SubtitleStyle
 import studio.gooofy.arclight.features.playback.domain.SyncOffsets
 import studio.gooofy.arclight.features.playback.domain.SyncTarget
+import studio.gooofy.arclight.features.playback.domain.TvOutputSettings
 import studio.gooofy.arclight.features.playback.presentation.PlaybackSpeed
 import studio.gooofy.arclight.features.playback.presentation.PlayerAction
 import studio.gooofy.arclight.features.playback.presentation.PlayerState
@@ -63,6 +65,7 @@ import studio.gooofy.arclight.ui.theme.ArclightTheme
 private const val PANEL_DIM = 0.2f
 private val TrackRowHeight = 39.dp
 private val InfoLabelWidth = 84.dp
+private val onOrOff = listOf(false, true)
 
 enum class TvPlayerPanel(val parent: TvPlayerPanel? = null) {
     Audio,
@@ -76,13 +79,21 @@ enum class TvPlayerPanel(val parent: TvPlayerPanel? = null) {
 }
 
 @Composable
-fun TvPlayerPanelContent(panel: TvPlayerPanel, engine: PlaybackEngine, ready: PlayerState.Ready, view: TvPlayerView, onAction: (PlayerAction) -> Unit) {
+fun TvPlayerPanelContent(
+    panel: TvPlayerPanel,
+    engine: PlaybackEngine,
+    ready: PlayerState.Ready,
+    view: TvPlayerView,
+    output: TvOutputSettings,
+    onOutputChange: (TvOutputSettings) -> Unit,
+    onAction: (PlayerAction) -> Unit,
+) {
     val close = { view.open(null) }
     val goUp = { view.open(panel.parent.takeIf { engine.errorMessage == null }) }
     when (panel) {
-        TvPlayerPanel.Audio, TvPlayerPanel.Subtitles -> TrackPanel(ready, startsAtAudio = panel == TvPlayerPanel.Audio, onAction, goUp) { view.open(TvPlayerPanel.SubtitleStyle) }
+        TvPlayerPanel.Audio, TvPlayerPanel.Subtitles -> TrackPanel(ready, startsAtAudio = panel == TvPlayerPanel.Audio, output.sendsOriginalSound, onAction, goUp) { view.open(TvPlayerPanel.SubtitleStyle) }
         TvPlayerPanel.SubtitleStyle -> SubtitleStylePanel(ready, onAction, goUp)
-        TvPlayerPanel.Settings -> SettingsPanel(ready, view, onAction, goUp)
+        TvPlayerPanel.Settings -> SettingsPanel(ready, view, output, onOutputChange, onAction, goUp)
         TvPlayerPanel.Quality -> QualityPanel(ready, goUp) {
             close()
             onAction(PlayerAction.SelectQuality(it))
@@ -100,7 +111,14 @@ fun TvPlayerPanelContent(panel: TvPlayerPanel, engine: PlaybackEngine, ready: Pl
 }
 
 @Composable
-private fun TrackPanel(ready: PlayerState.Ready, startsAtAudio: Boolean, onAction: (PlayerAction) -> Unit, onClose: () -> Unit, onStyle: () -> Unit) {
+private fun TrackPanel(
+    ready: PlayerState.Ready,
+    startsAtAudio: Boolean,
+    sendsOriginalSound: Boolean,
+    onAction: (PlayerAction) -> Unit,
+    onClose: () -> Unit,
+    onStyle: () -> Unit,
+) {
     val entry = rememberEntry()
     val start = remember { if (startsAtAudio) ready.stream.audioStreamIndex else ready.subtitles.streamIndex }
     val hasAudioEntry = startsAtAudio && ready.plan.audioTracks.any { it.streamIndex == start }
@@ -112,7 +130,8 @@ private fun TrackPanel(ready: PlayerState.Ready, startsAtAudio: Boolean, onActio
                 track.label,
                 track.streamIndex == ready.stream.audioStreamIndex,
                 Modifier.entersAt(entry, hasAudioEntry && track.streamIndex == start),
-                "Can't play on this device".takeUnless { isEnabled },
+                track.note.takeIf { !isEnabled || (sendsOriginalSound && !ready.stream.isTranscoded) },
+                isEnabled,
             ) { if (isEnabled) onAction(PlayerAction.SelectAudio(track.streamIndex)) }
         }
         PanelLabel("Subtitles", Modifier.padding(top = 12.dp))
@@ -127,8 +146,8 @@ private fun TrackPanel(ready: PlayerState.Ready, startsAtAudio: Boolean, onActio
 }
 
 @Composable
-private fun TrackRow(title: String, isSelected: Boolean, modifier: Modifier, subtitle: String? = null, onClick: () -> Unit) =
-    TvListRow(title, onClick, modifier.fillMaxWidth(), subtitle, isSelected, enabled = subtitle == null, container = Color.Transparent, minHeight = TrackRowHeight)
+private fun TrackRow(title: String, isSelected: Boolean, modifier: Modifier, subtitle: String? = null, isEnabled: Boolean = true, onClick: () -> Unit) =
+    TvListRow(title, onClick, modifier.fillMaxWidth(), subtitle, isSelected, enabled = isEnabled, container = Color.Transparent, minHeight = TrackRowHeight)
 
 @Composable
 private fun SubtitleStylePanel(ready: PlayerState.Ready, onAction: (PlayerAction) -> Unit, onClose: () -> Unit) {
@@ -148,7 +167,14 @@ private fun SubtitleStylePanel(ready: PlayerState.Ready, onAction: (PlayerAction
 }
 
 @Composable
-private fun SettingsPanel(ready: PlayerState.Ready, view: TvPlayerView, onAction: (PlayerAction) -> Unit, onClose: () -> Unit) {
+private fun SettingsPanel(
+    ready: PlayerState.Ready,
+    view: TvPlayerView,
+    output: TvOutputSettings,
+    onOutputChange: (TvOutputSettings) -> Unit,
+    onAction: (PlayerAction) -> Unit,
+    onClose: () -> Unit,
+) {
     val entry = rememberEntry()
     PlayerPanel("Settings", entry, onClose) {
         OptionRow("Speed", PlaybackSpeed.options, view.speed, PlaybackSpeed::label, Modifier.entersAt(entry)) { view.speed = it }
@@ -158,6 +184,9 @@ private fun SettingsPanel(ready: PlayerState.Ready, view: TvPlayerView, onAction
         if (ready.plan.versions.size > 1) OpenRow("Version", ready.plan.selectedVersion.label) { view.open(TvPlayerPanel.Version) }
         if (ready.chapters.isNotEmpty()) OpenRow("Chapters", "${ready.chapters.size}") { view.open(TvPlayerPanel.Chapters) }
         OpenRow("Playback info", ready.streamKindLabel) { view.open(TvPlayerPanel.Info) }
+        PanelLabel("Your TV", Modifier.padding(top = 12.dp))
+        OptionRow("Match frame rate", onOrOff, output.matchesFrameRate, { if (it) "On" else "Off" }) { onOutputChange(output.copy(matchesFrameRate = it)) }
+        OptionRow("Send original sound", onOrOff, output.sendsOriginalSound, { if (it) "Automatic" else "Off" }) { onOutputChange(output.copy(sendsOriginalSound = it)) }
     }
 }
 
@@ -186,7 +215,7 @@ private fun InfoPanel(ready: PlayerState.Ready, rows: List<DiagnosticRow>, onClo
     val entry = rememberEntry()
     TvPanel("Playback info", entry, onClose, dim = PANEL_DIM) {
         Column(Modifier.padding(vertical = 14.dp).weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(5.dp)) {
-            (listOf(DiagnosticRow("Network", ready.networkLabel)) + rows.filter { it.label != WHY_ROW }).forEach { row ->
+            (listOf(DiagnosticRow("Network", ready.networkLabel), DiagnosticRow("TV", LocalView.current.display.summary)) + rows.filter { it.label != WHY_ROW }).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(row.label, Modifier.width(InfoLabelWidth), style = TvText.detail, color = ArclightTheme.colors.muted)
                     Text(row.value, style = TvText.detail.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"))

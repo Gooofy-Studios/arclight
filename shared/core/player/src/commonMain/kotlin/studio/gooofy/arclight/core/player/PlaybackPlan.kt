@@ -27,6 +27,7 @@ data class AudioTrack(
     val streamIndex: Int,
     val label: String,
     val isPlayable: Boolean,
+    val isPassedThrough: Boolean = false,
 )
 
 data class SubtitleTrack(

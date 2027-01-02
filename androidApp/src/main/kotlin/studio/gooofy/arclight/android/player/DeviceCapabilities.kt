@@ -10,15 +10,18 @@ import android.view.Display
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.media3.common.C
 import androidx.media3.common.MimeTypes
 import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import studio.gooofy.arclight.core.player.DeviceCapabilities
 import studio.gooofy.arclight.core.player.VideoDecoderLimit
 
 @Composable
-fun rememberDeviceCapabilities(): DeviceCapabilities {
+fun rememberDeviceCapabilities(passesSoundThrough: Boolean = false): DeviceCapabilities {
     val context = LocalContext.current
-    return remember { detectDeviceCapabilities(context) }
+    return remember(passesSoundThrough) {
+        detectDeviceCapabilities(context).copy(passthroughAudioCodecs = if (passesSoundThrough) passthroughCodecs(context) else emptySet())
+    }
 }
 
 private val containers = setOf("mkv", "mp4", "m4v", "mov", "webm", "ts", "avi")
@@ -41,6 +44,13 @@ private val audioMimes = mapOf(
     "flac" to MimeTypes.AUDIO_FLAC,
     "vorbis" to MimeTypes.AUDIO_VORBIS,
     "alac" to MimeTypes.AUDIO_ALAC,
+)
+
+private val passthroughEncodings = mapOf(
+    "ac3" to C.ENCODING_AC3,
+    "eac3" to C.ENCODING_E_AC3,
+    "dts" to C.ENCODING_DTS,
+    "truehd" to C.ENCODING_DOLBY_TRUEHD,
 )
 
 private val tenBitProfiles = mapOf(
@@ -92,11 +102,16 @@ private fun dolbyVisionDecoderProfiles(decoders: List<MediaCodecInfo>): Set<Int>
     .mapNotNull { dolbyVisionProfiles[it.profile] }
     .toSet()
 
+private fun passthroughCodecs(context: Context): Set<String> {
+    val output = soundOutput(context)
+    return passthroughEncodings.filterValues(output::supportsEncoding).keys
+}
+
 private fun displaySupportsDolbyVision(context: Context): Boolean {
     val display = context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
     return Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION in display.supportedHdrTypes
 }
 
-private val Display.supportedHdrTypes: IntArray
+internal val Display.supportedHdrTypes: IntArray
     @Suppress("DEPRECATION")
     get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) mode.supportedHdrTypes else hdrCapabilities?.supportedHdrTypes ?: IntArray(0)

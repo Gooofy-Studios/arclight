@@ -28,6 +28,7 @@ import studio.gooofy.arclight.features.playback.domain.SubtitlePosition
 import studio.gooofy.arclight.features.playback.domain.SubtitleSize
 import studio.gooofy.arclight.features.playback.domain.SubtitleStyle
 import studio.gooofy.arclight.features.playback.domain.SubtitleTiming
+import studio.gooofy.arclight.features.playback.domain.TvOutputSettings
 import studio.gooofy.arclight.features.playback.domain.VersionKey
 import studio.gooofy.arclight.features.playback.domain.WatchedThreshold
 
@@ -50,6 +51,8 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
     override val subtitleLanguage: StateFlow<SubtitleLanguageSetting> = _subtitleLanguage.asStateFlow()
     private val _prefersHdr10 = MutableStateFlow(storedPrefersHdr10())
     override val prefersHdr10: StateFlow<Boolean> = _prefersHdr10.asStateFlow()
+    private val _tvOutput = MutableStateFlow(storedTvOutput())
+    override val tvOutput: StateFlow<TvOutputSettings> = _tvOutput.asStateFlow()
     private val _bufferSize = MutableStateFlow(storedBufferSize())
     override val bufferSize: StateFlow<BufferSize> = _bufferSize.asStateFlow()
     private val _warnsAwayFromServer = MutableStateFlow(storedWarnsAwayFromServer())
@@ -107,6 +110,12 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
     override fun setPrefersHdr10(enabled: Boolean) {
         store.putString(PREFERS_HDR10_KEY, enabled.toString())
         _prefersHdr10.value = enabled
+    }
+
+    override fun setTvOutput(settings: TvOutputSettings) {
+        store.putString(MATCHES_FRAME_RATE_KEY, settings.matchesFrameRate.toString())
+        store.putString(SENDS_ORIGINAL_SOUND_KEY, settings.sendsOriginalSound.toString())
+        _tvOutput.value = settings
     }
 
     override fun setBufferSize(size: BufferSize) {
@@ -197,6 +206,7 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         _playsNextEpisode.value = storedPlaysNextEpisode()
         _subtitleStyle.value = storedSubtitleStyle()
         _prefersHdr10.value = storedPrefersHdr10()
+        _tvOutput.value = storedTvOutput()
         _bufferSize.value = storedBufferSize()
         _warnsAwayFromServer.value = storedWarnsAwayFromServer()
         _playsTrailersInApp.value = storedFlag(TRAILERS_IN_APP_KEY)
@@ -234,6 +244,11 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
     private fun storedPreviewBackground() = stored(PREVIEW_BACKGROUND_KEY) ?: PreviewBackground.Black
 
     private fun storedPrefersHdr10() = store.getString(PREFERS_HDR10_KEY) == true.toString()
+
+    private fun storedTvOutput() = TvOutputSettings(
+        matchesFrameRate = storedFlag(MATCHES_FRAME_RATE_KEY),
+        sendsOriginalSound = storedFlag(SENDS_ORIGINAL_SOUND_KEY),
+    )
 
     private fun storedBufferSize() =
         BufferSize.options.firstOrNull { it.megabytes.toString() == store.getString(BUFFER_SIZE_KEY) } ?: BufferSize.Default
@@ -284,6 +299,8 @@ class DefaultPlaybackPreferences(private val store: PreferenceStore, private val
         private const val SUBTITLE_TIMING_KEY = "playback_subtitle_timing"
         private const val REMEMBERED_SUBTITLES_KEY = "playback_remembered_subtitles"
         private const val PREFERS_HDR10_KEY = "playback_prefers_hdr10"
+        private const val MATCHES_FRAME_RATE_KEY = "playback_tv_matches_frame_rate"
+        private const val SENDS_ORIGINAL_SOUND_KEY = "playback_tv_sends_original_sound"
         private const val BUFFER_SIZE_KEY = "playback_buffer_size"
         private const val WARNS_AWAY_KEY = "playback_warns_away_from_server"
         private const val TRAILERS_IN_APP_KEY = "playback_trailers_in_app"

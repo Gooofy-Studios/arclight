@@ -1,5 +1,6 @@
 package studio.gooofy.arclight.features.playback
 
+import studio.gooofy.arclight.features.playback.domain.TvOutputSettings
 import studio.gooofy.arclight.core.model.ClientInfo
 import studio.gooofy.arclight.core.model.ItemId
 import studio.gooofy.arclight.core.model.SourceId
@@ -134,6 +135,15 @@ class PlaybackPreferencesTest {
         val preferences = preferences()
         assertEquals(true, preferences.prefersHdr10(source, ItemId("other")))
         assertEquals(false, preferences.prefersHdr10(source, ItemId("keep")))
+    }
+
+    @Test
+    fun tvOutputStartsOnAndIsRemembered() {
+        assertEquals(TvOutputSettings(matchesFrameRate = true, sendsOriginalSound = true), preferences().tvOutput.value)
+
+        preferences().setTvOutput(TvOutputSettings(matchesFrameRate = false))
+
+        assertEquals(TvOutputSettings(matchesFrameRate = false, sendsOriginalSound = true), preferences().tvOutput.value)
     }
 
     private fun preferences() = DefaultPlaybackPreferences(store, ClientInfo("Arclight", "1", "Test", "ar"))

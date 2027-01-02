@@ -27,6 +27,8 @@ interface PlaybackPreferences {
 
     val controls: StateFlow<PlayerControlSettings>
 
+    val tvOutput: StateFlow<TvOutputSettings>
+
     val bufferSize: StateFlow<BufferSize>
 
     val warnsAwayFromServer: StateFlow<Boolean>
@@ -46,6 +48,7 @@ interface PlaybackPreferences {
     fun setSubtitleLanguage(setting: SubtitleLanguageSetting)
     fun setPrefersHdr10(enabled: Boolean)
     fun setControls(controls: PlayerControlSettings)
+    fun setTvOutput(settings: TvOutputSettings)
     fun setBufferSize(size: BufferSize)
     fun setWarnsAwayFromServer(enabled: Boolean)
     fun setPlaysTrailersInApp(enabled: Boolean)

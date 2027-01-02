@@ -13,10 +13,10 @@ private const val MILLIBELS_PER_TENFOLD = 2000
 @OptIn(UnstableApi::class)
 class VolumeBooster(player: ExoPlayer) {
     private var enhancer: LoudnessEnhancer? = null
+    private var sessionId = player.audioSessionId
     private var gain = 1.0
 
     init {
-        attach(player.audioSessionId)
         player.addAnalyticsListener(object : AnalyticsListener {
             override fun onAudioSessionIdChanged(eventTime: AnalyticsListener.EventTime, audioSessionId: Int) = attach(audioSessionId)
         })
@@ -34,11 +34,12 @@ class VolumeBooster(player: ExoPlayer) {
 
     private fun attach(sessionId: Int) {
         release()
-        enhancer = runCatching { LoudnessEnhancer(sessionId) }.getOrNull()
+        this.sessionId = sessionId
         apply()
     }
 
     private fun apply() {
+        if (enhancer == null && gain > 1.0) enhancer = runCatching { LoudnessEnhancer(sessionId) }.getOrNull()
         val enhancer = enhancer ?: return
         runCatching {
             enhancer.setTargetGain((MILLIBELS_PER_TENFOLD * log10(gain)).roundToInt())
